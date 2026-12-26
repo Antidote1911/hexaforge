@@ -6,6 +6,7 @@ mod explorer;
 use exchange::Format;
 mod panel;
 mod previous;
+mod reuse;
 mod storage;
 #[cfg(test)]
 mod tests;
@@ -34,6 +35,7 @@ struct Library {
 pub struct Projects {
     export: Option<bundle::Export>,
     manager: Option<disk::Manager>,
+    reuse: Option<reuse::Transfer>,
     pub visible: bool,
     current: Option<Session>,
     loading: Option<Job<Loaded>>,
@@ -352,7 +354,7 @@ impl Projects {
         self.current.is_some()
     }
     pub fn modal_open(&self) -> bool {
-        self.export.is_some() || self.manager.is_some()
+        self.export.is_some() || self.manager.is_some() || self.reuse.is_some()
     }
     pub fn busy(&self) -> bool {
         self.loading.is_some()
@@ -390,6 +392,10 @@ pub enum Command {
     Export010(Format),
     Bundle,
     ManageFiles,
+    Detach(usize),
+    Detached,
+    ApplyView(usize),
+    CopySource(usize),
     AddCurrent,
     AddAll,
     AddFiles,
@@ -699,6 +705,10 @@ impl App {
         }
         exchange::export(&data, &path, format)?;
         self.message = format!("Export terminé — {}", path.display());
+        if !data.detached.is_empty() {
+            self.message
+                .push_str(" · Analyses détachées conservées uniquement dans le projet natif");
+        }
         Ok(())
     }
     pub fn project_command(&mut self, c: Command) -> io::Result<()> {
@@ -740,6 +750,10 @@ impl App {
             SaveAs => self.project_dialog(true, true)?,
             Bundle => self.prepare_bundle()?,
             ManageFiles => self.manage_files()?,
+            Detach(i) => self.detach_source(i)?,
+            Detached => self.reuse_view(None, false)?,
+            ApplyView(i) => self.reuse_view(Some(i), false)?,
+            CopySource(i) => self.reuse_view(Some(i), true)?,
             Export010(format) => self.export_010(format)?,
             AddPath(r) => {
                 let s = self.projects.current_mut()?;

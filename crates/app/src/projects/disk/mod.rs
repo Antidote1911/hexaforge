@@ -293,3 +293,36 @@ enum Change {
     Removed(PathBuf),
     Restored(PathBuf),
 }
+
+/// Copies a single registered source, including files outside the project root.
+pub(super) struct Import {
+    root: Root,
+    source: Item,
+    pub to: PathBuf,
+}
+impl Import {
+    pub fn new(session: &Session, path: &Path, name: &str) -> io::Result<Self> {
+        checked_name(name)?;
+        let root = Root::new(session)?;
+        let source = Item::read(path)?;
+        if source.dir || is_project(path) {
+            return Err(io::Error::other("Fichier de données attendu"));
+        }
+        let to = root.path.join(name);
+        root.destination(&to)?;
+        Ok(Self { root, source, to })
+    }
+    pub fn run(self, progress: Progress<'_>) -> io::Result<()> {
+        self.source.check()?;
+        self.root.directory(&self.root.path)?;
+        let stage = tempfile::tempdir_in(&self.root.path)?;
+        let temp = stage.path().join("source");
+        Document::open(&self.source.path)?
+            .save_plan(&temp)?
+            .run(&mut *progress)?;
+        self.source.check()?;
+        self.root.destination(&self.to)?;
+        check(progress, 1, 1)?;
+        move_new(&temp, &self.to)
+    }
+}

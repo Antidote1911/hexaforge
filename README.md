@@ -52,6 +52,16 @@ Créez un fichier vide ou un dossier, renommez une entrée, ou utilisez **Copier
 
 **Supprimer** demande confirmation et déplace l’entrée dans `.hexaforge-corbeille`, à côté du projet. Les fichiers restent sur le disque. Les parcours synchronisés, la recherche récursive et l’export autonome ignorent ce dossier. **Restaurer** propose la dernière suppression de ce projet, même après réouverture. Si le nom a été repris, libérez-le avant de réessayer. Les suppressions précédentes redeviennent disponibles dans l’ordre inverse. **Retirer du projet** dans l’explorateur conserve le fichier à sa place.
 
+### Réutiliser une analyse
+
+Dans l’explorateur, ouvrez d’abord une source pour que le projet enregistre sa vue. Un clic droit sur son nom propose ensuite trois actions.
+
+- **Détacher en gardant l’analyse** retire la référence au fichier du projet. Les onglets restent ouverts et le fichier reste à sa place. L’analyse conserve son nom, son groupe, la position, la sélection, la base d’adresse, l’ordre des octets, les repères A et B, les options de texte et d’analyse et, si elle existe, la référence à l’autre membre du couple modèle et cible. Elle ne contient aucun octet du fichier.
+- **Appliquer l’analyse à…** reprend cette vue sur une autre source du projet ou un fichier choisi sur disque. Un fichier extérieur peut être copié au préalable dans le dossier du projet. Les positions sont bornées à la taille de la cible. Les résultats se recalculent sur les nouveaux octets. Vérifiez le modèle externe avant de l’exécuter avec **F5**.
+- **Copier le fichier dans le projet…** ajoute une copie indépendante à côté du manifeste. Le nom doit être libre. Enregistrez d’abord les changements binaires et arrêtez le suivi en direct. Le projet garde aussi sa référence au fichier initial.
+
+**Projet → Analyses détachées…** permet de choisir une analyse et de la réassocier à une cible. Cochez **Conserver aussi l’analyse détachée** pour l’appliquer à plusieurs fichiers. La cible reçoit la vue après une ouverture réussie. En cas d’annulation, de fichier absent ou de modifications en attente, l’analyse détachée reste disponible. Les projets natifs et les copies autonomes conservent ces analyses. L’export 010 Editor ne reprend que les sources associées.
+
 ### Copie autonome
 
 *Projet → Exporter une copie autonome…* dresse la liste des sources du projet et des fichiers retenus par les masques des dossiers synchronisés. Vérifiez aussi les chemins extérieurs au projet. Survolez une ligne pour voir son chemin dans la copie. Le filtre ne change que la liste affichée.

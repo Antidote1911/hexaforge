@@ -95,6 +95,13 @@ impl Projects {
                 }
                 choice(ui, out, "Enregistrer le projet sous…", Command::SaveAs);
                 choice(ui, out, "Gérer les fichiers…", Command::ManageFiles);
+                if self
+                    .current
+                    .as_ref()
+                    .is_some_and(|s| !s.data.detached.is_empty())
+                {
+                    choice(ui, out, "Analyses détachées…", Command::Detached);
+                }
                 choice(ui, out, "Exporter une copie autonome…", Command::Bundle);
                 choice(ui, out, "Fermer le projet", Command::Close(false));
             }
@@ -404,6 +411,11 @@ impl Projects {
                 }
                 if let Some(g) = remove {
                     s.data.groups.retain(|v| *v != g);
+                    for a in &mut s.data.detached {
+                        if a.group == g {
+                            a.group.clear();
+                        }
+                    }
                     for m in &mut s.data.members {
                         if m.group == g {
                             m.group.clear();
@@ -414,6 +426,13 @@ impl Projects {
                 }
             });
         });
+        if !s.data.detached.is_empty()
+            && ui
+                .button(format!("Analyses détachées ({})…", s.data.detached.len()))
+                .clicked()
+        {
+            *cmd = Some(Command::Detached);
+        }
         for (i, d) in s.data.folders.iter().enumerate() {
             if ui
                 .add(
@@ -628,6 +647,16 @@ fn member_menu(
         "Remplacer la source…"
     };
     choice(ui, cmd, label, Command::Replace(i));
+    if s.data.members[i].view.is_some() {
+        choice(ui, cmd, "Détacher en gardant l’analyse", Command::Detach(i));
+        choice(ui, cmd, "Appliquer l’analyse à…", Command::ApplyView(i));
+    }
+    choice(
+        ui,
+        cmd,
+        "Copier le fichier dans le projet…",
+        Command::CopySource(i),
+    );
     if !s.data.groups.is_empty() {
         ui.menu_button("Déplacer dans", |ui| {
             let mut changed = false;

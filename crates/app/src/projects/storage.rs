@@ -138,6 +138,14 @@ impl Folder {
     }
 }
 #[derive(Clone, Serialize, Deserialize)]
+pub(super) struct Detached {
+    pub name: String,
+    pub mapped: Option<ImportOptions>,
+    pub group: String,
+    pub view: Option<View>,
+    pub peer: Option<(usize, bool)>,
+}
+#[derive(Clone, Serialize, Deserialize)]
 pub struct Manifest {
     schema: u32,
     pub relative: bool,
@@ -146,6 +154,8 @@ pub struct Manifest {
     #[serde(default = "enabled")]
     pub workspace: bool,
     pub members: Vec<Member>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(super) detached: Vec<Detached>,
     pub active: Option<usize>,
     pub model: Option<(usize, usize)>,
     pub groups: Vec<String>,
@@ -162,6 +172,7 @@ impl Default for Manifest {
             auto_save: true,
             workspace: true,
             members: vec![],
+            detached: vec![],
             active: None,
             model: None,
             groups: vec![],
@@ -174,6 +185,11 @@ impl Manifest {
         self.members.remove(index);
         let shift = |i: usize| (i != index).then(|| if i > index { i - 1 } else { i });
         self.active = self.active.and_then(shift);
+        for detached in &mut self.detached {
+            detached.peer = detached
+                .peer
+                .and_then(|(i, model)| Some((shift(i)?, model)));
+        }
         self.model = self.model.and_then(|(a, b)| Some((shift(a)?, shift(b)?)));
     }
     pub fn find(&self, path: &Path, mapped: Option<ImportOptions>) -> Option<usize> {
@@ -202,6 +218,7 @@ impl Manifest {
             return Err(io::Error::other("Version de projet inconnue"));
         }
         if self.members.len() > MAX_MEMBERS
+            || self.detached.len() > MAX_MEMBERS
             || self.folders.len() > MAX_FOLDERS
             || self.groups.len() > 512
         {
@@ -214,6 +231,16 @@ impl Manifest {
                 .is_some_and(|(a, b)| a == b || !valid(a) || !valid(b))
         {
             return Err(io::Error::other("Référence de source invalide"));
+        }
+        if self.detached.iter().any(|a| {
+            a.view.is_none()
+                || a.name.is_empty()
+                || a.name.len() > 4096
+                || a.name.contains(['/', '\\'])
+                || a.peer.is_some_and(|(i, _)| !valid(i))
+                || (!a.group.is_empty() && !self.groups.contains(&a.group))
+        }) {
+            return Err(io::Error::other("Analyse détachée invalide"));
         }
         let mut keys = HashSet::new();
         if self.members.iter().any(|m| {

@@ -8,6 +8,7 @@ Cette première version regroupe l’édition de fichiers binaires, l’analyse 
 
 - L’accueil ouvre les fichiers et projets récents et propose des tutoriels hors ligne.
 - Les projets enregistrent les sélections et les vues d’analyse. L’explorateur signale les fichiers à relocaliser.
+- Une analyse peut rester dans le projet sans son fichier, puis être réutilisée sur une autre source ou une copie locale.
 - Le gestionnaire de fichiers permet de créer, déplacer et copier des fichiers ou dossiers. La corbeille locale reste disponible après réouverture du projet.
 - L’export autonome rassemble les sources et les fichiers des dossiers synchronisés avec un projet à chemins relatifs. Une liste filtrable permet de contrôler le contenu avant la copie.
 - Les barres d’outils commencent en mode icônes. Elles sont personnalisables, comme les menus et les raccourcis.
