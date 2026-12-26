@@ -1,0 +1,562 @@
+mod editor;
+use crate::config;
+pub(crate) use editor::swatches;
+use eframe::egui::*;
+use serde::{Deserialize, Serialize};
+use std::{
+    cell::Cell,
+    fs,
+    io::{self, Read},
+    path::{Path, PathBuf},
+    time::{Duration, Instant},
+};
+
+pub(crate) type Swatches = [[u8; 3]; 12];
+const fn rgb(hex: u32) -> [u8; 3] {
+    let [_, r, g, b] = hex.to_be_bytes();
+    [r, g, b]
+}
+const fn scheme(hex: [u32; 12]) -> Swatches {
+    let mut out = [[0; 3]; 12];
+    let mut i = 0;
+    while i < out.len() {
+        out[i] = rgb(hex[i]);
+        i += 1;
+    }
+    out
+}
+pub(crate) const THEMES: [(&str, Swatches); 4] = [
+    (
+        "Graphite",
+        scheme([
+            0x101319, 0x171b23, 0x202631, 0x2f3745, 0xdce3ee, 0x95a4b9, 0x66c4ff, 0x224b6c,
+            0xffb960, 0x6cd7c1, 0x182431, 0x79899d,
+        ]),
+    ),
+    (
+        "Abysses",
+        scheme([
+            0x07151c, 0x0d212b, 0x122d39, 0x234453, 0xd5e9ef, 0x8eafbe, 0x31d5c6, 0x165553,
+            0xffaf73, 0x83caff, 0x102e36, 0x608794,
+        ]),
+    ),
+    (
+        "Aubergine",
+        scheme([
+            0x15121d, 0x201b2b, 0x2d253c, 0x463b58, 0xeee9fa, 0xb7abc8, 0xc0a1ff, 0x573f78,
+            0xffba7c, 0x7be6cc, 0x2d2340, 0x827298,
+        ]),
+    ),
+    (
+        "Ambre",
+        scheme([
+            0x151411, 0x201e1b, 0x2b2824, 0x453e33, 0xf0e8d8, 0xb8ac99, 0xffbe66, 0x664820,
+            0xff8e72, 0x9bd2ae, 0x30291e, 0x8f8475,
+        ]),
+    ),
+];
+#[derive(Clone, Copy)]
+pub struct Colors {
+    pub background: Color32,
+    pub panel: Color32,
+    pub surface: Color32,
+    pub border: Color32,
+    pub text: Color32,
+    pub muted: Color32,
+    pub accent: Color32,
+    pub selection: Color32,
+    pub warning: Color32,
+    pub value: Color32,
+    pub row: Color32,
+    pub zero: Color32,
+}
+impl From<Swatches> for Colors {
+    fn from(swatches: Swatches) -> Self {
+        let [
+            background,
+            panel,
+            surface,
+            border,
+            text,
+            muted,
+            accent,
+            selection,
+            warning,
+            value,
+            row,
+            zero,
+        ] = swatches.map(|[r, g, b]| Color32::from_rgb(r, g, b));
+        Self {
+            background,
+            panel,
+            surface,
+            border,
+            text,
+            muted,
+            accent,
+            selection,
+            warning,
+            value,
+            row,
+            zero,
+        }
+    }
+}
+#[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+struct ThemeFile {
+    palette: Swatches,
+    corners: u8,
+    compact: bool,
+    sizes: [u8; 4],
+}
+impl Default for ThemeFile {
+    fn default() -> Self {
+        Self {
+            palette: THEMES[0].1,
+            corners: 4,
+            compact: false,
+            sizes: [14, 14, 15, 16],
+        }
+    }
+}
+const LIMITS: [(u8, u8); 4] = [(11, 19), (10, 22), (10, 28), (10, 28)];
+impl ThemeFile {
+    fn validate(&self) -> io::Result<()> {
+        if self.corners > 12 {
+            return Err(io::Error::other("Arrondi hors limites"));
+        }
+        for (size, (min, max)) in self.sizes.into_iter().zip(LIMITS) {
+            if !(min..=max).contains(&size) {
+                return Err(io::Error::other("Taille de police invalide"));
+            }
+        }
+        Ok(())
+    }
+}
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+struct Settings {
+    theme: ThemeFile,
+    fonts: [Option<PathBuf>; 4],
+    zoom: u16,
+    fullscreen: bool,
+    decorations: bool,
+    on_top: bool,
+    antialias: bool,
+    pixel_grid: bool,
+    max_fps: u16,
+    desktop_menu: bool,
+}
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            theme: ThemeFile::default(),
+            fonts: Default::default(),
+            zoom: 100,
+            fullscreen: false,
+            decorations: true,
+            on_top: false,
+            antialias: true,
+            pixel_grid: true,
+            max_fps: 0,
+            desktop_menu: false,
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Metrics {
+    colors: Colors,
+    sizes: [f32; 4],
+    custom: [bool; 2],
+    advance: [f32; 2],
+    pub(super) corners: u8,
+    pub(super) compact: bool,
+}
+impl Default for Metrics {
+    fn default() -> Self {
+        Self {
+            colors: THEMES[0].1.into(),
+            sizes: [14., 14., 15., 16.],
+            custom: [false; 2],
+            advance: [1.; 2],
+            corners: 4,
+            compact: false,
+        }
+    }
+}
+// The native UI renders on one thread. Workers handle only the document data.
+thread_local! {static CURRENT:Cell<Metrics>=Cell::new(Metrics::default());}
+pub(super) fn install_defaults() {
+    CURRENT.set(Metrics::default());
+}
+pub(super) fn geometry() -> (u8, bool) {
+    let m = CURRENT.get();
+    (m.corners, m.compact)
+}
+pub fn colors() -> Colors {
+    CURRENT.get().colors
+}
+pub fn ui_size() -> f32 {
+    CURRENT.get().sizes[0]
+}
+pub fn value_size() -> f32 {
+    CURRENT.get().sizes[1]
+}
+pub fn grid_scale() -> f32 {
+    CURRENT.get().sizes[2] / 15.
+}
+pub fn text_scale() -> f32 {
+    CURRENT.get().sizes[3] / 16.
+}
+pub fn grid_width() -> f32 {
+    grid_scale() * CURRENT.get().advance[0]
+}
+pub fn text_width() -> f32 {
+    text_scale() * CURRENT.get().advance[1]
+}
+const NAMES: [&str; 4] = ["Interface", "Valeurs", "Grille", "Texte"];
+fn family(zone: usize) -> FontFamily {
+    static FAMILIES: std::sync::LazyLock<[FontFamily; 2]> = std::sync::LazyLock::new(|| {
+        [
+            FontFamily::Name(NAMES[2].into()),
+            FontFamily::Name(NAMES[3].into()),
+        ]
+    });
+    FAMILIES[zone - 2].clone()
+}
+fn font(zone: usize, size: f32) -> FontId {
+    let family = if CURRENT.get().custom[zone - 2] {
+        family(zone)
+    } else {
+        FontFamily::Monospace
+    };
+    FontId::new(size, family)
+}
+pub fn grid_font(base: f32) -> FontId {
+    font(2, base * grid_scale())
+}
+pub fn text_font(base: f32) -> FontId {
+    font(3, base * text_scale())
+}
+
+const MAX_FONT: u64 = 32 << 20;
+fn read_font(path: &Path, mono: bool) -> io::Result<(FontData, f32)> {
+    let mut bytes = Vec::new();
+    if !path.is_file() {
+        return Err(io::Error::other("Fichier de police requis"));
+    }
+    fs::File::open(path)?
+        .take(MAX_FONT + 1)
+        .read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > MAX_FONT {
+        return Err(io::Error::other("Police de plus de 32 Mio"));
+    }
+    let face = ttf_parser::Face::parse(&bytes, 0)
+        .map_err(|_| io::Error::other("Police TTF ou OTF illisible"))?;
+    let advance = |c| {
+        face.glyph_index(c)
+            .and_then(|id| face.glyph_hor_advance(id))
+    };
+    let zero = advance('0')
+        .filter(|&v| v > 0)
+        .ok_or_else(|| io::Error::other("Aucun chiffre dans la police"))?;
+    if mono && !(' '..='~').all(|c| advance(c) == Some(zero)) {
+        return Err(io::Error::other(
+            "Choisissez une police à chasse fixe avec les caractères ASCII",
+        ));
+    }
+    let factor = zero as f32 / face.units_per_em() as f32 / 0.60;
+    Ok((FontData::from_owned(bytes), factor.clamp(0.8, 2.0)))
+}
+
+impl Settings {
+    fn prepare(&self) -> io::Result<(Metrics, FontDefinitions)> {
+        self.theme.validate()?;
+        if self.max_fps != 0 && !(30..=240).contains(&self.max_fps) {
+            return Err(io::Error::other("Fréquence hors limites"));
+        }
+        if !(75..=200).contains(&self.zoom) {
+            return Err(io::Error::other("Zoom hors limites"));
+        }
+        let mut metrics = Metrics {
+            colors: self.theme.palette.into(),
+            corners: self.theme.corners,
+            compact: self.theme.compact,
+            sizes: self.theme.sizes.map(f32::from),
+            ..Default::default()
+        };
+        let mut fonts = FontDefinitions::default();
+        let mono = fonts.families[&FontFamily::Monospace].clone();
+        for (i, path) in self.fonts.iter().enumerate() {
+            let Some(path) = path else { continue };
+            let (data, advance) = read_font(path, i != 0)
+                .map_err(|e| io::Error::other(format!("{} — {e}", path.display())))?;
+            let key = format!("local-{i}");
+            fonts.font_data.insert(key.clone(), data.into());
+            let family = match i {
+                0 => FontFamily::Proportional,
+                1 => FontFamily::Monospace,
+                _ => {
+                    metrics.custom[i - 2] = true;
+                    metrics.advance[i - 2] = advance;
+                    let family = family(i);
+                    fonts.families.insert(family.clone(), mono.clone());
+                    family
+                }
+            };
+            fonts.families.get_mut(&family).unwrap().insert(0, key);
+        }
+        Ok((metrics, fonts))
+    }
+}
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize, Debug)]
+pub struct DocumentFont {
+    pub path: Option<PathBuf>,
+    pub grid: u8,
+    pub text: u8,
+}
+impl Default for DocumentFont {
+    fn default() -> Self {
+        Self {
+            path: None,
+            grid: 15,
+            text: 16,
+        }
+    }
+}
+impl DocumentFont {
+    pub fn check(&self) -> io::Result<()> {
+        if !(10..=28).contains(&self.grid) || !(10..=28).contains(&self.text) {
+            return Err(io::Error::other("Taille de police hors limites"));
+        }
+        if let Some(path) = &self.path {
+            read_font(path, true)?;
+        }
+        Ok(())
+    }
+}
+#[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize, Debug)]
+pub struct DocumentLook {
+    pub font: Option<DocumentFont>,
+    pub palette: Option<Swatches>,
+}
+#[derive(Default)]
+pub struct Appearance {
+    last_frame: Option<Instant>,
+    overlay: DocumentLook,
+    profile_metrics: Option<Metrics>,
+    current: Settings,
+    metrics: Metrics,
+    draft: Option<Settings>,
+    page: usize,
+    error: String,
+}
+impl Appearance {
+    #[cfg(target_os = "linux")]
+    pub fn desktop_menu(&self) -> bool {
+        self.current.desktop_menu
+    }
+    pub fn pace(&mut self, ctx: &Context) {
+        let fps = self.current.max_fps;
+        if ctx.current_pass_index() != 0 {
+            return;
+        }
+        if fps == 0 {
+            self.last_frame = None;
+            return;
+        }
+        if let Some(last) = self.last_frame {
+            let frame = Duration::from_secs_f64(1. / f64::from(fps));
+            if let Some(remaining) = frame.checked_sub(last.elapsed()) {
+                std::thread::sleep(remaining);
+            }
+        }
+        self.last_frame = Some(Instant::now());
+    }
+    pub fn bind(&self) {
+        CURRENT.set(self.profile_metrics.unwrap_or(self.metrics));
+    }
+    pub fn document(&mut self, ctx: &Context, look: &DocumentLook) -> io::Result<()> {
+        if self.overlay == *look {
+            return Ok(());
+        }
+        let mut next = self.current.clone();
+        if let Some(f) = &look.font {
+            next.theme.sizes[2] = f.grid;
+            next.theme.sizes[3] = f.text;
+            next.fonts[2] = f.path.clone();
+            next.fonts[3] = f.path.clone();
+        }
+        let mut metrics = self.metrics;
+        let old_font = self.overlay.font.as_ref().and_then(|f| f.path.as_ref());
+        let next_font = look.font.as_ref().and_then(|f| f.path.as_ref());
+        let mut error = None;
+        if next.fonts != self.current.fonts
+            || old_font.is_some()
+            || self.overlay.font.is_some() && next_font.is_none()
+        {
+            match next.prepare() {
+                Ok((m, fonts)) => {
+                    metrics = m;
+                    ctx.set_fonts(fonts);
+                }
+                Err(e) => {
+                    if let Ok((_, fonts)) = self.current.prepare() {
+                        ctx.set_fonts(fonts);
+                    }
+                    error = Some(e);
+                }
+            }
+        } else if let Some(f) = &look.font {
+            metrics.sizes[2] = f.grid.into();
+            metrics.sizes[3] = f.text.into();
+        }
+        if let Some(colors) = look.palette {
+            metrics.colors = colors.into();
+        }
+        self.overlay = look.clone();
+        self.profile_metrics = Some(metrics);
+        self.bind();
+        super::style(ctx);
+        ctx.request_repaint();
+        if let Some(e) = error { Err(e) } else { Ok(()) }
+    }
+    pub fn load(&mut self, ctx: &Context) -> io::Result<()> {
+        let mut settings: Settings = config::load(&config::path("appearance.json")?)?;
+        let mut skipped = Vec::new();
+        for (i, path) in settings.fonts.iter_mut().enumerate() {
+            if path.as_ref().is_some_and(|p| read_font(p, i != 0).is_err()) {
+                skipped.push(NAMES[i]);
+                *path = None;
+            }
+        }
+        self.apply(ctx, settings, false)?;
+        if !skipped.is_empty() {
+            return Err(io::Error::other(format!(
+                "Police intégrée rétablie pour {}",
+                skipped.join(", ")
+            )));
+        }
+        Ok(())
+    }
+    fn apply(&mut self, ctx: &Context, settings: Settings, save: bool) -> io::Result<()> {
+        let (metrics, fonts) = settings.prepare()?;
+        if save {
+            config::save(&config::path("appearance.json")?, &settings)?;
+        }
+        if settings.fonts != self.current.fonts || self.overlay.font.is_some() {
+            ctx.set_fonts(fonts);
+        }
+        self.overlay = Default::default();
+        self.profile_metrics = None;
+        if settings.fullscreen != self.current.fullscreen {
+            ctx.send_viewport_cmd(ViewportCommand::Fullscreen(settings.fullscreen));
+        }
+        if settings.decorations != self.current.decorations {
+            ctx.send_viewport_cmd(ViewportCommand::Decorations(settings.decorations));
+        }
+        if settings.on_top != self.current.on_top {
+            ctx.send_viewport_cmd(ViewportCommand::WindowLevel(if settings.on_top {
+                WindowLevel::AlwaysOnTop
+            } else {
+                WindowLevel::Normal
+            }));
+        }
+        ctx.tessellation_options_mut(|o| {
+            o.feathering = settings.antialias;
+            o.round_text_to_pixels = settings.pixel_grid;
+            o.round_rects_to_pixels = settings.pixel_grid;
+            o.round_line_segments_to_pixels = settings.pixel_grid;
+        });
+        self.current = settings;
+        self.metrics = metrics;
+        self.bind();
+        super::style(ctx);
+        ctx.set_zoom_factor(f32::from(self.current.zoom) / 100.);
+        ctx.request_repaint();
+        Ok(())
+    }
+    pub fn fullscreen(&mut self, ctx: &Context) -> io::Result<()> {
+        self.current.fullscreen = !self.current.fullscreen;
+        ctx.send_viewport_cmd(ViewportCommand::Fullscreen(self.current.fullscreen));
+        config::save(&config::path("appearance.json")?, &self.current)
+    }
+    pub fn is_fullscreen(&self) -> bool {
+        self.current.fullscreen
+    }
+    pub fn editing(&self) -> bool {
+        self.draft.is_some()
+    }
+    pub fn edit(&mut self) {
+        self.draft = Some(self.current.clone());
+        self.error.clear();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn themes_round_trip_without_local_paths_or_window_state() {
+        let mut settings = Settings::default();
+        settings.theme.palette = THEMES[1].1;
+        settings.theme.sizes = [12, 13, 22, 18];
+        settings.fonts[2] = Some(PathBuf::from("chemin-local.ttf"));
+        settings.fullscreen = true;
+        let json = serde_json::to_string(&settings.theme).unwrap();
+        assert!(!json.contains("chemin-local") && !json.contains("fullscreen"));
+        let restored: ThemeFile = serde_json::from_str(&json).unwrap();
+        assert!(restored == settings.theme);
+        assert!(restored.validate().is_ok());
+    }
+    #[test]
+    fn applying_a_theme_changes_metrics_and_rejects_bad_sizes_before_installation() {
+        let ctx = Context::default();
+        let mut a = Appearance::default();
+        let mut settings = Settings::default();
+        settings.theme.palette = THEMES[2].1;
+        settings.theme.sizes = [13, 12, 25, 24];
+        a.apply(&ctx, settings.clone(), false).unwrap();
+        assert_eq!(grid_font(15.).size, 25.);
+        assert_eq!(text_font(16.).size, 24.);
+        assert_eq!(colors().accent, Color32::from_rgb(192, 161, 255));
+        settings.theme.sizes[0] = 255;
+        assert!(a.apply(&ctx, settings, false).is_err());
+        assert_eq!(ui_size(), 13.);
+        install_defaults();
+    }
+    #[test]
+    fn old_themes_rendering_and_rate_limits_are_consistent() {
+        let ctx = Context::default();
+        let mut a = Appearance::default();
+        let mut settings: Settings =
+            serde_json::from_str(r#"{"theme":{"sizes":[12,12,16,16]}}"#).unwrap();
+        assert!(settings.pixel_grid && settings.antialias);
+        assert_eq!(settings.max_fps, 0);
+        settings.theme.corners = 0;
+        settings.theme.compact = true;
+        settings.max_fps = 60;
+        settings.pixel_grid = false;
+        settings.antialias = false;
+        a.apply(&ctx, settings.clone(), false).unwrap();
+        assert_eq!(geometry(), (0, true));
+        assert!(ctx.tessellation_options(|o| !o.round_text_to_pixels
+            && !o.round_rects_to_pixels
+            && !o.round_line_segments_to_pixels
+            && !o.feathering));
+        settings.max_fps = 1;
+        assert!(settings.prepare().is_err());
+        settings.max_fps = 240;
+        settings.theme.corners = 13;
+        assert!(settings.prepare().is_err());
+        install_defaults();
+    }
+    #[test]
+    fn invalid_font_is_rejected_before_it_reaches_the_renderer() {
+        let tmp = tempfile::NamedTempFile::new().unwrap();
+        fs::write(tmp.path(), b"invalid").unwrap();
+        assert!(read_font(tmp.path(), true).is_err());
+    }
+}

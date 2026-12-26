@@ -1,0 +1,25 @@
+[
+  {
+    "name": "Images",
+    "values": [
+      { "name": "PNG", "value": "89 50 4E 47 0D 0A 1A 0A", "desc": "Signature PNG" },
+      { "name": "BMP", "value": "42 4D ?? ?? ?? ?? 00 00 00 00", "desc": "En-tête bitmap avec taille variable" },
+      { "name": "GIF", "value": "\"GIF8\" 3? 61", "desc": "En-tête GIF" },
+      { "name": "JPEG", "value": "FF D8 FF", "desc": "Début d’image" }
+    ]
+  },
+  {
+    "name": "Archives",
+    "values": [
+      { "name": "ZIP · entrée", "value": "50 4B 03 04", "desc": "En-tête de fichier local" },
+      { "name": "ZIP · index", "value": "50 4B 01 02", "desc": "Entrée du répertoire central" },
+      { "name": "ZIP · fin", "value": "50 4B 05 06", "desc": "Fin du répertoire central" }
+    ]
+  },
+  {
+    "name": "Audio",
+    "values": [
+      { "name": "WAVE", "value": "\"RIFF\" ?? ?? ?? ?? \"WAVE\"", "desc": "Conteneur audio RIFF" }
+    ]
+  }
+]

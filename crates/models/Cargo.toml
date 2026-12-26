@@ -1,0 +1,10 @@
+[package]
+name = "hexaforge-models"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+hexaforge-core.workspace = true
+hexaforge-editor.workspace = true

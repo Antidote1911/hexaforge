@@ -1,0 +1,22 @@
+// File Mask: *.bmp, *.dib
+// ID Bytes: 42 4D
+// En-tête BMP et début de l’en-tête DIB
+LittleEndian();
+typedef struct {
+    char signature[2];
+    uint taille;
+    ushort reserve1;
+    ushort reserve2;
+    uint pixels;
+} Entete;
+
+typedef struct {
+    uint taille;
+    int largeur;
+    int hauteur;
+    ushort plans;
+    ushort profondeur;
+} Dimensions;
+
+Entete fichier;
+Dimensions image;

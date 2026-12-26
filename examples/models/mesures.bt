@@ -1,0 +1,23 @@
+// Nombre d’enregistrements, puis couples format/valeur.
+LittleEndian();
+const uint limite = 32;
+
+uint borner(uint n, uint maximum) {
+    if (n > maximum) return maximum;
+    return n;
+}
+
+typedef struct {
+    ubyte format;
+    if (format == 1) {
+        ubyte valeur;
+    } else {
+        ushort valeur;
+    }
+} Mesure;
+
+ubyte nombre;
+local uint total = borner(nombre, limite);
+for (local uint i = 0; i < total; i++) {
+    Mesure mesure;
+}

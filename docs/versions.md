@@ -1,0 +1,27 @@
+# Notes de version
+
+## 0.1.0 · Version de travail
+
+Cette première version regroupe l’édition de fichiers binaires, l’analyse de structures et la préparation de projets. Le manuel embarqué détaille les limites de chaque outil.
+
+### Reprendre son travail
+
+- L’accueil ouvre les fichiers et projets récents et propose des tutoriels hors ligne.
+- Les projets enregistrent les sélections et les vues d’analyse. L’explorateur signale les fichiers à relocaliser.
+- Les barres d’outils commencent en mode icônes. Elles sont personnalisables, comme les menus et les raccourcis.
+
+### Trier et lire du texte
+
+- Le tri stable des enregistrements binaires, des lignes ou des champs CSV présente les clés et leur adresse avant application.
+- La vue texte propose 38 encodages. La grille accepte des tables de caractères personnalisées importées ou exportées au format CSV.
+- Le sélecteur de syntaxe propose 47 grammaires. Le panneau **Arbre** permet d’activer des bibliothèques Tree-sitter locales de confiance et d’explorer les sections.
+
+### Examiner un fichier
+
+- La grille et la vue texte partagent un historique. Les substitutions et opérations par blocs s’annulent en une étape.
+- L’inspecteur décode nombres, dates, texte et couleurs. Les vues de fréquence, d’entropie et de comparaison permettent de naviguer dans les résultats.
+- Les structures BMP, WAV et ZIP sont intégrées. Les fichiers de modèles acceptent un sous-ensemble déclaratif documenté dans l’onglet **Modèles binaires**.
+
+### À savoir avant utilisation
+
+Le journal local de récupération peut contenir des octets en clair. Vérifiez les préférences de fichiers avant de manipuler des documents confidentiels. Une copie de sécurité peut être activée séparément.

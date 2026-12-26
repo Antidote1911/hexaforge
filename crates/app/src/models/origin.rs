@@ -1,0 +1,163 @@
+use super::*;
+use std::path::{Path, PathBuf};
+
+#[derive(Clone)]
+pub struct Origin {
+    tab: TabId,
+    name: String,
+    path: Option<PathBuf>,
+    language: Language,
+    problem: Option<Problem>,
+}
+#[derive(Clone)]
+struct Problem {
+    line: usize,
+    included: Option<(PathBuf, usize)>,
+    message: String,
+}
+impl Origin {
+    pub fn clear_error(&mut self) {
+        self.problem = None;
+    }
+    pub fn show(&self, ui: &mut Ui, tree: bool) -> Option<Command> {
+        let mut command = None;
+        ui.horizontal_wrapped(|ui| {
+            if ui
+                .button("Source")
+                .on_hover_text("Ouvrir le code du modèle")
+                .clicked()
+            {
+                command = Some(Command::InspectorSource(false));
+            }
+            if let Some(issue) = &self.problem {
+                let (name, line) = issue.included.as_ref().map_or_else(
+                    || (self.name.clone(), issue.line),
+                    |(p, n)| (p.display().to_string(), *n),
+                );
+                if ui
+                    .button(RichText::new(format!("Ligne {line}")).color(colors().warning))
+                    .on_hover_text(format!("{name}\n{}", issue.message))
+                    .clicked()
+                {
+                    command = Some(Command::InspectorSource(true));
+                }
+                ui.add(Label::new(small(&name)).truncate())
+                    .on_hover_text(name);
+                if !tree {
+                    ui.colored_label(colors().warning, &issue.message);
+                }
+            } else {
+                ui.add(Label::new(small(&self.name)).truncate())
+                    .on_hover_text(&self.name);
+            }
+        });
+        ui.separator();
+        command
+    }
+}
+impl Runner {
+    pub(super) fn origin(&self, tabs: &[Tab], problem: Option<&language::Error>) -> Option<Origin> {
+        let src = &tabs[find(tabs, self.source)?];
+        Some(Origin {
+            tab: src.id,
+            name: src.title(),
+            path: src.doc.path().map(Path::to_owned),
+            language: self.language,
+            problem: problem.map(|e| Problem {
+                line: e.line,
+                included: e.included.clone(),
+                message: e.message.clone(),
+            }),
+        })
+    }
+}
+
+fn line_range(bytes: &[u8], line: usize) -> io::Result<Range<u64>> {
+    let line = line.max(1);
+    let mut start = 0;
+    for _ in 1..line {
+        let Some(n) = bytes[start..].iter().position(|b| *b == b'\n') else {
+            return Err(io::Error::other("La ligne du diagnostic n’existe plus"));
+        };
+        start += n + 1;
+    }
+    let end = bytes[start..]
+        .iter()
+        .position(|b| matches!(*b, b'\r' | b'\n'))
+        .map_or(bytes.len(), |n| start + n);
+    let start = if start == 0 && bytes.starts_with(&[0xEF, 0xBB, 0xBF]) {
+        3
+    } else {
+        start
+    };
+    Ok(start as u64..end as u64)
+}
+
+impl App {
+    pub(super) fn open_origin(&mut self, index: usize, diagnostic: bool) -> io::Result<()> {
+        let link = self.tabs[index]
+            .structure
+            .origin
+            .clone()
+            .ok_or_else(|| io::Error::other("Aucune source associée"))?;
+        let problem = link.problem.as_ref().filter(|_| diagnostic);
+        let source = find(&self.tabs, Some(link.tab));
+        let root = source
+            .and_then(|i| self.tabs[i].doc.path())
+            .or(link.path.as_deref());
+        let (index, path, line) =
+            if let Some((file, line)) = problem.and_then(|e| e.included.as_ref()) {
+                let base = root
+                    .and_then(Path::parent)
+                    .ok_or_else(|| io::Error::other("Dossier d’inclusion indisponible"))?;
+                let metadata = permission::open_relative(base, file)?.metadata()?;
+                if !metadata.is_file() || metadata.len() > language::MAX_SOURCE as u64 {
+                    return Err(io::Error::other(
+                        "Source incluse indisponible ou trop grande",
+                    ));
+                }
+                (None, Some(base.join(file)), Some(*line))
+            } else {
+                (source, root.map(Path::to_owned), problem.map(|e| e.line))
+            };
+        if let Some(idx) = index.or_else(|| {
+            path.as_deref()
+                .and_then(|p| self.tabs.iter().position(|t| t.doc.path() == Some(p)))
+        }) {
+            self.active = idx;
+        } else {
+            let path =
+                path.ok_or_else(|| io::Error::other("L’onglet du modèle sans nom a été fermé"))?;
+            if !path.is_file() {
+                return Err(io::Error::other(format!(
+                    "Source introuvable — {}",
+                    path.display()
+                )));
+            }
+            if !self.open_with(path, self.files.options().opening) {
+                return Ok(());
+            }
+        }
+        let t = &mut self.tabs[self.active];
+        if !t.text.visible {
+            t.toggle_text()?;
+        }
+        t.text.model_syntax(link.language);
+        if let Some(n) = line {
+            if t.doc.len() > language::MAX_SOURCE as u64 {
+                return Err(io::Error::other("Modèle modifié, plus de 1 Mio"));
+            }
+            let source = t.doc.snapshot().slice(0..t.doc.len())?;
+            let span = line_range(&source, n)?;
+            t.clear_columns();
+            if span.is_empty() {
+                t.cursor.go(span.start, false, t.doc.len());
+            } else {
+                t.cursor.select(span);
+            }
+            t.reason = Some("Diagnostic du modèle");
+            self.message = format!("{} · ligne {n}", t.title());
+        }
+        Ok(())
+    }
+}
