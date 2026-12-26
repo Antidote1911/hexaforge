@@ -40,6 +40,12 @@ impl View {
             ..Self::capture(&Tab::default())
         }
     }
+    pub(super) fn migrated(base: u64) -> Self {
+        Self {
+            base,
+            ..Self::positioned(0, None, false)
+        }
+    }
     pub(super) fn position(&self) -> (u64, Option<u64>, bool) {
         (self.offset, self.anchor, self.locked)
     }
@@ -299,7 +305,7 @@ pub fn read(path: &Path) -> io::Result<(Manifest, Version)> {
 }
 
 pub fn write(path: &Path, mut data: Manifest, previous: Option<&Version>) -> io::Result<Version> {
-    if super::exchange::foreign(path) {
+    if super::exchange::foreign(path) || super::legacy::matches(path) {
         return Err(io::Error::other("Choisissez un nom de projet HexaForge"));
     }
 
@@ -340,7 +346,8 @@ pub fn write(path: &Path, mut data: Manifest, previous: Option<&Version>) -> io:
 }
 
 pub fn is_project(path: &Path) -> bool {
-    super::exchange::foreign(path)
+    super::legacy::matches(path)
+        || super::exchange::foreign(path)
         || path
             .extension()
             .is_some_and(|s| s.eq_ignore_ascii_case("hfproj"))

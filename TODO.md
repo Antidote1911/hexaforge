@@ -30,6 +30,7 @@ Pour isoler un jalon dans le fichier, rechercher `[ ] P0`, `[ ] P1`, `[ ] P2` ou
 
 **État du 26 décembre 2026** — [Version de travail](README.md) en Rust et egui. Les 35 tâches P0 et les 144 tâches P1 sont cochées sur le périmètre décrit dans le guide. Les phases P2 et P3 approfondissent notamment les formats, les interpréteurs et les intégrations système.
 
+- La [migration des anciens projets ImHex](README.md#migrer-un-ancien-projet-imhex) applique les correctifs sur les copies choisies et détaille les éléments non repris.
 - Les [analyses détachées](README.md#réutiliser-une-analyse) se réassocient à une cible ou s’appliquent à plusieurs fichiers, avec copie locale facultative.
 - Le [gestionnaire de fichiers](README.md#fichiers-du-projet) propose les opérations sur disque et la restauration depuis la corbeille du projet.
 - Les [cartes des octets](README.md#cartes-des-octets) relient les paires et la distribution des valeurs à leur première occurrence observée dans la grille.
@@ -377,7 +378,7 @@ Le parcours suivant sert aussi à la vérification manuelle de la fenêtre.
 - [x] P2 · `PRJ-07` · **ImHex** · Créer, renommer, copier, couper, coller et supprimer des entrées dans le dossier du projet. Restaurer la dernière entrée supprimée.
 - [x] P2 · `PRJ-08` · **ImHex** · Détacher une source en conservant son analyse, réassocier ou appliquer une analyse à une autre source et copier le fichier dans le projet.
 - [x] P2 · `PRJ-09` · **ImHex** · Exporter une copie autonome dans un dossier vide en vérifiant les fichiers manquants et les changements binaires en attente.
-- [ ] P2 · `PRJ-10` · **ImHex** · Migrer les anciens projets `.hexproj` vers un dossier. Rapporter les sources inaccessibles et correctifs impossibles à reprendre.
+- [x] P2 · `PRJ-10` · **ImHex** · Migrer les anciens projets `.hexproj` vers un dossier. Rapporter les sources inaccessibles et correctifs impossibles à reprendre.
 - [ ] P2 · `PRJ-11` · **010** · Éditer la définition XML du projet, réorganiser les éléments par glissement et régler les sections, en-têtes, icônes et tris de l’espace de travail.
 
 <a id="ui"></a>

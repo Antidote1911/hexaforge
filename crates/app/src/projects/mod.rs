@@ -3,7 +3,10 @@ mod disk;
 pub(crate) use disk::is_trash;
 mod exchange;
 mod explorer;
+mod legacy;
+mod stage;
 use exchange::Format;
+use stage::Stage;
 mod panel;
 mod previous;
 mod reuse;
@@ -34,6 +37,7 @@ struct Library {
 #[derive(Default)]
 pub struct Projects {
     export: Option<bundle::Export>,
+    migration: Option<legacy::Migration>,
     manager: Option<disk::Manager>,
     reuse: Option<reuse::Transfer>,
     pub visible: bool,
@@ -354,14 +358,21 @@ impl Projects {
         self.current.is_some()
     }
     pub fn modal_open(&self) -> bool {
-        self.export.is_some() || self.manager.is_some() || self.reuse.is_some()
+        self.export.is_some()
+            || self.migration.is_some()
+            || self.manager.is_some()
+            || self.reuse.is_some()
     }
     pub fn busy(&self) -> bool {
-        self.loading.is_some()
+        self.loading.is_some() || self.migration.is_some()
     }
     pub fn open(&mut self, path: PathBuf) -> io::Result<()> {
         if self.busy() {
             return Err(io::Error::other("Ouverture de projet en cours"));
+        }
+        if legacy::matches(&path) {
+            self.migration = Some(legacy::Migration::read(path));
+            return Ok(());
         }
         if let Some(current) = &self.current
             && path.canonicalize().is_ok_and(|p| p == current.path)
@@ -456,7 +467,7 @@ impl App {
             return Err(io::Error::other("Ouverture déjà en cours"));
         }
         let mut path = std::path::absolute(path)?;
-        if !is_project(&path) {
+        if !is_project(&path) || legacy::matches(&path) {
             path.as_mut_os_string().push(".hfproj");
         }
         let mut data = if copy {
@@ -487,7 +498,11 @@ impl App {
             dialog.add_filter("Projet HexaForge", &["hfproj"])
         } else {
             dialog
-                .add_filter("Projets et espaces de travail", &["hfproj", "1pj", "1wk"])
+                .add_filter(
+                    "Projets et espaces de travail",
+                    &["hfproj", "1pj", "1wk", "hexproj"],
+                )
+                .add_filter("Ancien projet ImHex", &["hexproj"])
                 .add_filter("010 Editor", &["1pj", "1wk"])
         };
         if create {
@@ -647,7 +662,7 @@ impl App {
             if let Some(s) = &mut self.projects.current {
                 s.poll(ctx)?;
             }
-            if self.projects.busy()
+            if self.projects.loading.is_some()
                 && !self.quitting
                 && self.closing.is_none()
                 && self.batch.is_none()

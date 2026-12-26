@@ -23,7 +23,7 @@ pub(crate) fn is_trash(path: &Path) -> bool {
         .is_some_and(|p| p.eq_ignore_ascii_case(TRASH))
 }
 
-fn checked_name(name: &str) -> io::Result<()> {
+pub(super) fn checked_name(name: &str) -> io::Result<()> {
     let path = Path::new(name);
     if name.trim().is_empty()
         || name.contains(['/', '\\'])

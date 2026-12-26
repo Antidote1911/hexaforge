@@ -1536,6 +1536,7 @@ impl App {
         }
         self.modal(&ctx);
         self.project_export_modal(&ctx);
+        self.project_migration_modal(&ctx);
         self.project_files_modal(&ctx);
         self.project_reuse_modal(&ctx);
         self.models.permission_modal(&ctx, &self.tabs);

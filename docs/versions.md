@@ -8,6 +8,7 @@ Cette première version regroupe l’édition de fichiers binaires, l’analyse 
 
 - L’accueil ouvre les fichiers et projets récents et propose des tutoriels hors ligne.
 - Les projets enregistrent les sélections et les vues d’analyse. L’explorateur signale les fichiers à relocaliser.
+- La migration des anciens projets ImHex crée un dossier autonome, applique les correctifs aux copies choisies et signale les éléments non repris dans un rapport.
 - Une analyse peut rester dans le projet sans son fichier, puis être réutilisée sur une autre source ou une copie locale.
 - Le gestionnaire de fichiers permet de créer, déplacer et copier des fichiers ou dossiers. La corbeille locale reste disponible après réouverture du projet.
 - L’export autonome rassemble les sources et les fichiers des dossiers synchronisés avec un projet à chemins relatifs. Une liste filtrable permet de contrôler le contenu avant la copie.

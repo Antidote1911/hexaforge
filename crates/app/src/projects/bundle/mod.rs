@@ -2,7 +2,7 @@
 #[cfg(test)]
 mod tests;
 mod ui;
-use super::{Document, Manifest, Tab, explorer, storage};
+use super::{Document, Manifest, Tab, explorer};
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
@@ -240,13 +240,8 @@ impl Plan {
                 "Choisissez une destination hors des dossiers synchronisés",
             ));
         }
-        if fs::read_dir(&dest)?.next().is_some() {
-            return Err(io::Error::other("Le dossier de destination doit être vide"));
-        }
         report(progress, 0, self.total)?;
-        let stage = tempfile::Builder::new()
-            .prefix("sources-")
-            .tempdir_in(&dest)?;
+        let stage = super::Stage::new(&dest)?;
         let mut data = self.data;
         for folder in &mut data.folders {
             folder.path = stage.path().join(&folder.path);
@@ -273,16 +268,6 @@ impl Plan {
             entry.check()?;
         }
         report(progress, self.total, self.total)?;
-        for item in fs::read_dir(&dest)? {
-            if item?.path() != stage.path() {
-                return Err(io::Error::other(
-                    "Le dossier de destination a changé pendant la copie",
-                ));
-            }
-        }
-        let project = dest.join("hexaforge.hfproj");
-        storage::write(&project, data, None)?;
-        let _ = stage.keep();
-        Ok(project)
+        stage.publish(data)
     }
 }

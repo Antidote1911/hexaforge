@@ -70,6 +70,14 @@ Enregistrez les modifications en cours et rechargez les fichiers qui ont changé
 
 Choisissez un **dossier vide**, hors des dossiers synchronisés. Pour déplacer la copie, emportez ensemble `hexaforge.hfproj` et le dossier `sources-…` placé à côté. Ouvrez ce nouveau projet pour retrouver groupes, vues, sélections et association du modèle avec sa cible. Les chemins de la copie sont relatifs. La session en cours reste sur les originaux.
 
+### Migrer un ancien projet ImHex
+
+Ouvrez un fichier `.hexproj` ou choisissez **Projet → Migrer un ancien projet ImHex…**. L’aperçu indique les chemins déclarés par l’archive. Les chemins relatifs partent du dossier de l’archive. Cochez uniquement les fichiers que vous souhaitez copier depuis le disque. **Relocaliser…** permet d’indiquer un fichier déplacé. Enregistrez d’abord les changements que vous voulez retrouver dans la copie.
+
+Choisissez un **dossier vide**. HexaForge crée `hexaforge.hfproj` et un dossier `sources-…` à déplacer ensemble. Les fichiers ordinaires sont copiés séparément par source. Les correctifs valides s’appliquent aux copies selon l’adresse de base ImHex. La liste originale reste dans `patches.json`. Le rapport `migration.txt` indique les sources écartées ou inaccessibles et les correctifs non repris. **Ouvrir le projet migré** affiche la première copie disponible. Les autres fichiers sont accessibles dans l’explorateur.
+
+Les signets, graphes de traitement, tables de caractères, règles de coloration, informations, modèles, listes de sommes de contrôle et règles YARA reconnus sont conservés comme annexes dans leur format d’origine, sans import automatique de leurs réglages ni exécution. Les sources virtuelles, vues, fichiers Base64 et liens symboliques sont signalés dans le rapport. La migration accepte une archive tar non compressée de 64 Mio au maximum, 8 192 entrées et 512 sources. L’index et chaque descripteur sont limités à 64 Kio. Une liste de correctifs illisible, ambiguë ou supérieure à 2 Mio reste disponible sans être appliquée.
+
 ### Échange avec 010 Editor
 
 L’ouverture reconnaît aussi les [projets et espaces de travail de 010 Editor](https://www.sweetscape.com/010editor/manual/Project.htm) en XML 1.0. Un `.1pj` peut référencer un `.1wk` voisin de même nom. Un espace autonome ouvre ses fichiers avec leurs curseurs, sélections linéaires et verrouillages. Les groupes de fenêtres deviennent une liste unique d’onglets. Les dispositions, défilements et colonnes de sélection de 010 Editor ne sont pas repris.

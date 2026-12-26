@@ -61,6 +61,15 @@ impl Projects {
                     choice(ui, out, "Effacer l’historique", Command::ClearRecent);
                 }
             });
+            if ui.button("Migrer un ancien projet ImHex…").clicked() {
+                ui.close();
+                if let Some(path) = rfd::FileDialog::new()
+                    .add_filter("Ancien projet ImHex", &["hexproj"])
+                    .pick_file()
+                {
+                    *out = Some(Command::Open(path));
+                }
+            }
             ui.menu_button("Exporter vers 010 Editor", |ui| {
                 use super::Format;
                 choice(
@@ -462,7 +471,7 @@ impl Projects {
         let mut cmd = None;
         let named = tabs[active].source_path().is_some();
         self.header(ui, &mut cmd, named, action);
-        if self.busy() {
+        if self.loading.is_some() {
             ui.disable();
         }
         self.explorer.poll(ui.ctx());

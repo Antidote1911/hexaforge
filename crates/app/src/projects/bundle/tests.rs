@@ -1,4 +1,7 @@
-use super::super::{Folder, storage::View};
+use super::super::{
+    Folder,
+    storage::{self, View},
+};
 use super::*;
 use crate::App;
 use eframe::egui::Context;
