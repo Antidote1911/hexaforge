@@ -44,7 +44,10 @@ pub struct Listing {
     pub skipped: usize,
     pub truncated: bool,
 }
-fn list(folder: &Folder, progress: &mut dyn FnMut(u64, u64) -> bool) -> io::Result<Listing> {
+pub(super) fn list(
+    folder: &Folder,
+    progress: &mut dyn FnMut(u64, u64) -> bool,
+) -> io::Result<Listing> {
     let mut listing = Listing::default();
     let mut stack = vec![folder.path.clone()];
     let masks: Vec<_> = folder

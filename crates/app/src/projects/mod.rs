@@ -1,3 +1,4 @@
+mod bundle;
 mod exchange;
 mod explorer;
 use exchange::Format;
@@ -29,6 +30,7 @@ struct Library {
 }
 #[derive(Default)]
 pub struct Projects {
+    export: Option<bundle::Export>,
     pub visible: bool,
     current: Option<Session>,
     loading: Option<Job<Loaded>>,
@@ -346,6 +348,9 @@ impl Projects {
     pub fn active(&self) -> bool {
         self.current.is_some()
     }
+    pub fn exporting(&self) -> bool {
+        self.export.is_some()
+    }
     pub fn busy(&self) -> bool {
         self.loading.is_some()
     }
@@ -380,6 +385,7 @@ pub enum Command {
     Save,
     SaveAs,
     Export010(Format),
+    Bundle,
     AddCurrent,
     AddAll,
     AddFiles,
@@ -728,6 +734,7 @@ impl App {
                 }
             }
             SaveAs => self.project_dialog(true, true)?,
+            Bundle => self.prepare_bundle()?,
             Export010(format) => self.export_010(format)?,
             AddPath(r) => {
                 let s = self.projects.current_mut()?;

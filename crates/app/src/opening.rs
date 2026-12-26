@@ -200,12 +200,6 @@ impl App {
         };
         if let Some(language) = hexaforge_models::language::Language::from_path(path) {
             tab.language = Some(language);
-            if let Some(path) = tab.doc.path() {
-                match crate::models::debugger::points(path) {
-                    Ok(points) => tab.breakpoints = points,
-                    Err(e) => self.message = format!("Points d’arrêt · {e}"),
-                }
-            }
             if tab.doc.len() <= hexaforge_models::language::MAX_SOURCE as u64
                 && let Err(e) = tab.toggle_text()
             {

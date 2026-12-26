@@ -8,6 +8,7 @@ Cette première version regroupe l’édition de fichiers binaires, l’analyse 
 
 - L’accueil ouvre les fichiers et projets récents et propose des tutoriels hors ligne.
 - Les projets enregistrent les sélections et les vues d’analyse. L’explorateur signale les fichiers à relocaliser.
+- L’export autonome rassemble les sources et les fichiers des dossiers synchronisés avec un projet à chemins relatifs. Une liste filtrable permet de contrôler le contenu avant la copie.
 - Les barres d’outils commencent en mode icônes. Elles sont personnalisables, comme les menus et les raccourcis.
 
 ### Trier et lire du texte

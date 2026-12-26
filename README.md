@@ -44,6 +44,14 @@ Le projet conserve en JSON les chemins, l’onglet actif, les positions et séle
 
 La sauvegarde automatique du projet suit les changements après 750 ms de repos. Elle ne contient aucun octet du document. **Ctrl+S** reste nécessaire pour écrire les modifications binaires. En cas de conflit sur disque, l’explorateur permet de réessayer, d’enregistrer sous un nouveau nom ou de fermer le projet en abandonnant les changements de métadonnées. Une création exige un nouveau nom. Les limites sont de 16 Mio par projet, 8 192 sources et 128 réouvertures simultanées. Les chemins, les noms de groupes et les alias sont lisibles dans le fichier.
 
+### Copie autonome
+
+*Projet → Exporter une copie autonome…* dresse la liste des sources du projet et des fichiers retenus par les masques des dossiers synchronisés. Vérifiez aussi les chemins extérieurs au projet. Survolez une ligne pour voir son chemin dans la copie. Le filtre ne change que la liste affichée.
+
+Enregistrez les modifications en cours et rechargez les fichiers qui ont changé sur disque. Un fichier manquant, un parcours incomplet ou une modification détectée pendant la copie interrompt l’export. Les fichiers inclus par le modèle associé doivent déjà figurer parmi les sources ou dans un dossier synchronisé. L’inventaire respecte les limites du parcours par dossier et accepte en tout 100 000 fichiers distincts.
+
+Choisissez un **dossier vide**, hors des dossiers synchronisés. Pour déplacer la copie, emportez ensemble `hexaforge.hfproj` et le dossier `sources-…` placé à côté. Ouvrez ce nouveau projet pour retrouver groupes, vues, sélections et association du modèle avec sa cible. Les chemins de la copie sont relatifs. La session en cours reste sur les originaux.
+
 ### Échange avec 010 Editor
 
 L’ouverture reconnaît aussi les [projets et espaces de travail de 010 Editor](https://www.sweetscape.com/010editor/manual/Project.htm) en XML 1.0. Un `.1pj` peut référencer un `.1wk` voisin de même nom. Un espace autonome ouvre ses fichiers avec leurs curseurs, sélections linéaires et verrouillages. Les groupes de fenêtres deviennent une liste unique d’onglets. Les dispositions, défilements et colonnes de sélection de 010 Editor ne sont pas repris.

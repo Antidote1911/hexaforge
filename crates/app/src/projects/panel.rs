@@ -94,6 +94,7 @@ impl Projects {
                     choice(ui, out, "Enregistrer le projet", Command::Save);
                 }
                 choice(ui, out, "Enregistrer le projet sous…", Command::SaveAs);
+                choice(ui, out, "Exporter une copie autonome…", Command::Bundle);
                 choice(ui, out, "Fermer le projet", Command::Close(false));
             }
         });

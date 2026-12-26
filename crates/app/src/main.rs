@@ -468,6 +468,14 @@ impl App {
     }
     fn add_tab(&mut self, mut tab: Tab) {
         self.home.hide();
+        if tab.language.is_some()
+            && let Some(path) = tab.doc.path()
+        {
+            match crate::models::debugger::points(path) {
+                Ok(points) => tab.breakpoints = points,
+                Err(e) => self.message = format!("Points d’arrêt · {e}"),
+            }
+        }
         if let Err(e) = self.profiles.attach(&mut tab) {
             self.message = e.to_string();
         }
@@ -1347,6 +1355,7 @@ impl App {
     }
     fn input_blocked(&self) -> bool {
         self.home.editing()
+            || self.projects.exporting()
             || self.models.waiting()
             || self.views.editing()
             || self.profiles.editing()
@@ -1526,6 +1535,7 @@ impl App {
             self.message = e.to_string();
         }
         self.modal(&ctx);
+        self.project_export_modal(&ctx);
         self.models.permission_modal(&ctx, &self.tabs);
         for tab in &mut self.tabs {
             if let Err(e) = self.books.flush(tab) {
