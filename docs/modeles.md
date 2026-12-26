@@ -16,6 +16,22 @@ Les deux profils interprètent un sous-ensemble des deux langages. Ils construis
 
 **Placer au curseur** mémorise l’offset physique de la cible. Saisissez un nom de type, par exemple `u16`, `uint` ou `Entete`. Le sélecteur **Tableau** ajoute un nombre d’éléments. Le lecteur utilise les définitions de la source éventuelle et l’ordre des octets de la cible, puis applique les indications locales de chaque champ. Il ignore les instructions de placement au niveau global. **Sans modèle** autorise les types intégrés du profil sélectionné.
 
+## Déboguer un modèle
+
+Ouvrez une cible puis le modèle à examiner. La flèche de la barre de texte exécute le modèle de cet onglet. Le bouton du débogueur ou **Ctrl+F5** ouvre le même modèle en pause avant sa première instruction exécutable. Le débogage désactive la réévaluation automatique.
+
+- Cliquez entre la flèche de repli et le numéro de ligne pour poser ou enlever un point rouge. **Maj+F9** agit sur la ligne courante. Un arrêt ne se produit que si le lecteur passe par une instruction de cette ligne. Les lignes vides et les commentaires ne déclenchent rien.
+- **Alt+F5** reprend jusqu’au prochain point ou jusqu’à la fin. Le bouton de pause interrompt le lecteur à la prochaine instruction. **Maj+F5** ou la fermeture du débogueur interrompt le calcul et abandonne les résultats en attente.
+- **F8** entre dans un appel. **F10** avance sans entrer. **Maj+F10** sort de l’appel ou de la structure. Placez le curseur sur une autre instruction puis utilisez **Alt+F10** pour la rejoindre lors de l’exécution. Les points d’arrêt restent prioritaires.
+- Le fond jaune marque la prochaine instruction. La fenêtre indique la position de lecture, la pile des fonctions et les variables entières accessibles. Filtrez les noms ou affichez les valeurs en hexadécimal. Les deux groupes sont limités à 512 valeurs chacun. Une instruction incluse renvoie à la ligne de la directive du fichier principal.
+- Les points posés sur un modèle enregistré conservent le chemin du fichier et les numéros de ligne en clair dans `model-breakpoints.json`. Ils restent attachés aux numéros de ligne après modification du texte. Retirez le dernier point pour supprimer cette entrée. Les points d’un onglet sans chemin restent en mémoire.
+
+Pour un essai, créez un document contenant `03 01 12 00 34 12 01 24` et ouvrez [mesures.bt](../examples/models/mesures.bt). Posez un point ligne 20, puis utilisez **Ctrl+F5**, **Alt+F5** et **F8**. Dans `borner`, les arguments valent 3 et 32. **Maj+F10** revient à la boucle. Reprenez pour afficher les trois mesures dans l’arbre. Une modification de la cible ou du modèle invalide la session. Le temps d’attente en pause ne compte pas dans le budget d’exécution.
+
+## Dépôt local
+
+L’icône du tiroir ouvre le dossier `models` de la configuration, ou un dossier choisi pour la session. **Ajouter une copie** y enregistre le texte UTF-8 courant, y compris les modifications non enregistrées de l’onglet. Choisissez un nom de fichier simple avec une extension `.bt`, `.hexpat` ou `.pat`. Un nom existant est refusé. Les fichiers inclus sont à gérer séparément. Filtrez les modèles par nom et cliquez pour en ouvrir un sans exécution automatique. Cette liste locale accepte jusqu’à 4 096 fichiers.
+
 ## Accès aux fichiers inclus
 
 Un modèle déjà enregistré peut utiliser `#include "types.bt"` ou `#include <types/entete.hexpat>` sur une ligne séparée. Le chemin part du dossier du fichier qui contient la directive. Les chemins absolus, la remontée avec `..` et les liens symboliques dans le chemin inclus sont refusés. Les sources doivent être en UTF-8. La limite cumulée est de 1 Mio, avec 32 directives au maximum et jusqu’à 12 niveaux d’imbrication.

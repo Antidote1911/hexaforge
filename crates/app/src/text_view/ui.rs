@@ -44,7 +44,13 @@ fn end_label(ending: Ending) -> &'static str {
     }
 }
 impl Tab {
-    fn text_toolbar(&mut self, ui: &mut Ui, keys: &crate::shortcuts::Keys) -> io::Result<()> {
+    fn text_toolbar(
+        &mut self,
+        ui: &mut Ui,
+        keys: &crate::shortcuts::Keys,
+        runner: &crate::models::Runner,
+        command: &mut Option<crate::Action>,
+    ) -> io::Result<()> {
         let model = self.code_tools();
         let mut action = None;
         let v = &mut self.text;
@@ -59,6 +65,19 @@ impl Tab {
                 ui.menu_button("Affichage", |ui| {
                     ui.checkbox(&mut v.numbers, "Numéros de ligne");
                     ui.checkbox(&mut v.ruler, "Règle");
+                    ui.separator();
+                    ui.checkbox(
+                        &mut v.highlight.enabled,
+                        "Surligner les occurrences de la sélection",
+                    )
+                    .on_hover_text("Sélection continue sur une ligne, jusqu’à 1 024 octets");
+                    ui.add_enabled_ui(v.highlight.enabled, |ui| {
+                        ui.horizontal(|ui| {
+                            ui.checkbox(&mut v.highlight.case, "Respecter la casse");
+                            ui.checkbox(&mut v.highlight.word, "Mot entier");
+                        });
+                    });
+                    ui.separator();
                     ui.horizontal(|ui| {
                         ui.label("Tabulation");
                         ui.add(DragValue::new(&mut v.tab).range(1..=16).suffix(" col."));
@@ -97,6 +116,12 @@ impl Tab {
                             ui.colored_label(colors().warning, &v.code.error);
                         }
                     });
+                }
+                if self.language.is_some() {
+                    ui.separator();
+                    for &tool in runner.tools(self.id) {
+                        crate::models::debugger::button(ui, keys, tool, command);
+                    }
                 }
                 if let Some(idx) = v.index.as_ref() {
                     ui.separator();
@@ -145,8 +170,11 @@ impl Tab {
         surface: &mut Option<Response>,
         keys: &crate::shortcuts::Keys,
         scrolling: crate::grid::Scrolling,
+        runner: &crate::models::Runner,
+        command: &mut Option<crate::Action>,
     ) -> io::Result<()> {
-        self.text_toolbar(ui, keys)?;
+        self.text_toolbar(ui, keys, runner, command)?;
+        let stopped = runner.debug_location(self.id);
         let line_height = 16. * text_scale() + 7.;
         let cell_width = 9.6 * text_width();
         let syntax = self.text.syntax.unwrap_or_else(|| self.detected_syntax());
@@ -273,7 +301,17 @@ impl Tab {
                         if let Some(row) = page.get(i) {
                             let at = hit(row, (pos.x - x0) / cell_width);
                             v.desired_col = None;
-                            if pos.x < r.left() + 20.
+                            if self.language.is_some()
+                                && v.numbers
+                                && pos.x >= r.left() + 20.
+                                && pos.x < r.left() + 36.
+                                && pos.y >= top
+                            {
+                                if response.clicked() {
+                                    *command =
+                                        Some(crate::Action::TogglePoint(row.number as usize));
+                                }
+                            } else if pos.x < r.left() + 20.
                                 && pos.y >= top
                                 && v.code.marker(row.index).is_some()
                             {
@@ -382,6 +420,16 @@ impl Tab {
                     let caret = v.caret(&self.cursor, len);
                     let pair = v.code.highlight(caret);
                     let selection = self.cursor.selection(len);
+                    let matches = v.occurrences.on_page(
+                        &idx,
+                        selection
+                            .clone()
+                            .filter(|_| v.highlight.enabled && !self.columns.active()),
+                        page,
+                        first..last,
+                        v.highlight.case,
+                        v.highlight.word,
+                    )?;
                     for (i, row) in page.iter().enumerate() {
                         let y = top + i as f32 * line_height;
                         let current = row.index == active.index;
@@ -393,6 +441,51 @@ impl Tab {
                                 ),
                                 0.,
                                 colors().row,
+                            );
+                        }
+                        if self.language.is_some() && v.numbers && row.column == 0 {
+                            let center = pos2(r.left() + 28., y + line_height * 0.5);
+                            let hovered = ui.rect_contains_pointer(Rect::from_center_size(
+                                center,
+                                vec2(16., line_height),
+                            ));
+                            if hovered {
+                                ui.ctx().set_cursor_icon(CursorIcon::PointingHand);
+                            }
+                            if self.breakpoints.contains(&(row.number as usize)) {
+                                painter.circle_filled(center, 5., Color32::from_rgb(240, 91, 97));
+                            } else if hovered {
+                                painter.circle_stroke(center, 5., (1., colors().muted));
+                            }
+                        }
+                        if stopped == Some(row.number as usize) {
+                            painter.rect_filled(
+                                Rect::from_min_size(
+                                    pos2(x0 - 8., y),
+                                    vec2(w - gutter + 8., line_height),
+                                ),
+                                0.,
+                                colors().warning.gamma_multiply(0.16),
+                            );
+                            painter.vline(x0 - 6., y..=y + line_height, (3., colors().warning));
+                        }
+                        let begin = matches.partition_point(|r| r.end <= row.start);
+                        for range in matches[begin..]
+                            .iter()
+                            .take_while(|r| r.start < row.content_end)
+                        {
+                            let a = row.column_at(range.start.max(row.start));
+                            let b = row.column_at(range.end.min(row.content_end));
+                            let rect = Rect::from_min_max(
+                                pos2(x0 + a as f32 * cell_width, y + 1.),
+                                pos2(x0 + b as f32 * cell_width, y + line_height - 1.),
+                            );
+                            painter.rect_filled(rect, 2., colors().accent.gamma_multiply(0.13));
+                            painter.rect_stroke(
+                                rect,
+                                2.,
+                                (1., colors().accent.gamma_multiply(0.78)),
+                                StrokeKind::Inside,
                             );
                         }
                         if v.numbers {

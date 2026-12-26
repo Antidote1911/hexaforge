@@ -1161,6 +1161,19 @@ impl App {
         t.rules.show(ui.ctx(), t.id, t.base);
         self.mini.panel(ui, t, &mut self.layout.map);
         self.editors(ui, &mut action);
+        if let Some(a) = self
+            .models
+            .debug_window(&ctx, ui.is_enabled(), &self.keys, &self.tabs)
+        {
+            action = Some(a);
+        }
+        if let Some(path) = self
+            .models
+            .repository
+            .show(&ctx, ui.is_enabled(), &self.tabs)
+        {
+            self.open_with(path, self.files.options().opening);
+        }
         let t = &mut self.tabs[self.active];
         #[cfg(target_os = "linux")]
         if let Some(event) = t.primary.take()

@@ -283,6 +283,9 @@ enum Action {
     Structure,
     Models,
     RunModel,
+    ModelTool(models::Tool),
+    TogglePoint(usize),
+    ModelLine(usize),
     History,
     Lock,
     Insert,
@@ -1209,6 +1212,9 @@ impl App {
             }
             Models => self.toggle_models(),
             RunModel => self.model_command(models::Command::Run)?,
+            ModelTool(tool) => self.model_tool(tool)?,
+            TogglePoint(line) => self.toggle_point(line)?,
+            ModelLine(line) => self.model_line(line)?,
             Structure => {
                 t.structure.visible = !t.structure.visible || !self.inspector;
                 self.inspector = true;

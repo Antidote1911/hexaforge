@@ -242,6 +242,10 @@ Dans les deux vues, **Ctrl+L** sélectionne une ligne et **Ctrl+Alt+J** duplique
 
 La vue texte donne aussi accès à **Édition → Transformer le texte**. Les commandes de casse portent sur la sélection exacte ou le mot sous le curseur. L’indentation et les commentaires de ligne agissent sur les lignes sélectionnées ou la ligne courante. Le nettoyage des espaces, des lignes blanches et des tabulations s’applique aux lignes sélectionnées ou au document entier sans sélection. Chaque transformation est annulable.
 
+### Occurrences de la sélection
+
+Sélectionnez un mot ou un nombre dans le texte. Un contour bleu indique ses autres occurrences visibles et suit le défilement. Les options **Affichage → Surligner les occurrences de la sélection**, **Respecter la casse** et **Mot entier** sont actives initialement. Le surlignage reste indépendant des résultats de recherche. Il reconnaît les caractères Unicode et les retours visuels. Une sélection rectangulaire, vide, entièrement blanche, sur plusieurs lignes logiques ou supérieure à 1 024 octets ne déclenche aucun calcul.
+
 ### Formatage avec aperçu
 
 En vue texte, ouvrez **Édition → Formater le texte**. La sélection continue est prioritaire. Choisissez **Document** pour traiter l’ensemble. Le langage proposé suit la syntaxe de l’onglet. Modifiez l’indentation, les accolades ou la largeur et vérifiez le résultat coloré et sa taille avant de cliquer sur **Formater**. **Ctrl+Z** annule l’opération entière. **Édition → Réappliquer le formatage** utilise le dernier langage et ses réglages sur la nouvelle sélection ou le document, sans rouvrir l’aperçu. Ces deux commandes sont disponibles dans la palette, les raccourcis et les barres personnalisées.
@@ -265,6 +269,8 @@ En vue texte, la barre d’état propose les [47 grammaires du catalogue local](
 - Le cache conserve une analyse par vue, invalidée lors d’une modification du texte, de la syntaxe ou de la disposition des lignes. L’analyse native se limite à 1 Mio source, 2 Mio après décodage, 50 000 nœuds, 100 000 captures et huit secondes par calcul. Au-delà, la vue dispose toujours de la coloration lexicale des lignes visibles.
 
 ### Navigation dans les modèles
+
+Dans un onglet de modèle, les icônes à droite de **Code** lancent le modèle courant, ouvrent le dépôt local, démarrent le débogueur ou basculent un point d’arrêt. **Ctrl+F5** démarre en pause. **Maj+F9** ajoute ou retire un point à la ligne courante. Le [guide des modèles](docs/modeles.md) explique le pas à pas et les conditions de conservation des points d’arrêt.
 
 Les syntaxes **Pattern** et **Binary Template** ajoutent le menu **Code**. Les types, champs, fonctions, variables et espaces de noms reçoivent des couleurs distinctes. **F12** rejoint la déclaration locale reconnue sous le curseur. L’analyse suit les noms du document courant, sans résoudre les inclusions ou tous les types de champ. Elle est limitée à 1 Mio et à 131 072 éléments. Au-delà, la coloration lexicale reste disponible.
 

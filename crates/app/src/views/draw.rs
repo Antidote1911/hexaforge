@@ -202,7 +202,14 @@ impl App {
         layout.scrolling.middle &= !self.clipboard.middle_paste();
         ui.push_id(("document-view", key), |ui| {
             let result = if t.text.visible {
-                t.show_text(ui, &mut editor_surface, &self.keys, layout.scrolling)
+                t.show_text(
+                    ui,
+                    &mut editor_surface,
+                    &self.keys,
+                    layout.scrolling,
+                    &self.models,
+                    action,
+                )
             } else {
                 crate::grid::show(ui, t, &layout, &mut self.prompt, &mut editor_surface)
             };

@@ -239,7 +239,11 @@ impl Engine<'_, '_> {
             self.local(ty, name, v, false, at.line)?;
         }
         let mut frame = Frame::new(at, String::new(), false);
+        if self.budget.debugger.is_some() {
+            self.calls.push((name.into(), at.line));
+        }
         let exit = self.sequence(&f.body, &mut frame)?;
+        self.calls.pop();
         self.locals.pop();
         self.frame_base = base;
         match (exit, f.result.as_deref()) {
@@ -280,10 +284,70 @@ impl Engine<'_, '_> {
         }
         Ok(())
     }
+    fn checkpoint(&mut self, line: usize, at: Place) -> Result<()> {
+        use crate::language::debug::{Frame as Pause, Location};
+        let Some(debugger) = self.budget.debugger.as_mut() else {
+            return Ok(());
+        };
+        let location = Location {
+            line,
+            offset: at.pos,
+            depth: self.calls.len() + at.depth,
+        };
+        if !debugger.should_pause(location) {
+            return Ok(());
+        }
+        let mut locals = BTreeMap::new();
+        let mut truncated = false;
+        for i in (0..self.locals.len())
+            .rev()
+            .filter(|&i| i == 0 || i >= self.frame_base)
+        {
+            for (name, var) in &self.locals[i] {
+                if locals.len() >= 512 {
+                    truncated = true;
+                    break;
+                }
+                locals.entry(name.clone()).or_insert(var.value);
+            }
+        }
+        let fields = self
+            .values
+            .iter()
+            .take(512)
+            .map(|(k, v)| (k.clone(), *v))
+            .collect();
+        let state = Pause {
+            location,
+            locals,
+            fields,
+            calls: self.calls.clone(),
+            truncated: truncated || self.values.len() > 512,
+        };
+        let before = std::time::Instant::now();
+        let done = at.pos.saturating_sub(self.request.range.start);
+        let resume = debugger.pause(state, &mut || {
+            !(self.budget.progress)(done, self.budget.total)
+        });
+        self.budget.start += before.elapsed();
+        if !resume {
+            return Err(Error::new(line, "Débogage interrompu"));
+        }
+        self.budget.check(line, done)
+    }
     fn execute(&mut self, s: &Statement, frame: &mut Frame) -> Result<Exit> {
         self.tick(frame.at)?;
+        if self.budget.debugger.is_some() {
+            let line = match s {
+                Statement::Seek(line, _)
+                | Statement::Exec(line, _)
+                | Statement::Endian(line, _) => *line,
+                Statement::Read(d) => d.line,
+            };
+            self.checkpoint(line, frame.at)?;
+        }
         let (line, control) = match s {
-            Statement::Endian(big) => {
+            Statement::Endian(_, big) => {
                 frame.at.big = *big;
                 frame.packing = None;
                 return Ok(Exit::Next);

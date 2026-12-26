@@ -1,5 +1,6 @@
 //! Bounded, read-only interpretation of binary model sources.
 //! The evaluator receives only the supplied source text and document snapshot.
+pub mod debug;
 mod eval;
 pub mod include;
 mod parse;
@@ -111,6 +112,7 @@ impl std::error::Error for Error {}
 type Result<T> = std::result::Result<T, Error>;
 
 struct Budget<'a> {
+    debugger: Option<&'a mut dyn debug::Debugger>,
     start: Instant,
     limits: Limits,
     bytes: usize,
@@ -160,6 +162,16 @@ pub fn evaluate(
     request: Request,
     progress: &mut dyn FnMut(u64, u64) -> bool,
 ) -> Result<Report> {
+    evaluate_with_debugger(code, data, request, progress, None)
+}
+
+pub fn evaluate_with_debugger<'a>(
+    code: &str,
+    data: &Snapshot,
+    request: Request,
+    progress: &'a mut dyn FnMut(u64, u64) -> bool,
+    debugger: Option<&'a mut dyn debug::Debugger>,
+) -> Result<Report> {
     if code.len() > MAX_SOURCE {
         return Err(Error::new(1, "Source du modèle limitée à 1 Mio"));
     }
@@ -168,6 +180,7 @@ pub fn evaluate(
     }
     let total = request.range.end - request.range.start;
     let mut budget = Budget {
+        debugger,
         start: Instant::now(),
         limits: request.limits,
         bytes: 0,

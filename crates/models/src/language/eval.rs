@@ -78,6 +78,7 @@ struct Engine<'a, 'b> {
     values: BTreeMap<String, i128>,
     locals: Vec<BTreeMap<String, Local>>,
     frame_base: usize,
+    calls: Vec<(String, usize)>,
     steps: usize,
     nesting: usize,
 }
@@ -443,6 +444,7 @@ pub(super) fn read(
         values: BTreeMap::new(),
         locals: vec![BTreeMap::new()],
         frame_base: 0,
+        calls: vec![],
         steps: 0,
         nesting: 0,
     };

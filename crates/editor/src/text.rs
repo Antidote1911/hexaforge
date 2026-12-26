@@ -2,6 +2,7 @@
 pub mod cleanup;
 pub mod expressions;
 pub mod filter;
+pub mod occurrences;
 pub mod rewrite;
 pub mod strings;
 pub mod table;

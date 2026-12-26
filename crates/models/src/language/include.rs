@@ -32,6 +32,18 @@ pub struct Expanded {
     lines: usize,
 }
 impl Expanded {
+    pub fn root_line(&self, line: usize) -> usize {
+        let i = self.markers.partition_point(|m| m.output <= line);
+        if i == 0 {
+            return line;
+        }
+        let m = &self.markers[i - 1];
+        if m.file.as_os_str().is_empty() {
+            m.line + line - m.output
+        } else {
+            m.root_line
+        }
+    }
     pub fn diagnostic(&self, mut error: Error) -> Error {
         let i = self.markers.partition_point(|m| m.output <= error.line);
         if i == 0 {

@@ -28,7 +28,7 @@ pub(super) struct Bit {
     pub width: usize,
 }
 pub(super) enum Statement {
-    Endian(bool),
+    Endian(usize, bool),
     Seek(usize, Value),
     Read(Declaration),
     Exec(usize, Box<Control>),
@@ -454,7 +454,7 @@ impl<'a> Parser<'a> {
                     if !big {
                         self.expect("little")?;
                     }
-                    statements.push(Statement::Endian(big));
+                    statements.push(Statement::Endian(line, big));
                 }
                 _ if self.is_function() => {
                     let (name, function) = self.function()?;

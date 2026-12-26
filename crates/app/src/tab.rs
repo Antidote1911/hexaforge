@@ -244,6 +244,7 @@ pub struct Mapping {
 }
 #[derive(Default)]
 pub struct Tab {
+    pub breakpoints: std::collections::BTreeSet<usize>,
     pub profile: crate::profiles::Applied,
     pub columns: crate::columns::Columns,
     pub detection: crate::identify::Detection,

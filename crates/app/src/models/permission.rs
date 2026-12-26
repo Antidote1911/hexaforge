@@ -91,7 +91,11 @@ pub(super) fn open_relative(base: &Path, relative: &Path) -> io::Result<File> {
     }
 }
 impl Input {
-    pub(super) fn start(&self, approved: Option<PendingRead>) -> Job<Step> {
+    pub(super) fn start(
+        &self,
+        approved: Option<PendingRead>,
+        worker: Option<debugger::Worker>,
+    ) -> Job<Step> {
         let data = self.data.clone();
         let source = self
             .source
@@ -133,8 +137,19 @@ impl Input {
                         }));
                     }
                 };
-                let result = language::evaluate(&expanded.code, &data, request, progress)
-                    .map_err(|e| expanded.diagnostic(e));
+                let mut hook = worker.map(|worker| debugger::Hook {
+                    source: &expanded,
+                    worker,
+                });
+                let result = language::evaluate_with_debugger(
+                    &expanded.code,
+                    &data,
+                    request,
+                    progress,
+                    hook.as_mut()
+                        .map(|d| d as &mut dyn language::debug::Debugger),
+                )
+                .map_err(|e| expanded.diagnostic(e));
                 source.check_sources()?;
                 Ok(Step::Evaluate(result))
             },
@@ -146,6 +161,7 @@ impl Runner {
         self.permission.is_some()
     }
     pub fn stop_automation(&mut self) {
+        self.debug = None;
         self.auto = false;
         self.pending = None;
         self.job = None;
@@ -158,6 +174,7 @@ impl Runner {
             return;
         };
         if !allow {
+            self.debug = None;
             self.line = Some(pending.request.root_line);
             self.log(
                 format!("Lecture refusée · {}", pending.request.file.display()),
@@ -165,11 +182,17 @@ impl Runner {
             );
             return;
         }
+        let worker = if self.debug.is_some() {
+            self.connect(tabs)
+        } else {
+            None
+        };
         if let Some(last) = &self.last
             && self.capture(tabs).is_ok_and(|cur| last.same(&cur))
         {
-            self.job = Some(last.start(Some(pending)));
+            self.job = Some(last.start(Some(pending), worker));
         } else {
+            self.debug = None;
             self.log("Source ou cible modifiée · lecture annulée", true);
         }
     }

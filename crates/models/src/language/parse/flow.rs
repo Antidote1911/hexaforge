@@ -412,7 +412,7 @@ impl<'a> Parser<'a> {
                 self.expect("(")?;
                 self.expect(")")?;
                 self.expect(";")?;
-                return Ok(Statement::Endian(big));
+                return Ok(Statement::Endian(line, big));
             }
             "FSeek" if !pat && scope == Scope::Top => {
                 self.i += 1;

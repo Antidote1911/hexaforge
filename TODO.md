@@ -30,6 +30,7 @@ Pour isoler un jalon dans le fichier, rechercher `[ ] P0`, `[ ] P1`, `[ ] P2` ou
 
 **État du 26 décembre 2026** — [Version de travail](README.md) en Rust et egui. Les 35 tâches P0 et les 144 tâches P1 sont cochées sur le périmètre décrit dans le guide. Les phases P2 et P3 approfondissent notamment les formats, les interpréteurs et les intégrations système.
 
+- La vue texte suit les occurrences sélectionnées. Les onglets de modèle donnent accès au dépôt local et au débogueur avec points d’arrêt persistants, variables et commandes de pas à pas.
 - Le formatage des neuf langages présente le résultat coloré et sa taille avant application. Les profils par langage acceptent les réglages Artistic Style documentés dans le guide.
 - Les vues scindées et détachées partagent les données. Le menu Fenêtre choisit les groupes et les règles d’ouverture. Le menu du bureau est proposé sur X11 avec AppMenu.
 - Les expressions et les blocs conditionnels lisent des structures variables dans les deux langages. Les lectures externes par inclusion nécessitent une autorisation distincte. Les scripts et extensions exécutables restent hors du moteur actuel.
@@ -353,7 +354,7 @@ Le parcours suivant sert aussi à la vérification manuelle de la fenêtre.
 - [x] P2 · `TXT-12` · **010** · Détecter la syntaxe par nom, masque ou contenu et proposer les [47 grammaires locales](docs/010-editor.md#catalogue). Limiter le cache d’analyse syntaxique des grands fichiers.
 - [x] P2 · `TXT-13` · **010** · Tirer de Tree-sitter la coloration, l’indentation, les sections, les replis, les paires de balises et l’extension de sélection. Afficher l’arbre syntaxique.
 - [ ] P2 · `TXT-14` · **010** · Gérer les descriptions `.syntax010`, les grammaires associées, les requêtes de coloration et les injections de langage. Accepter aussi les syntaxes définies par modèle.
-- [ ] P2 · `TXT-15` · **010** · Surligner automatiquement les occurrences de la sélection avec réglage de casse et de mot entier. Afficher les actions de dépôt, d’exécution et de débogage dans l’éditeur.
+- [x] P2 · `TXT-15` · **010** · Surligner automatiquement les occurrences de la sélection avec réglage de casse et de mot entier. Afficher les actions de dépôt, d’exécution et de débogage dans l’éditeur.
 - [x] P2 · `TXT-16` · **010** · Formater C, C++, C#, Java, JavaScript, Objective-C, HTML, JSON et XML avec prévisualisation, puis réappliquer le dernier formatage.
 - [x] P2 · `TXT-17` · **010** · Choisir styles d’accolades et options de formatage par langage. Importer ou exporter une configuration, lire les profils Artistic Style et restaurer les valeurs initiales.
 
@@ -463,8 +464,8 @@ Le parcours suivant sert aussi à la vérification manuelle de la fenêtre.
 - [ ] P2 · `AUT-02` · **010** · Créer, ouvrir, éditer et exécuter des scripts `.1sc` sur la cible choisie, avec arguments, variables, sortie et valeur de retour. Lancer un modèle depuis un script et modifier ses variables.
 - [ ] P2 · `AUT-03` · **010** · Installer, classer et masquer les modèles ou scripts, leur attribuer un raccourci et régler leur affichage ou leur exécution à l’ouverture. Prévoir aussi lancement et arrêt de l’application pour les scripts.
 - [ ] P2 · `AUT-04` · **010** · Afficher l’aide des fonctions par groupe ou par ordre alphabétique, insérer un appel depuis la liste et accéder à la documentation contextuelle.
-- [ ] P2 · `AUT-05` · **Commun** · Poser des points d’arrêt, exécuter, interrompre, reprendre, avancer pas à pas et examiner les variables accessibles au point d’arrêt.
-- [ ] P2 · `AUT-06` · **010** · Activer le débogueur à la demande, gérer et persister les points d’arrêt, avancer sans entrer, entrer, sortir ou exécuter jusqu’au curseur.
+- [x] P2 · `AUT-05` · **Commun** · Poser des points d’arrêt, exécuter, interrompre, reprendre, avancer pas à pas et examiner les variables accessibles au point d’arrêt.
+- [x] P2 · `AUT-06` · **010** · Activer le débogueur à la demande, gérer et persister les points d’arrêt, avancer sans entrer, entrer, sortir ou exécuter jusqu’au curseur.
 - [ ] P2 · `AUT-07` · **010** · Examiner pile d’appels, variables locales, infobulles, expressions surveillées et évaluation rapide. Déboguer erreurs d’exécution, structures différées et fonctions de coloration.
 - [ ] P2 · `AUT-08` · **010** · Régler les avertissements de compilation, dossiers d’inclusion, sortie automatique, retour au fichier cible et réaction aux erreurs d’exécution.
 - [ ] P2 · `AUT-09` · **010** · Gérer les décisions globales et individuelles de lecture et écriture sur d’autres fichiers et d’appel à des bibliothèques externes, avec demande, refus, autorisation et révocation.

@@ -21,7 +21,26 @@ use hexaforge_editor::{
 };
 use std::{io, ops::Range, sync::Arc};
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+struct Highlight {
+    enabled: bool,
+    case: bool,
+    word: bool,
+}
+impl Default for Highlight {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            case: true,
+            word: true,
+        }
+    }
+}
+
 pub struct View {
+    highlight: Highlight,
+    occurrences: hexaforge_editor::text::occurrences::Occurrences,
     detected: std::cell::RefCell<Option<syntax::Detection>>,
     aligned: Option<u64>,
     code: code::Code,
@@ -58,6 +77,8 @@ pub struct View {
 impl Default for View {
     fn default() -> Self {
         Self {
+            highlight: Default::default(),
+            occurrences: Default::default(),
             visible: false,
             encoding: Encoding::Utf8,
             initialized: false,
@@ -95,6 +116,8 @@ impl Default for View {
 }
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SavedView {
+    #[serde(default)]
+    highlight: Highlight,
     visible: bool,
     #[serde(default)]
     initialized: bool,
@@ -154,6 +177,7 @@ impl View {
     }
     pub fn state(&self) -> SavedView {
         SavedView {
+            highlight: self.highlight,
             visible: self.visible,
             initialized: self.initialized,
             previous_insert: self.previous_insert,
@@ -172,6 +196,8 @@ impl View {
         self.index = None;
         self.pending = None;
         self.visible = s.visible && !gaps;
+        self.highlight = s.highlight;
+        self.occurrences = Default::default();
         self.encoding = Encoding::ALL
             .into_iter()
             .find(|e| e.name() == s.encoding)

@@ -72,7 +72,7 @@ impl Runner {
     }
 }
 
-fn line_range(bytes: &[u8], line: usize) -> io::Result<Range<u64>> {
+pub(super) fn line_range(bytes: &[u8], line: usize) -> io::Result<Range<u64>> {
     let line = line.max(1);
     let mut start = 0;
     for _ in 1..line {

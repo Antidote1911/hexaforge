@@ -12,6 +12,7 @@ Cette première version regroupe l’édition de fichiers binaires, l’analyse 
 
 ### Trier et lire du texte
 
+- La vue texte encadre les occurrences de la sélection et respecte la casse et les mots entiers sur demande.
 - Le formatage présente un aperçu coloré pour neuf langages, conserve les préférences par langage et peut réappliquer le dernier profil à une autre sélection.
 - Le tri stable des enregistrements binaires, des lignes ou des champs CSV présente les clés et leur adresse avant application.
 - La vue texte propose 38 encodages. La grille accepte des tables de caractères personnalisées importées ou exportées au format CSV.
@@ -21,6 +22,7 @@ Cette première version regroupe l’édition de fichiers binaires, l’analyse 
 
 - La grille et la vue texte partagent un historique. Les substitutions et opérations par blocs s’annulent en une étape.
 - L’inspecteur décode nombres, dates, texte et couleurs. Les vues de fréquence, d’entropie et de comparaison permettent de naviguer dans les résultats.
+- Le débogueur des modèles permet de parcourir les instructions, de poser des points d’arrêt et de lire les variables et la pile d’appels. Un dépôt local conserve les copies des modèles.
 - Les structures BMP, WAV et ZIP sont intégrées. Les fichiers de modèles acceptent un sous-ensemble déclaratif documenté dans l’onglet **Modèles binaires**.
 
 ### À savoir avant utilisation

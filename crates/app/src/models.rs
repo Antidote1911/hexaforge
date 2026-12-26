@@ -1,4 +1,7 @@
+pub mod debugger;
 mod origin;
+mod repository;
+pub use debugger::Tool;
 pub use origin::Origin;
 mod permission;
 use crate::{App, Tab, job::Job, theme::*, timeline::TabId, widgets};
@@ -45,6 +48,8 @@ impl Input {
 }
 #[derive(Default)]
 pub struct Runner {
+    debug: Option<debugger::Session>,
+    pub repository: repository::Repository,
     pub visible: bool,
     language: Language,
     source: Option<TabId>,
@@ -189,7 +194,12 @@ impl Runner {
         })
     }
     fn launch(&mut self, tabs: &mut [Tab], follow: bool) -> io::Result<()> {
+        self.launch_mode(tabs, follow, false)
+    }
+    fn launch_mode(&mut self, tabs: &mut [Tab], follow: bool, debug: bool) -> io::Result<()> {
         let input = self.capture(tabs)?;
+        self.debug = None;
+        let worker = if debug { self.connect(tabs) } else { None };
         self.pending = None;
         self.follow = follow;
         self.line = None;
@@ -197,7 +207,7 @@ impl Runner {
         t.structure.clear_model();
         self.log(format!("Évaluation sur « {} »", t.title()), false);
         self.permission = None;
-        self.job = Some(input.start(None));
+        self.job = Some(input.start(None, worker));
         self.last = Some(input);
         Ok(())
     }
@@ -219,6 +229,7 @@ impl Runner {
             _ => true,
         };
         if changed {
+            self.debug = None;
             if let Some(last) = self.last.take()
                 && let Some(t) = tabs.iter_mut().find(|t| t.id == last.target)
             {
@@ -247,7 +258,11 @@ impl Runner {
                 ctx.request_repaint_after(delay - start.elapsed().min(delay));
             }
         }
+        self.stopped_line(tabs, active);
         if let Some(result) = Job::poll(&mut self.job) {
+            if !matches!(result, Ok(Step::Permission(_))) {
+                self.debug = None;
+            }
             match result {
                 Ok(Step::Permission(read)) => {
                     self.auto = false;
@@ -463,7 +478,9 @@ impl Runner {
                 }
             }
             ui.separator();
-            if let Some(job) = &self.job {
+            if let Some(line) = self.source.and_then(|id| self.debug_location(id)) {
+                ui.colored_label(colors().warning, format!("En pause · ligne {line}"));
+            } else if let Some(job) = &self.job {
                 widgets::progress(ui, "Évaluation", job);
             } else {
                 ui.menu_button("Console", |ui| {
