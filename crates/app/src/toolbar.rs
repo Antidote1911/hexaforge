@@ -245,6 +245,15 @@ const CATALOG: &[Tool] = &[
         2,
         false,
     ),
+    command("format-text", "Formater le texte", "", FormatText, 2, false),
+    command(
+        "format-again",
+        "Réappliquer le formatage",
+        "",
+        FormatAgain,
+        2,
+        false,
+    ),
     command(
         "convert-text",
         "Convertir le texte",
@@ -664,6 +673,13 @@ impl Tool {
                 Pages => !t.text.visible,
                 CodeTool(_) => t.code_tools(),
                 TextView => !t.doc.snapshot().has_gaps(),
+                FormatText | FormatAgain => {
+                    t.text.visible
+                        && idle
+                        && caps.overwrite
+                        && !t.columns.active()
+                        && !t.doc.is_empty()
+                }
                 ConvertText => idle && caps.overwrite,
                 Sort => idle && caps.overwrite && !t.columns.active() && !t.doc.is_empty(),
                 TransformValues => idle && caps.overwrite && !t.doc.is_empty(),

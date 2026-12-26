@@ -20,6 +20,7 @@ mod encodings;
 mod export;
 mod expressions;
 mod find;
+mod formatting;
 mod grid;
 mod home;
 mod icons;
@@ -244,6 +245,8 @@ enum Action {
     CharacterSets,
     TextView,
     ConvertText,
+    FormatText,
+    FormatAgain,
     TransformValues,
     Sort,
     Rectangle,
@@ -301,6 +304,7 @@ struct App {
     favorites: structure::Favorites,
     decoded: decoded::Decoded,
     charsets: Option<charsets::Editor>,
+    formatting: formatting::Profiles,
     comparison: comparison::Comparison,
     palette: palette::Palette,
     profiles: profiles::Profiles,
@@ -344,6 +348,11 @@ struct App {
 impl App {
     fn new(ctx: &Context) -> Self {
         setup(ctx);
+        let mut message = String::new();
+        let formatting = formatting::Profiles::load().unwrap_or_else(|e| {
+            message = format!("Profils de formatage · {e}");
+            Default::default()
+        });
         Self {
             #[cfg(target_os = "linux")]
             desktop: Default::default(),
@@ -391,7 +400,8 @@ impl App {
             search: false,
             focus_search: false,
             prompt: None,
-            message: String::new(),
+            formatting,
+            message,
             quitting: false,
             exit: false,
             closing: None,
@@ -647,6 +657,13 @@ impl App {
                             self.message = e.to_string();
                         }
                     }
+                    Ok(Completion::Formatted(plan)) => match plan.apply(t) {
+                        Ok(()) => self.message = "Texte formaté".into(),
+                        Err(e) => {
+                            self.message = e.to_string();
+                            self.quitting = false;
+                        }
+                    },
                     Ok(Completion::Sorted(plan)) => {
                         let (count, removed) = (plan.count, plan.removed);
                         match plan.apply(&mut t.doc) {
@@ -821,6 +838,12 @@ impl App {
                 }
             },
             Answer::Confirm => {
+                if let Dialog::Format(form) = &prompt.dialog {
+                    self.formatting = form.applied();
+                    if let Err(e) = self.formatting.save() {
+                        self.message = format!("Formatage appliqué, profils non enregistrés · {e}");
+                    }
+                }
                 if let Dialog::DiskFile(change) = &prompt.dialog
                     && let Err(e) = self.apply_file(change)
                 {
@@ -1019,6 +1042,12 @@ impl App {
             }
             TextView => t.toggle_text()?,
             CodeTool(cmd) => t.code_action(cmd)?,
+            FormatText => {
+                self.prompt = Some(
+                    Dialog::Format(Box::new(formatting::Form::new(t, &self.formatting)?)).into(),
+                );
+            }
+            FormatAgain => self.formatting.repeat(t)?,
             ConvertText => {
                 if t.save.is_some() || !t.doc.capabilities().overwrite {
                     return Err(io::Error::other("Document indisponible pour la conversion"));

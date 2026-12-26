@@ -199,12 +199,26 @@ enum State {
 
 /// Keep highlighting proportional to the displayed rows, including wrapped segments.
 #[derive(Default)]
-pub(super) struct Lexer {
+pub(crate) struct Lexer {
     state: State,
     colors: Vec<Color32>,
     word: String,
 }
 impl Lexer {
+    pub fn preview(&mut self, syntax: Syntax, line: &str) -> &[Color32] {
+        let cells: Vec<_> = line
+            .char_indices()
+            .map(|(i, c)| Glyph {
+                c,
+                begin: i as u64,
+                end: (i + c.len_utf8()) as u64,
+                col: i as u64,
+                width: 1,
+            })
+            .collect();
+        self.paint(syntax, &cells, Ending::Lf)
+    }
+
     pub fn paint(&mut self, syntax: Syntax, cells: &[Glyph], ending: Ending) -> &[Color32] {
         self.colors.clear();
         if syntax == Syntax::Plain {

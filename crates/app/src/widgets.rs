@@ -372,6 +372,27 @@ impl App {
                             keys,
                             writable && caps.overwrite,
                         );
+                        let format = t.text.visible
+                            && writable
+                            && caps.overwrite
+                            && !t.columns.active()
+                            && !t.doc.is_empty();
+                        item(
+                            ui,
+                            &mut action,
+                            FormatText,
+                            "Formater le texte…",
+                            keys,
+                            format,
+                        );
+                        item(
+                            ui,
+                            &mut action,
+                            FormatAgain,
+                            "Réappliquer le formatage",
+                            keys,
+                            format,
+                        );
                         ui.menu_button("Lignes et texte", |ui| {
                             for &(_, label, _, a) in text_view::COMMANDS {
                                 if let LineCommand(cmd) = a {

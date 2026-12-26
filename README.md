@@ -242,6 +242,17 @@ Dans les deux vues, **Ctrl+L** sélectionne une ligne et **Ctrl+Alt+J** duplique
 
 La vue texte donne aussi accès à **Édition → Transformer le texte**. Les commandes de casse portent sur la sélection exacte ou le mot sous le curseur. L’indentation et les commentaires de ligne agissent sur les lignes sélectionnées ou la ligne courante. Le nettoyage des espaces, des lignes blanches et des tabulations s’applique aux lignes sélectionnées ou au document entier sans sélection. Chaque transformation est annulable.
 
+### Formatage avec aperçu
+
+En vue texte, ouvrez **Édition → Formater le texte**. La sélection continue est prioritaire. Choisissez **Document** pour traiter l’ensemble. Le langage proposé suit la syntaxe de l’onglet. Modifiez l’indentation, les accolades ou la largeur et vérifiez le résultat coloré et sa taille avant de cliquer sur **Formater**. **Ctrl+Z** annule l’opération entière. **Édition → Réappliquer le formatage** utilise le dernier langage et ses réglages sur la nouvelle sélection ou le document, sans rouvrir l’aperçu. Ces deux commandes sont disponibles dans la palette, les raccourcis et les barres personnalisées.
+
+- C, C++, C#, Java, JavaScript et Objective-C utilisent l’exécutable local `clang-format` disponible dans le `PATH`. Le moteur lui transmet le texte par l’entrée standard avec les réglages explicites du profil. Le délai maximal est de huit secondes. L’absence de cet outil laisse les trois autres formats disponibles.
+- JSON accepte une seule valeur complète. Le mode compact et l’indentation conservent les clés répétées, leur ordre, les séquences d’échappement et la notation des nombres.
+- XML exige un document bien formé sans DTD. HTML attend des balises explicitement appariées, sauf les éléments vides comme `img` ou `br`. Le moteur conserve le contenu mixte, les blocs préformatés, les scripts et les éléments marqués `xml:space`. Évitez de reformater des documents dont les espaces entre éléments ont une signification particulière.
+- L’entrée est limitée à 1 Mio et la sortie à 8 Mio. Un aperçu partiel affiche jusqu’à 2 000 lignes de 512 caractères. Le traitement conserve le BOM et l’encodage, refuse les octets invalides et utilise la première fin de ligne rencontrée pour les nouveaux retours. Une source à taille fixe refuse les changements de longueur.
+
+**Exporter** écrit les profils des neuf langages en JSON. **Importer** relit ce fichier ou adapte au langage de code choisi un fichier `.astylerc`. La traduction couvre notamment les styles Allman, Java, K&R, Linux, Stroustrup, Whitesmith et GNU, l’indentation, la largeur, les blocs courts et les espaces après les conditions. Les options sans équivalent sont signalées. **Réinitialiser** ne concerne que le langage affiché. Les profils et le dernier langage appliqué sont enregistrés dans `formatting.json` à la validation.
+
 ### Grammaires et arbre syntaxique
 
 En vue texte, la barre d’état propose les [47 grammaires du catalogue local](docs/010-editor.md#catalogue), le texte brut et Pattern. **Automatique** tient compte du nom de fichier, de ses extensions et de certains masques. En l’absence de correspondance, les 4 premiers Kio servent à retrouver notamment les scripts avec une ligne d’interpréteur, les documents XML et HTML et certaines sources sans extension. Pour un fichier `.m`, le contenu aide à distinguer MATLAB et Objective-C.

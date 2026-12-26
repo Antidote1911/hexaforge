@@ -21,6 +21,7 @@ pub enum Dialog {
     Conversion(Box<crate::conversion::Form>),
     Operations(Box<crate::operations::Form>),
     Sort(Box<crate::sorting::Form>),
+    Format(Box<crate::formatting::Form>),
     Patch(Box<crate::patch::Form>),
     RangeEdit(Box<crate::range_edit::Form>),
     Rename(String),
@@ -90,6 +91,10 @@ impl Prompt {
                 Dialog::Conversion(form)=>{
                     enabled=form.show(ui,tab);
                     accept="Convertir";
+                }
+                Dialog::Format(form)=>{
+                    enabled=form.show(ui,tab);
+                    accept="Formater";
                 }
                 Dialog::Sort(form)=>{
                     enabled=form.show(ui,tab);
@@ -193,6 +198,7 @@ impl Prompt {
             Dialog::Conversion(form) => form.apply(tab)?,
             Dialog::Operations(form) => form.apply(tab)?,
             Dialog::Sort(form) => form.apply(tab)?,
+            Dialog::Format(form) => form.apply(tab)?,
             Dialog::Patch(form) => form.apply(tab)?,
             Dialog::RangeEdit(form) => form.apply(tab)?,
             Dialog::Rename(name) => tab.alias = name.trim().to_owned(),

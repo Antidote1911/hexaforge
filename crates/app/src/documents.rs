@@ -12,6 +12,7 @@ pub enum Completion {
     Substituted(crate::substitution::Prepared),
     Filtered(hexaforge_editor::text::filter::Filtered),
     Sorted(hexaforge_editor::sort::Prepared),
+    Formatted(crate::formatting::Prepared),
     Expression(hexaforge_editor::text::expressions::Prepared),
     Edit {
         edit: crate::range_edit::Edit,

@@ -7,7 +7,7 @@ pub use code::Command as CodeCommand;
 pub use settings::CodeOptions;
 mod edit;
 mod syntax;
-pub(crate) use syntax::Syntax;
+pub(crate) use syntax::{Lexer, Syntax};
 mod ui;
 pub use edit::{COMMANDS, Command, TRANSFORMS};
 
@@ -190,6 +190,9 @@ impl View {
     }
 }
 impl View {
+    pub(crate) fn current_syntax(&self) -> Option<Syntax> {
+        self.syntax
+    }
     pub fn model_syntax(&mut self, language: hexaforge_models::language::Language) {
         use hexaforge_models::language::Language;
         self.syntax = Some(match language {
