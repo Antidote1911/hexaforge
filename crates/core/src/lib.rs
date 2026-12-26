@@ -9,6 +9,7 @@ mod preload;
 mod rename;
 pub use pins::PositionMap;
 pub use preload::{Loaded, Preload};
+pub use rename::move_new;
 pub mod records;
 pub mod recovery;
 pub mod scratch;

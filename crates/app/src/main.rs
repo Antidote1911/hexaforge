@@ -1355,7 +1355,7 @@ impl App {
     }
     fn input_blocked(&self) -> bool {
         self.home.editing()
-            || self.projects.exporting()
+            || self.projects.modal_open()
             || self.models.waiting()
             || self.views.editing()
             || self.profiles.editing()
@@ -1536,6 +1536,7 @@ impl App {
         }
         self.modal(&ctx);
         self.project_export_modal(&ctx);
+        self.project_files_modal(&ctx);
         self.models.permission_modal(&ctx, &self.tabs);
         for tab in &mut self.tabs {
             if let Err(e) = self.books.flush(tab) {

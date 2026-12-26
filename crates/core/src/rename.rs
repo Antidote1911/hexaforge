@@ -26,18 +26,19 @@ impl Document {
         if next == binding.path {
             return Ok(next);
         }
-        no_replace(&binding.path, &next)?;
+        move_new(&binding.path, &next)?;
         binding.path = next.clone();
         Ok(next)
     }
 }
+/// Move a file or directory without replacing an existing entry.
 #[cfg(any(target_os = "linux", target_os = "android", target_vendor = "apple"))]
-fn no_replace(from: &Path, to: &Path) -> io::Result<()> {
+pub fn move_new(from: &Path, to: &Path) -> io::Result<()> {
     use rustix::fs::{CWD, RenameFlags, renameat_with};
     Ok(renameat_with(CWD, from, CWD, to, RenameFlags::NOREPLACE)?)
 }
 #[cfg(not(any(target_os = "linux", target_os = "android", target_vendor = "apple")))]
-fn no_replace(from: &Path, to: &Path) -> io::Result<()> {
+pub fn move_new(from: &Path, to: &Path) -> io::Result<()> {
     std::fs::hard_link(from, to)?;
     std::fs::remove_file(from)
         .map_err(|e| io::Error::other(format!("Deux noms existent pour le même fichier · {e}")))

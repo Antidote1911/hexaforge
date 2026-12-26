@@ -307,7 +307,7 @@ impl Inputs<'_> {
                         continue;
                     }
                 };
-                if kind.is_dir() && recursive {
+                if kind.is_dir() && recursive && !crate::projects::is_trash(&path) {
                     pending.push(path);
                 } else if kind.is_file() && mask(pattern, &filename(&path)) {
                     self.add(path, None)?;

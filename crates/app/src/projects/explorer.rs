@@ -83,7 +83,7 @@ pub(super) fn list(
                 listing.skipped += 1;
                 continue;
             };
-            if kind.is_dir() && folder.recursive {
+            if kind.is_dir() && folder.recursive && !super::is_trash(&item.path()) {
                 stack.push(item.path());
             }
             if kind.is_file()

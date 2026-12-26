@@ -44,6 +44,14 @@ Le projet conserve en JSON les chemins, l’onglet actif, les positions et séle
 
 La sauvegarde automatique du projet suit les changements après 750 ms de repos. Elle ne contient aucun octet du document. **Ctrl+S** reste nécessaire pour écrire les modifications binaires. En cas de conflit sur disque, l’explorateur permet de réessayer, d’enregistrer sous un nouveau nom ou de fermer le projet en abandonnant les changements de métadonnées. Une création exige un nouveau nom. Les limites sont de 16 Mio par projet, 8 192 sources et 128 réouvertures simultanées. Les chemins, les noms de groupes et les alias sont lisibles dans le fichier.
 
+### Fichiers du projet
+
+**Projet → Gérer les fichiers…** ouvre le dossier qui contient le projet. La même commande se trouve sous **Organiser** dans l’explorateur. Un double-clic ouvre un fichier ou descend dans un dossier. Les colonnes indiquent les sources du projet, les onglets ouverts et les dossiers synchronisés. **Ajouter au projet** inscrit le fichier sélectionné parmi les sources explicites.
+
+Créez un fichier vide ou un dossier, renommez une entrée, ou utilisez **Copier** ou **Couper** puis **Coller** dans le dossier voulu. On peut changer le nom avant le collage. Le presse-papiers de cette fenêtre est indépendant du presse-papiers système. Fermez les onglets concernés avant un déplacement ou une suppression. Pour la copie, enregistrez leurs modifications. Une copie de dossier conserve les dossiers vides et s’arrête si elle rencontre un lien, un fichier spécial ou une entrée protégée. La limite est de 100 000 entrées. Les déplacements exigent un même système de fichiers.
+
+**Supprimer** demande confirmation et déplace l’entrée dans `.hexaforge-corbeille`, à côté du projet. Les fichiers restent sur le disque. Les parcours synchronisés, la recherche récursive et l’export autonome ignorent ce dossier. **Restaurer** propose la dernière suppression de ce projet, même après réouverture. Si le nom a été repris, libérez-le avant de réessayer. Les suppressions précédentes redeviennent disponibles dans l’ordre inverse. **Retirer du projet** dans l’explorateur conserve le fichier à sa place.
+
 ### Copie autonome
 
 *Projet → Exporter une copie autonome…* dresse la liste des sources du projet et des fichiers retenus par les masques des dossiers synchronisés. Vérifiez aussi les chemins extérieurs au projet. Survolez une ligne pour voir son chemin dans la copie. Le filtre ne change que la liste affichée.

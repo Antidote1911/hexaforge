@@ -94,6 +94,7 @@ impl Projects {
                     choice(ui, out, "Enregistrer le projet", Command::Save);
                 }
                 choice(ui, out, "Enregistrer le projet sous…", Command::SaveAs);
+                choice(ui, out, "Gérer les fichiers…", Command::ManageFiles);
                 choice(ui, out, "Exporter une copie autonome…", Command::Bundle);
                 choice(ui, out, "Fermer le projet", Command::Close(false));
             }
@@ -238,7 +239,7 @@ impl Projects {
             self.select_section(next);
         }
     }
-    fn select_section(&mut self, next: Section) {
+    pub(super) fn select_section(&mut self, next: Section) {
         self.explorer.select(next);
         let folder = match next {
             Section::Directory => self.explorer.root.as_ref(),
@@ -373,6 +374,8 @@ impl Projects {
                     }
                 });
             ui.menu_button("Organiser", |ui| {
+                choice(ui, cmd, "Gérer les fichiers…", Command::ManageFiles);
+                ui.separator();
                 if ui
                     .checkbox(&mut s.data.auto_save, "Enregistrement automatique")
                     .changed()

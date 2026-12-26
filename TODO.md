@@ -30,6 +30,7 @@ Pour isoler un jalon dans le fichier, rechercher `[ ] P0`, `[ ] P1`, `[ ] P2` ou
 
 **État du 26 décembre 2026** — [Version de travail](README.md) en Rust et egui. Les 35 tâches P0 et les 144 tâches P1 sont cochées sur le périmètre décrit dans le guide. Les phases P2 et P3 approfondissent notamment les formats, les interpréteurs et les intégrations système.
 
+- Le [gestionnaire de fichiers](README.md#fichiers-du-projet) propose les opérations sur disque et la restauration depuis la corbeille du projet.
 - Les [cartes des octets](README.md#cartes-des-octets) relient les paires et la distribution des valeurs à leur première occurrence observée dans la grille.
 - Les [fréquences et l’entropie](README.md#fréquences-et-entropie) proposent dix types numériques, des classes réglables et une synthèse avec repères cliquables sur la courbe.
 - La [copie autonome](README.md#copie-autonome) inventorie les fichiers, vérifie les sources et conserve les vues du projet dans un dossier déplaçable.
@@ -372,7 +373,7 @@ Le parcours suivant sert aussi à la vérification manuelle de la fenêtre.
 - [x] P1 · `PRJ-04` · **010** · Gérer les projets `.1pj` et les espaces de travail `.1wk`, liés ou autonomes. Choisir les chemins relatifs, la sauvegarde automatique, « Enregistrer sous » et la réouverture au démarrage.
 - [x] P1 · `PRJ-05` · **010** · Ajouter des fichiers existants, le fichier courant ou tous les fichiers ouverts. Organiser dossiers virtuels et dossiers synchronisés avec filtre, récursivité et actualisation.
 - [x] P1 · `PRJ-06` · **010** · Parcourir fichiers ouverts, favoris, projets, récents et fichiers annotés. Trier par nom ou date, afficher les chemins et filtrer l’explorateur depuis une racine choisie.
-- [ ] P2 · `PRJ-07` · **ImHex** · Créer, renommer, copier, couper, coller et supprimer des entrées dans le dossier du projet. Restaurer la dernière entrée supprimée.
+- [x] P2 · `PRJ-07` · **ImHex** · Créer, renommer, copier, couper, coller et supprimer des entrées dans le dossier du projet. Restaurer la dernière entrée supprimée.
 - [ ] P2 · `PRJ-08` · **ImHex** · Détacher une source en conservant son analyse, réassocier ou appliquer une analyse à une autre source et copier le fichier dans le projet.
 - [x] P2 · `PRJ-09` · **ImHex** · Exporter une copie autonome dans un dossier vide en vérifiant les fichiers manquants et les changements binaires en attente.
 - [ ] P2 · `PRJ-10` · **ImHex** · Migrer les anciens projets `.hexproj` vers un dossier. Rapporter les sources inaccessibles et correctifs impossibles à reprendre.
