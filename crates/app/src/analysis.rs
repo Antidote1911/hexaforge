@@ -1,3 +1,4 @@
+mod maps;
 mod options;
 mod summary;
 use crate::table::{Column, Data, Format, Table, Value};
@@ -18,6 +19,7 @@ pub struct Analysis {
     value: Option<usize>,
     settings: Settings,
     draft: options::Draft,
+    maps: maps::Maps,
     summary: bool,
     scroll: bool,
     by_count: bool,
@@ -40,6 +42,7 @@ impl Default for Analysis {
             value: None,
             settings: Settings::default(),
             draft: Default::default(),
+            maps: Default::default(),
             summary: false,
             scroll: false,
             by_count: true,
@@ -62,6 +65,8 @@ pub struct SavedAnalysis {
     settings: Settings,
     #[serde(default)]
     summary: bool,
+    #[serde(default)]
+    maps: maps::Options,
 }
 impl Analysis {
     pub fn state(&self) -> Option<SavedAnalysis> {
@@ -74,6 +79,7 @@ impl Analysis {
             log: self.log,
             settings: self.settings.clone(),
             summary: self.summary,
+            maps: self.maps.options,
         })
     }
     pub fn restore(&mut self, s: &SavedAnalysis, doc: &hexaforge_core::Document) {
@@ -91,6 +97,7 @@ impl Analysis {
         self.max_blocks = s.max_blocks.clamp(1, 262144);
         self.by_count = s.by_count;
         self.summary = s.summary;
+        self.maps.restore(s.maps);
         self.settings = s.settings.clone();
         self.table = Table::default();
         self.compact_table = s.compact_table;
@@ -120,6 +127,7 @@ impl Tab {
         a.revision = self.doc.revision();
         a.visible = true;
         a.result = None;
+        a.maps.clear();
         a.table.invalidate();
         a.value = None;
         a.cursor = None;
@@ -137,10 +145,14 @@ impl Tab {
             self.analysis.restore_pending = false;
             self.analysis.job = None;
             self.analysis.result = None;
+            self.analysis.maps.clear();
             self.analysis.scope = None;
         }
     }
     pub fn poll_analysis(&mut self) -> io::Result<()> {
+        if !self.analysis.visible {
+            self.analysis.maps.job = None;
+        }
         if let Some(result) = Job::poll(&mut self.analysis.job) {
             self.analysis.result = Some(result?);
         }
@@ -443,7 +455,9 @@ pub fn show(ui: &mut Ui, t: &mut Tab, message: &mut String) {
             a.visible = false;
             a.job = None;
         }
-        ui.strong("Analyse");
+        if !compact {
+            ui.strong("Analyse");
+        }
         if ui.selectable_label(a.scope.is_none(), "Document").clicked() {
             run = Some(false);
         }
@@ -457,9 +471,34 @@ pub fn show(ui: &mut Ui, t: &mut Tab, message: &mut String) {
             run = Some(true);
         }
         refresh = a.options(ui, t.big);
-        ui.toggle_value(&mut a.summary, "Synthèse")
-            .on_hover_text("Types d’octets, pics et creux d’entropie");
-        if compact {
+        ui.separator();
+        let active = a.maps.options.active;
+        if ui
+            .selectable_label(!active && !a.summary, "Fréquences")
+            .clicked()
+        {
+            a.summary = false;
+            a.maps.options.active = false;
+        }
+        if ui
+            .selectable_label(!active && a.summary, "Synthèse")
+            .on_hover_text("Types d’octets, pics et creux d’entropie")
+            .clicked()
+        {
+            a.summary = true;
+            a.maps.options.active = false;
+        }
+        if ui
+            .selectable_label(active, "Cartes")
+            .on_hover_text("Paires d’octets et distribution superposée")
+            .clicked()
+        {
+            a.maps.options.active = true;
+        }
+        if !a.maps.options.active {
+            a.maps.job = None;
+        }
+        if compact && !a.maps.options.active {
             ui.toggle_value(&mut a.compact_table, "Liste");
         }
         if let Some(s) = &a.result {
@@ -487,7 +526,14 @@ pub fn show(ui: &mut Ui, t: &mut Tab, message: &mut String) {
     if let Some(job) = &a.job {
         ui.horizontal(|ui| crate::widgets::progress(ui, "Analyse", job));
     }
-    if let Some(s) = &a.result {
+    if a.maps.options.active {
+        if let Some(s) = &a.result
+            && let Some(r) = a.maps.show(ui, t.doc.snapshot(), s.range.clone(), t.base)
+        {
+            t.cursor.select(r);
+            t.reason = Some("Cartes des octets");
+        }
+    } else if let Some(s) = &a.result {
         let mut target = None;
         let mut byte = None;
         let width = ui.available_width();
@@ -624,6 +670,7 @@ mod tests {
         let map = json.as_object_mut().unwrap();
         map.remove("settings");
         map.remove("summary");
+        map.remove("maps");
         let old: SavedAnalysis = serde_json::from_value(json)?;
         assert_eq!(old.settings, Settings::default());
         assert!(!old.summary);

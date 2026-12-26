@@ -30,6 +30,7 @@ Pour isoler un jalon dans le fichier, rechercher `[ ] P0`, `[ ] P1`, `[ ] P2` ou
 
 **État du 26 décembre 2026** — [Version de travail](README.md) en Rust et egui. Les 35 tâches P0 et les 144 tâches P1 sont cochées sur le périmètre décrit dans le guide. Les phases P2 et P3 approfondissent notamment les formats, les interpréteurs et les intégrations système.
 
+- Les [cartes des octets](README.md#cartes-des-octets) relient les paires et la distribution des valeurs à leur première occurrence observée dans la grille.
 - Les [fréquences et l’entropie](README.md#fréquences-et-entropie) proposent dix types numériques, des classes réglables et une synthèse avec repères cliquables sur la courbe.
 - La [copie autonome](README.md#copie-autonome) inventorie les fichiers, vérifie les sources et conserve les vues du projet dans un dossier déplaçable.
 - Les règles de coloration `HighlightLineRealtime` du [profil de coloration](docs/modeles.md) complètent les descriptions Tree-sitter.
@@ -413,7 +414,7 @@ Le parcours suivant sert aussi à la vérification manuelle de la fenêtre.
 - [x] P1 · `ANA-06` · **ImHex** · Calculer une empreinte sur du texte libre ou une région. Nommer et mémoriser les calculs. Régler les sommes repliées et choisir un profil CRC ou configurer taille, polynôme, valeur initiale, réflexions et XOR final.
 - [x] P2 · `ANA-07` · **010** · Configurer le type des valeurs, le nombre de classes, les bornes d’histogramme et le nombre maximal de blocs d’entropie.
 - [x] P2 · `ANA-08` · **ImHex** · Afficher la répartition des types d’octets, la part de texte lisible, les entropies minimale et maximale, les pics et creux annotés. Signaler qu’une entropie élevée reste un indice ambigu.
-- [ ] P2 · `ANA-09` · **ImHex** · Tracer les paires d’octets et distributions superposées, avec échantillonnage, filtre et luminosité réglables.
+- [x] P2 · `ANA-09` · **ImHex** · Tracer les paires d’octets et distributions superposées, avec échantillonnage, filtre et luminosité réglables.
 - [ ] P2 · `ANA-10` · **ImHex** · Couvrir les autres entrées de la [liste des 74 calculs](docs/imhex.md#analyse), dont SHA-2/3, BLAKE2, xxHash, Murmur, SipHash et HMAC, via des bibliothèques éprouvées.
 - [ ] P2 · `ANA-11` · **ImHex** · Importer des bases `.mgc` et appliquer plusieurs règles locales YARA de classification. Lister les règles, variables et plages correspondantes, les surligner et compléter les informations de fichier.
 

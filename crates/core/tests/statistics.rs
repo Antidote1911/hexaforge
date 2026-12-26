@@ -190,3 +190,55 @@ fn byte_categories_and_turns_respect_plateaus_and_gaps() -> io::Result<()> {
     );
     Ok(())
 }
+
+#[test]
+fn relationship_maps_keep_real_pairs_and_absolute_offsets_across_gaps() -> io::Result<()> {
+    use hexaforge_core::statistics::relations::Relations;
+    let base = 1u64 << 55;
+    let source = Snapshot::from_regions(vec![(0, vec![42, 1, 2]), (base, vec![3, 4, 0xff])])?;
+    let maps = Relations::read(&source, 1..base + 2, 0, |_, _| true)?;
+    assert_eq!((maps.sampled, maps.pair_count), (4, 2));
+    assert_eq!(maps.pairs[2 * 256 + 1].first, 1);
+    assert_eq!(maps.pairs[3 * 256 + 2].count, 0);
+    assert_eq!(maps.pairs[4 * 256 + 3].first, base);
+    assert_eq!(maps.pairs[255 * 256 + 4].count, 0);
+    assert_eq!(maps.layers[192 * 256 + 4].first, base + 1);
+    assert!(Relations::read(&source, 3..base, 0, |_, _| true).is_err());
+    Ok(())
+}
+
+#[test]
+fn sampling_skips_windows_without_inventing_neighbours() -> io::Result<()> {
+    use hexaforge_core::statistics::relations::Relations;
+    let source = Snapshot::bytes((0..4000).map(|i| (i % 251) as u8).collect());
+    for budget in [1, 255, 256, 257, 800, 1025, 3999, 4000, 4001] {
+        let maps = Relations::read(&source, 0..4000, budget, |_, _| true)?;
+        assert_eq!(maps.sampled, budget.min(4000));
+        assert_eq!(
+            maps.layers.iter().map(|c| c.count).sum::<u64>(),
+            maps.sampled
+        );
+        assert!(maps.pair_count == maps.sampled || maps.pair_count + 1 == maps.sampled);
+        for (i, c) in maps.pairs.iter().enumerate().filter(|(_, c)| c.count > 0) {
+            assert_eq!(i / 256, (i % 256 + 1) % 251);
+            assert_eq!(c.first % 251, (i % 256) as u64);
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn exhaustive_pairs_cross_buffer_boundaries_and_can_be_cancelled() -> io::Result<()> {
+    use hexaforge_core::statistics::relations::Relations;
+    let mut bytes = vec![0xFF; 1 << 20];
+    bytes.push(0xFE);
+    let source = Snapshot::bytes(bytes);
+    let full = Relations::read(&source, 0..source.len(), 0, |_, _| true)?;
+    assert_eq!(full.pairs[65535].count, (1 << 20) - 1);
+    assert_eq!(full.pairs[0xfeff].first, (1 << 20) - 1);
+    assert_eq!(full.layers[0xfffe].first, 1 << 20);
+    assert_eq!(full.pair_count, 1 << 20);
+    let err = Relations::read(&source, 0..source.len(), 0, |done, _| done == 0);
+    assert_eq!(err.err().unwrap().kind(), io::ErrorKind::Interrupted);
+    Ok(())
+}

@@ -364,6 +364,12 @@ L’entropie et la **Synthèse** portent toujours sur les octets mappés de la p
 
 La synthèse distingue sept catégories et donne la part d’ASCII imprimable, de l’espace à `~`. Les repères indiquent le minimum, le maximum et jusqu’à six pics et six creux locaux, classés à l’écran par adresse. La sélection des repères privilégie les plus grands écarts avec les deux voisins directs. Un plateau compte une fois et les comparaisons s’arrêtent aux trous. Cliquez sur un repère pour sélectionner son bloc. Une entropie élevée peut notamment provenir de données compressées ou de bruit et ne suffit pas à identifier un chiffrement.
 
+### Cartes des octets
+
+Dans **Ctrl+I → Cartes**, l’axe horizontal va de `00` à `FF` sur les deux cartes. Sur **Paires d’octets**, l’axe vertical donne l’octet suivant. Sur **Distribution superposée**, il indique la position dans les données mappées, réparties de haut en bas en 256 tranches. Plus une cellule est claire, plus elle est fréquente sur la carte. Survolez un point pour lire le nombre d’occurrences et l’adresse du premier exemple observé. Un clic sélectionne la paire ou l’octet dans la grille.
+
+Par défaut, les cartes échantillonnent jusqu’à 65 536 positions par groupes répartis sur la plage. Chaque paire vient de deux octets voisins de la même région. **Tout → Appliquer** utilise l’ensemble de la plage, même si sa taille dépasse la limite. Le filtre linéaire lisse l’affichage. **Plus proche** conserve les pixels distincts. La luminosité et le filtre se règlent sans relire la source. Les comptes restent ceux de l’échantillon choisi.
+
 ## Barre d’état
 
 Un clic sur l’adresse ouvre **Aller à**. En vue texte, un clic sur la ligne ou la colonne ouvre la saisie des coordonnées à partir de 1. Cliquer sur la taille du document ou de la sélection copie le nombre d’octets. Le clic droit donne accès à d’autres bases de numération. L’adresse de base, l’ordre des octets, le format de grille, les repères A et B et l’état du journal sont également interactifs.

@@ -1,6 +1,7 @@
 //! Streaming frequency and entropy analysis of one immutable range.
 pub mod histogram;
 pub mod profile;
+pub mod relations;
 use crate::Snapshot;
 use histogram::{Histogram, Settings};
 use profile::Profile;
