@@ -187,16 +187,44 @@ impl Default for Manifest {
     }
 }
 impl Manifest {
+    pub(super) fn remap_links(&mut self, index: impl Fn(usize) -> Option<usize>) {
+        self.active = self.active.and_then(&index);
+        self.model = self.model.and_then(|(a, b)| Some((index(a)?, index(b)?)));
+        for detached in &mut self.detached {
+            detached.peer = detached.peer.and_then(|(i, role)| Some((index(i)?, role)));
+        }
+    }
+
+    // Move to the indicated side of the destination row and adopt its virtual group.
+    pub(super) fn move_member(&mut self, from: usize, target: usize, after: bool) -> bool {
+        if from == target || from >= self.members.len() || target >= self.members.len() {
+            return false;
+        }
+        let to = target + usize::from(after) - usize::from(from < target);
+        let group = self.members[target].group.clone();
+        if from == to && self.members[from].group == group {
+            return false;
+        }
+        let mut item = self.members.remove(from);
+        item.group = group;
+        self.members.insert(to, item);
+        self.remap_links(|i| {
+            Some(if i == from {
+                to
+            } else if from < i && i <= to {
+                i - 1
+            } else if to <= i && i < from {
+                i + 1
+            } else {
+                i
+            })
+        });
+        true
+    }
     pub fn remove(&mut self, index: usize) {
         self.members.remove(index);
         let shift = |i: usize| (i != index).then(|| if i > index { i - 1 } else { i });
-        self.active = self.active.and_then(shift);
-        for detached in &mut self.detached {
-            detached.peer = detached
-                .peer
-                .and_then(|(i, model)| Some((shift(i)?, model)));
-        }
-        self.model = self.model.and_then(|(a, b)| Some((shift(a)?, shift(b)?)));
+        self.remap_links(shift);
     }
     pub fn find(&self, path: &Path, mapped: Option<ImportOptions>) -> Option<usize> {
         self.members

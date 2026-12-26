@@ -44,6 +44,20 @@ Le projet conserve en JSON les chemins, l’onglet actif, les positions et séle
 
 La sauvegarde automatique du projet suit les changements après 750 ms de repos. Elle ne contient aucun octet du document. **Ctrl+S** reste nécessaire pour écrire les modifications binaires. En cas de conflit sur disque, l’explorateur permet de réessayer, d’enregistrer sous un nouveau nom ou de fermer le projet en abandonnant les changements de métadonnées. Une création exige un nouveau nom. Les limites sont de 16 Mio par projet, 8 192 sources et 128 réouvertures simultanées. Les chemins, les noms de groupes et les alias sont lisibles dans le fichier.
 
+### Organiser l’explorateur
+
+Dans **Projet → Réglages de l’explorateur…**, choisissez les sections visibles et le tri de chacune. Les listes récentes proposent **Accès** pour retrouver en premier les derniers fichiers ou projets ouverts. **Date** les classe par dernière modification sur disque. Réglez aussi la mise en évidence des en-têtes et des onglets modifiés, les étoiles des favoris et l’affichage des chemins. Ces préférences restent locales.
+
+Dans **Contenu du projet**, sélectionnez **Manuel** puis faites glisser une ligne au-dessus ou au-dessous d’une autre. La source rejoint le groupe de la ligne visée. Le clic droit **Déplacer dans** permet aussi de choisir un groupe vide ou la racine. Le projet retient l’ordre manuel et les associations entre sources. Ces déplacements laissent les fichiers à leur emplacement sur disque.
+
+### Éditer la définition XML
+
+**Projet → Éditer la définition XML…** ouvre la définition de projet au format `.1pj`. Pour un projet 010 Editor sans changement en attente, le texte vient du fichier ouvert. Dans les autres cas, la définition est générée à partir du projet courant. Les chemins relatifs sont évalués depuis son dossier.
+
+**Vérifier** indique les sources ajoutées, retirées ou introuvables. **Appliquer au projet** reprend la liste, les groupes, les dossiers synchronisés et les options reconnues. Les fichiers retirés restent sur disque et leurs onglets restent ouverts. Les vues des sources conservées et les analyses détachées suivent la nouvelle organisation. Une application au projet natif suit son réglage d’enregistrement automatique.
+
+**Enregistrer une copie .1pj…** écrit le texte vérifié sous un nouveau nom, sans générer ni charger de fichier `.1wk`. Vérifiez les chemins relatifs si vous changez de dossier. Les éléments XML inconnus et les commentaires subsistent dans cette copie textuelle. Seules les données reconnues sont intégrées au projet natif.
+
 ### Fichiers du projet
 
 **Projet → Gérer les fichiers…** ouvre le dossier qui contient le projet. La même commande se trouve sous **Organiser** dans l’explorateur. Un double-clic ouvre un fichier ou descend dans un dossier. Les colonnes indiquent les sources du projet, les onglets ouverts et les dossiers synchronisés. **Ajouter au projet** inscrit le fichier sélectionné parmi les sources explicites.

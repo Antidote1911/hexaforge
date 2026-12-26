@@ -30,6 +30,7 @@ Pour isoler un jalon dans le fichier, rechercher `[ ] P0`, `[ ] P1`, `[ ] P2` ou
 
 **État du 26 décembre 2026** — [Version de travail](README.md) en Rust et egui. Les 35 tâches P0 et les 144 tâches P1 sont cochées sur le périmètre décrit dans le guide. Les phases P2 et P3 approfondissent notamment les formats, les interpréteurs et les intégrations système.
 
+- L’[explorateur](README.md#organiser-lexplorateur) mémorise les sections et les tris. L’ordre manuel et l’[édition XML](README.md#éditer-la-définition-xml) conservent les vues des sources communes.
 - La [migration des anciens projets ImHex](README.md#migrer-un-ancien-projet-imhex) applique les correctifs sur les copies choisies et détaille les éléments non repris.
 - Les [analyses détachées](README.md#réutiliser-une-analyse) se réassocient à une cible ou s’appliquent à plusieurs fichiers, avec copie locale facultative.
 - Le [gestionnaire de fichiers](README.md#fichiers-du-projet) propose les opérations sur disque et la restauration depuis la corbeille du projet.
@@ -379,7 +380,7 @@ Le parcours suivant sert aussi à la vérification manuelle de la fenêtre.
 - [x] P2 · `PRJ-08` · **ImHex** · Détacher une source en conservant son analyse, réassocier ou appliquer une analyse à une autre source et copier le fichier dans le projet.
 - [x] P2 · `PRJ-09` · **ImHex** · Exporter une copie autonome dans un dossier vide en vérifiant les fichiers manquants et les changements binaires en attente.
 - [x] P2 · `PRJ-10` · **ImHex** · Migrer les anciens projets `.hexproj` vers un dossier. Rapporter les sources inaccessibles et correctifs impossibles à reprendre.
-- [ ] P2 · `PRJ-11` · **010** · Éditer la définition XML du projet, réorganiser les éléments par glissement et régler les sections, en-têtes, icônes et tris de l’espace de travail.
+- [x] P2 · `PRJ-11` · **010** · Éditer la définition XML du projet, réorganiser les éléments par glissement et régler les sections, en-têtes, icônes et tris de l’espace de travail.
 
 <a id="ui"></a>
 

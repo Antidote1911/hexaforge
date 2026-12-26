@@ -104,8 +104,6 @@ pub(super) fn list(
 pub struct Explorer {
     pub section: Section,
     pub filter: String,
-    pub paths: bool,
-    pub date: bool,
     pub root: Option<Folder>,
     pub results: Listing,
     pub issue: Option<String>,

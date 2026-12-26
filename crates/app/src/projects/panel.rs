@@ -1,3 +1,4 @@
+use super::layout::{Drag, Sort};
 use super::{Command, Folder, Projects, Section, Session, storage};
 use crate::{
     Action, Tab,
@@ -95,6 +96,12 @@ impl Projects {
                     "Copie dans de nouveaux fichiers. Les onglets sont réunis dans un groupe.",
                 ));
             });
+            choice(
+                ui,
+                out,
+                "Réglages de l’explorateur…",
+                Command::ExplorerOptions,
+            );
             if self.active() {
                 ui.separator();
                 project_menu(ui, out, named);
@@ -103,6 +110,12 @@ impl Projects {
                     choice(ui, out, "Enregistrer le projet", Command::Save);
                 }
                 choice(ui, out, "Enregistrer le projet sous…", Command::SaveAs);
+                choice(
+                    ui,
+                    out,
+                    "Éditer la définition XML…",
+                    Command::EditDefinition,
+                );
                 choice(ui, out, "Gérer les fichiers…", Command::ManageFiles);
                 if self
                     .current
@@ -124,7 +137,15 @@ impl Projects {
         action: &mut Option<Action>,
     ) {
         ui.horizontal(|ui| {
-            ui.strong("Explorateur");
+            ui.add(Label::new(self.library.layout.label("Explorateur")).sense(Sense::click()))
+                .context_menu(|ui| {
+                    choice(
+                        ui,
+                        cmd,
+                        "Réglages de l’explorateur…",
+                        Command::ExplorerOptions,
+                    );
+                });
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if ui.small_button("×").on_hover_text("Masquer").clicked() {
                     self.visible = false;
@@ -237,10 +258,16 @@ impl Projects {
         };
         ComboBox::from_id_salt("explorer-section")
             .width(ui.available_width())
-            .selected_text(title)
+            .selected_text(self.library.layout.label(title))
             .show_ui(ui, |ui| {
                 for item in Section::MAIN {
-                    ui.selectable_value(&mut next, item, item.label());
+                    if self.library.layout.shows(item) {
+                        ui.selectable_value(
+                            &mut next,
+                            item,
+                            self.library.layout.label(item.label()),
+                        );
+                    }
                 }
                 if !folders.is_empty() {
                     ui.separator();
@@ -391,6 +418,12 @@ impl Projects {
                 });
             ui.menu_button("Organiser", |ui| {
                 choice(ui, cmd, "Gérer les fichiers…", Command::ManageFiles);
+                choice(
+                    ui,
+                    cmd,
+                    "Éditer la définition XML…",
+                    Command::EditDefinition,
+                );
                 ui.separator();
                 if ui
                     .checkbox(&mut s.data.auto_save, "Enregistrement automatique")
@@ -470,6 +503,12 @@ impl Projects {
     ) -> Option<Command> {
         let mut cmd = None;
         let named = tabs[active].source_path().is_some();
+        let layout = self.library.layout;
+        if !layout.shows(self.explorer.section)
+            && let Some(section) = layout.first()
+        {
+            self.select_section(section);
+        }
         self.header(ui, &mut cmd, named, action);
         if self.loading.is_some() {
             ui.disable();
@@ -488,12 +527,38 @@ impl Projects {
                 .desired_width(f32::INFINITY)
                 .hint_text("Filtrer par nom ou chemin…"),
         );
+        let section = self.explorer.section;
+        let prefs = &mut self.library.layout;
+        let sort = &mut prefs.sort[section.slot()];
         ui.horizontal_wrapped(|ui| {
-            ui.selectable_value(&mut self.explorer.date, false, "Nom");
-            ui.selectable_value(&mut self.explorer.date, true, "Date")
+            ui.spacing_mut().item_spacing.x = 2.;
+            ui.spacing_mut().button_padding.x = 4.;
+            ui.selectable_value(sort, Sort::Name, "Nom");
+            ui.selectable_value(sort, Sort::Modified, "Date")
                 .on_hover_text("Dernière modification, de la plus récente à la plus ancienne");
-            ui.toggle_value(&mut self.explorer.paths, "Chemins");
+            ui.selectable_value(
+                sort,
+                Sort::Original,
+                if matches!(section, Section::Projects | Section::Recent) {
+                    "Accès"
+                } else if section == Section::Project {
+                    "Manuel"
+                } else {
+                    "Ordre"
+                },
+            )
+            .on_hover_text(section.original());
+            ui.toggle_value(&mut prefs.paths, "Chemins");
         });
+        let sort = *sort;
+        let manual = sort == Sort::Original && section == Section::Project;
+        if *prefs != layout {
+            cmd = Some(Command::SaveLayout);
+        }
+        let prefs = *prefs;
+        if manual {
+            ui.label(small("Glisser sur une ligne reprend son groupe."));
+        }
         let mut rows = self.rows(tabs, active, files, books);
         let filter = self.explorer.filter.to_lowercase();
         if !filter.is_empty() {
@@ -503,25 +568,28 @@ impl Projects {
                     || r.group.to_lowercase().contains(&filter)
             });
         }
-        if self.explorer.date {
+        if sort == Sort::Modified {
             self.explorer.prepare_dates(rows.iter().map(|r| &r.path));
         }
-        let exp = &self.explorer;
-        rows.sort_by_cached_key(|r| {
-            (
-                r.group.clone(),
-                std::cmp::Reverse(if exp.date {
-                    exp.dates.get(&r.path).copied()
+        if sort != Sort::Original {
+            rows.sort_by_cached_key(|r| {
+                let date = if sort == Sort::Modified {
+                    self.explorer.dates.get(&r.path).copied()
                 } else {
                     None
-                }),
-                r.name.to_lowercase(),
-            )
-        });
+                };
+                (
+                    r.group.clone(),
+                    std::cmp::Reverse(date),
+                    r.name.to_lowercase(),
+                )
+            });
+        }
         ui.separator();
         ui.label(small(format!("{} élément(s)", rows.len())));
         let mut remove = None;
-        let height = if exp.paths {
+        let mut movement = None;
+        let height = if prefs.paths {
             ui_size() * 2. + 16.
         } else {
             ui_size() + 13.
@@ -532,7 +600,29 @@ impl Projects {
             .show_rows(ui, height, rows.len(), |ui, range| {
                 for i in range {
                     let r = &rows[i];
-                    let response = r.render(ui, height, exp.paths);
+                    let response = r.render(ui, height, &prefs, manual);
+                    if manual && let Command::View(idx) = r.command {
+                        response.dnd_set_drag_payload(Drag(idx));
+                        if let Some(from) = response.dnd_hover_payload::<Drag>()
+                            && from.0 != idx
+                        {
+                            let after = ui
+                                .ctx()
+                                .pointer_interact_pos()
+                                .is_some_and(|p| p.y > response.rect.center().y);
+                            let y = if after {
+                                response.rect.bottom()
+                            } else {
+                                response.rect.top()
+                            };
+                            ui.painter()
+                                .hline(response.rect.x_range(), y, (2., colors().accent));
+                            ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
+                            if let Some(from) = response.dnd_release_payload::<Drag>() {
+                                movement = Some((from.0, idx, after));
+                            }
+                        }
+                    }
                     if response.clicked() {
                         cmd = Some(r.command.clone());
                     }
@@ -576,6 +666,12 @@ impl Projects {
                     });
                 }
             });
+        if let Some((from, target, after)) = movement
+            && let Some(s) = &mut self.current
+            && s.data.move_member(from, target, after)
+        {
+            s.changed();
+        }
         if let Some(i) = remove
             && let Some(s) = &mut self.current
         {
@@ -617,11 +713,16 @@ impl Projects {
                     );
                     r.active = i == active;
                     r.open = true;
-                    r.name = format!("{}{}", if t.doc.dirty() { "* " } else { "" }, t.title());
+                    r.modified = t.doc.dirty();
+                    r.name = t.title();
                     rows.push(r);
                 }
             }
-            Section::Favorites => rows.extend(self.library.favorites.iter().map(recent)),
+            Section::Favorites => rows.extend(self.library.favorites.iter().map(|item| {
+                let mut row = recent(item);
+                row.favorite = true;
+                row
+            })),
             Section::Recent => rows.extend(files.recent().iter().map(recent)),
             Section::Annotated => rows.extend(books.annotated().map(recent)),
             Section::Projects => {
@@ -693,6 +794,8 @@ struct Row {
     group: String,
     mapped: bool,
     active: bool,
+    modified: bool,
+    favorite: bool,
     open: bool,
     command: Command,
     issue: Option<String>,
@@ -708,12 +811,24 @@ impl Row {
             group: String::new(),
             issue: None,
             active,
+            modified: false,
+            favorite: false,
             open: false,
         }
     }
-    fn render(&self, ui: &mut Ui, height: f32, paths: bool) -> Response {
-        let (rect, response) =
-            ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::click());
+    fn render(
+        &self,
+        ui: &mut Ui,
+        height: f32,
+        prefs: &super::layout::Layout,
+        manual: bool,
+    ) -> Response {
+        let sense = if manual {
+            Sense::click_and_drag()
+        } else {
+            Sense::click()
+        };
+        let (rect, response) = ui.allocate_exact_size(vec2(ui.available_width(), height), sense);
         let p = ui.painter_at(rect);
         if self.active || response.hovered() {
             p.rect_filled(
@@ -743,6 +858,16 @@ impl Row {
                 FontId::proportional(ui_size() + 2.),
                 color,
             );
+        } else if self.favorite && prefs.stars {
+            p.text(
+                at,
+                Align2::CENTER_CENTER,
+                "★",
+                FontId::proportional(ui_size() + 2.),
+                colors().warning,
+            );
+        } else if manual {
+            crate::icons::Icon::Grip.draw(&p, at, 16., color);
         } else if self.open || self.active {
             p.circle_filled(at, 3.3, color);
         } else {
@@ -753,18 +878,27 @@ impl Row {
         } else {
             format!("{}  /  ", self.group)
         };
+        if self.modified {
+            title.push_str("* ");
+        }
         title.push_str(&self.name);
         if self.mapped {
             title.push_str(" · image");
         }
-        p.text(
-            at + vec2(12., 0.),
-            Align2::LEFT_CENTER,
-            title,
-            FontId::proportional(ui_size()),
-            if issue { color } else { colors().text },
-        );
-        if paths {
+        let font = FontId::proportional(ui_size());
+        let ink = if issue { color } else { colors().text };
+        let pos = at + vec2(12., 0.);
+        if self.modified && prefs.modified {
+            p.text(
+                pos + vec2(0.7, 0.),
+                Align2::LEFT_CENTER,
+                &title,
+                font.clone(),
+                ink,
+            );
+        }
+        p.text(pos, Align2::LEFT_CENTER, title, font, ink);
+        if prefs.paths {
             p.text(
                 at + vec2(12., ui_size() + 3.),
                 Align2::LEFT_CENTER,
@@ -774,7 +908,11 @@ impl Row {
             );
         }
         response
-            .on_hover_cursor(CursorIcon::PointingHand)
+            .on_hover_cursor(if manual {
+                CursorIcon::Grab
+            } else {
+                CursorIcon::PointingHand
+            })
             .on_hover_ui(|ui| {
                 ui.label(self.path.display().to_string());
                 if let Some(e) = &self.issue {

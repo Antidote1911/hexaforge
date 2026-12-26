@@ -1,8 +1,10 @@
 mod bundle;
+mod definition;
 mod disk;
 pub(crate) use disk::is_trash;
 mod exchange;
 mod explorer;
+mod layout;
 mod legacy;
 mod stage;
 use exchange::Format;
@@ -31,11 +33,14 @@ use storage::{Folder, MAX_OPEN, Manifest, Member, Version};
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default)]
 struct Library {
+    layout: layout::Layout,
     recent: Vec<PathBuf>,
     favorites: Vec<Recent>,
 }
 #[derive(Default)]
 pub struct Projects {
+    options: Option<layout::Layout>,
+    definition: Option<definition::Editor>,
     export: Option<bundle::Export>,
     migration: Option<legacy::Migration>,
     manager: Option<disk::Manager>,
@@ -255,6 +260,9 @@ impl Projects {
     pub fn load(&mut self, remember: bool) -> io::Result<()> {
         let path = config::path("projects.json")?;
         self.library = config::load(&path)?;
+        if self.library.layout.first().is_none() {
+            self.library.layout.visible = [true; 7];
+        }
         self.settings = Some(path);
         if !remember {
             self.clear_recent()?;
@@ -358,13 +366,15 @@ impl Projects {
         self.current.is_some()
     }
     pub fn modal_open(&self) -> bool {
-        self.export.is_some()
+        self.options.is_some()
+            || self.definition.is_some()
+            || self.export.is_some()
             || self.migration.is_some()
             || self.manager.is_some()
             || self.reuse.is_some()
     }
     pub fn busy(&self) -> bool {
-        self.loading.is_some() || self.migration.is_some()
+        self.loading.is_some() || self.migration.is_some() || self.definition.is_some()
     }
     pub fn open(&mut self, path: PathBuf) -> io::Result<()> {
         if self.busy() {
@@ -401,6 +411,9 @@ pub enum Command {
     Save,
     SaveAs,
     Export010(Format),
+    EditDefinition,
+    ExplorerOptions,
+    SaveLayout,
     Bundle,
     ManageFiles,
     Detach(usize),
@@ -763,6 +776,13 @@ impl App {
                 }
             }
             SaveAs => self.project_dialog(true, true)?,
+            EditDefinition => {
+                self.observe_project();
+                self.projects.definition =
+                    Some(definition::Editor::new(self.projects.current_mut()?)?);
+            }
+            ExplorerOptions => self.projects.options = Some(self.projects.library.layout),
+            SaveLayout => self.projects.persist()?,
             Bundle => self.prepare_bundle()?,
             ManageFiles => self.manage_files()?,
             Detach(i) => self.detach_source(i)?,

@@ -167,26 +167,35 @@ fn workspace(bytes: &[u8], root: &Path, data: &mut Manifest) -> io::Result<()> {
     }
     Ok(())
 }
+pub(super) fn definition(root: &Path, bytes: &[u8]) -> io::Result<Manifest> {
+    if bytes.len() as u64 > storage::MAX_JSON {
+        return Err(invalid("Définition supérieure à 16 Mio"));
+    }
+    let mut data = Manifest::default();
+    let doc = xml(bytes, "_010editor_project")?;
+    let node = doc.root_element();
+    let option = |tag: &str, default| {
+        flag(
+            node.children()
+                .find(|c| c.has_tag_name(tag))
+                .and_then(|c| c.text()),
+            default,
+        )
+    };
+    data.auto_save = option("auto_save", false);
+    data.relative = option("relative_paths", true);
+    data.workspace = option("include_workspace", false);
+    members(node, root, "", 0, &mut data)?;
+    data.validate()?;
+    Ok(data)
+}
 pub fn parse(p: &Path, bytes: &[u8]) -> io::Result<Manifest> {
     let root = p.parent().ok_or_else(|| invalid("Dossier parent absent"))?;
     let mut data = Manifest::default();
     if p.extension().is_some_and(|e| e.eq_ignore_ascii_case("1wk")) {
         workspace(bytes, root, &mut data)?;
     } else {
-        let doc = xml(bytes, "_010editor_project")?;
-        let node = doc.root_element();
-        let option = |tag: &str, default| {
-            flag(
-                node.children()
-                    .find(|c| c.has_tag_name(tag))
-                    .and_then(|c| c.text()),
-                default,
-            )
-        };
-        data.auto_save = option("auto_save", false);
-        data.relative = option("relative_paths", true);
-        data.workspace = option("include_workspace", false);
-        members(node, root, "", 0, &mut data)?;
+        data = definition(root, bytes)?;
         if data.workspace {
             let linked = p.with_extension("1wk");
             if linked.try_exists()? {
@@ -259,7 +268,7 @@ fn write_group(
     }
     Ok(())
 }
-fn project_xml(data: &Manifest, root: &Path, linked: bool) -> io::Result<String> {
+pub(super) fn project_xml(data: &Manifest, root: &Path, linked: bool) -> io::Result<String> {
     let mut buf = format!(
         "{HEADER}<_010editor_project version=\"1.0\">\n <include_workspace>{linked}</include_workspace>\n <relative_paths>{}</relative_paths>\n <auto_save>{}</auto_save>\n",
         data.relative, data.auto_save
@@ -307,7 +316,7 @@ fn workspace_xml(data: &Manifest) -> io::Result<String> {
     buf.push_str("  </tabgroup>\n </window>\n</_010editor_workspace>\n");
     Ok(buf)
 }
-fn stage(root: &Path, body: String) -> io::Result<NamedTempFile> {
+pub(super) fn stage(root: &Path, body: String) -> io::Result<NamedTempFile> {
     if body.len() as u64 > storage::MAX_JSON {
         return Err(invalid("Export supérieur à 16 Mio"));
     }
