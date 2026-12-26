@@ -1,4 +1,5 @@
 mod flow;
+pub mod highlight;
 use super::{Budget, Error, Language, Result};
 use flow::Scope;
 pub(super) use flow::{Control, Function};
@@ -66,6 +67,7 @@ fn tokens<'a>(
     code: &'a str,
     language: Language,
     budget: &mut Budget<'_>,
+    strings: bool,
 ) -> Result<Vec<Token<'a>>> {
     let code = code.strip_prefix('\u{FEFF}').unwrap_or(code);
     let b = code.as_bytes();
@@ -121,6 +123,26 @@ fn tokens<'a>(
                 }
                 i += 2;
                 continue;
+            }
+            b'"' if strings => {
+                i += 1;
+                loop {
+                    match b.get(i) {
+                        Some(b'"') => {
+                            i += 1;
+                            break;
+                        }
+                        Some(b'\\')
+                            if b.get(i + 1).is_some_and(|c| c.is_ascii() && *c != b'\n') =>
+                        {
+                            i += 2
+                        }
+                        Some(b'\n' | b'\r') | None => {
+                            return Err(Error::new(line, "Chaîne non terminée"));
+                        }
+                        _ => i += 1,
+                    }
+                }
             }
             c if c.is_ascii_alphanumeric() || c == b'_' => {
                 i += 1;
@@ -481,7 +503,7 @@ impl<'a> Parser<'a> {
     }
 }
 pub(super) fn parse(code: &str, language: Language, budget: &mut Budget<'_>) -> Result<Program> {
-    let tokens = tokens(code, language, budget)?;
+    let tokens = tokens(code, language, budget, false)?;
     Parser {
         tokens,
         i: 0,

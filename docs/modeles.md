@@ -40,6 +40,15 @@ Lancez l’évaluation avec **F5**. Avant la lecture sur disque, le dialogue ind
 
 La restauration d’un projet ou d’une session interrompt l’évaluation automatique. Les modèles associés restent à vérifier et à lancer à la main. Le moteur ne lance aucun programme externe et n’exécute aucun script ou module natif.
 
+## Profil de coloration
+
+Utilisez **Arbre → Charger un modèle** sur le texte à colorer. Le [modèle de journal](../examples/syntax/journal.bt) montre la signature et la boucle reconnues pour `HighlightLineRealtime`. Le profil accepte les déclarations de styles et de listes avant la fonction, puis les applications directes et une boucle `while (pos < count)` qui avance après chaque correspondance ou incrémente `pos`.
+
+- `HighlightFindStyle` résout notamment `keyword`, `type`, `string`, `comment`, `number`, `function` et `error`. Pour un style personnalisé, indiquez des couleurs de repli au format `0xBBGGRR`. La valeur `-1` laisse la couleur précédente.
+- `HighlightApplyStyle` et `HighlightApplyColor` acceptent un début numérique et une longueur numérique ou `count`. Une condition `if (line == 0)` permet de viser la première ligne.
+- `HighlightBuildKeywordList` et `HighlightCheckKeywordRule` acceptent les mots littéraux, `HIGHLIGHT_WHOLEWORD` et `HIGHLIGHT_IGNORECASE`. Les contrôles de commentaire et de chaîne utilisent `HighlightCheckCommentRule` et `HighlightCheckSingleLineRule`. L’option `HIGHLIGHT_CSTRING` respecte les guillemets échappés. `HighlightCheckMultiLineRule` conserve le bloc actif d’une ligne à la suivante avec un état de départ nul.
+- Le lecteur refuse les expressions régulières de coloration, les inclusions, les appels externes et les autres instructions hors de ce profil. Les erreurs de lecture du modèle donnent la ligne en cause. Le modèle UTF-8 est limité à 64 Kio, la cible à 1 Mio et le résultat à 100 000 plages. Les règles suivent les révisions de la vue pendant la session.
+
 ## Profil Binary Template
 
 Un fichier UTF-8 d’extension `.bt` utilise le profil inspiré des [types et énumérations](https://www.sweetscape.com/010editor/manual/DataTypes.htm) et des [champs de bits](https://www.sweetscape.com/010editor/manual/Bitfields.htm) de 010 Editor.

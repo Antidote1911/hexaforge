@@ -30,6 +30,7 @@ Pour isoler un jalon dans le fichier, rechercher `[ ] P0`, `[ ] P1`, `[ ] P2` ou
 
 **État du 26 décembre 2026** — [Version de travail](README.md) en Rust et egui. Les 35 tâches P0 et les 144 tâches P1 sont cochées sur le périmètre décrit dans le guide. Les phases P2 et P3 approfondissent notamment les formats, les interpréteurs et les intégrations système.
 
+- Les règles de coloration `HighlightLineRealtime` du [profil de coloration](docs/modeles.md) complètent les descriptions Tree-sitter.
 - La vue texte suit les occurrences sélectionnées. Les onglets de modèle donnent accès au dépôt local et au débogueur avec points d’arrêt persistants, variables et commandes de pas à pas.
 - Le formatage des neuf langages présente le résultat coloré et sa taille avant application. Les profils par langage acceptent les réglages Artistic Style documentés dans le guide.
 - Les vues scindées et détachées partagent les données. Le menu Fenêtre choisit les groupes et les règles d’ouverture. Le menu du bureau est proposé sur X11 avec AppMenu.
@@ -353,7 +354,7 @@ Le parcours suivant sert aussi à la vérification manuelle de la fenêtre.
 - [x] P2 · `TXT-11` · **010** · Créer, importer et exporter des tables de caractères. Régler police, symboles, visibilité des valeurs hautes, indicateur, favoris et liste récente.
 - [x] P2 · `TXT-12` · **010** · Détecter la syntaxe par nom, masque ou contenu et proposer les [47 grammaires locales](docs/010-editor.md#catalogue). Limiter le cache d’analyse syntaxique des grands fichiers.
 - [x] P2 · `TXT-13` · **010** · Tirer de Tree-sitter la coloration, l’indentation, les sections, les replis, les paires de balises et l’extension de sélection. Afficher l’arbre syntaxique.
-- [ ] P2 · `TXT-14` · **010** · Gérer les descriptions `.syntax010`, les grammaires associées, les requêtes de coloration et les injections de langage. Accepter aussi les syntaxes définies par modèle.
+- [x] P2 · `TXT-14` · **010** · Gérer les descriptions `.syntax010`, les grammaires associées, les requêtes de coloration et les injections de langage. Accepter aussi les syntaxes définies par modèle.
 - [x] P2 · `TXT-15` · **010** · Surligner automatiquement les occurrences de la sélection avec réglage de casse et de mot entier. Afficher les actions de dépôt, d’exécution et de débogage dans l’éditeur.
 - [x] P2 · `TXT-16` · **010** · Formater C, C++, C#, Java, JavaScript, Objective-C, HTML, JSON et XML avec prévisualisation, puis réappliquer le dernier formatage.
 - [x] P2 · `TXT-17` · **010** · Choisir styles d’accolades et options de formatage par langage. Importer ou exporter une configuration, lire les profils Artistic Style et restaurer les valeurs initiales.

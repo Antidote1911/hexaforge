@@ -16,6 +16,7 @@ Cette première version regroupe l’édition de fichiers binaires, l’analyse 
 - Le formatage présente un aperçu coloré pour neuf langages, conserve les préférences par langage et peut réappliquer le dernier profil à une autre sélection.
 - Le tri stable des enregistrements binaires, des lignes ou des champs CSV présente les clés et leur adresse avant application.
 - La vue texte propose 38 encodages. La grille accepte des tables de caractères personnalisées importées ou exportées au format CSV.
+- La coloration par modèle accepte les règles de mots, de commentaires et de chaînes de `HighlightLineRealtime`. Un exemple pour les journaux de mesures est intégré.
 - Le sélecteur de syntaxe propose 47 grammaires. Le panneau **Arbre** permet d’activer des bibliothèques Tree-sitter locales de confiance et d’explorer les sections.
 
 ### Examiner un fichier

@@ -4,6 +4,7 @@ pub mod debug;
 mod eval;
 pub mod include;
 mod parse;
+pub use parse::highlight;
 
 use crate::{Field, Model, Report};
 use hexaforge_core::Snapshot;

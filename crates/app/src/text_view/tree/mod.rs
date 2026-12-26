@@ -1,4 +1,5 @@
 mod analysis;
+mod template;
 pub(crate) mod worker;
 use super::{Index, Job, Syntax, code::Code};
 use crate::theme::*;
@@ -28,6 +29,7 @@ impl Folder {
 }
 #[derive(Default)]
 pub(super) struct Tree {
+    template: template::Highlighter,
     pub open: bool,
     pending: Option<(Arc<Index>, Syntax, Folder)>,
     due: Option<Instant>,
@@ -82,6 +84,9 @@ fn section(name: &str) -> bool {
     .any(|s| name.contains(s))
 }
 impl Tree {
+    pub fn template_colors(&self, at: u64) -> (Option<Color32>, Option<Color32>) {
+        self.template.at(at)
+    }
     pub fn ready(&self) -> bool {
         self.result.is_some()
     }
@@ -112,6 +117,7 @@ impl Tree {
         self.error.clear();
     }
     pub fn sync(&mut self, ctx: &Context, idx: &Arc<Index>, syntax: Syntax, code: &mut Code) {
+        self.template.sync(ctx, idx);
         let folder = ctx.data(|d| d.get_temp::<Folder>(folder_id()));
         let (Some(folder), Some(key)) = (folder, syntax.key()) else {
             self.clear(code);
@@ -265,6 +271,7 @@ impl Tree {
             .default_pos(pos2((ctx.content_rect().width() - 565.).max(20.), 165.))
             .show(ctx, |ui| {
                 self.controls(ui, syntax);
+                self.template.controls(ui);
                 if self.result.is_none() {
                     return;
                 }

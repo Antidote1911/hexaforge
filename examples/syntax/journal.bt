@@ -1,0 +1,23 @@
+// Coloration de journaux de mesures en vue texte.
+local int commentaire = HighlightFindStyle("comment");
+local int message = HighlightFindStyle("string");
+local int alerte = HighlightFindStyle("error");
+local int niveau = HighlightFindStyle("keyword");
+local int unite = HighlightFindStyle("type");
+local TKeywordList alertes = HighlightBuildKeywordList(HIGHLIGHT_WHOLEWORD | HIGHLIGHT_IGNORECASE, "erreur", "alerte", "échec");
+local TKeywordList niveaux = HighlightBuildKeywordList(HIGHLIGHT_WHOLEWORD | HIGHLIGHT_IGNORECASE, "info", "mesure", "état");
+local TKeywordList unites = HighlightBuildKeywordList(HIGHLIGHT_WHOLEWORD, "hPa", "kPa", "ms", "V", "mA");
+
+void HighlightLineRealtime(int64 line, wchar_t text[], int foreColors[], int backColors[], int count, ushort &flags)
+{
+    int pos = 0;
+    while (pos < count) {
+        if (HighlightCheckMultiLineRule(text, count, L"/*", L"*/", pos, flags, 0, 1, foreColors, backColors, commentaire)) continue;
+        if (HighlightCheckCommentRule(text, count, L"#", pos, foreColors, backColors, commentaire)) continue;
+        if (HighlightCheckSingleLineRule(text, count, L"\"", L"\"", pos, foreColors, backColors, message, HIGHLIGHT_CSTRING)) continue;
+        if (HighlightCheckKeywordRule(text, count, alertes, pos, foreColors, backColors, alerte)) continue;
+        if (HighlightCheckKeywordRule(text, count, niveaux, pos, foreColors, backColors, niveau)) continue;
+        if (HighlightCheckKeywordRule(text, count, unites, pos, foreColors, backColors, unite)) continue;
+        pos++;
+    }
+}

@@ -569,7 +569,8 @@ impl Tab {
                                 .rules
                                 .highlight(g.begin..g.end)
                                 .or_else(|| self.search.groups.highlight(g.begin));
-                            if selected || found || group.is_some() {
+                            let (foreground, background) = v.tree.template_colors(g.begin);
+                            if selected || found || group.is_some() || background.is_some() {
                                 painter.rect_filled(
                                     Rect::from_min_size(pos2(x, y), size),
                                     0.,
@@ -577,8 +578,10 @@ impl Tab {
                                         colors().selection
                                     } else if let Some(color) = group {
                                         color.gamma_multiply(0.26)
-                                    } else {
+                                    } else if found {
                                         Color32::from_rgb(82, 64, 33)
+                                    } else {
+                                        background.unwrap_or_default()
                                     },
                                 );
                             }
@@ -612,8 +615,8 @@ impl Tab {
                                     if selected {
                                         Color32::WHITE
                                     } else {
-                                        v.code
-                                            .color(g.begin)
+                                        foreground
+                                            .or_else(|| v.code.color(g.begin))
                                             .or_else(|| syntax_colors.get(index + start).copied())
                                             .unwrap_or(colors().text)
                                     },

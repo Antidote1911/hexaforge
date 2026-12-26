@@ -263,10 +263,16 @@ En vue texte, la barre d’état propose les [47 grammaires du catalogue local](
 
 **Arbre → Grammaires…** permet de choisir un dossier de bibliothèques Tree-sitter, par exemple `Data/tree-sitter` dans une installation locale compatible. Activez uniquement un dossier de confiance. Les bibliothèques exécutent du code natif avec vos droits dans un processus distinct. Le choix vaut pour la session. Les fichiers de grammaire restent à leur emplacement d’origine. **Désactiver** revient à la coloration intégrée.
 
-- Chaque grammaire utilise sa description `.syntax010` ou `.scm` placée dans le dossier, ou le fichier `.syntax010` dans l’archive ZIP voisine de même nom. Les requêtes couvrent la couleur, les blocs repliables, les paires de balises et jusqu’à 16 injections à un niveau si la langue est indiquée par une propriété fixe. Les syntaxes programmées par la fonction de modèle `HighlightLineRealtime` restent à implémenter.
+- Chaque grammaire utilise sa description `.syntax010` ou `.scm` placée dans le dossier, ou le fichier `.syntax010` dans l’archive ZIP voisine de même nom. Les requêtes couvrent la couleur, les blocs repliables, les paires de balises et jusqu’à 16 injections à un niveau si la langue est indiquée par une propriété fixe.
 - Dans l’arbre, cliquez sur un nœud pour sélectionner ses octets. **Étendre** sélectionne le parent qui englobe la sélection. **Sections** filtre les déclarations, les fonctions et les structures. Le champ de recherche accepte un type de nœud ou un nom. **Au curseur** recentre la liste. Les adresses de l’arbre sont physiques et commencent à zéro, même si les caractères occupent plusieurs octets.
 - Les commandes de repli et de navigation entre paires sont celles du menu **Code**. Les blocs repérés par la grammaire participent à l’indentation lors de la saisie d’un retour à la ligne. Les modèles conservent leur analyse sémantique intégrée pour la navigation dans les déclarations.
 - Le cache conserve une analyse par vue, invalidée lors d’une modification du texte, de la syntaxe ou de la disposition des lignes. L’analyse native se limite à 1 Mio source, 2 Mio après décodage, 50 000 nœuds, 100 000 captures et huit secondes par calcul. Au-delà, la vue dispose toujours de la coloration lexicale des lignes visibles.
+
+### Coloration par modèle
+
+**Arbre → Coloration par modèle** active une syntaxe pour la vue courante. Essayez **Exemple · journal** ou chargez le fichier [journal.bt](examples/syntax/journal.bt) et adaptez ses mots-clés. **Relire** charge les changements sur disque. **Retirer** désactive cette coloration. Elle se superpose à la coloration intégrée ou à Tree-sitter. Choisissez **Texte brut** pour afficher uniquement les couleurs du modèle.
+
+Le [profil de coloration](docs/modeles.md) accepte un sous-ensemble de `HighlightLineRealtime`. Les règles travaillent sur les lignes logiques du texte décodé en arrière-plan, y compris si l’affichage replie un bloc ou coupe une ligne. Elles ne modifient aucun octet.
 
 ### Navigation dans les modèles
 
