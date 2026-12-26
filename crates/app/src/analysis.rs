@@ -1,7 +1,9 @@
+mod options;
+mod summary;
 use crate::table::{Column, Data, Format, Table, Value};
 use crate::{Tab, addressing::Base, job::Job, theme::*};
 use eframe::egui::*;
-use hexaforge_core::statistics::Statistics;
+use hexaforge_core::statistics::{Statistics, histogram::Settings, profile::Category};
 use std::{io, ops::Range};
 
 pub struct Analysis {
@@ -14,6 +16,9 @@ pub struct Analysis {
     block: u64,
     max_blocks: u64,
     value: Option<usize>,
+    settings: Settings,
+    draft: options::Draft,
+    summary: bool,
     scroll: bool,
     by_count: bool,
     table: Table,
@@ -33,6 +38,9 @@ impl Default for Analysis {
             block: 0,
             max_blocks: 32768,
             value: None,
+            settings: Settings::default(),
+            draft: Default::default(),
+            summary: false,
             scroll: false,
             by_count: true,
             table: Default::default(),
@@ -50,6 +58,10 @@ pub struct SavedAnalysis {
     by_count: bool,
     compact_table: bool,
     log: bool,
+    #[serde(default)]
+    settings: Settings,
+    #[serde(default)]
+    summary: bool,
 }
 impl Analysis {
     pub fn state(&self) -> Option<SavedAnalysis> {
@@ -60,6 +72,8 @@ impl Analysis {
             by_count: self.by_count,
             compact_table: self.compact_table,
             log: self.log,
+            settings: self.settings.clone(),
+            summary: self.summary,
         })
     }
     pub fn restore(&mut self, s: &SavedAnalysis, doc: &hexaforge_core::Document) {
@@ -76,8 +90,9 @@ impl Analysis {
         self.block = s.block.min(doc.len());
         self.max_blocks = s.max_blocks.clamp(1, 262144);
         self.by_count = s.by_count;
-        self.table
-            .set_sort(if s.by_count { 3 } else { 0 }, s.by_count);
+        self.summary = s.summary;
+        self.settings = s.settings.clone();
+        self.table = Table::default();
         self.compact_table = s.compact_table;
         self.log = s.log;
     }
@@ -112,8 +127,9 @@ impl Tab {
         let source = self.doc.snapshot().clone();
         let size = a.block;
         let max = a.max_blocks;
+        let settings = a.settings.clone();
         a.job = Some(Job::named("Statistiques et fréquences", move |progress| {
-            Statistics::read(&source, r, size, max, progress)
+            Statistics::read_with(&source, r, size, max, settings, progress)
         }));
     }
     pub fn invalidate_analysis(&mut self) {
@@ -132,15 +148,7 @@ impl Tab {
     }
 }
 fn class(k: usize) -> (&'static str, Color32) {
-    match k {
-        0 => ("Nul", colors().muted),
-        1..=31 | 127 => ("Contrôle", colors().warning),
-        32 => ("Espace", colors().value),
-        48..=57 => ("Chiffre", Color32::from_rgb(196, 156, 255)),
-        65..=90 | 97..=122 => ("Lettre", colors().value),
-        33..=126 => ("Symbole", Color32::from_rgb(241, 145, 143)),
-        _ => ("Étendu", colors().accent),
-    }
+    summary::category(Category::of(k as u8))
 }
 fn representation(k: usize) -> char {
     if (33..=126).contains(&k) {
@@ -150,7 +158,7 @@ fn representation(k: usize) -> char {
     }
 }
 fn percentage(n: u64, total: u64) -> f64 {
-    n as f64 / total as f64 * 100.
+    n as f64 / total.max(1) as f64 * 100.
 }
 
 fn chart(ui: &mut Ui, h: f32) -> (Rect, Response) {
@@ -174,24 +182,36 @@ fn histogram(
 ) {
     let (r, response) = chart(ui, h);
     let p = ui.painter_at(r);
+    let counts = s
+        .histogram
+        .as_ref()
+        .map_or(s.counts.as_slice(), |h| h.counts.as_slice());
+    let bins = counts.len();
     let hovered = response
         .hover_pos()
-        .map(|pos| (((pos.x - r.left()) / r.width() * 256.) as usize).min(255));
+        .map(|pos| (((pos.x - r.left()) / r.width() * bins as f32) as usize).min(bins - 1));
     let scale = |v: u64| if log { (v as f64).ln_1p() } else { v as f64 };
-    let max = scale(*s.counts.iter().max().unwrap());
-    for (i, &n) in s.counts.iter().enumerate() {
-        let x = r.left() + r.width() * i as f32 / 256.;
-        let w = (r.width() / 256. - 0.5).max(1.);
+    let max = scale(*counts.iter().max().unwrap());
+    for (i, &n) in counts.iter().enumerate() {
+        let x = r.left() + r.width() * i as f32 / bins as f32;
+        let w = (r.width() / bins as f32 - 0.5).max(1.);
         let focus = hovered.or(*selected) == Some(i);
         if focus {
             p.vline(x, r.y_range(), (1., colors().text));
         }
         if n > 0 {
             let height = (r.height() * (scale(n) / max) as f32).max(1.);
+            let color = if focus {
+                colors().text
+            } else if s.histogram.is_some() {
+                colors().accent
+            } else {
+                class(i).1
+            };
             p.rect_filled(
                 Rect::from_min_size(pos2(x, r.bottom() - height), vec2(w, height)),
                 0.,
-                if focus { colors().text } else { class(i).1 },
+                color,
             );
         }
     }
@@ -200,12 +220,18 @@ fn histogram(
             *selected = Some(i);
             *scroll = true;
         }
+        let (label, total) = if let Some(h) = &s.histogram {
+            (format!("Classe {}    {}", i + 1, h.labels[i]), h.accepted)
+        } else {
+            (
+                format!("0x{i:02X}    {}    {}", representation(i), class(i).0),
+                s.total,
+            )
+        };
         response.on_hover_text(format!(
-            "0x{i:02X}    {}    {}\n{} occurrences   ·   {:.3} %",
-            representation(i),
-            class(i).0,
-            s.counts[i],
-            percentage(s.counts[i], s.total)
+            "{label}\n{} occurrences   ·   {:.3} %",
+            counts[i],
+            percentage(counts[i], total)
         ));
     }
 }
@@ -216,6 +242,7 @@ fn curve(
     h: f32,
     base: Base,
     current: &mut Option<usize>,
+    annotate: bool,
 ) -> Option<Range<u64>> {
     let (r, response) = chart(ui, h);
     let p = ui.painter_at(r);
@@ -255,6 +282,9 @@ fn curve(
         }
     }
     p.add(Shape::line(points, (1.6, colors().value)));
+    if annotate {
+        summary::markers(&p, r, s);
+    }
     let hovered = response
         .hover_pos()
         .map(|pos| (((pos.x - r.left()) / r.width() * n as f32) as usize).min(n - 1));
@@ -287,6 +317,15 @@ fn curve(
 struct Frequency<'a>(&'a Statistics);
 impl Data for Frequency<'_> {
     fn columns(&self) -> &'static [Column] {
+        if self.0.histogram.is_some() {
+            const BINS: [Column; 4] = [
+                Column::new("N°", 40., Format::Decimal),
+                Column::new("Intervalle", 132., Format::Text),
+                Column::new("Nombre", 76., Format::Decimal),
+                Column::new("Part", 70., Format::Percent),
+            ];
+            return &BINS;
+        }
         const COLUMNS: [Column; 5] = [
             Column::new("Octet", 55., Format::Byte),
             Column::new("Car.", 39., Format::Text),
@@ -297,9 +336,17 @@ impl Data for Frequency<'_> {
         &COLUMNS
     }
     fn len(&self) -> usize {
-        256
+        self.0.histogram.as_ref().map_or(256, |h| h.counts.len())
     }
     fn get(&self, row: usize, column: usize) -> Value<'_> {
+        if let Some(h) = &self.0.histogram {
+            return match column {
+                0 => Value::Integer(row as u64 + 1),
+                1 => Value::Text(&h.labels[row]),
+                2 => Value::Integer(h.counts[row]),
+                _ => Value::Percent(percentage(h.counts[row], h.accepted)),
+            };
+        }
         match column {
             0 => Value::Integer(row as u64),
             1 => Value::Char(representation(row)),
@@ -309,6 +356,13 @@ impl Data for Frequency<'_> {
         }
     }
     fn tint(&self, row: usize, column: usize) -> Color32 {
+        if self.0.histogram.is_some() {
+            return match column {
+                0 => colors().accent,
+                3 => colors().muted,
+                _ => colors().text,
+            };
+        }
         match column {
             0 | 1 => class(row).1,
             3 => colors().text,
@@ -324,8 +378,9 @@ fn table(
     scroll: &mut bool,
     table: &mut Table,
 ) -> Option<u64> {
+    let index = if s.histogram.is_some() { 2 } else { 3 };
     if table.sort().is_none() {
-        table.set_sort(if *by_count { 3 } else { 0 }, *by_count);
+        table.set_sort(if *by_count { index } else { 0 }, *by_count);
     }
     if std::mem::take(scroll)
         && let Some(i) = *selected
@@ -333,13 +388,45 @@ fn table(
         table.reveal(i);
     }
     let target = table.show(ui, &Frequency(s), "Fréquences");
-    *by_count = matches!(table.sort(), Some((3 | 4, _)));
+    *by_count = table.sort().is_some_and(|(col, _)| col >= index);
     if let Some(i) = target {
         *selected = Some(i);
-        return s.first[i];
+        return s
+            .histogram
+            .as_ref()
+            .map_or_else(|| s.first[i], |h| h.first[i]);
     }
     None
 }
+fn caption(ui: &mut Ui, s: &Statistics, log: &mut bool) {
+    ui.horizontal_wrapped(|ui| {
+        ui.strong("Histogramme");
+        if let Some(hist) = &s.histogram {
+            let cfg = &hist.settings;
+            let order = if cfg.kind.width() == 1 { "" } else if cfg.big { " BE" } else { " LE" };
+            let name = options::type_name(cfg.kind);
+            let label = format!(
+                "{name}{order}   ·   {} classes   ·   {} valeurs",
+                cfg.bins, hist.accepted
+            );
+            let skipped = hist.outside + hist.non_finite;
+            let hint = format!(
+                "Bornes incluses   {} … {}\n{} hors bornes   ·   {} non finies\n{} octets incomplets",
+                cfg.low, cfg.high, hist.outside, hist.non_finite, hist.trailing_bytes
+            );
+            ui.label(small(label)).on_hover_text(&hint);
+            if skipped > 0 || hist.trailing_bytes > 0 {
+                let note = format!("Écartés   {skipped} val. + {} o", hist.trailing_bytes);
+                ui.label(small(note).color(colors().warning)).on_hover_text(hint);
+            }
+        } else {
+            let values = s.counts.iter().filter(|n| **n != 0).count();
+            ui.label(small(format!("{values} valeurs")));
+        }
+        ui.checkbox(log, "Échelle log");
+    });
+}
+
 pub fn show(ui: &mut Ui, t: &mut Tab, message: &mut String) {
     if t.analysis.restore_pending {
         let r = t.analysis.scope.clone().unwrap_or(0..t.doc.len());
@@ -348,31 +435,54 @@ pub fn show(ui: &mut Ui, t: &mut Tab, message: &mut String) {
     ui.set_min_height(ui.available_height());
     let compact = ui.available_width() < 650.;
     let mut run = None;
+    let mut refresh = false;
     let selection = t.cursor.selection(t.doc.len()).is_some();
     let a = &mut t.analysis;
-    ui.horizontal_wrapped(|ui|{
-        if ui.button("×").on_hover_text("Fermer").clicked(){a.visible=false;a.job=None;}
+    ui.horizontal_wrapped(|ui| {
+        if ui.button("×").on_hover_text("Fermer").clicked() {
+            a.visible = false;
+            a.job = None;
+        }
         ui.strong("Analyse");
-        if compact{ui.toggle_value(&mut a.compact_table,"Liste");}
-        if ui.selectable_label(a.scope.is_none(),"Document").clicked(){run=Some(false);}
-        if ui.add_enabled(selection,Button::selectable(a.scope.is_some(),"Sélection")).clicked(){run=Some(true);}
-        let b=ui.button("Blocs…");
-        Popup::menu(&b).close_behavior(PopupCloseBehavior::CloseOnClickOutside).show(|ui|{
-            ui.horizontal(|ui|{
-                ui.label("Taille");
-                ui.add(DragValue::new(&mut a.block).range(0..=u64::MAX).suffix(" o"));
-                if ui.button("Auto").clicked(){a.block=0;}
-            });
-            ui.horizontal(|ui|{ui.label("Maximum");ui.add(DragValue::new(&mut a.max_blocks).range(16..=262144).suffix(" blocs"));});
-            ui.label(small("Zéro active la taille automatique. La limite peut augmenter la taille effective."));
-            if ui.button("Recalculer").clicked(){run=Some(a.scope.is_some() && selection);ui.close();}
-        });
-        if let Some(s)=&a.result{
+        if ui.selectable_label(a.scope.is_none(), "Document").clicked() {
+            run = Some(false);
+        }
+        if ui
+            .add_enabled(
+                selection,
+                Button::selectable(a.scope.is_some(), "Sélection"),
+            )
+            .clicked()
+        {
+            run = Some(true);
+        }
+        refresh = a.options(ui, t.big);
+        ui.toggle_value(&mut a.summary, "Synthèse")
+            .on_hover_text("Types d’octets, pics et creux d’entropie");
+        if compact {
+            ui.toggle_value(&mut a.compact_table, "Liste");
+        }
+        if let Some(s) = &a.result {
             ui.separator();
-            ui.label(mono(format!("{} o",s.total),colors().text)).on_hover_text(format!("0x{:08X} – 0x{:08X}",t.base.display(s.range.start),t.base.display(s.range.end-1)));
-            ui.label(mono(format!("H = {:.4} bits/octet",s.entropy),colors().value)).on_hover_text("Entropie globale de Shannon");
-            ui.label(small(format!("{} blocs de {} o",s.blocks.len(),s.block_size)));
-        }else if a.job.is_none(){ui.label(small("Cliquez sur Document ou Sélection pour analyser la version courante."));}
+            let from = t.base.display(s.range.start);
+            let to = t.base.display(s.range.end - 1);
+            ui.label(mono(format!("{} o", s.total), colors().text))
+                .on_hover_text(format!("0x{from:08X} – 0x{to:08X}"));
+            ui.label(mono(
+                format!("H = {:.4} bits/octet", s.entropy),
+                colors().value,
+            ))
+            .on_hover_text("Entropie globale de Shannon");
+            ui.label(small(format!(
+                "{} blocs de {} o",
+                s.blocks.len(),
+                s.block_size
+            )));
+        } else if a.job.is_none() {
+            ui.label(small(
+                "Cliquez sur Document ou Sélection pour analyser la version courante.",
+            ));
+        }
     });
     if let Some(job) = &a.job {
         ui.horizontal(|ui| crate::widgets::progress(ui, "Analyse", job));
@@ -382,64 +492,60 @@ pub fn show(ui: &mut Ui, t: &mut Tab, message: &mut String) {
         let mut byte = None;
         let width = ui.available_width();
         let h = ui.available_height().max(100.);
+        let list_only = compact && a.compact_table;
         ui.horizontal_top(|ui| {
-            if compact && a.compact_table {
-                byte = table(
-                    ui,
-                    s,
-                    &mut a.by_count,
-                    &mut a.value,
-                    &mut a.scroll,
-                    &mut a.table,
+            if !list_only {
+                let side = if compact {
+                    0.
+                } else {
+                    (width * 0.36).clamp(245., 415.) + 20.
+                };
+                ui.allocate_ui_with_layout(
+                    vec2((width - side).max(60.), h),
+                    Layout::top_down(Align::Min),
+                    |ui| {
+                        if a.summary {
+                            summary::distribution(ui, s);
+                        } else {
+                            caption(ui, s, &mut a.log);
+                            let each = ((ui.available_height() - 34.) / 2.).max(26.);
+                            histogram(ui, s, each, a.log, &mut a.value, &mut a.scroll);
+                        }
+                        ui.horizontal_wrapped(|ui| {
+                            ui.strong("Entropie locale");
+                            let min = s.blocks[s.profile.min].entropy;
+                            let max = s.blocks[s.profile.max].entropy;
+                            ui.label(small(format!(
+                                "Min. {min:.3}   ·   Max. {max:.3}   ·   0 à 8 bits/octet"
+                            )));
+                        });
+                        let remaining = (ui.available_height() - 4.).max(26.);
+                        target = curve(ui, s, remaining, t.base, &mut a.cursor, a.summary);
+                    },
                 );
-                return;
+                if compact {
+                    return;
+                }
+                ui.separator();
             }
-            let side = if compact {
-                0.
-            } else {
-                (width * 0.36).clamp(245., 415.)
-            };
-            ui.allocate_ui_with_layout(
-                vec2((width - side - 20.).max(60.), h),
-                Layout::top_down(Align::Min),
-                |ui| {
-                    let each = ((h - 67.) / 2.).max(26.);
-                    ui.horizontal(|ui| {
-                        ui.strong("Histogramme");
-                        ui.label(small(format!(
-                            "{} valeurs",
-                            s.counts.iter().filter(|n| **n != 0).count()
-                        )));
-                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            ui.checkbox(&mut a.log, "Échelle log");
-                        });
-                    });
-                    histogram(ui, s, each, a.log, &mut a.value, &mut a.scroll);
-                    ui.horizontal(|ui| {
-                        ui.strong("Entropie locale");
-                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            ui.label(small("0 à 8 bits/octet"));
-                        });
-                    });
-                    target = curve(ui, s, each, t.base, &mut a.cursor);
-                },
-            );
-            if compact {
-                return;
-            }
-            ui.separator();
             ui.allocate_ui_with_layout(
                 vec2(ui.available_width(), h),
                 Layout::top_down(Align::Min),
                 |ui| {
-                    byte = table(
-                        ui,
-                        s,
-                        &mut a.by_count,
-                        &mut a.value,
-                        &mut a.scroll,
-                        &mut a.table,
-                    );
+                    if a.summary {
+                        if let Some(selection) = summary::turns(ui, s, t.base, &mut a.cursor) {
+                            target = Some(selection);
+                        }
+                    } else {
+                        byte = table(
+                            ui,
+                            s,
+                            &mut a.by_count,
+                            &mut a.value,
+                            &mut a.scroll,
+                            &mut a.table,
+                        );
+                    }
                 },
             );
         });
@@ -452,7 +558,9 @@ pub fn show(ui: &mut Ui, t: &mut Tab, message: &mut String) {
             t.reason = Some("Fréquence");
         }
     }
-    if let Some(selection) = run
+    if refresh {
+        t.analyze_range(t.analysis.scope.clone().unwrap_or(0..t.doc.len()));
+    } else if let Some(selection) = run
         && let Err(e) = t.analyze(selection)
     {
         *message = e.to_string();
@@ -482,6 +590,43 @@ mod tests {
         t.invalidate();
         assert!(t.analysis.result.is_none());
         assert!(t.analysis.visible);
+        Ok(())
+    }
+    #[test]
+    fn project_restores_typed_frequencies_and_accepts_older_views() -> io::Result<()> {
+        use hexaforge_core::statistics::histogram::Kind;
+        let mut tab = Tab::default();
+        tab.doc
+            .replace(0..0, vec![8, 0, 1, 0, 2, 0, 3, 7], "Données")?;
+        tab.analysis.settings = Settings {
+            bins: 3,
+            low: "1".into(),
+            high: "3".into(),
+            ..Settings::new(Kind::U16, true)
+        };
+        tab.analysis.summary = true;
+        tab.cursor.select(1..7);
+        tab.analyze(true)?;
+        let saved = tab.analysis.state().unwrap();
+        let data = serde_json::to_string(&saved)?;
+        let mut view = Analysis::default();
+        view.restore(&serde_json::from_str(&data)?, &tab.doc);
+        assert_eq!(view.state(), Some(saved));
+        tab.analysis = view;
+        tab.cursor.go(0, false, 8);
+        tab.analyze_range(tab.analysis.scope.clone().unwrap());
+        let stats = tab.analysis.job.take().unwrap().join()?;
+        let hist = stats.histogram.as_ref().unwrap();
+        assert_eq!(hist.counts, [1, 1, 1]);
+        assert_eq!(hist.first, [Some(1), Some(3), Some(5)]);
+        assert_eq!(Frequency(&stats).len(), 3);
+        let mut json: serde_json::Value = serde_json::from_str(&data)?;
+        let map = json.as_object_mut().unwrap();
+        map.remove("settings");
+        map.remove("summary");
+        let old: SavedAnalysis = serde_json::from_value(json)?;
+        assert_eq!(old.settings, Settings::default());
+        assert!(!old.summary);
         Ok(())
     }
 }

@@ -1,5 +1,9 @@
 //! Streaming frequency and entropy analysis of one immutable range.
+pub mod histogram;
+pub mod profile;
 use crate::Snapshot;
+use histogram::{Histogram, Settings};
+use profile::Profile;
 use std::{io, ops::Range};
 
 pub struct Statistics {
@@ -10,6 +14,8 @@ pub struct Statistics {
     pub entropy: f64,
     pub block_size: u64,
     pub blocks: Vec<Sample>,
+    pub histogram: Option<Histogram>,
+    pub profile: Profile,
 }
 pub struct Sample {
     pub range: Range<u64>,
@@ -32,8 +38,31 @@ impl Statistics {
         range: Range<u64>,
         requested: u64,
         max_blocks: u64,
+        progress: impl FnMut(u64, u64) -> bool,
+    ) -> io::Result<Self> {
+        Self::read_with(
+            source,
+            range,
+            requested,
+            max_blocks,
+            Settings::default(),
+            progress,
+        )
+    }
+
+    pub fn read_with(
+        source: &Snapshot,
+        range: Range<u64>,
+        requested: u64,
+        max_blocks: u64,
+        settings: Settings,
         mut progress: impl FnMut(u64, u64) -> bool,
     ) -> io::Result<Self> {
+        let mut histogram = if settings == Settings::default() {
+            None
+        } else {
+            Some(Histogram::new(settings)?)
+        };
         let runs = source.mapped_ranges(range.clone())?;
         let total: u64 = runs.iter().map(|r| r.end - r.start).sum();
         if total == 0 {
@@ -75,6 +104,10 @@ impl Statistics {
                 }
                 let n = (r.end - from).min(buf.len() as u64) as usize;
                 source.read(from, &mut buf[..n])?;
+                // Full chunks are multiples of every supported value width.
+                if let Some(histogram) = &mut histogram {
+                    histogram.feed(from, &buf[..n]);
+                }
                 let mut i = 0;
                 while i < n {
                     let left = block_size - (from - block_start);
@@ -124,7 +157,9 @@ impl Statistics {
             first,
             entropy: entropy(&counts, total),
             block_size,
+            profile: Profile::new(&counts, &blocks),
             blocks,
+            histogram,
         })
     }
 }

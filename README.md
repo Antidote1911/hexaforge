@@ -356,7 +356,13 @@ Le clic droit copie une cellule, une ligne, une colonne, la sélection ou le tab
 
 Le tableau trie les valeurs par octet ou par fréquence. Cliquer sur une barre de l’histogramme retrouve sa ligne. Cliquer sur une ligne rejoint le premier octet correspondant. Survoler la courbe de Shannon indique l’intervalle, l’entropie et les proportions de zéros et d’ASCII imprimable. Un clic ou glissement sélectionne le bloc dans la grille.
 
-**Blocs** fixe la taille des intervalles et le nombre maximal de points à conserver. Zéro choisit la taille automatiquement, avec un minimum de 64 octets. Le panneau affiche la taille effective et l’entropie globale en bits par octet.
+**Réglages** choisit le type de valeurs et les bornes incluses. **Par octet** rétablit les 256 valeurs de 0 à 255. Pour analyser des mesures, choisissez un entier signé ou non signé sur 8, 16, 32 ou 64 bits, ou un flottant sur 32 ou 64 bits. Les types sur plusieurs octets proposent les deux ordres, celui de l’onglet par défaut. Les bornes entières acceptent aussi le préfixe `0x`. Pour les flottants, la plage initiale va de −1 à 1.
+
+L’histogramme répartit les valeurs dans 1 à 4 096 classes. Les intervalles flottants incluent leur borne inférieure, le dernier inclut aussi sa borne supérieure. La lecture se fait par valeurs successives sans chevauchement, à partir du début de la sélection ou de chaque région mappée. Le pourcentage porte sur les valeurs retenues. Survolez le résumé pour voir les valeurs hors bornes, les flottants non finis et les octets incomplets. **Recalculer sur la même plage** conserve la plage initiale après un déplacement dans les résultats.
+
+L’entropie et la **Synthèse** portent toujours sur les octets mappés de la plage entière. Une taille de bloc de zéro choisit la taille automatiquement, à partir de 64 octets. Le maximum de 1 à 262 144 blocs peut augmenter la taille effective. Chaque région exige au moins un bloc. Les projets conservent les réglages et la vue choisie.
+
+La synthèse distingue sept catégories et donne la part d’ASCII imprimable, de l’espace à `~`. Les repères indiquent le minimum, le maximum et jusqu’à six pics et six creux locaux, classés à l’écran par adresse. La sélection des repères privilégie les plus grands écarts avec les deux voisins directs. Un plateau compte une fois et les comparaisons s’arrêtent aux trous. Cliquez sur un repère pour sélectionner son bloc. Une entropie élevée peut notamment provenir de données compressées ou de bruit et ne suffit pas à identifier un chiffrement.
 
 ## Barre d’état
 

@@ -23,6 +23,7 @@ Cette première version regroupe l’édition de fichiers binaires, l’analyse 
 ### Examiner un fichier
 
 - La grille et la vue texte partagent un historique. Les substitutions et opérations par blocs s’annulent en une étape.
+- L’histogramme accepte les entiers et les flottants, avec bornes et nombre de classes réglables. La synthèse relie la répartition des octets et les extrêmes d’entropie à la grille.
 - L’inspecteur décode nombres, dates, texte et couleurs. Les vues de fréquence, d’entropie et de comparaison permettent de naviguer dans les résultats.
 - Le débogueur des modèles permet de parcourir les instructions, de poser des points d’arrêt et de lire les variables et la pile d’appels. Un dépôt local conserve les copies des modèles.
 - Les structures BMP, WAV et ZIP sont intégrées. Les fichiers de modèles acceptent un sous-ensemble déclaratif documenté dans l’onglet **Modèles binaires**.
