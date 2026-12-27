@@ -32,16 +32,20 @@ impl Scrolling {
     pub fn menu(&mut self, ui: &mut Ui) {
         ui.set_min_width(315.);
         ui.checkbox(&mut self.animated, "Animer le défilement à la molette");
-        ui.add(Slider::new(&mut self.lines, 1..=24).text("Lignes par pas"));
-        ui.add(Slider::new(&mut self.horizontal,0..=400).suffix(" %").text("Horizontal"))
+        ui.add(crate::theme::slider(
+            Slider::new(&mut self.lines, 1..=24).text("Lignes par pas"),
+        ));
+        ui.add(crate::theme::slider(Slider::new(&mut self.horizontal,0..=400).suffix(" %").text("Horizontal")))
           .on_hover_text("Maj + molette, pavé tactile et défilement automatique. 0 désactive ces mouvements horizontaux.");
         ui.separator();
         ui.checkbox(&mut self.middle, "Défilement automatique au clic central");
         ui.add_enabled(
             self.middle,
-            Slider::new(&mut self.speed, 10..=400)
-                .suffix(" %")
-                .text("Vitesse"),
+            crate::theme::slider(
+                Slider::new(&mut self.speed, 10..=400)
+                    .suffix(" %")
+                    .text("Vitesse"),
+            ),
         );
         ui.label(crate::theme::small("Éloignez le pointeur du repère pour accélérer. Un clic ou une touche arrête le mouvement."));
         #[cfg(target_os = "linux")]

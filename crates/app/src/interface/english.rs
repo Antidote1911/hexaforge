@@ -2550,6 +2550,10 @@ pub(super) fn translate(source: &str) -> &str {
         "Personnaliser la barre d’outils" => "Customize toolbar",
         "Pic" => "Peak",
         "Plein écran" => "Full screen",
+        "Échelle de l’interface" => "Interface scale",
+        "Afficher la réglette d’échelle en bas à droite" => {
+            "Show the scale slider in the bottom right corner"
+        }
         "Plier ou déplier le bloc" => "Fold or unfold block",
         "Position initiale" => "Initial position",
         "Pour sélectionner un bloc précis, saisissez son adresse puis sa longueur dans la barre de navigation." => {

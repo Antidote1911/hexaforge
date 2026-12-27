@@ -145,7 +145,7 @@ impl Audio {
             ui.label(tr("Durée maximale"));
             ui.add(DragValue::new(&mut f.seconds).range(1..=30).suffix(" s"));
             ui.label(tr("Volume"));
-            ui.add(Slider::new(&mut f.volume, 0..=100).suffix(" %"));
+            ui.add(slider(Slider::new(&mut f.volume, 0..=100).suffix(" %")));
         });
         if old != *f {
             self.status.clear();

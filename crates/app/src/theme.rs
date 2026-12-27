@@ -1,6 +1,7 @@
 use eframe::egui::*;
 
 mod appearance;
+mod controls;
 pub use appearance::{
     Appearance, colors, grid_font, grid_scale, grid_spacing, grid_width, readable, text_font,
     text_scale, text_spacing, text_width, ui_size, value_size,
@@ -8,9 +9,11 @@ pub use appearance::{
 pub(crate) use appearance::{
     DocumentFont, DocumentLook, Look, Settings as Preferences, THEMES, swatches,
 };
+pub use controls::slider;
 
 pub fn setup(ctx: &Context) {
     appearance::install_defaults();
+    controls::install(ctx);
     style(ctx);
 }
 fn style(ctx: &Context) {
@@ -52,7 +55,8 @@ fn style(ctx: &Context) {
         s.visuals.widgets.noninteractive.fg_stroke = Stroke::new(1., colors().text);
         s.visuals.widgets.inactive.fg_stroke = Stroke::new(1., colors().text);
         s.visuals.widgets.inactive.weak_bg_fill = colors().surface;
-        s.visuals.widgets.inactive.bg_fill = colors().surface;
+        s.visuals.widgets.inactive.bg_fill = colors().control();
+        s.visuals.widgets.hovered.bg_fill = colors().control();
         s.visuals.widgets.hovered.weak_bg_fill = colors().border;
         s.visuals.widgets.hovered.bg_stroke = Stroke::new(1., colors().muted);
         s.visuals.selection.bg_fill = colors().selection;

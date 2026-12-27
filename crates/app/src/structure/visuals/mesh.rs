@@ -239,7 +239,9 @@ impl Preview {
                 ui.checkbox(&mut self.view.texture, tr("Texture"));
             });
             ui.label(tr("Zoom"));
-            ui.add(Slider::new(&mut self.view.zoom, 0.2..=4.).fixed_decimals(2));
+            ui.add(slider(
+                Slider::new(&mut self.view.zoom, 0.2..=4.).fixed_decimals(2),
+            ));
             if ui.button(tr("Réinitialiser la vue")).clicked() {
                 self.view = View::default();
             }
@@ -247,11 +249,15 @@ impl Preview {
         if self.props {
             ui.horizontal_wrapped(|ui| {
                 ui.label(tr("Azimut"));
-                ui.add(Slider::new(&mut self.view.light, -180.0..=180.).suffix("°"));
+                ui.add(slider(
+                    Slider::new(&mut self.view.light, -180.0..=180.).suffix("°"),
+                ));
                 ui.label(tr("Hauteur"));
-                ui.add(Slider::new(&mut self.view.elevation, -90.0..=90.).suffix("°"));
+                ui.add(slider(
+                    Slider::new(&mut self.view.elevation, -90.0..=90.).suffix("°"),
+                ));
                 ui.label(tr("Ambiance"));
-                ui.add(Slider::new(&mut self.view.ambient, 0.0..=1.0));
+                ui.add(slider(Slider::new(&mut self.view.ambient, 0.0..=1.0)));
             });
         }
         let size = vec2(

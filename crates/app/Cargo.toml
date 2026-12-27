@@ -11,6 +11,8 @@ hexaforge-editor.workspace = true
 hexaforge-extensions.workspace = true
 hexaforge-search.workspace = true
 hexaforge-models.workspace = true
+# Only to style checkboxes apart from buttons, see theme/controls.rs.
+egui = { version = "0.38.1", default-features = false, features = ["experimental"] }
 eframe = { version = "0.38.1", default-features = false, features = ["default_fonts", "glow", "x11", "wayland", "clipboard", "system_fonts"] }
 rfd = "0.18"
 clipboard-rs = { version = "0.3.6", default-features = false, features = ["wayland"] }

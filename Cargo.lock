@@ -1883,6 +1883,7 @@ dependencies = [
  "dirs",
  "ecb",
  "eframe",
+ "egui",
  "egui_commonmark",
  "encoding_rs",
  "getrandom 0.4.4",

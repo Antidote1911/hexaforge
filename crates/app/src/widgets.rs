@@ -997,6 +997,23 @@ impl App {
         self.learning_panel(ui, &mut action);
         self.services_notice(ui);
         if self.home.visible() {
+            if let Some(reserved) = self.appearance.scale_width() {
+                let mut zoom = None;
+                Panel::bottom("home-scale")
+                    .frame(strip(colors().panel))
+                    .show(ui, |ui| {
+                        ui.horizontal(|ui| {
+                            let gap = ui.spacing().item_spacing.x;
+                            ui.add_space((ui.available_width() - reserved + gap).max(0.));
+                            zoom = self.appearance.scale(ui);
+                        });
+                    });
+                if let Some(zoom) = zoom
+                    && let Err(e) = self.appearance.set_zoom(ui.ctx(), zoom)
+                {
+                    self.message = e.to_string();
+                }
+            }
             self.welcome(ui, &mut action, &mut project_command);
             if let Some(command) = project_command {
                 if let Err(e) = self.project_command(command) {
@@ -1186,10 +1203,12 @@ impl App {
                     });
                 });
         }
+        let mut zoom = None;
         Panel::bottom("status")
             .frame(strip(colors().panel))
             .show(ui, |ui| {
-                status::Bar {
+                let reserved = self.appearance.scale_width();
+                let mut bar = status::Bar {
                     tasks: &mut self.tasks,
                     keys,
                     clipboard: &mut self.clipboard,
@@ -1197,9 +1216,28 @@ impl App {
                     message: &mut self.message,
                     files: &mut self.files,
                     journal_available: self.recovery.root.is_some(),
-                }
-                .show(ui, t, &mut action)
+                };
+                let Some(reserved) = reserved else {
+                    return bar.show(ui, t, &mut action);
+                };
+                ui.horizontal_top(|ui| {
+                    let width = (ui.available_width() - reserved).max(0.);
+                    ui.allocate_ui_with_layout(
+                        vec2(width, 0.),
+                        Layout::top_down(Align::Min),
+                        |ui| {
+                            ui.set_width(width);
+                            bar.show(ui, t, &mut action);
+                        },
+                    );
+                    zoom = self.appearance.scale(ui);
+                });
             });
+        if let Some(zoom) = zoom
+            && let Err(e) = self.appearance.set_zoom(ui.ctx(), zoom)
+        {
+            self.message = e.to_string();
+        }
         if t.columns.active() {
             Panel::bottom("columns")
                 .frame(strip(colors().surface))

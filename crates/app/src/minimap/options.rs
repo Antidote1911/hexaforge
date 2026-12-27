@@ -139,14 +139,20 @@ impl Settings {
                     ui.selectable_value(&mut self.left, true, "Gauche");
                     ui.selectable_value(&mut self.left, false, "Droite");
                 });
-                ui.add(Slider::new(&mut self.width, 56..=300).text("Largeur"));
-                ui.add(
+                ui.add(slider(
+                    Slider::new(&mut self.width, 56..=300).text("Largeur"),
+                ));
+                ui.add(slider(
                     Slider::new(&mut self.zoom, 1..=4096)
                         .logarithmic(true)
                         .text("Zoom"),
-                );
-                ui.add(Slider::new(&mut self.contrast, -100..=100).text("Contraste"));
-                ui.add(Slider::new(&mut self.brightness, -100..=100).text("Luminosité"));
+                ));
+                ui.add(slider(
+                    Slider::new(&mut self.contrast, -100..=100).text("Contraste"),
+                ));
+                ui.add(slider(
+                    Slider::new(&mut self.brightness, -100..=100).text("Luminosité"),
+                ));
                 ui.horizontal(|ui| {
                     ui.label("Colonnes");
                     if ui.button("−").clicked() {

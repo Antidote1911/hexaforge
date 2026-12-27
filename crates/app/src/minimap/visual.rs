@@ -133,8 +133,12 @@ impl Visual {
                             });
                         }
                     }
-                    ui.add(Slider::new(&mut s.contrast, -100..=100).text("Contraste"));
-                    ui.add(Slider::new(&mut s.brightness, -100..=100).text("Luminosité"));
+                    ui.add(slider(
+                        Slider::new(&mut s.contrast, -100..=100).text("Contraste"),
+                    ));
+                    ui.add(slider(
+                        Slider::new(&mut s.brightness, -100..=100).text("Luminosité"),
+                    ));
                     ui.checkbox(&mut s.marks, "Signets et résultats");
                 });
             ui.label("Colonnes");
@@ -149,11 +153,11 @@ impl Visual {
         });
         ui.horizontal_wrapped(|ui| {
             ui.toggle_value(&mut self.play, "Défilement");
-            ui.add(
+            ui.add(slider(
                 Slider::new(&mut self.speed, -180.0..=180.0)
                     .suffix(" lignes/s")
                     .step_by(0.5),
-            )
+            ))
             .on_hover_text("Vitesse négative pour remonter");
             if ui.small_button("Début").clicked() {
                 self.top = 0;

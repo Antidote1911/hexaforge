@@ -1,7 +1,7 @@
 use super::*;
 use crate::{
     interface::tr,
-    theme::{mono, small},
+    theme::{mono, slider, small},
 };
 
 const LABELS: [&str; 12] = [
@@ -146,7 +146,9 @@ fn palette(ui: &mut Ui, theme: &mut ThemeFile) -> io::Result<()> {
     ui.horizontal_wrapped(|ui| {
         ui.checkbox(&mut theme.compact, "Commandes compactes");
         ui.add_space(12.);
-        ui.add(Slider::new(&mut theme.corners, 0..=12).text("Arrondi des angles"));
+        ui.add(slider(
+            Slider::new(&mut theme.corners, 0..=12).text("Arrondi des angles"),
+        ));
     });
     ui.add_space(5.);
     ui.horizontal_wrapped(|ui| -> io::Result<()> {
@@ -220,7 +222,9 @@ fn typography(ui: &mut Ui, settings: &mut Settings) -> io::Result<()> {
         let (min, max) = LIMITS[i];
         ui.horizontal_wrapped(|ui| -> io::Result<()> {
             ui.add_sized([85., 24.], Label::new(NAMES[i]).halign(Align::Min));
-            ui.add(Slider::new(&mut settings.theme.sizes[i], min..=max).suffix(" pt"));
+            ui.add(slider(
+                Slider::new(&mut settings.theme.sizes[i], min..=max).suffix(" pt"),
+            ));
             let label = path
                 .as_ref()
                 .and_then(|p| p.file_name())
@@ -312,15 +316,19 @@ impl Appearance {
                             _ => {
                                 ui.label(small("ÉCHELLE DE L’INTERFACE"));
                                 ui.horizontal_wrapped(|ui| {
-                                    ui.add(
+                                    ui.add(slider(
                                         Slider::new(&mut draft.zoom, 75..=200)
                                             .step_by(5.)
                                             .suffix(" %"),
-                                    );
+                                    ));
                                     for n in [100, 125, 150, 200] {
                                         ui.selectable_value(&mut draft.zoom, n, format!("{n} %"));
                                     }
                                 });
+                                ui.checkbox(
+                                    &mut draft.zoom_bar,
+                                    tr("Afficher la réglette d’échelle en bas à droite"),
+                                );
                                 ui.add_space(10.);
                                 ui.label(small("RENDU"));
                                 ui.checkbox(&mut draft.antialias, "Lisser les contours des formes");

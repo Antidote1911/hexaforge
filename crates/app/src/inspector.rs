@@ -416,12 +416,12 @@ pub fn show(ui: &mut Ui, tab: &mut Tab) -> io::Result<Option<Dialog>> {
                     .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
                     .show(|ui| {
                         ui.label(tr("Virgule fixe"));
-                        ui.add(Slider::new(&mut config.total, 1..=64).text("Bits"));
+                        ui.add(slider(Slider::new(&mut config.total, 1..=64).text("Bits")));
                         config.fractional = config.fractional.min(config.total - 1);
-                        ui.add(
+                        ui.add(slider(
                             Slider::new(&mut config.fractional, 0..=config.total - 1)
                                 .text("Fraction"),
-                        );
+                        ));
                         ui.checkbox(&mut config.signed, "Signé");
                     });
             }

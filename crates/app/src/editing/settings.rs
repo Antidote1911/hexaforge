@@ -145,7 +145,9 @@ impl Settings {
         ui.horizontal_wrapped(|ui| {
             for (n, label) in ["Grille", "Texte"].iter().enumerate() {
                 ui.label(*label);
-                ui.add(Slider::new(&mut self.spacing[n], 0..=24).suffix(" pt"));
+                ui.add(slider(
+                    Slider::new(&mut self.spacing[n], 0..=24).suffix(" pt"),
+                ));
                 ui.add_space(14.);
             }
         });

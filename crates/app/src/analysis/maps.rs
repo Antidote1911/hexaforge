@@ -220,7 +220,9 @@ fn settings(ui: &mut Ui, options: &mut Options, draft: &mut u64, data: &Relation
         ui.selectable_value(&mut options.linear, false, "Plus proche");
         ui.selectable_value(&mut options.linear, true, "Linéaire");
     });
-    ui.add(Slider::new(&mut options.brightness, 0..=100).text("Luminosité"));
+    ui.add(slider(
+        Slider::new(&mut options.brightness, 0..=100).text("Luminosité"),
+    ));
     ui.separator();
     ui.label(small("De gauche à droite, la valeur va de 00 à FF. De haut en bas, on lit l’octet suivant ou la position dans les données."));
     ui.label(small(

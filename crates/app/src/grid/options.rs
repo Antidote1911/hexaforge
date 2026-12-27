@@ -245,7 +245,9 @@ impl LayoutOptions {
             ui.checkbox(&mut self.controls, "Codes de contrôle en notation ^");
             ui.checkbox(&mut self.zeros, "Griser les zéros");
             ui.separator();
-            ui.add(Slider::new(&mut self.gap, 0..=32).text("Espacement"));
+            ui.add(slider(
+                Slider::new(&mut self.gap, 0..=32).text("Espacement"),
+            ));
             ui.checkbox(&mut self.separators, "Séparer les groupes par un trait");
             ui.separator();
             ui.checkbox(&mut self.cursor, "Surligner le curseur");

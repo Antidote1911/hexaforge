@@ -132,6 +132,18 @@ impl Colors {
             Color32::from_rgb(82, 64, 33)
         }
     }
+    /// Outline of checkboxes and rail of sliders: the border colour, moved
+    /// towards the text until it stands out from every surface.
+    pub fn control(&self) -> Color32 {
+        (0..=20)
+            .map(|i| self.border.lerp_to_gamma(self.text, i as f32 / 20.))
+            .find(|c| {
+                [self.background, self.panel, self.surface]
+                    .iter()
+                    .all(|fill| contrast(*c, *fill) >= 3.)
+            })
+            .unwrap_or(self.text)
+    }
     /// Text over the selection colour.
     pub fn selected(&self) -> Color32 {
         if self.selection.intensity() < 0.5 {
@@ -161,6 +173,13 @@ impl Colors {
         let [r, g, b] = [r, g, b].map(|v| ((f32::from(v) - gray) * 0.72).round() as u8);
         Color32::from_rgb(r, g, b)
     }
+}
+fn contrast(a: Color32, b: Color32) -> f32 {
+    let [a, b] = [a, b].map(|c| {
+        let c = Rgba::from(c);
+        0.2126 * c.r() + 0.7152 * c.g() + 0.0722 * c.b()
+    });
+    (a.max(b) + 0.05) / (a.min(b) + 0.05)
 }
 impl From<Swatches> for Colors {
     fn from(swatches: Swatches) -> Self {
@@ -233,6 +252,7 @@ pub(crate) struct Settings {
     editor: crate::editing::Settings,
     fonts: [Option<PathBuf>; 4],
     zoom: u16,
+    zoom_bar: bool,
     fullscreen: bool,
     decorations: bool,
     on_top: bool,
@@ -248,6 +268,7 @@ impl Default for Settings {
             editor: Default::default(),
             fonts: Default::default(),
             zoom: 100,
+            zoom_bar: true,
             fullscreen: false,
             decorations: true,
             on_top: false,
@@ -358,6 +379,7 @@ pub fn text_font(base: f32) -> FontId {
     font(3, base * text_scale())
 }
 
+const SCALE_RAIL: f32 = 90.;
 const MAX_FONT: u64 = 32 << 20;
 fn read_font(path: &Path, mono: bool) -> io::Result<(FontData, f32)> {
     let mut bytes = Vec::new();
@@ -477,6 +499,7 @@ pub struct Appearance {
     draft: Option<Settings>,
     page: usize,
     error: String,
+    pending_zoom: Option<u16>,
 }
 impl Appearance {
     #[cfg(test)]
@@ -621,6 +644,45 @@ impl Appearance {
         ctx.request_repaint();
         Ok(())
     }
+    /// Slider in the bottom right corner. The new scale is returned once the
+    /// pointer is released: rescaling during a drag would move the handle away
+    /// from the pointer.
+    pub fn scale(&mut self, ui: &mut Ui) -> Option<u16> {
+        let shown = (ui.ctx().zoom_factor() * 100.).round() as u16;
+        let mut zoom = self.pending_zoom.unwrap_or(shown);
+        ui.spacing_mut().slider_width = SCALE_RAIL;
+        let response = ui
+            .add(super::slider(
+                Slider::new(&mut zoom, 75..=200)
+                    .suffix(" %")
+                    .clamping(SliderClamping::Edits)
+                    .update_while_editing(false),
+            ))
+            .on_hover_text(crate::interface::tr("Échelle de l’interface"));
+        if response.changed() {
+            self.pending_zoom = Some(zoom);
+        }
+        if ui.input(|i| i.pointer.any_down()) {
+            return None;
+        }
+        self.pending_zoom.take().filter(|z| *z != shown)
+    }
+    /// Width to reserve for the slider, or nothing when it is hidden.
+    pub fn scale_width(&self) -> Option<f32> {
+        self.current
+            .zoom_bar
+            .then(|| SCALE_RAIL + 24. + (super::ui_size() * 4.).max(40.))
+    }
+    pub fn set_zoom(&mut self, ctx: &Context, zoom: u16) -> io::Result<()> {
+        let old = std::mem::replace(&mut self.current.zoom, zoom);
+        if let Some(draft) = &mut self.draft
+            && draft.zoom == old
+        {
+            draft.zoom = zoom;
+        }
+        ctx.set_zoom_factor(self.current.zoom_factor());
+        config::save(&config::path("appearance.json")?, &self.current)
+    }
     pub fn fullscreen(&mut self, ctx: &Context) -> io::Result<()> {
         self.current.fullscreen = !self.current.fullscreen;
         ctx.send_viewport_cmd(ViewportCommand::Fullscreen(self.current.fullscreen));
@@ -645,15 +707,41 @@ impl Appearance {
 mod tests {
     use super::*;
     #[test]
+    fn scale_slider_waits_for_release_and_leaves_other_scales_alone() {
+        let ctx = Context::default();
+        let mut look = Appearance::default();
+        let mut frame = |events: Vec<Event>| {
+            let mut chosen = None;
+            let input = RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(400., 100.))),
+                events,
+                ..Default::default()
+            };
+            let mut output = ctx.run_ui(input, |ui| {
+                chosen = chosen.or(look.scale(ui));
+            });
+            output.textures_delta.clear();
+            chosen
+        };
+        let button = |x, pressed| Event::PointerButton {
+            pos: pos2(x, 12.),
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        };
+        assert_eq!(frame(vec![]), None);
+        assert_eq!(frame(vec![Event::PointerMoved(pos2(30., 12.))]), None);
+        assert_eq!(frame(vec![button(30., true)]), None);
+        assert_eq!(frame(vec![Event::PointerMoved(pos2(300., 12.))]), None);
+        assert_eq!(frame(vec![button(300., false)]), Some(200));
+        // A scale set by the command line or egui itself is only displayed.
+        ctx.set_zoom_factor(2.5);
+        for _ in 0..3 {
+            assert_eq!(frame(vec![]), None);
+        }
+    }
+    #[test]
     fn every_theme_keeps_text_readable() {
-        fn luminance(c: Color32) -> f32 {
-            let c = Rgba::from(c);
-            0.2126 * c.r() + 0.7152 * c.g() + 0.0722 * c.b()
-        }
-        fn contrast(a: Color32, b: Color32) -> f32 {
-            let (a, b) = (luminance(a), luminance(b));
-            (a.max(b) + 0.05) / (a.min(b) + 0.05)
-        }
         let light = THEMES.iter().filter(|t| Colors::from(t.1).light()).count();
         assert_eq!((light, THEMES.len() - light), (4, 7));
         for (name, palette) in THEMES {
@@ -669,6 +757,10 @@ mod tests {
                 (c.warning, c.mark(), 4.),
                 (c.value, c.background, 4.5),
                 (c.zero, c.row, 3.),
+                (c.control(), c.background, 3.),
+                (c.control(), c.panel, 3.),
+                (c.control(), c.surface, 3.),
+                (c.accent, c.background, 4.5),
             ] {
                 let ratio = contrast(text, fill);
                 assert!(ratio >= min, "{name} · {text:?} / {fill:?} · {ratio}");
