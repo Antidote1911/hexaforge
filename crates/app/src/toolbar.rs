@@ -5,6 +5,7 @@ use crate::{
     Action::{self, *},
     grid::LayoutOptions,
     icons::Icon,
+    range_edit::Task,
     tab::Tab,
     theme::*,
 };
@@ -851,6 +852,20 @@ pub fn commands() -> impl Iterator<Item = (&'static str, &'static str, &'static 
 pub fn available(a: Action, t: &Tab) -> bool {
     if matches!(a, Rewrite(_)) {
         return t.text.visible && t.doc.capabilities().overwrite && t.save.is_none();
+    }
+    let selected = || t.cursor.selection(t.doc.len()).is_some();
+    let caps = t.doc.capabilities();
+    let idle = t.save.is_none();
+    match a {
+        CopyFormat(_) => return !t.doc.is_empty() && !t.columns.active(),
+        FindSelection => return selected() && !t.columns.active(),
+        DeleteSelection => {
+            return idle && caps.can_delete() && (selected() || t.columns.active());
+        }
+        RangeTask(Task::Fill) => return idle && caps.overwrite && !t.doc.is_empty(),
+        RangeTask(Task::Insert) => return idle && caps.can_insert(),
+        RangeTask(Task::Resize) => return idle && caps.resize,
+        _ => {}
     }
     if let LineCommand(cmd) = a {
         return cmd.enabled(t) && t.save.is_none() && t.doc.capabilities().editable();

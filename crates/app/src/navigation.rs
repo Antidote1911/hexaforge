@@ -276,24 +276,7 @@ impl Tab {
                 self.cursor.go(dest, false, len);
             }
             PointerLe | PointerBe => {
-                let r = self
-                    .cursor
-                    .selection(len)
-                    .filter(|r| r.end - r.start <= 8)
-                    .ok_or_else(|| {
-                        io::Error::other("Sélectionnez de 1 à 8 octets pour lire une adresse")
-                    })?;
-                let mut bytes = self.doc.snapshot().slice(r)?;
-                if mv == PointerLe {
-                    bytes.reverse();
-                }
-                let addr = bytes.iter().fold(0u64, |acc, &v| acc << 8 | u64::from(v));
-                let offset = addr.wrapping_sub(self.base.0);
-                if offset >= len {
-                    return Err(io::Error::other(format!(
-                        "Adresse 0x{addr:X} hors du document"
-                    )));
-                }
+                let (_, offset) = self.pointer(mv == PointerLe)?;
                 self.cursor.go(offset, false, len);
                 self.nav.remember(offset);
             }
@@ -375,6 +358,29 @@ impl Tab {
             _ => None,
         };
         Ok(())
+    }
+    /// Address held by the selected bytes and its offset in the document.
+    pub fn pointer(&self, little: bool) -> io::Result<(u64, u64)> {
+        let len = self.doc.len();
+        let r = self
+            .cursor
+            .selection(len)
+            .filter(|r| r.end - r.start <= 8 && !self.columns.active())
+            .ok_or_else(|| {
+                io::Error::other("Sélectionnez de 1 à 8 octets pour lire une adresse")
+            })?;
+        let mut bytes = self.doc.snapshot().slice(r)?;
+        if little {
+            bytes.reverse();
+        }
+        let addr = bytes.iter().fold(0u64, |acc, &v| acc << 8 | u64::from(v));
+        let offset = addr.wrapping_sub(self.base.0);
+        if offset >= len {
+            return Err(io::Error::other(format!(
+                "Adresse 0x{addr:X} hors du document"
+            )));
+        }
+        Ok((addr, offset))
     }
     pub fn poll_nav(&mut self) -> io::Result<()> {
         if self.nav.origin != (self.cursor.pos, self.doc.revision()) {

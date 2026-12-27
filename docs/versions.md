@@ -8,6 +8,9 @@ Cette première version regroupe l’édition de fichiers binaires, l’analyse 
 
 - Le nouveau menu **Outils** regroupe l’analyse, la comparaison, les modèles, les calculs et les extensions. **Affichage** se limite aux vues, à la grille et à la disposition. Des séparateurs structurent les menus.
 - **Apparence** propose onze thèmes, dont quatre clairs et un gris neutre. Le dossier `themes` du profil accepte d’autres thèmes, un fichier JSON par thème. La loupe de la barre d’outils ferme aussi la recherche. Les cases à cocher et les réglettes restent visibles dans tous les thèmes. Une réglette et des boutons en bas à droite changent l’échelle de l’interface en direct.
+- Le clic droit de l’éditeur reprend les commandes d’édition, de copie par format et de sélection, avec icônes et séparateurs. Un menu déjà personnalisé n’est pas modifié.
+- La largeur de la mini-carte et celle des colonnes hexadécimale et ASCII se règlent en faisant glisser la ligne qui les sépare.
+- L’inspecteur affiche toutes les interprétations dans une seule liste, avec un aperçu des couleurs. La sélection de la grille est entourée d’un cadre.
 - **Outils → Paramètres généraux…** (**Ctrl+Alt+G**) réunit dans une fenêtre les réglages auparavant répartis entre plusieurs dialogues.
 - L’enregistrement vérifie désormais le contenu du fichier temporaire avant de remplacer l’original. Vous pouvez annuler pendant la relecture sans perdre vos modifications.
 - Le premier démarrage présente les échanges réseau possibles et permet de garder le profil hors ligne. La rubrique Assistance prépare un signalement à relire et à copier.

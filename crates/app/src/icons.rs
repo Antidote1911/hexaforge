@@ -97,6 +97,9 @@ impl Icon {
                 rect(-6., -7., 10., 11.);
                 rect(-3., -4., 10., 11.);
             }
+            Command(DeleteSelection) => {
+                Command(DiskFile(crate::documents::FileAction::Trash)).draw(p, c, size, color);
+            }
             Command(DiskFile(op)) => match op {
                 crate::documents::FileAction::Mail => {
                     rect(-7., -5., 14., 10.);
@@ -402,7 +405,7 @@ impl Icon {
                 line(&[(1., 3.), (7., 3.)]);
                 line(&[(1., 6.), (7., 6.)]);
             }
-            Command(RangeEdit) => {
+            Command(RangeEdit | RangeTask(crate::range_edit::Task::Fill)) => {
                 line(&[(-5., -6.), (-7., -6.), (-7., 6.), (-5., 6.)]);
                 line(&[(5., -6.), (7., -6.), (7., 6.), (5., 6.)]);
                 line(&[(-3., 0.), (3., 0.)]);
@@ -435,7 +438,7 @@ impl Icon {
                 ring(3., 2., 3.2);
                 line(&[(5., 4.), (8., 7.)]);
             }
-            Command(Find) => {
+            Command(Find | FindSelection) => {
                 ring(-1.5, -1.5, 5.);
                 line(&[(2., 2.), (7., 7.)]);
             }
@@ -497,7 +500,7 @@ impl Icon {
                 ring(0., 0., 6.5);
                 line(&[(0., -4.), (0., 0.), (3., 2.)]);
             }
-            Command(Fullscreen) => {
+            Command(Fullscreen | RangeTask(crate::range_edit::Task::Resize)) => {
                 for x in [-1., 1.] {
                     for y in [-1., 1.] {
                         line(&[(3. * x, 7. * y), (7. * x, 7. * y), (7. * x, 3. * y)]);
@@ -668,7 +671,7 @@ impl Icon {
                 line(&[(-2.2, -2.8), (7., 6.)]);
                 line(&[(-2.2, 2.8), (7., -6.)]);
             }
-            Command(Copy | CopyAs) => {
+            Command(Copy | CopyAs | CopyFormat(_)) => {
                 rect(-2., -2., 9., 9.);
                 line(&[(-4., 3.), (-6., 3.), (-6., -7.), (3., -7.), (3., -4.)]);
             }
@@ -708,7 +711,7 @@ impl Icon {
                 p.add(Shape::line(points, pen));
                 line(&[(-0.8, -7.5), (2.4, -5.5), (-0.5, -2.5)]);
             }
-            Command(Insert) => {
+            Command(Insert | RangeTask(crate::range_edit::Task::Insert)) => {
                 line(&[(-7., -4.), (-7., 5.), (7., 5.), (7., -4.)]);
                 line(&[(0., -7.), (0., 2.)]);
                 line(&[(-3., -1.), (0., 2.), (3., -1.)]);

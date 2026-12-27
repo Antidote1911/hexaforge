@@ -34,6 +34,7 @@ impl Configuration {
         for p in self.bars_mut() {
             p.normalize();
         }
+        self.menus.upgrade();
         self.validate()
     }
     fn validate(&self) -> io::Result<()> {

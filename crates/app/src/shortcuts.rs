@@ -171,6 +171,7 @@ pub(crate) fn valid(combo_text: &str) -> bool {
 
 impl Default for Map {
     fn default() -> Self {
+        use crate::range_edit::Task;
         let extra = [
             ("key-settings", "Raccourcis clavier", "", KeySettings),
             (
@@ -219,10 +220,36 @@ impl Default for Map {
             ("close-others", "Fermer les autres onglets", "", CloseOthers),
             ("exit", "Quitter", "Ctrl+Q", Exit),
             ("paste-text", "Coller comme texte", "Ctrl+Maj+V", PasteText),
+            (
+                "resize-file",
+                "Redimensionner…",
+                "",
+                RangeTask(Task::Resize),
+            ),
+            (
+                "insert-bytes",
+                "Insérer des octets…",
+                "",
+                RangeTask(Task::Insert),
+            ),
+            ("fill-bytes", "Remplir…", "", RangeTask(Task::Fill)),
+            (
+                "delete-selection",
+                "Supprimer la sélection",
+                "",
+                DeleteSelection,
+            ),
+            (
+                "find-selection",
+                "Trouver les occurrences de la sélection",
+                "",
+                FindSelection,
+            ),
         ];
         Self(
             toolbar::commands()
                 .chain(extra)
+                .chain(crate::transfer::COPIES.iter().copied())
                 .chain(crate::navigation::COMMANDS.iter().copied())
                 .chain(crate::text_view::COMMANDS.iter().copied())
                 .chain(crate::text_view::TRANSFORMS.iter().copied())
@@ -247,6 +274,10 @@ impl Default for Map {
                             | QuickMark
                             | Rectangle
                             | RangeEdit
+                            | RangeTask(_)
+                            | DeleteSelection
+                            | FindSelection
+                            | CopyFormat(_)
                     );
                     let setting = Setting {
                         combo: keys.to_owned(),

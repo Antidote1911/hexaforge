@@ -8,7 +8,8 @@ mod uu;
 use crate::{Action, App, Tab, config, documents::Completion, job::Job, tab::hex_string, theme::*};
 use code::Language;
 use eframe::egui::*;
-use format::{Format, Render, Style};
+pub use format::Format;
+use format::{Render, Style};
 use hexaforge_core::{Output, Snapshot};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -53,6 +54,76 @@ pub struct Transfer {
     prefs: Preferences,
     path: Option<PathBuf>,
     form: Option<Form>,
+}
+/// Formats offered directly in the context menu.
+pub const COPIES: &[(&str, &str, &str, Action)] = &[
+    copy("copy-hex", "Copier · Hexadécimal", Format::Hex),
+    copy("copy-dump", "Copier · Vue hexadécimale", Format::Dump),
+    copy("copy-ascii", "Copier · Chaîne ASCII", Format::Ascii),
+    copy("copy-utf8", "Copier · Texte UTF-8", Format::Utf8),
+    copy("copy-escaped", "Copier · Chaîne échappée", Format::Escaped),
+    copy("copy-base64", "Copier · Base64", Format::Base64),
+    copy("copy-address", "Copier · Adresse", Format::Address),
+    copy("copy-html", "Copier · HTML", Format::Html),
+    copy("copy-c", "Copier · Tableau C", Format::Code(Language::C)),
+    copy(
+        "copy-cpp",
+        "Copier · Tableau C++",
+        Format::Code(Language::Cpp),
+    ),
+    copy(
+        "copy-csharp",
+        "Copier · Tableau C#",
+        Format::Code(Language::CSharp),
+    ),
+    copy(
+        "copy-rust",
+        "Copier · Tableau Rust",
+        Format::Code(Language::Rust),
+    ),
+    copy(
+        "copy-python",
+        "Copier · Tableau Python",
+        Format::Code(Language::Python),
+    ),
+    copy(
+        "copy-java",
+        "Copier · Tableau Java",
+        Format::Code(Language::Java),
+    ),
+    copy(
+        "copy-javascript",
+        "Copier · Tableau JavaScript",
+        Format::Code(Language::JavaScript),
+    ),
+    copy("copy-go", "Copier · Tableau Go", Format::Code(Language::Go)),
+    copy(
+        "copy-swift",
+        "Copier · Tableau Swift",
+        Format::Code(Language::Swift),
+    ),
+    copy(
+        "copy-pascal",
+        "Copier · Tableau Pascal",
+        Format::Code(Language::Pascal),
+    ),
+    copy(
+        "copy-lua",
+        "Copier · Tableau Lua",
+        Format::Code(Language::Lua),
+    ),
+    copy(
+        "copy-crystal",
+        "Copier · Tableau Crystal",
+        Format::Code(Language::Crystal),
+    ),
+];
+const fn copy(
+    id: &'static str,
+    label: &'static str,
+    format: Format,
+) -> (&'static str, &'static str, &'static str, Action) {
+    (id, label, "", Action::CopyFormat(format))
 }
 enum Form {
     Report(markdown::Options),
@@ -497,6 +568,19 @@ impl App {
         };
         self.transfer.form = Some(form);
         Ok(())
+    }
+    /// Copies the selection in one step, with the layout last chosen for this
+    /// format in the dialog.
+    pub fn copy_format(&mut self, format: Format, ctx: &Context) -> io::Result<()> {
+        let form = Export {
+            whole: false,
+            file: false,
+            address: String::new(),
+            format,
+            styles: self.transfer.prefs.styles.clone(),
+            error: String::new(),
+        };
+        self.output(&form, ctx).map(drop)
     }
     fn output(&mut self, form: &Export, ctx: &Context) -> io::Result<bool> {
         let t = &self.tabs[self.active];

@@ -32,6 +32,8 @@ pub struct Grid {
     pub rows: u64,
     pub(crate) scroll: Vertical,
     wide: bool,
+    /// Byte width while the line before the right column is dragged.
+    splitting: Option<u16>,
 }
 mod scroll;
 pub use scroll::{Scrolling, Vertical};
@@ -132,8 +134,16 @@ impl Metrics {
         };
         let cols = cols.max(options.cells.map_or(1, |c| c.size));
         let group = options.group.min(cols);
-        let step = ((space - gaps(cols)) / cols as f32 - right_step - extra - per_byte)
-            .clamp(left, left + 12.);
+        // Room of one byte in the two main columns.
+        let room = (space - gaps(cols)) / cols as f32 - extra - per_byte;
+        let (step, right_step) = if options.hex_step == 0 || !options.two {
+            ((room - right_step).clamp(left, left + 12.), right_step)
+        } else {
+            let tight = right_step * 0.88;
+            let least = left * 0.8;
+            let step = (f32::from(options.hex_step) / 100.).clamp(least, (room - tight).max(left));
+            (step, (room - step).clamp(tight, right_step * 1.5))
+        };
         let ascii = addr + step * cols as f32 + gaps(cols) + 28.;
         let decoded = ascii
             + if options.two {
@@ -170,6 +180,12 @@ impl Metrics {
             layout: *options,
             reverse: options.reverse,
         }
+    }
+    /// Byte width that puts the line before the right column at `x`.
+    fn step_at(&self, x: f32) -> u16 {
+        let line = self.ascii - 15.;
+        let step = self.step + (x - line) / self.cols as f32;
+        (step * 100.).round().clamp(1., f32::from(u16::MAX)) as u16
     }
     fn fit_decoded(&mut self) {
         let step = 20. * grid_width();
@@ -254,6 +270,9 @@ pub fn show(
                 .iter()
                 .any(|&c| unicode_width::UnicodeWidthChar::width(c).is_some_and(|n| n > 1));
     }
+    if let Some(step) = tab.grid.splitting {
+        effective.hex_step = step;
+    }
     effective.ruler.sector = tab.nav.sector_size().unwrap_or(options.ruler.sector);
     let mut m = Metrics::new(ui.available_width() - SCROLL, tab.base.max(len), &effective);
     m.reverse &= !tab.big;
@@ -320,6 +339,7 @@ pub fn show(
             .area(options.scrolling)
             .show(ui, |ui| {
                 motion.apply(ui);
+                let mut split = false;
                 let (r, _) = ui.allocate_exact_size(vec2(m.width, height), Sense::hover());
                 let response = ui.interact(
                     r,
@@ -327,6 +347,30 @@ pub fn show(
                     Sense::click_and_drag(),
                 );
                 surface.response = Some(response.clone());
+                if m.layout.two {
+                    let x = r.left() + m.ascii - 15.;
+                    let line = Rect::from_x_y_ranges(x - 3.0..=x + 3.0, r.y_range());
+                    let edge = ui
+                        .interact(
+                            line,
+                            ui.scope_id().with("grid-column-edge"),
+                            Sense::click_and_drag(),
+                        )
+                        .on_hover_cursor(CursorIcon::ResizeHorizontal);
+                    if edge.double_clicked() {
+                        tab.grid.splitting = None;
+                        surface.hex_step = Some(0);
+                    } else if edge.dragged()
+                        && let Some(at) = edge.interact_pointer_pos()
+                    {
+                        tab.grid.splitting = Some(m.step_at(at.x - r.left()));
+                        ui.ctx().request_repaint();
+                    } else if let Some(step) = tab.grid.splitting.take() {
+                        surface.hex_step = Some(step);
+                        ui.ctx().request_repaint();
+                    }
+                    split = edge.hovered() || edge.dragged();
+                }
                 if response.hovered() {
                     ui.ctx().set_cursor_icon(CursorIcon::Text);
                 }
@@ -510,6 +554,11 @@ pub fn show(
                     }
                 }
                 let wide = draw(ui.painter_at(r), r, &m, tab, page, surface)?;
+                if split {
+                    let x = r.left() + m.ascii - 15.;
+                    ui.painter_at(r)
+                        .vline(x, r.y_range(), (2., colors().accent));
+                }
                 motion.marker(ui, body);
                 if tab.grid.wide != wide {
                     tab.grid.wide = wide;
@@ -567,6 +616,11 @@ fn draw(
         vec![]
     };
     let sel = tab.cursor.selection(len);
+    let is_selected = |pos: u64| {
+        (page.start..page.end).contains(&pos)
+            && (tab.columns.contains(pos) || sel.as_ref().is_some_and(|s| s.contains(&pos)))
+    };
+    let mut frame = Vec::new();
     let preview = tab.graph_preview(start..end);
     let marks = tab.book.highlight(tab.cursor.pos, start..end);
     let fields = tab.structure.highlights(start..end);
@@ -710,8 +764,7 @@ fn draw(
                 && tab.doc.dirty()
                 && value != saved.get(index).and_then(Option::as_ref);
             let caret = tab.cursor.pos == pos || tab.columns.caret(pos);
-            let selected =
-                tab.columns.contains(pos) || sel.as_ref().is_some_and(|s| s.contains(&pos));
+            let selected = is_selected(pos);
             let hit = if tab.expressions.active {
                 tab.expressions.highlight(pos)
             } else {
@@ -778,6 +831,36 @@ fn draw(
                             colors().mark()
                         },
                     );
+                }
+                if selected {
+                    // Displayed neighbours: byte groups may be reversed.
+                    let place = |c| if zone == 0 { m.visual(c) } else { c };
+                    let shown = place(col);
+                    let near = |c: Option<usize>| {
+                        c.map(place)
+                            .filter(|&c| c < m.cols)
+                            .map(|c| offset + c as u64)
+                    };
+                    let edges = Edges::new(
+                        is_selected,
+                        pos,
+                        near(shown.checked_sub(1)),
+                        near(Some(shown + 1)),
+                        grid.cols,
+                    );
+                    let gap = if zone == 0 {
+                        m.left_x(shown + 1) - m.left_x(shown) - m.step
+                    } else {
+                        0.
+                    };
+                    if gap > 0. && !edges.right {
+                        p.rect_filled(
+                            Rect::from_min_size(cell.right_top(), vec2(gap, cell.height())),
+                            0.,
+                            colors().selection,
+                        );
+                    }
+                    edges.lines(cell, gap, &mut frame);
                 }
                 let overlay = if zone == 0 {
                     preview.get(index).copied().flatten()
@@ -893,6 +976,9 @@ fn draw(
             p.hline(r.x_range(), r.top() + y - row_height() / 2., stroke);
         }
     }
+    for line in frame {
+        p.line_segment(line, (1., colors().accent));
+    }
     if !ruler.visible && m.layout.cells.is_some() {
         p.vline(
             r.left() + m.cells_x - 14.,
@@ -918,6 +1004,55 @@ fn draw(
         }
     }
     Ok(wide)
+}
+
+/// Sides of a selected cell that belong to the outline of the selection.
+/// `above` and `below` also cover the gap before the next cell of the row.
+#[derive(Debug, PartialEq)]
+struct Edges {
+    left: bool,
+    right: bool,
+    above: [bool; 2],
+    below: [bool; 2],
+}
+impl Edges {
+    fn new(
+        selected: impl Fn(u64) -> bool,
+        pos: u64,
+        left: Option<u64>,
+        right: Option<u64>,
+        cols: u64,
+    ) -> Self {
+        let on = |pos: Option<u64>| pos.is_some_and(&selected);
+        let joined = on(right);
+        let side = |shift: fn(u64, u64) -> Option<u64>| {
+            let same = on(shift(pos, cols));
+            let next = on(right.and_then(|p| shift(p, cols)));
+            [!same, joined && !(same && next)]
+        };
+        Self {
+            left: !on(left),
+            right: !joined,
+            above: side(u64::checked_sub),
+            below: side(u64::checked_add),
+        }
+    }
+    fn lines(&self, cell: Rect, gap: f32, out: &mut Vec<[Pos2; 2]>) {
+        if self.left {
+            out.push([cell.left_top(), cell.left_bottom()]);
+        }
+        if self.right {
+            out.push([cell.right_top(), cell.right_bottom()]);
+        }
+        for ([same, next], y) in [(self.above, cell.top()), (self.below, cell.bottom())] {
+            if same {
+                out.push([pos2(cell.left(), y), pos2(cell.right(), y)]);
+            }
+            if next && gap > 0. {
+                out.push([pos2(cell.right(), y), pos2(cell.right() + gap, y)]);
+            }
+        }
+    }
 }
 
 fn decode_utf8(data: &[Option<u8>]) -> String {
@@ -946,6 +1081,64 @@ fn decode_utf8(data: &[Option<u8>]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn outline_follows_a_selection_that_spans_rows() {
+        // Columns 2 and 3 of the first row, then 0 to 2 of the second.
+        let selected = |pos: u64| (2..7).contains(&pos);
+        let edges = |pos: u64| {
+            let col = pos % 4;
+            Edges::new(
+                selected,
+                pos,
+                (col > 0).then(|| pos - 1),
+                (col < 3).then(|| pos + 1),
+                4,
+            )
+        };
+        let check = |pos, left, right, above, below| {
+            let expected = Edges {
+                left,
+                right,
+                above,
+                below,
+            };
+            assert_eq!(edges(pos), expected, "{pos}");
+        };
+        check(2, true, false, [true, true], [false, true]);
+        check(3, false, true, [true, false], [true, false]);
+        check(4, true, false, [true, true], [true, true]);
+        check(5, false, false, [true, true], [true, true]);
+        check(6, false, true, [false, false], [true, false]);
+        let mut lines = Vec::new();
+        let cell = Rect::from_min_size(Pos2::ZERO, vec2(20., 24.));
+        edges(2).lines(cell, 4., &mut lines);
+        // Left, top, and both sides of the gap.
+        assert_eq!(lines.len(), 4);
+    }
+    #[test]
+    fn dragging_the_column_line_shares_the_room() {
+        let mut options = LayoutOptions::default();
+        let auto = Metrics::new(960., 4096, &options);
+        let line = auto.ascii - 15.;
+        for shift in [-40., -10., 0., 10.] {
+            options.hex_step = auto.step_at(line + shift);
+            let m = Metrics::new(960., 4096, &options);
+            assert_eq!(m.cols, auto.cols);
+            assert!((m.ascii - 15. - line - shift).abs() < 0.2, "{shift}");
+            assert!(m.width <= 960.1);
+            for c in 0..m.cols {
+                for (x, right) in [(m.hex_x(c), false), (m.ascii_x(c), true)] {
+                    assert_eq!(m.hit(vec2(x, HEAD + 2.), 0, 4096), Some((c as u64, right)));
+                }
+            }
+        }
+        // Neither column can be crushed, even in a narrow window.
+        for (step, width) in [(1, 960.), (u16::MAX, 960.), (4000, 300.)] {
+            options.hex_step = step;
+            let m = Metrics::new(width, 4096, &options);
+            assert!(m.step >= 20. * grid_width() && m.right_step >= 9. * grid_width());
+        }
+    }
     #[test]
     fn hit_test_above_four_gib_after_resize() {
         let mut g = Grid::default();

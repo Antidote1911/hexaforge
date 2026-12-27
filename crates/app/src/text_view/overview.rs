@@ -98,7 +98,7 @@ impl Overview {
                 ui.set_width(268.);
                 ui.checkbox(&mut settings.left, "Placer à gauche");
                 ui.add(slider(
-                    Slider::new(&mut settings.width, 56..=300).text("Largeur"),
+                    Slider::new(&mut settings.width, Settings::WIDTHS).text("Largeur"),
                 ));
                 ui.checkbox(&mut settings.marks, "Signets et résultats");
                 if ui.button("Masquer").clicked() {

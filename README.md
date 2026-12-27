@@ -302,7 +302,9 @@ Les boutons affichent uniquement leur icône par défaut. Survolez-les pour lire
 
 Un clic droit sur une barre, l’icône de réglages à droite ou **Outils → Paramètres généraux → Barres d’outils et menus** ouvre les préférences. **Nouvelle** crée une barre sans commandes et **Dupliquer** reprend celles de la barre courante. Nommez chaque barre, choisissez sa position, la taille des icônes et l’affichage facultatif des libellés. Filtrez les commandes, cochez les boutons et déplacez-les avec les poignées ou les flèches. Le menu **Affichage** permet de retrouver une barre masquée.
 
-Dans **Menus et clic droit**, modifiez le contenu des menus contextuels de l’éditeur et des onglets. Un nouveau menu peut aussi rejoindre la barre de menus ou un des menus principaux. Saisissez un même nom de sous-menu pour y regrouper plusieurs commandes. **Appliquer** enregistre les barres et les menus dans `hexaforge/toolbar.json`. Les fichiers de configuration des versions à barre unique restent lisibles.
+Le clic droit dans l’éditeur donne accès à la copie directe dans vingt formats, au redimensionnement, à l’insertion, à la suppression et au remplissage. Il permet aussi de rechercher les occurrences de la sélection. **Suivre la sélection** lit de 1 à 8 octets comme une adresse LE ou BE, l’affiche et s’y rend.
+
+Dans **Menus et clic droit**, modifiez le contenu des menus contextuels de l’éditeur et des onglets. Un nouveau menu peut aussi rejoindre la barre de menus ou un des menus principaux. Saisissez un même nom de sous-menu pour y regrouper plusieurs commandes. **Ajouter… → Séparateur** place une ligne entre deux groupes. **Appliquer** enregistre les barres et les menus dans `hexaforge/toolbar.json`. Les fichiers de configuration des versions à barre unique restent lisibles.
 
 **Outils → Paramètres généraux → Raccourcis clavier** filtre les commandes par nom ou par combinaison. Le bouton **+** ajoute un raccourci à une commande. Les affectations de grille sont inactives dans les champs de saisie. Les conflits sont signalés avant validation. La croix retire une combinaison et Échap annule la capture. **Modifiés** affiche les commandes personnalisées, repérées en orange. Rétablissez une commande ou réinitialisez toute la liste. Les réglages sont conservés dans `shortcuts.json`. Les infobulles et la palette reprennent les combinaisons supplémentaires. Les raccourcis indiqués ici sont ceux du premier lancement.
 
@@ -469,11 +471,13 @@ Les préfixes `0b`, `0o`, `0d`, `0x` et les suffixes `b`, `o`, `d`, `h` précise
 
 L’inspecteur lit à partir du début de la sélection ou du curseur. Cliquer sur une valeur pour la copier, double-cliquer pour la modifier ou cliquer sur un bit pour l’inverser. Le choix de l’ordre des octets est propre à l’onglet. Un tiret indique une valeur indisponible.
 
+**Tout** réunit les nombres, formats, textes et dates dans une seule liste. La liste déroulante permet de n’en garder qu’une partie, ou de passer aux instructions et aux champs du modèle. Les réglages d’encodage, de date et de virgule fixe se trouvent alors dans **Options**. Les boutons **«**, **‹**, **›** et **»** déplacent la sélection d’un bloc de même taille.
+
 **Nombres** propose les bases 10, 16 et 8 et ajoute les entiers de 24 et 48 bits. Le clic droit masque, déplace ou copie une ligne et permet de suivre une adresse ou un numéro de secteur valide. **Options** rétablit les lignes, filtre les tailles selon la sélection et peut complémenter chaque octet ou renverser ses bits. L’édition d’une interprétation ainsi transformée applique la transformation inverse avant l’écriture.
 
 **Dates** distingue la [date et l’heure DOS](https://learn.microsoft.com/en-us/windows/win32/sysinfo/ms-dos-date-and-time), les secondes Unix signées sur 32 ou 64 bits, [FILETIME](https://learn.microsoft.com/en-us/windows/win32/sysinfo/file-times) et [OLETIME](https://learn.microsoft.com/en-us/dotnet/api/system.datetime.fromoadate). Les instants Unix et FILETIME sont exprimés en UTC. Le champ de format accepte par exemple `%d/%m/%Y %H:%M:%S`.
 
-**Texte** sépare caractère, point de code et chaîne en UTF-8, UTF-16 et UTF-32. L’ordre choisi s’applique aux unités de 16 et 32 bits. Le dernier champ accepte un nom d’encodage comme `windows-1252` ou `shift_jis`. L’aperçu lit jusqu’à 96 octets contigus.
+**Texte** montre le premier caractère avec son point de code, puis la chaîne, en UTF-8, UTF-16 et UTF-32. Les deux ordres d’octets, LE et BE, ont chacun leur ligne. Le dernier champ accepte un nom d’encodage comme `windows-1252` ou `shift_jis`. L’aperçu lit jusqu’à 96 octets contigus.
 
 **Formats** présente les GUID, booléens, LEB128, bfloat16, FP24 à sept bits d’exposant, [long double x87 sur dix octets](https://docs.oracle.com/cd/E19957-01/806-3568/ncg_math.html), virgule fixe paramétrable, RGB565 et RGBA8. Les valeurs étendues qui ne tiennent pas dans l’affichage décimal court emploient une mantisse hexadécimale et un exposant binaire exacts.
 
@@ -640,6 +644,8 @@ La colonne de décodage UTF-8 affiche le caractère au début de la séquence. L
 ## Mini-carte
 
 **Ctrl+Maj+M** bascule la carte à côté de la grille. Un clic rejoint une position, le glissement déplace le cadre visible et la molette règle le zoom. Les traits bleus indiquent le curseur et la sélection. Les bandes colorées sur les bords signalent les signets et les résultats de recherche.
+
+Faites glisser le bord entre la carte et la grille pour changer sa largeur. Un double-clic sur ce bord rétablit la largeur d’origine. De même, la ligne entre les octets et la colonne ASCII se déplace pour élargir l’une ou l’autre, sans changer le nombre d’octets par ligne.
 
 Le bouton **Carte** et le clic droit ouvrent les réglages. Choisir le côté, la largeur, le nombre de colonnes et son pas, le contraste ou la luminosité. La classe d’octet, la valeur, l’entropie, les zéros, les densités de zéros et d’ASCII, le RGB565, le RGBA8 et les surlignages sont disponibles. Les indicateurs quantitatifs proposent six palettes dont un dégradé personnalisable. Le RGB565 suit l’ordre des octets de l’onglet.
 

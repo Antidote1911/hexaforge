@@ -1394,6 +1394,7 @@ impl App {
         t.rules.show(ui, t.id, t.base);
         self.mini.panel(ui, t, &mut self.layout.map);
         self.editors(ui, &mut action);
+        self.mini.edge(ui, &mut self.layout.map);
         if let Some(a) = self
             .models
             .debug_window(&ctx, ui.is_enabled(), &self.keys, &self.tabs)

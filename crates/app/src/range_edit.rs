@@ -103,6 +103,13 @@ enum Operation {
     Resize,
     Selection,
 }
+/// Starting point of the dialog when it is opened for one precise task.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Task {
+    Fill,
+    Insert,
+    Resize,
+}
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Content {
     Pattern,
@@ -193,6 +200,19 @@ impl Form {
             settings,
             selection,
         }
+    }
+    pub fn starting(mut self, action: crate::Action, t: &Tab) -> Self {
+        if let crate::Action::RangeTask(task) = action {
+            self.op = match task {
+                Task::Fill => Operation::Overwrite,
+                Task::Insert => Operation::Insert,
+                Task::Resize => Operation::Resize,
+            };
+            if task == Task::Resize {
+                self.size = t.doc.len().to_string();
+            }
+        }
+        self
     }
     fn plan(&self, t: &Tab) -> io::Result<Edit> {
         let len = t.doc.len();

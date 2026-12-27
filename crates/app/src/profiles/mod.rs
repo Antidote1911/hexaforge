@@ -638,13 +638,19 @@ impl App {
         origin: (TabId, Option<LayoutOptions>),
         old: LayoutOptions,
     ) {
+        // Resizing the map or a column must not bring the view back to the cursor.
+        let reveal = |mut new: LayoutOptions| {
+            new.map.width = old.map.width;
+            new.hex_step = old.hex_step;
+            new != old
+        };
         if let Some(base) = origin.1 {
             let local = std::mem::replace(&mut self.layout, base);
             if local != old
                 && let Some(t) = self.tabs.iter_mut().find(|t| t.id == origin.0)
             {
                 t.profile.layout = Some(local);
-                t.cursor.reveal = true;
+                t.cursor.reveal |= reveal(local);
                 local.sync(t);
                 ctx.request_repaint();
             }
@@ -652,7 +658,7 @@ impl App {
             for t in &mut self.tabs {
                 if t.profile.layout.is_none() {
                     self.layout.sync(t);
-                    t.cursor.reveal = true;
+                    t.cursor.reveal |= reveal(self.layout);
                 }
             }
             if self.store_layout

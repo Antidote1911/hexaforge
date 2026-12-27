@@ -27,6 +27,10 @@ pub struct Map {
     error: Option<String>,
     wheel: f32,
     grab: Option<f32>,
+    /// Width while its edge is dragged, saved on release.
+    resizing: Option<u16>,
+    /// Where the map was drawn and its largest width.
+    area: Option<(Rect, f32)>,
 }
 fn zoom_span(len: u64, zoom: u16, focus: u64) -> Range<u64> {
     let size = len.div_ceil(zoom as u64);
@@ -53,6 +57,15 @@ fn offset(rect: Rect, g: &Geometry, p: Pos2) -> u64 {
     g.at(row * g.columns + col)
         .min(g.span.end.saturating_sub(1))
 }
+/// Width that puts the free edge of `area` at `x`. `side` is 1 when the map is
+/// on the left of the grid and -1 when it is on the right.
+fn resized(area: Rect, x: f32, side: f32, most: f32) -> u16 {
+    let fixed = if side > 0. { area.left() } else { area.right() };
+    let (min, max) = (*Settings::WIDTHS.start(), *Settings::WIDTHS.end());
+    ((x - fixed) * side)
+        .clamp(f32::from(min), f32::from(max).min(most))
+        .round() as u16
+}
 impl Map {
     pub fn panel(&mut self, ui: &mut Ui, t: &mut Tab, settings: &mut Settings) {
         if !settings.enabled {
@@ -66,8 +79,9 @@ impl Map {
         } else {
             Panel::right("mini-right")
         };
-        let width = (settings.width as f32).min((ui.available_width() - 205.).max(56.));
-        panel
+        let most = (ui.available_width() - 205.).max(56.);
+        let width = f32::from(self.resizing.unwrap_or(settings.width)).min(most);
+        let area = panel
             .exact_size(width)
             .resizable(false)
             .frame(Frame::new().fill(colors().panel).inner_margin(4.))
@@ -135,7 +149,11 @@ impl Map {
                     revision: t.doc.revision(),
                     geometry: g.clone(),
                     big: t.big,
-                    settings: *settings,
+                    // The image is stretched, so its width does not matter.
+                    settings: Settings {
+                        width: 0,
+                        ..*settings
+                    },
                 };
                 if self.key.as_ref() != Some(&key)
                     || !self
@@ -271,7 +289,42 @@ impl Map {
                 Popup::context_menu(&response)
                     .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
                     .show(|ui| settings.menu(ui));
-            });
+            })
+            .response
+            .rect;
+        self.area = Some((area, most));
+    }
+    /// Edge shared with the grid. Dragging it resizes the map. Called once the
+    /// grid is drawn, or its scroll bar would take the pointer.
+    pub fn edge(&mut self, ui: &mut Ui, settings: &mut Settings) {
+        let Some((area, most)) = self.area.take() else {
+            return;
+        };
+        let x = if settings.left {
+            area.right()
+        } else {
+            area.left()
+        };
+        let strip = Rect::from_x_y_ranges(x - 3.0..=x + 3.0, area.y_range());
+        let response = ui
+            .interact(strip, Id::unique("mini-edge"), Sense::click_and_drag())
+            .on_hover_cursor(CursorIcon::ResizeHorizontal);
+        if response.double_clicked() {
+            self.resizing = None;
+            settings.width = Settings::default().width;
+        } else if response.dragged()
+            && let Some(p) = response.interact_pointer_pos()
+        {
+            let side = if settings.left { 1. } else { -1. };
+            self.resizing = Some(resized(area, p.x, side, most));
+            ui.ctx().request_repaint();
+        } else if let Some(width) = self.resizing.take() {
+            settings.width = width;
+            ui.ctx().request_repaint();
+        }
+        if response.hovered() || response.dragged() {
+            ui.painter().vline(x, area.y_range(), (2., colors().accent));
+        }
     }
     fn highlights(t: &Tab, p: &Painter, r: Rect, g: &Geometry, full: bool) {
         if !t.search.hits.is_empty() {
@@ -323,6 +376,15 @@ mod tests {
                 assert_eq!(g.at(g.columns * g.rows), len);
             }
         }
+    }
+    #[test]
+    fn edge_follows_the_pointer_within_its_limits() {
+        let area = Rect::from_min_max(pos2(700., 0.), pos2(805., 400.));
+        assert_eq!(resized(area, 600., -1., 900.), 205);
+        assert_eq!(resized(area, 800., -1., 900.), 56);
+        assert_eq!(resized(area, 0., -1., 900.), 600);
+        assert_eq!(resized(area, 0., -1., 320.), 320);
+        assert_eq!(resized(area, 850., 1., 900.), 150);
     }
     #[test]
     fn exact_cell_hit_and_zoom_anchor() {

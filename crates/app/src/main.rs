@@ -313,6 +313,7 @@ enum Action {
     Paste,
     PasteText,
     CopyAs,
+    CopyFormat(transfer::Format),
     PasteAs,
     Transfer,
     ExportAs,
@@ -320,6 +321,7 @@ enum Action {
     ExportImage,
     ImportText,
     Find,
+    FindSelection,
     ExtractStrings,
     Constants,
     FindFiles,
@@ -355,6 +357,8 @@ enum Action {
     Sort,
     Rectangle,
     RangeEdit,
+    RangeTask(range_edit::Task),
+    DeleteSelection,
     SetBase,
     ImportPatch,
     ImportModified,
@@ -1085,13 +1089,21 @@ impl App {
         }
         if matches!(
             a,
-            Find | Replace | Analyse | History | Bookmark | Bookmarks | Compare | ImportMarks
+            Find | FindSelection
+                | Replace
+                | Analyse
+                | History
+                | Bookmark
+                | Bookmarks
+                | Compare
+                | ImportMarks
         ) {
             self.text_search = None;
         }
         if matches!(
             a,
-            Find | Replace
+            Find | FindSelection
+                | Replace
                 | Analyse
                 | History
                 | Bookmark
@@ -1219,6 +1231,7 @@ impl App {
                 self.clipboard
                     .paste(ctx, t, &mut self.transfer, a == PasteText)?
             }
+            CopyFormat(format) => self.copy_format(format, ctx)?,
             CopyAs | PasteAs | ExportAs | ExportImage | ImportText | MarkdownReport | Transfer => {
                 self.transfer_command(a)?
             }
@@ -1340,16 +1353,28 @@ impl App {
                     .into(),
                 );
             }
-            RangeEdit => {
+            DeleteSelection if t.columns.active() => t.column_delete()?,
+            DeleteSelection => {
+                if t.save.is_some() || t.cursor.selection(len).is_none() {
+                    return Err(io::Error::other(
+                        "Sélectionnez des octets dans un document modifiable",
+                    ));
+                }
+                t.cursor.delete(&mut t.doc, false)?;
+            }
+            RangeEdit | RangeTask(_) => {
                 if t.save.is_some() || !t.doc.capabilities().editable() {
                     return Err(io::Error::other("Modification indisponible"));
                 }
                 self.prompt = Some(
-                    Dialog::RangeEdit(Box::new(range_edit::Form::new(
-                        t,
-                        self.cache.clone(),
-                        self.files.options().cache.clone(),
-                    )))
+                    Dialog::RangeEdit(Box::new(
+                        range_edit::Form::new(
+                            t,
+                            self.cache.clone(),
+                            self.files.options().cache.clone(),
+                        )
+                        .starting(a, t),
+                    ))
                     .into(),
                 );
             }
@@ -1381,6 +1406,13 @@ impl App {
                 t.search.replace = a == Replace;
                 self.search = true;
                 self.focus_search = true;
+            }
+            FindSelection => {
+                t.selection_as_query()?;
+                t.analysis.visible = false;
+                t.search.replace = false;
+                self.search = true;
+                t.start_search()?;
             }
             Jump => t.nav.open(),
             Back | Forward | Visit(_) => self.active = self.timeline.go(a, &mut self.tabs)?,

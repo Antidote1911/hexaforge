@@ -49,23 +49,27 @@ fn string(data: &[u8], unit: usize, big: bool) -> (Option<String>, usize) {
     }
     ((!out.is_empty()).then_some(out), n)
 }
-pub fn rows(data: &[u8], big: bool, label: &str) -> Vec<Row> {
-    let mut rows = Vec::new();
-    for (unit, names) in [
-        (1, ["Car. UTF-8", "Point UTF-8", "Texte UTF-8"]),
-        (2, ["Car. UTF-16", "Point UTF-16", "Texte UTF-16"]),
-        (4, ["Car. UTF-32", "Point UTF-32", "Texte UTF-32"]),
-    ] {
+pub fn rows(data: &[u8], label: &str) -> Vec<Row> {
+    let ascii = data.first().filter(|b| b.is_ascii());
+    let mut rows = vec![Row::new("ASCII", 1, ascii.map(|b| display((*b).into())))];
+    let encodings = [
+        ("UTF-8", 1, false),
+        ("UTF-16 LE", 2, false),
+        ("UTF-16 BE", 2, true),
+        ("UTF-32 LE", 4, false),
+        ("UTF-32 BE", 4, true),
+    ];
+    for (name, unit, big) in encodings {
         let first = scalar(data, unit, big);
-        let width = first.map_or(unit, |(_, w)| w);
-        rows.push(Row::new(names[0], width, first.map(|(c, _)| display(c))));
         rows.push(Row::new(
-            names[1],
-            width,
-            first.map(|(c, _)| format!("U+{:04X}", c as u32)),
+            &format!("Car. {name}"),
+            first.map_or(unit, |(_, width)| width),
+            first.map(|(c, _)| format!("{} (U+{:04X})", display(c), c as u32)),
         ));
-        let (s, n) = string(data, unit, big);
-        rows.push(Row::new(names[2], n, s));
+    }
+    for (name, unit, big) in encodings {
+        let (value, width) = string(data, unit, big);
+        rows.push(Row::new(&format!("Texte {name}"), width, value));
     }
     let bytes = data.split(|b| *b == 0).next().unwrap_or_default();
     let decoded = encoding_rs::Encoding::for_label(label.trim().as_bytes())
@@ -105,7 +109,7 @@ mod tests {
         assert_eq!(scalar("é".as_bytes(), 1, false), Some(('é', 2)));
         assert!(scalar(&[0xff], 1, false).is_none());
         assert_eq!(
-            rows(&[0x80], false, "windows-1252")
+            rows(&[0x80], "windows-1252")
                 .last()
                 .unwrap()
                 .value

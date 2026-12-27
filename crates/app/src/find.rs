@@ -32,7 +32,7 @@ impl Tab {
         self.invalidate();
         Ok(())
     }
-    fn selection_as_query(&mut self) -> io::Result<()> {
+    pub(crate) fn selection_as_query(&mut self) -> io::Result<()> {
         let r = self
             .cursor
             .selection(self.doc.len())

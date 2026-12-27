@@ -184,6 +184,8 @@ pub(crate) struct Surface {
     pub primary: Option<Rect>,
     pen: Pen,
     pub focused: bool,
+    /// Byte width chosen by dragging the line between two columns.
+    pub hex_step: Option<u16>,
 }
 
 impl Surface {
@@ -234,6 +236,7 @@ impl Surface {
             Pen::inactive(settings)
         };
         Self {
+            hex_step: None,
             response: None,
             primary: None,
             pen,

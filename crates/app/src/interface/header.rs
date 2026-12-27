@@ -15,11 +15,13 @@ pub(crate) fn menu_for(action: Action) -> &'static str {
         | RenameTab | CopyPath | DiskFile(_) | ShowFolder | OpenExternal | Close | CloseAll
         | CloseOthers | Exit | Lock | FollowFile | Reload => "Fichier",
         Undo | Redo | All | Reverse | Copy | Cut | Paste | PasteText | CopyAs | PasteAs
-        | Transfer | Rewrite(_) | LineCommand(_) | CodeTool(_) | ConvertText | FormatText
-        | FormatAgain | InsertFormatted | TransformValues | Sort | Rectangle | RangeEdit
-        | Insert | History => "Édition",
-        Find | ExtractStrings | Constants | FindFiles | Expressions | Wildcards | Replace
-        | ReplaceAll | Jump | Back | Forward | Visit(_) | Navigate(_) | Next | Prev
+        | CopyFormat(_) | RangeTask(_) | DeleteSelection | Transfer | Rewrite(_)
+        | LineCommand(_) | CodeTool(_) | ConvertText | FormatText | FormatAgain
+        | InsertFormatted | TransformValues | Sort | Rectangle | RangeEdit | Insert | History => {
+            "Édition"
+        }
+        Find | FindSelection | ExtractStrings | Constants | FindFiles | Expressions | Wildcards
+        | Replace | ReplaceAll | Jump | Back | Forward | Visit(_) | Navigate(_) | Next | Prev
         | ExportResults(_) | Clear => "Recherche",
         Bookmark | QuickMark | ImportMarks | ExportMarks(_) | NextMark | PrevMark | Bookmarks
         | MarkRange(_) => "Signets",

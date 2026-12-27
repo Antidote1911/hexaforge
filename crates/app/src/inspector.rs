@@ -12,6 +12,7 @@ use std::{collections::HashSet, io};
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
 enum Group {
     #[default]
+    All,
     Numbers,
     Dates,
     Text,
@@ -22,6 +23,7 @@ enum Group {
 impl Group {
     fn label(self) -> &'static str {
         match self {
+            Self::All => tr("Tout"),
             Self::Numbers => tr("Nombres"),
             Self::Dates => "Dates",
             Self::Text => tr("Texte"),
@@ -31,6 +33,8 @@ impl Group {
         }
     }
 }
+/// Sections of the complete view, in order.
+const ALL: [Group; 4] = [Group::Numbers, Group::Other, Group::Text, Group::Dates];
 #[derive(Default, Clone, Copy)]
 pub struct Transform {
     complement: bool,
@@ -69,7 +73,7 @@ pub struct Inspector {
 impl Default for Inspector {
     fn default() -> Self {
         Self {
-            group: Group::Numbers,
+            group: Group::All,
             instruction: Default::default(),
             radix: 10,
             transform: Default::default(),
@@ -86,6 +90,8 @@ impl Default for Inspector {
 }
 #[derive(Clone)]
 struct Row {
+    group: Group,
+    color: Option<Color32>,
     field_big: bool,
     writer: Option<std::sync::Arc<hexaforge_models::language::Writer>>,
     raw_integer: Option<i128>,
@@ -99,6 +105,8 @@ struct Row {
 impl Row {
     fn new(name: &str, width: usize, value: Option<String>) -> Self {
         Self {
+            group: Group::All,
+            color: None,
             name: name.to_string(),
             field_big: false,
             writer: None,
@@ -109,6 +117,18 @@ impl Row {
             address: None,
             field: None,
         }
+    }
+    fn color(name: &str, width: usize, rgba: Option<[u8; 4]>) -> Self {
+        let value = rgba.map(|[r, g, b, a]| {
+            if width == 4 {
+                format!("#{r:02X}{g:02X}{b:02X}{a:02X}")
+            } else {
+                format!("#{r:02X}{g:02X}{b:02X}")
+            }
+        });
+        let mut row = Self::new(name, width, value);
+        row.color = rgba.map(|[r, g, b, a]| Color32::from_rgba_unmultiplied(r, g, b, a));
+        row
     }
     fn number(name: &str, kind: Kind, data: &[u8], big: bool, radix: u32) -> Self {
         let width = kind.width(data);
@@ -190,17 +210,21 @@ fn other(data: &[u8], big: bool, inspector: &Inspector) -> Vec<Row> {
                 inspector.signed,
             ),
         ),
-        Row::new(
+        Row::color(
             "RGB565",
             2,
             raw(data, 2, big).map(|v| {
                 let r = ((v >> 11) * 255 + 15) / 31;
                 let g = (((v >> 5) & 63) * 255 + 31) / 63;
                 let b = ((v & 31) * 255 + 15) / 31;
-                format!("#{r:02X}{g:02X}{b:02X}")
+                [r as u8, g as u8, b as u8, 255]
             }),
         ),
-        Row::new("RGBA8", 4, raw(data, 4, true).map(|v| format!("#{v:08X}"))),
+        Row::color(
+            "RGBA8",
+            4,
+            raw(data, 4, true).map(|v| (v as u32).to_be_bytes()),
+        ),
     ];
     for signed in [false, true] {
         let value = leb128(data, signed);
@@ -265,6 +289,36 @@ fn fields(t: &mut Tab, at: u64) -> Vec<Row> {
         .collect()
 }
 impl Inspector {
+    fn encoding_field(&mut self, ui: &mut Ui) {
+        ui.add(
+            TextEdit::singleline(&mut self.encoding)
+                .desired_width(123.)
+                .hint_text(tr("Encodage")),
+        )
+        .on_hover_text("Nom de l’encodage personnalisé, par exemple windows-1252 ou Shift_JIS");
+        if encoding_rs::Encoding::for_label(self.encoding.trim().as_bytes()).is_none() {
+            ui.colored_label(colors().warning, "Encodage inconnu");
+        }
+    }
+    fn date_field(&mut self, ui: &mut Ui) {
+        ui.add(
+            TextEdit::singleline(&mut self.date)
+                .desired_width(128.)
+                .hint_text("%F %T"),
+        )
+        .on_hover_text("Format de date et heure. Les temps Unix et FILETIME sont affichés en UTC.");
+        if !time::valid(&self.date) {
+            ui.colored_label(colors().warning, "Format de date invalide");
+        }
+    }
+    fn fixed_fields(&mut self, ui: &mut Ui) {
+        ui.add(slider(Slider::new(&mut self.total, 1..=64).text("Bits")));
+        self.fractional = self.fractional.min(self.total - 1);
+        ui.add(slider(
+            Slider::new(&mut self.fractional, 0..=self.total - 1).text("Fraction"),
+        ));
+        ui.checkbox(&mut self.signed, "Signé");
+    }
     fn options(&mut self, ui: &mut Ui) {
         ui.checkbox(&mut self.transform.complement, tr("Inverser les bits"));
         ui.checkbox(
@@ -272,6 +326,15 @@ impl Inspector {
             tr("Renverser l’ordre des bits par octet"),
         );
         ui.checkbox(&mut self.match_width, tr("Même taille que la sélection"));
+        if self.group == Group::All {
+            ui.separator();
+            ui.label(tr("Encodage"));
+            self.encoding_field(ui);
+            ui.label(tr("Format des dates"));
+            self.date_field(ui);
+            ui.label(tr("Virgule fixe"));
+            self.fixed_fields(ui);
+        }
         ui.separator();
         if ui
             .add_enabled(
@@ -285,6 +348,15 @@ impl Inspector {
         if ui.button(tr("Réinitialiser l’inspecteur")).clicked() {
             *self = Default::default();
             ui.close();
+        }
+    }
+    fn section(&self, group: Group, data: &[u8], big: bool) -> Vec<Row> {
+        match group {
+            Group::Numbers => numbers(data, big, self.radix),
+            Group::Other => other(data, big, self),
+            Group::Text => text::rows(data, &self.encoding),
+            Group::Dates => time::rows(data, big, &self.date),
+            Group::All | Group::Instruction | Group::Model => Vec::new(),
         }
     }
     fn sort(&mut self, rows: &mut Vec<Row>, selected: Option<u64>) {
@@ -310,6 +382,54 @@ impl Inspector {
         }
     }
 }
+/// Starts reached from `start` by blocks of `step` bytes: first, previous,
+/// next and last.
+fn steps(start: u64, step: u64, len: u64) -> [Option<u64>; 4] {
+    let fits = |at: &u64| *at != start && at.checked_add(step).is_some_and(|end| end <= len);
+    let last = start + (len.saturating_sub(start) / step).saturating_sub(1) * step;
+    [
+        Some(start % step).filter(fits),
+        start.checked_sub(step).filter(fits),
+        start.checked_add(step).filter(fits),
+        Some(last).filter(fits),
+    ]
+}
+fn navigation(ui: &mut Ui, tab: &mut Tab) {
+    let len = tab.doc.len();
+    let selection = tab.cursor.selection(len);
+    let at = tab.cursor.selected_or_byte(len);
+    let step = (at.end - at.start).max(1);
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 4.;
+        let width = (ui.available_width() - 12.) / 4.;
+        for ((label, tip), target) in [
+            ("«", "Premier bloc de même taille"),
+            ("‹", "Bloc précédent de même taille"),
+            ("›", "Bloc suivant de même taille"),
+            ("»", "Dernier bloc de même taille"),
+        ]
+        .into_iter()
+        .zip(steps(at.start, step, len))
+        {
+            if ui
+                .add_enabled(
+                    target.is_some(),
+                    Button::new(label).min_size(vec2(width, 0.)),
+                )
+                .on_hover_text(format!("{} · {step} o", tr(tip)))
+                .clicked()
+                && let Some(target) = target
+            {
+                if selection.is_some() {
+                    tab.cursor.select(target..target + step);
+                } else {
+                    tab.cursor.go(target, false, len);
+                }
+                tab.reason = Some(tr("Inspecteur"));
+            }
+        }
+    });
+}
 pub fn show(ui: &mut Ui, tab: &mut Tab) -> io::Result<Option<Dialog>> {
     let pos = tab.cursor.selected_or_byte(tab.doc.len()).start;
     let cells = tab
@@ -332,8 +452,10 @@ pub fn show(ui: &mut Ui, tab: &mut Tab) -> io::Result<Option<Dialog>> {
             ));
         });
     });
+    ui.add_space(3.);
+    navigation(ui, tab);
     let config = &mut tab.inspection;
-    ui.add_space(5.);
+    ui.add_space(3.);
     ui.horizontal_wrapped(|ui| {
         ui.selectable_value(&mut tab.big, false, "Little endian");
         ui.selectable_value(&mut tab.big, true, "Big endian");
@@ -348,6 +470,7 @@ pub fn show(ui: &mut Ui, tab: &mut Tab) -> io::Result<Option<Dialog>> {
             .selected_text(config.group.label())
             .show_ui(ui, |ui| {
                 for group in [
+                    Group::All,
                     Group::Numbers,
                     Group::Dates,
                     Group::Text,
@@ -359,37 +482,13 @@ pub fn show(ui: &mut Ui, tab: &mut Tab) -> io::Result<Option<Dialog>> {
                 }
             });
         match config.group {
-            Group::Numbers => {
+            Group::All | Group::Numbers => {
                 for (base, label) in [(10, tr("Déc")), (16, "Hex"), (8, "Oct")] {
                     ui.selectable_value(&mut config.radix, base, label);
                 }
             }
-            Group::Text => {
-                ui.add(
-                    TextEdit::singleline(&mut config.encoding)
-                        .desired_width(123.)
-                        .hint_text(tr("Encodage")),
-                )
-                .on_hover_text(
-                    "Nom de l’encodage personnalisé, par exemple windows-1252 ou Shift_JIS",
-                );
-                if encoding_rs::Encoding::for_label(config.encoding.trim().as_bytes()).is_none() {
-                    ui.colored_label(colors().warning, "Encodage inconnu");
-                }
-            }
-            Group::Dates => {
-                ui.add(
-                    TextEdit::singleline(&mut config.date)
-                        .desired_width(128.)
-                        .hint_text("%F %T"),
-                )
-                .on_hover_text(
-                    "Format de date et heure. Les temps Unix et FILETIME sont affichés en UTC.",
-                );
-                if !time::valid(&config.date) {
-                    ui.colored_label(colors().warning, "Format de date invalide");
-                }
-            }
+            Group::Text => config.encoding_field(ui),
+            Group::Dates => config.date_field(ui),
             Group::Model => {
                 let mut model = tab.structure.current_model();
                 ComboBox::from_id_salt("inspect-model")
@@ -416,13 +515,7 @@ pub fn show(ui: &mut Ui, tab: &mut Tab) -> io::Result<Option<Dialog>> {
                     .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
                     .show(|ui| {
                         ui.label(tr("Virgule fixe"));
-                        ui.add(slider(Slider::new(&mut config.total, 1..=64).text("Bits")));
-                        config.fractional = config.fractional.min(config.total - 1);
-                        ui.add(slider(
-                            Slider::new(&mut config.fractional, 0..=config.total - 1)
-                                .text("Fraction"),
-                        ));
-                        ui.checkbox(&mut config.signed, "Signé");
+                        config.fixed_fields(ui);
                     });
             }
         }
@@ -447,20 +540,33 @@ pub fn show(ui: &mut Ui, tab: &mut Tab) -> io::Result<Option<Dialog>> {
             }
         });
     }
-    let mut rows = match group {
-        Group::Numbers => numbers(&data, tab.big, config.radix),
-        Group::Dates => time::rows(&data, tab.big, &config.date),
-        Group::Text => text::rows(&data, tab.big, &config.encoding),
-        Group::Instruction => config
-            .instruction
-            .rows(&data, tab.base.display(pos), tab.big),
-        Group::Other => other(&data, tab.big, config),
-        Group::Model => fields(tab, pos),
+    let selected = tab.cursor.selection(tab.doc.len()).map(|r| r.end - r.start);
+    let shown = [group];
+    let sections = if group == Group::All {
+        &ALL[..]
+    } else {
+        &shown[..]
     };
-    tab.inspection.sort(
-        &mut rows,
-        tab.cursor.selection(tab.doc.len()).map(|r| r.end - r.start),
-    );
+    let mut rows = Vec::new();
+    for &section in sections {
+        let config = &mut tab.inspection;
+        let mut part = match section {
+            Group::Instruction => config
+                .instruction
+                .rows(&data, tab.base.display(pos), tab.big),
+            Group::Model => fields(tab, pos),
+            _ => config.section(section, &data, tab.big),
+        };
+        if group == Group::All {
+            // The text section shows the same string without its limits.
+            part.retain(|row| row.name != "UTF-8");
+        }
+        tab.inspection.sort(&mut part, selected);
+        for row in &mut part {
+            row.group = section;
+        }
+        rows.append(&mut part);
+    }
     ui.add_space(4.);
     ui.separator();
     ScrollArea::vertical()
@@ -526,15 +632,20 @@ pub fn show(ui: &mut Ui, tab: &mut Tab) -> io::Result<Option<Dialog>> {
             }
             ui.spacing_mut().item_spacing.y = 0.;
             for (i, row) in rows.iter().enumerate() {
-                let wide = group==Group::Instruction || row.name.chars().count() > 13
+                if group == Group::All && (i == 0 || rows[i - 1].group != row.group) {
+                    ui.add_space(if i == 0 { 2. } else { 9. });
+                    ui.label(small(row.group.label().to_uppercase()));
+                    ui.add_space(2.);
+                }
+                let wide = group==Group::Instruction || row.name.chars().count() > 16
                     || row.value.as_ref().is_some_and(|s| s.chars().count() > 25);
                 let (r, response) = ui.allocate_exact_size(
                     vec2(
                         ui.available_width(),
                         if wide {
-                            18. + ui_size() + value_size()
+                            12. + ui_size() + value_size()
                         } else {
-                            14. + ui_size().max(value_size())
+                            8. + ui_size().max(value_size())
                         },
                     ),
                     Sense::click(),
@@ -554,11 +665,11 @@ pub fn show(ui: &mut Ui, tab: &mut Tab) -> io::Result<Option<Dialog>> {
                         },
                     );
                 }
-                let y = if wide { r.top() + 12. } else { r.center().y };
-                p.text(
+                let y = if wide { r.top() + 10. } else { r.center().y };
+                let name = p.text(
                     pos2(r.left() + 6., y),
                     Align2::LEFT_CENTER,
-                    if matches!(group, Group::Other | Group::Numbers) { tr(&row.name) } else { &row.name },
+                    if matches!(row.group, Group::Other | Group::Numbers) { tr(&row.name) } else { &row.name },
                     FontId::proportional(ui_size()),
                     colors().muted,
                 );
@@ -570,18 +681,14 @@ pub fn show(ui: &mut Ui, tab: &mut Tab) -> io::Result<Option<Dialog>> {
                 let value = row.value.as_deref().unwrap_or("—");
                 let mut clip = r.shrink(5.);
                 if !wide {
-                    clip.min.x += if row.name.chars().count() > 8 {
-                        95.
-                    } else {
-                        69.
-                    };
+                    clip.min.x = name.right() + 8.;
                 }
                 let fit = (clip.width() - 3.) / (value.chars().count().max(1) as f32 * 0.62);
                 let font = FontId::monospace(fit.clamp(10., value_size()));
-                p.with_clip_rect(clip.intersect(p.clip_rect())).text(
+                let text = p.with_clip_rect(clip.intersect(p.clip_rect())).text(
                     pos2(
                         r.right() - 7.,
-                        if wide { r.bottom() - 13. } else { r.center().y },
+                        if wide { r.bottom() - 10. } else { r.center().y },
                     ),
                     Align2::RIGHT_CENTER,
                     value,
@@ -592,6 +699,18 @@ pub fn show(ui: &mut Ui, tab: &mut Tab) -> io::Result<Option<Dialog>> {
                         colors().muted
                     },
                 );
+                if let Some(color) = row.color {
+                    let swatch = Rect::from_center_size(
+                        pos2(text.left() - 22., text.center().y),
+                        vec2(28., text.height().min(r.height() - 6.)),
+                    );
+                    // Two shades behind a translucent colour.
+                    let (left, right) = swatch.split_left_right_at_fraction(0.5);
+                    p.rect_filled(left, 0., Color32::from_gray(150));
+                    p.rect_filled(right, 0., Color32::from_gray(90));
+                    p.rect_filled(swatch, 0., color);
+                    p.rect_stroke(swatch, 0., (1., colors().control()), StrokeKind::Inside);
+                }
                 response.context_menu(|ui| {
                     if let Some(value) = &row.value
                         && ui.button(tr("Copier la valeur")).clicked()
@@ -602,6 +721,16 @@ pub fn show(ui: &mut Ui, tab: &mut Tab) -> io::Result<Option<Dialog>> {
                     if group==Group::Instruction && row.width>0 && ui.button(tr("Sélectionner l’instruction")).clicked(){
                         tab.cursor.select(pos..pos+row.width as u64);
                         tab.reason=Some("Instruction");
+                        ui.close();
+                    }
+                    if row.group != Group::Instruction
+                        && row.field.is_none()
+                        && row.value.is_some()
+                        && row.width > 0
+                        && ui.button(tr("Sélectionner ces octets")).clicked()
+                    {
+                        tab.cursor.select(pos..pos + row.width as u64);
+                        tab.reason = Some(tr("Inspecteur"));
                         ui.close();
                     }
                     if let Some(range) = &row.field
@@ -634,7 +763,7 @@ pub fn show(ui: &mut Ui, tab: &mut Tab) -> io::Result<Option<Dialog>> {
                     }
                     ui.separator();
                     for (offset, label) in [(-1, tr("Monter")), (1, tr("Descendre"))] {
-                        let other = i.checked_add_signed(offset).and_then(|j| rows.get(j));
+                        let other = i.checked_add_signed(offset).and_then(|j| rows.get(j)).filter(|other| other.group == row.group);
                         if ui
                             .add_enabled(other.is_some(), Button::new(label))
                             .clicked()
@@ -719,6 +848,41 @@ mod tests {
             }
         }
         assert!(Kind::Int(1).encode("-0x81", 1, false).is_err());
+    }
+    #[test]
+    fn complete_view_has_unique_names_and_every_byte_order() {
+        let settings = Inspector::default();
+        assert!(settings.group == Group::All);
+        let data: Vec<_> = (0x41..0x71).collect();
+        let rows: Vec<_> = ALL
+            .iter()
+            .flat_map(|&g| settings.section(g, &data, false))
+            .collect();
+        let names: HashSet<_> = rows.iter().map(|r| r.name.as_str()).collect();
+        assert_eq!(names.len(), rows.len());
+        for name in [
+            "Int48",
+            "Long double",
+            "Texte UTF-16 BE",
+            "Car. UTF-32 LE",
+            "DOS",
+        ] {
+            assert!(names.contains(name), "{name}");
+        }
+        let color = rows.iter().find(|r| r.name == "RGBA8").unwrap();
+        assert_eq!(color.value.as_deref(), Some("#41424344"));
+        assert_eq!(
+            color.color,
+            Some(Color32::from_rgba_unmultiplied(0x41, 0x42, 0x43, 0x44))
+        );
+    }
+    #[test]
+    fn navigation_keeps_the_block_size_and_stays_in_the_document() {
+        assert_eq!(steps(6, 4, 17), [Some(2), Some(2), Some(10), Some(10)]);
+        assert_eq!(steps(0, 4, 8), [None, None, Some(4), Some(4)]);
+        assert_eq!(steps(4, 4, 8), [Some(0), Some(0), None, None]);
+        assert_eq!(steps(0, 1, 0), [None; 4]);
+        assert_eq!(steps(2, 4, 6), [None; 4]);
     }
     #[test]
     fn variable_lengths_and_filtered_rows() {

@@ -104,6 +104,9 @@ pub struct LayoutOptions {
     pub lower: bool,
     pub separators: bool,
     pub gap: u8,
+    /// Width of a byte in hundredths of a point, chosen by dragging the line
+    /// before the right column. Zero follows the available width.
+    pub hex_step: u16,
     pub cursor: bool,
     pub line: bool,
     pub changes: bool,
@@ -130,6 +133,7 @@ impl Default for LayoutOptions {
             lower: false,
             separators: false,
             gap: 10,
+            hex_step: 0,
             cursor: true,
             line: true,
             changes: true,

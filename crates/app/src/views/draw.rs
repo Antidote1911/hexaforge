@@ -264,6 +264,13 @@ impl App {
         if active {
             self.composition.show(ui, settings, key, t, &editor_surface);
         }
+        if let Some(step) = editor_surface.hex_step {
+            if index == self.active {
+                self.layout.hex_step = step;
+            } else if let Some(layout) = &mut t.profile.layout {
+                layout.hex_step = step;
+            }
+        }
         if let Some(response) = editor_surface.response {
             response.context_menu(|ui| {
                 let mut selected = None;

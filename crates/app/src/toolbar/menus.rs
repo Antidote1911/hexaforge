@@ -1,5 +1,5 @@
 use super::*;
-use crate::shortcuts::Keys;
+use crate::{interface::tr, navigation::Move, shortcuts::Keys};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Place {
@@ -35,7 +35,24 @@ struct Item {
     title: String,
     submenu: String,
 }
+/// Identifier of a line between two groups of commands.
+const LINE: &str = "-";
+fn icon<'a>(icon: Option<Icon>) -> Atom<'a> {
+    Atom::paint(vec2(16., 16.), move |ui: &Ui, args| {
+        if let Some(icon) = icon {
+            icon.draw(
+                ui.painter(),
+                args.rect.center(),
+                14.,
+                args.fallback_text_color,
+            );
+        }
+    })
+}
 impl Item {
+    fn line(submenu: &str) -> Self {
+        Self::new(LINE, submenu)
+    }
     fn new(id: &str, submenu: &str) -> Self {
         Self {
             id: id.into(),
@@ -44,23 +61,44 @@ impl Item {
         }
     }
     fn draw(&self, ui: &mut Ui, keys: &Keys, t: &Tab, action: &mut Option<Action>) {
+        if self.id == LINE {
+            ui.separator();
+            return;
+        }
         let Some((_, label, command)) = keys.catalog().find(|&(id, _, _)| id == self.id) else {
             return;
         };
-        let title = if self.title.trim().is_empty() {
-            translated(label)
+        let pointer = match command {
+            Navigate(Move::PointerLe) => Some(t.pointer(true).ok()),
+            Navigate(Move::PointerBe) => Some(t.pointer(false).ok()),
+            _ => None,
+        };
+        let mut title = if self.title.trim().is_empty() {
+            let name = translated(label);
+            // The submenu already says that these commands copy.
+            match command {
+                CopyFormat(_) if !self.submenu.trim().is_empty() => {
+                    name.split_once(" · ").map_or(name, |(_, format)| format)
+                }
+                _ => name,
+            }
         } else {
             self.title.trim()
-        };
+        }
+        .to_owned();
+        if let Some(Some((address, _))) = pointer {
+            title += &format!("  ·  0x{address:X}");
+        }
         let enabled = match command {
             ShowFolder | OpenExternal => t.source_path().is_some(),
-            Navigate(_) => !t.doc.is_empty(),
+            Navigate(_) => !t.doc.is_empty() && pointer != Some(None),
             _ => available(command, t),
         };
         if ui
             .add_enabled(
                 enabled,
-                Button::new(title).shortcut_text(keys.label(command)),
+                Button::new((icon(Some(Icon::Command(command))), title))
+                    .shortcut_text(keys.label(command)),
             )
             .clicked()
         {
@@ -84,7 +122,12 @@ impl Menu {
             if group.is_empty() {
                 entry.draw(ui, keys, t, action);
             } else if drawn.insert(group) {
-                ui.menu_button(group, |ui| {
+                // The submenu shows the icon of its first command.
+                let first = keys
+                    .catalog()
+                    .find(|&(id, _, _)| id == entry.id)
+                    .map(|(_, _, a)| Icon::Command(a));
+                ui.menu_button((icon(first), tr(group)), |ui| {
                     for item in self.items.iter().filter(|m| m.submenu.trim() == group) {
                         item.draw(ui, keys, t, action);
                     }
@@ -123,6 +166,11 @@ impl Menu {
                 ui.set_width(300.);
                 let mut commands = keys.catalog().collect::<Vec<_>>();
                 commands.sort_by_key(|(_, name, _)| name.to_lowercase());
+                if ui.button(tr("Séparateur")).clicked() {
+                    self.items.push(Item::line(""));
+                    ui.close();
+                }
+                ui.separator();
                 ScrollArea::vertical().max_height(280.).show(ui, |ui| {
                     for (id, name, _) in commands {
                         if ui
@@ -156,10 +204,14 @@ impl Menu {
                         }
                         ui.end_row();
                         for (i, entry) in self.items.iter_mut().enumerate() {
-                            let name = keys
-                                .catalog()
-                                .find(|(id, _, _)| *id == entry.id)
-                                .map_or(entry.id.as_str(), |v| v.1);
+                            let name = keys.catalog().find(|(id, _, _)| *id == entry.id).map_or(
+                                if entry.id == LINE {
+                                    "Séparateur"
+                                } else {
+                                    &entry.id
+                                },
+                                |v| v.1,
+                            );
                             ui.allocate_ui_with_layout(
                                 vec2(164., 25.),
                                 Layout::left_to_right(Align::Center),
@@ -168,7 +220,8 @@ impl Menu {
                                     ui.add(Label::new(name).truncate()).on_hover_text(name);
                                 },
                             );
-                            ui.add(
+                            ui.add_enabled(
+                                entry.id != LINE,
                                 TextEdit::singleline(&mut entry.title)
                                     .min_size(vec2(150., 25.))
                                     .desired_width(150.)
@@ -210,28 +263,110 @@ impl Menu {
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub(super) struct Menus(Vec<Menu>);
+impl Menus {
+    /// Contents of the editor menu before it was completed.
+    fn earlier() -> Vec<Item> {
+        [
+            ("cut", ""),
+            ("copy", ""),
+            ("paste", ""),
+            ("copy-as", "Formats"),
+            ("paste-as", "Formats"),
+            ("select_all", "Sélection"),
+            ("rectangle", "Sélection"),
+            ("find", ""),
+            ("goto", ""),
+            ("quick-bookmark", ""),
+            ("checksums", ""),
+        ]
+        .into_iter()
+        .map(|(id, group)| Item::new(id, group))
+        .collect()
+    }
+    /// Replaces a saved editor menu that was never customized.
+    pub(super) fn upgrade(&mut self) {
+        let earlier = Self::earlier();
+        for menu in &mut self.0 {
+            if menu.place == Place::Editor && menu.items == earlier {
+                menu.items = Self::editor();
+            }
+        }
+    }
+    fn editor() -> Vec<Item> {
+        const COPY: &str = "Copier en tant que";
+        const PASTE: &str = "Coller en tant que";
+        const SELECT: &str = "Sélection";
+        const FOLLOW: &str = "Suivre la sélection";
+        const MODEL: &str = "Modèle";
+        let mut items = Vec::new();
+        let mut add = |list: &[(&str, &str)]| {
+            items.extend(list.iter().map(|(id, group)| Item::new(id, group)));
+        };
+        add(&[
+            ("undo", ""),
+            ("redo", ""),
+            (LINE, ""),
+            ("cut", ""),
+            ("copy", ""),
+        ]);
+        for (id, ..) in crate::transfer::COPIES {
+            if *id == "copy-c" {
+                add(&[(LINE, COPY)]);
+            }
+            add(&[(id, COPY)]);
+        }
+        add(&[
+            (LINE, COPY),
+            ("copy-as", COPY),
+            ("paste", ""),
+            ("paste-text", PASTE),
+            ("paste-as", PASTE),
+            (LINE, ""),
+            ("select_all", ""),
+            ("goto", ""),
+            ("reverse", ""),
+            ("rectangle", SELECT),
+            ("select-word", SELECT),
+            ("select-line", SELECT),
+            (LINE, SELECT),
+            ("pin-start", SELECT),
+            ("pin-end", SELECT),
+            ("pin-select", SELECT),
+            (LINE, ""),
+            ("base", ""),
+            ("resize-file", ""),
+            ("insert-bytes", ""),
+            ("delete-selection", ""),
+            ("fill-bytes", ""),
+            ("operations", ""),
+            ("insert", ""),
+            ("pointer-le", FOLLOW),
+            ("pointer-be", FOLLOW),
+            ("grid-pages", ""),
+            (LINE, ""),
+            ("quick-bookmark", ""),
+            ("add-bookmark", ""),
+            ("range-view", ""),
+            ("find-selection", ""),
+            ("find", ""),
+            ("color-rules", ""),
+            ("decode-selection", ""),
+            ("checksums", ""),
+            ("run-model", MODEL),
+            ("select-field", MODEL),
+            ("select-parent", MODEL),
+            ("structure", MODEL),
+        ]);
+        items
+    }
+}
 impl Default for Menus {
     fn default() -> Self {
         Self(vec![
             Menu {
                 name: "Éditeur".into(),
                 place: Place::Editor,
-                items: [
-                    ("cut", ""),
-                    ("copy", ""),
-                    ("paste", ""),
-                    ("copy-as", "Formats"),
-                    ("paste-as", "Formats"),
-                    ("select_all", "Sélection"),
-                    ("rectangle", "Sélection"),
-                    ("find", ""),
-                    ("goto", ""),
-                    ("quick-bookmark", ""),
-                    ("checksums", ""),
-                ]
-                .into_iter()
-                .map(|(id, group)| Item::new(id, group))
-                .collect(),
+                items: Self::editor(),
             },
             Menu {
                 name: "Onglets".into(),
@@ -334,7 +469,14 @@ impl Toolbar {
                     if !first {
                         ui.separator();
                     }
-                    m.draw(ui, keys, t, action);
+                    // A long menu scrolls inside a small window.
+                    ui.spacing_mut().button_padding.y = 1.;
+                    ui.spacing_mut().interact_size.y = ui_size() + 8.;
+                    let height = ui.ctx().content_rect().height() - 24.;
+                    ui.set_max_height(height);
+                    ScrollArea::vertical()
+                        .max_height(height)
+                        .show(ui, |ui| m.draw(ui, keys, t, action));
                 }
                 _ => {
                     ui.menu_button(&m.name, |ui| m.draw(ui, keys, t, action));
@@ -355,12 +497,22 @@ mod tests {
         for m in &menus.0 {
             for item in &m.items {
                 assert!(
-                    keys.catalog().any(|(id, _, _)| id == item.id),
+                    item.id == LINE || keys.catalog().any(|(id, _, _)| id == item.id),
                     "{}",
                     item.id
                 );
             }
         }
+        // A saved menu is completed only if it was never customized.
+        let complete = menus.clone();
+        menus.0[0].items = Menus::earlier();
+        menus.upgrade();
+        assert_eq!(menus, complete);
+        menus.0[0].items = Menus::earlier();
+        menus.0[0].items.pop();
+        let custom = menus.clone();
+        menus.upgrade();
+        assert_eq!(menus, custom);
         menus.0[1].items[0].submenu = "Source".into();
         menus.0[0].items[0].title = "Découper".into();
         let json = serde_json::to_string(&menus).unwrap();

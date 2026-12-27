@@ -70,8 +70,9 @@ impl Default for Settings {
     }
 }
 impl Settings {
+    pub const WIDTHS: std::ops::RangeInclusive<u16> = 56..=600;
     pub fn clamp_values(&mut self) {
-        self.width = self.width.clamp(56, 300);
+        self.width = self.width.clamp(*Self::WIDTHS.start(), *Self::WIDTHS.end());
         self.columns = self.columns.clamp(1, 128);
         self.zoom = self.zoom.clamp(1, 4096);
         self.step = self.step.clamp(1, 32);
@@ -140,7 +141,7 @@ impl Settings {
                     ui.selectable_value(&mut self.left, false, "Droite");
                 });
                 ui.add(slider(
-                    Slider::new(&mut self.width, 56..=300).text("Largeur"),
+                    Slider::new(&mut self.width, Self::WIDTHS).text("Largeur"),
                 ));
                 ui.add(slider(
                     Slider::new(&mut self.zoom, 1..=4096)
