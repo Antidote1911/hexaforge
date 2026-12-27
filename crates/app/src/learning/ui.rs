@@ -199,11 +199,9 @@ impl Guide {
                 "Ouvrez Sélection décodée. Elle suivra les changements de sélection.",
                 Some(Action::DecodeSelection),
             ),
-            Step::Detach if native => (
-                3,
-                "Dans Sélection décodée, cliquez sur Détacher si la fenêtre est intégrée.",
-                None,
-            ),
+            Step::Detach if native => {
+                (3, "Sélection décodée s’ouvre dans sa propre fenêtre.", None)
+            }
             Step::Detach => (
                 3,
                 "Ce bureau intègre les fenêtres secondaires. Le déplacement sur un autre écran est indisponible.",

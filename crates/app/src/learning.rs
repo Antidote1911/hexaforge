@@ -50,9 +50,7 @@ impl Feature {
             }
             Self::Select => "Sélectionnez tous les octets du document actif.",
             Self::Decode => "Lisez la sélection dans un autre encodage, sans convertir le fichier.",
-            Self::Detach => {
-                "Dans Sélection décodée, cliquez sur Détacher si la fenêtre est intégrée."
-            }
+            Self::Detach => "Sélection décodée s’ouvre dans sa propre fenêtre.",
             Self::Find => "Recherchez des octets ou du texte dans le document actif.",
             Self::Journal => "Consultez les diagnostics et le système de fenêtres utilisé.",
         })

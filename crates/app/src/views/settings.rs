@@ -51,9 +51,6 @@ pub(crate) struct Settings {
     always_tabs: bool,
     shortcut_cues: bool,
     opening: Opening,
-    pub native: bool,
-    native_tools: bool,
-    native_dialogs: bool,
     pub taskbar: bool,
     target: Target,
     below: bool,
@@ -68,9 +65,6 @@ impl Default for Settings {
             always_tabs: true,
             shortcut_cues: false,
             opening: Opening::Center,
-            native: true,
-            native_tools: true,
-            native_dialogs: true,
             taskbar: true,
             target: Target::Main,
             below: false,
@@ -190,13 +184,6 @@ impl Settings {
 }
 
 impl Views {
-    pub(crate) fn configure_secondary(&self, ctx: &Context) {
-        crate::secondary::configure(
-            ctx,
-            self.settings.native_tools,
-            self.settings.native_dialogs,
-        );
-    }
     pub fn set_language(&mut self, language: Language) {
         self.settings.language = language;
     }
@@ -331,12 +318,7 @@ impl Views {
                         ui.selectable_value(&mut draft.opening, mode, name);
                     }
                 });
-                ui.checkbox(&mut draft.native_tools,tr("Ouvrir les outils dans des fenêtres système"));
-                ui.checkbox(&mut draft.native_dialogs,tr("Ouvrir les dialogues dans des fenêtres système"));
-                ui.checkbox(&mut draft.native,tr("Ouvrir les groupes flottants dans des fenêtres système"));
-                ui.add_enabled_ui(draft.native,|ui|{
-                    ui.checkbox(&mut draft.taskbar,tr("Afficher les fenêtres détachées dans la barre des tâches"));
-                });
+                ui.checkbox(&mut draft.taskbar,tr("Afficher les fenêtres détachées dans la barre des tâches"));
                 ui.label(small(tr("Le bureau peut imposer la position et la visibilité dans la barre des tâches.")));
                 ui.add_space(8.);
                 ui.label(small(tr("GROUPE CIBLE DES FICHIERS OUVERTS")));
@@ -394,9 +376,6 @@ impl Views {
                 .and_then(|_| config::save(&config::path("windows.json")?, &draft))
             {
                 Ok(()) => {
-                    if self.settings.native != draft.native {
-                        self.detached.clear();
-                    }
                     self.settings = draft.clone();
                     self.initial.clear();
                     self.issue.clear();
@@ -424,10 +403,9 @@ mod tests {
     use super::*;
     #[test]
     fn old_preferences_keep_the_french_interface_and_tab_bar() -> io::Result<()> {
-        let old: Settings = serde_json::from_str(r#"{"title":"Path"}"#)?;
+        let old: Settings = serde_json::from_str(r#"{"title":"Path","native_tools":false}"#)?;
         assert_eq!(old.language, Language::Fr);
         assert!(old.always_tabs);
-        assert!(old.native_tools && old.native_dialogs && old.native);
         assert!(!old.shortcut_cues && !old.palette_in_title);
         let settings = Settings {
             title: Title::Random,

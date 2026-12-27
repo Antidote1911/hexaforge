@@ -1816,7 +1816,6 @@ impl App {
         let _language = self.views.language().enter();
         self.tasks.bind();
         self.appearance.pace(ui.ctx());
-        self.views.configure_secondary(ui.ctx());
         self.appearance.bind();
         let ctx = ui.ctx().clone();
         if ctx.input(|i| i.viewport().close_requested()) && !self.exit {

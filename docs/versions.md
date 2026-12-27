@@ -46,7 +46,7 @@ Cette première version regroupe l’édition de fichiers binaires, l’analyse 
 - **Outils → Paramètres généraux → Dossiers et services** règle les dossiers de départ, d’inclusions et de ressources. Les préférences se transfèrent en JSON ou se réinitialisent par groupe ou en totalité.
 - Les services en ligne démarrent hors ligne. Une connexion directe, un proxy manuel ou les variables d’environnement peuvent être testés à la demande.
 - La fenêtre **Requêtes HTTP et TCP** permet d’examiner une réponse HTTP ou d’échanger des octets entre un client et un serveur TCP local. La source peut être une copie de la sélection ou du document.
-- Les outils comme **Sélection décodée** et les dialogues s’ouvrent par défaut dans leurs propres fenêtres, déplaçables entre écrans. **Rattacher** conserve la saisie en cours. **Fenêtre → Panneaux détachés** déplace aussi les panneaux ancrés, dont l’inspecteur.
+- Les outils comme **Sélection décodée** et les dialogues s’ouvrent par défaut dans leurs propres fenêtres, déplaçables librement entre écrans. **Fenêtre → Panneaux détachés** déplace aussi les panneaux ancrés, dont l’inspecteur.
 - Les réglages de fenêtres proposent une interface anglaise avec repli en français, un titre aléatoire par session, un accès à la palette et des options pour les onglets et le surlignage des menus.
 - Le journal de diagnostic filtre les événements par gravité et par texte. Il affiche la consommation CPU et mémoire du processus sous Windows et Linux.
 

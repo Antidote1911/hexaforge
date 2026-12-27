@@ -36,18 +36,6 @@ fn desktop(close: bool) -> Context {
     ctx
 }
 
-fn pointer(pos: Pos2, pressed: bool) -> Vec<Event> {
-    vec![
-        Event::PointerMoved(pos),
-        Event::PointerButton {
-            pos,
-            button: PointerButton::Primary,
-            pressed,
-            modifiers: Modifiers::NONE,
-        },
-    ]
-}
-
 #[test]
 fn automatic_size_leaves_room_for_the_compositor_on_small_outputs() {
     let ctx = desktop(false);
@@ -78,39 +66,34 @@ fn automatic_size_leaves_room_for_the_compositor_on_small_outputs() {
 }
 
 #[test]
-fn dragging_only_the_title_outside_moves_the_tool_and_keeps_its_embedded_geometry_separate() {
+fn every_tool_opens_on_the_desktop_without_any_setting() {
     let ctx = desktop(false);
-    let id = Id::unique("floating");
-    let draw = |events| {
-        let mut rect = None;
-        let mut child = false;
-        frame(&ctx, events, |ctx| {
-            rect = tool(
+    let mut child = false;
+    for _ in 0..2 {
+        frame(&ctx, vec![], |ctx| {
+            let rect = tool(
                 ctx,
-                id,
+                Id::unique("tool"),
                 "Journal",
                 &mut true,
                 true,
-                |w| w.default_pos(pos2(80., 92.)).default_size(vec2(440., 270.)),
+                |w| w.default_size(vec2(440., 270.)),
                 |ui| {
                     child = ui.ctx().viewport_id() != ViewportId::ROOT;
                     ui.label("Une entrée");
                 },
             );
+            assert!(rect.is_none());
         });
-        (rect, child)
-    };
-    draw(vec![]);
-    let rect = draw(vec![]).0.unwrap();
-    let outside = pos2(1100., 189.);
-    draw(pointer(rect.center(), true));
-    draw(pointer(outside, false));
-    assert!(!draw(vec![]).1);
-    let title = rect.center_top() + vec2(0., 15.);
-    draw(pointer(title, true));
-    draw(vec![Event::PointerMoved(outside)]);
-    draw(pointer(outside, false));
-    assert_eq!(draw(vec![]), (None, true));
+    }
+    assert!(child);
+    // Without other windows, the tool stays usable inside the editor.
+    ctx.set_embed_viewports(true);
+    frame(&ctx, vec![], |ctx| {
+        let id = Id::unique("fallback");
+        let draw = |ui: &mut Ui| assert_eq!(ui.ctx().viewport_id(), ViewportId::ROOT);
+        tool(ctx, id, "Journal", &mut true, true, |w| w, draw);
+    });
 }
 
 #[test]
@@ -204,7 +187,7 @@ fn the_window_menu_can_send_a_docked_panel_to_the_desktop_and_back() {
 }
 
 #[test]
-fn decoded_selection_opens_on_the_desktop_and_respects_reattachment_until_closed() {
+fn decoded_selection_opens_on_the_desktop_each_time() {
     let ctx = desktop(false);
     let id = Id::unique("decoded-selection");
     let mut decoded = crate::decoded::Decoded::default();
@@ -214,18 +197,15 @@ fn decoded_selection_opens_on_the_desktop_and_respects_reattachment_until_closed
         .unwrap();
     tab.cursor.select(1..4);
     decoded.toggle(&tab);
-    configure(&ctx, true, false);
     let show = |decoded: &mut crate::decoded::Decoded| {
         frame(&ctx, vec![], |ctx| decoded.show(ctx, &tab, true));
     };
     show(&mut decoded);
     assert!(is_detached(&ctx, id));
-    set_detached(&ctx, id, None);
+    decoded.toggle(&tab);
     show(&mut decoded);
     show(&mut decoded);
     assert!(!is_detached(&ctx, id));
-    decoded.toggle(&tab);
-    show(&mut decoded);
     decoded.toggle(&tab);
     show(&mut decoded);
     assert!(is_detached(&ctx, id));
@@ -234,7 +214,6 @@ fn decoded_selection_opens_on_the_desktop_and_respects_reattachment_until_closed
 #[test]
 fn automatic_dialog_preserves_initial_keyboard_focus_and_draft() {
     let ctx = desktop(false);
-    configure(&ctx, false, true);
     let mut draft = String::from("ici");
     let mut first = true;
     let mut focused = false;
@@ -257,34 +236,12 @@ fn automatic_dialog_preserves_initial_keyboard_focus_and_draft() {
 }
 
 #[test]
-fn tools_can_open_embedded_even_if_dialogs_are_native() {
-    let ctx = desktop(false);
-    configure(&ctx, false, true);
-    frame(&ctx, vec![], |ctx| {
-        tool(
-            ctx,
-            Id::unique("tool"),
-            "Outil",
-            &mut true,
-            true,
-            |w| w,
-            |ui| {
-                assert_eq!(ui.ctx().viewport_id(), ViewportId::ROOT);
-                ui.label("Une entrée");
-            },
-        );
-        assert!(!is_detached(ctx, Id::unique("tool")));
-    });
-}
-
-#[test]
 fn the_calculator_reserves_room_for_results_before_any_typing() {
     let ctx = desktop(false);
     let mut palette = crate::palette::Palette::default();
     let mut desk = crate::palette::Calculator::default();
     desk.toggle();
     let tab = crate::Tab::default();
-    configure(&ctx, true, false);
     frame(&ctx, vec![], |ctx| palette.desk(&mut desk, ctx, &tab, true));
     let Surface::Desktop(placement) = surface(&ctx, Id::unique("calculator").with("secondary"))
     else {

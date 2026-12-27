@@ -85,7 +85,7 @@ impl Visual {
                 placement.apply(builder),
                 |root, _| {
                     if root.input(|i| i.viewport().close_requested()) {
-                        self.detached = None;
+                        open = false;
                         return;
                     }
                     if !enabled {
@@ -104,8 +104,7 @@ impl Visual {
                 .min_size(vec2(320., 220.))
                 .open(&mut open)
                 .enabled(enabled);
-            let (_, request) = crate::secondary::embedded(ctx, window, |ui| self.draw(ui, t));
-            self.detached = request.map(|r| crate::secondary::Placement::new(ctx, r));
+            window.show(ctx, |ui| self.draw(ui, t));
         }
         self.visible = open;
         if !open {
@@ -145,10 +144,6 @@ impl Visual {
             ui.add(DragValue::new(&mut s.columns).range(1..=128));
             if ui.checkbox(&mut self.follow, "Suivre le curseur").changed() {
                 self.last_position = None;
-            }
-            if self.detached.is_some() && ui.button(crate::interface::tr("Rattacher")).clicked() {
-                self.detached = None;
-                ui.ctx().request_repaint_of(ViewportId::ROOT);
             }
         });
         ui.horizontal_wrapped(|ui| {

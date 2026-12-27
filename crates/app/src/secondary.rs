@@ -9,15 +9,6 @@ pub(crate) struct Placement {
     size: Vec2,
 }
 
-fn detach_button(ui: &mut Ui) -> bool {
-    if ui.ctx().embed_viewports() {
-        return false;
-    }
-    ui.small_button(tr("Détacher"))
-        .on_hover_text(tr("Déplacer dans une fenêtre système indépendante"))
-        .clicked()
-}
-
 impl Placement {
     pub(crate) fn new(ctx: &Context, rect: Rect) -> Self {
         let size = rect.size().max(vec2(300., 148.));
@@ -34,33 +25,9 @@ impl Placement {
     }
 }
 
-#[derive(Clone, Copy, Default)]
-struct Defaults {
-    tools: bool,
-    dialogs: bool,
-}
-
-pub(crate) fn configure(ctx: &Context, tools: bool, dialogs: bool) {
-    ctx.data_mut(|d| {
-        d.insert_temp(
-            Id::unique("secondary-defaults"),
-            Defaults { tools, dialogs },
-        )
-    });
-}
-
-fn defaults(ctx: &Context) -> Defaults {
-    if ctx.embed_viewports() {
-        return Defaults::default();
-    }
-    ctx.data(|d| {
-        d.get_temp(Id::unique("secondary-defaults"))
-            .unwrap_or_default()
-    })
-}
-
+/// Where a window opens on the desktop. None if the platform has no other windows.
 pub(crate) fn initial_tool(ctx: &Context, size: Vec2) -> Option<Placement> {
-    defaults(ctx).tools.then(|| {
+    (!ctx.embed_viewports()).then(|| {
         Placement::new(
             ctx,
             Rect::from_center_size(ctx.content_rect().center(), size),
@@ -68,13 +35,12 @@ pub(crate) fn initial_tool(ctx: &Context, size: Vec2) -> Option<Placement> {
     })
 }
 
-// Keep a manual reattachment until this instance closes. The next opening
-// uses the user's current preference, including after a tab or layout change.
+/// Every window belongs to the desktop. A new one is only drawn in the editor
+/// to measure it, or when the platform cannot open other windows.
 #[derive(Clone, Copy, Default)]
 enum Surface {
     #[default]
     New,
-    Embedded,
     Desktop(Placement),
 }
 
@@ -115,7 +81,7 @@ pub(crate) fn set_detached(ctx: &Context, id: Id, rect: Option<Rect>) {
     if let Some(rect) = rect {
         detach(ctx, key, rect);
     } else {
-        remember(ctx, key, Surface::Embedded);
+        remember(ctx, key, Surface::New);
         ctx.request_repaint();
     }
 }
@@ -174,18 +140,14 @@ impl Placement {
                 .with_decorations(true)
                 .with_min_inner_size([270., 130.]),
         );
-        let mut attach = false;
         if modal {
             // Keep the original modal layer. Clicking behind a detached dialog
             // should never discard the draft or confirm a pending operation.
             Modal::new(id.with("parent")).show(ctx, |ui| {
                 ui.heading(tr(title));
-                ui.horizontal(|ui| {
-                    if ui.button(tr("Afficher la fenêtre")).clicked() {
-                        ctx.send_viewport_cmd_to(viewport, ViewportCommand::Focus);
-                    }
-                    attach = ui.button(tr("Rattacher")).clicked();
-                });
+                if ui.button(tr("Afficher la fenêtre")).clicked() {
+                    ctx.send_viewport_cmd_to(viewport, ViewportCommand::Focus);
+                }
             });
         }
         let mut close = false;
@@ -205,7 +167,6 @@ impl Placement {
             }
             let popup = Popup::is_any_open(&child);
             let result = CentralPanel::default().show(root, |ui| {
-                attach |= ui.small_button(tr("Rattacher")).clicked();
                 ScrollArea::both()
                     .auto_shrink(false)
                     .show(ui, |ui| {
@@ -228,44 +189,13 @@ impl Placement {
             }
             result.inner
         });
-        if attach || close {
-            remember(ctx, id, Surface::Embedded);
+        if close {
+            remember(ctx, id, Surface::New);
             ctx.send_viewport_cmd(ViewportCommand::Focus);
             ctx.request_repaint();
         }
         DialogResponse { inner, close }
     }
-}
-
-// A title bar drag can leave the viewport even though egui constrains the
-// embedded rectangle. Only a press in the frontmost title bar starts a drag.
-fn title_drop(ctx: &Context, response: &Response, body_top: f32) -> Option<Rect> {
-    let rect = response.rect;
-    let key = response.id.with("title-grab");
-    let (pressed, released, pos) = ctx.input(|i| {
-        let p = &i.pointer;
-        (p.primary_pressed(), p.primary_released(), p.interact_pos())
-    });
-    if pressed {
-        ctx.data_mut(|d| d.remove::<Vec2>(key));
-        if let Some(pos) = pos
-            && pos.y > rect.top() + 4.
-            && pos.y < body_top
-            && pos.x > rect.left() + 32.
-            && pos.x < rect.right() - 32.
-            && ctx.layer_id_at(pos) == Some(response.layer_id)
-        {
-            ctx.data_mut(|d| d.insert_temp(key, pos - rect.min));
-        }
-    }
-    if released {
-        let offset = ctx.data_mut(|d| d.remove_temp::<Vec2>(key))?;
-        let pos = pos?;
-        if !ctx.content_rect().contains(pos) {
-            return Some(Rect::from_min_size(pos - offset, rect.size()));
-        }
-    }
-    None
 }
 
 /// Return the embedded geometry only. Desktop coordinates must never overwrite
@@ -283,8 +213,7 @@ pub(crate) fn tool(
         return None;
     }
     let key = id.with("secondary");
-    let surface = current(ctx, key);
-    if let Surface::Desktop(state) = surface {
+    if let Surface::Desktop(state) = current(ctx, key) {
         if state
             .show(ctx, key, title, enabled, false, body)
             .should_close()
@@ -294,52 +223,16 @@ pub(crate) fn tool(
         return None;
     }
     let window = configure(Window::new(title).id(id).open(open).enabled(enabled));
-    let (rect, request) = embedded(ctx, window, |ui| {
+    let response = window.show(ctx, |ui| {
         ui.scope_builder(UiBuilder::new().scope_id(key.with("body")), body);
-    });
-    if let Some(drop) = request {
-        detach(ctx, key, drop);
-    } else if let Some(rect) = rect
-        && *open
-        && matches!(surface, Surface::New)
-        && defaults(ctx).tools
-    {
+    })?;
+    response.inner?;
+    let rect = response.response.rect;
+    if *open && !ctx.embed_viewports() {
         measured(ctx, key, rect, LayerId::new(Order::Middle, id));
         return None;
-    } else {
-        remember(ctx, key, Surface::Embedded);
     }
-    rect
-}
-
-/// Editor groups, visualization and variables manage their own native views.
-/// Share the button and title-bar handling with the other tools.
-pub(crate) fn embedded(
-    ctx: &Context,
-    window: Window<'_>,
-    body: impl FnOnce(&mut Ui),
-) -> (Option<Rect>, Option<Rect>) {
-    let mut clicked = false;
-    let mut body_top = None;
-    let Some(response) = window.show(ctx, |ui| {
-        if ui.is_enabled() && !ctx.embed_viewports() {
-            body_top = Some(ui.min_rect().top());
-        }
-        clicked = detach_button(ui);
-        body(ui);
-    }) else {
-        return (None, None);
-    };
-    let rect = response.response.rect;
-    let request = if clicked {
-        Some(rect)
-    } else {
-        body_top.and_then(|top| title_drop(ctx, &response.response, top))
-    };
-    if request.is_some() {
-        ctx.request_repaint();
-    }
-    (response.inner.map(|_| rect), request)
+    Some(rect)
 }
 
 pub(crate) fn modal<R>(
@@ -349,23 +242,16 @@ pub(crate) fn modal<R>(
     mut body: impl FnMut(&mut Ui) -> R,
 ) -> DialogResponse<R> {
     let key = id.with(("secondary", title));
-    let surface = current(ctx, key);
-    if let Surface::Desktop(state) = surface {
+    if let Surface::Desktop(state) = current(ctx, key) {
         return state.show(ctx, key, title, true, true, body);
     }
-    let mut clicked = false;
     let response = Modal::new(id).show(ctx, |ui| {
-        clicked = detach_button(ui);
         ui.scope_builder(UiBuilder::new().scope_id(key.with("body")), &mut body)
             .inner
     });
     let close = response.should_close();
-    if clicked && !close {
-        detach(ctx, key, response.response.rect);
-    } else if !close && matches!(surface, Surface::New) && defaults(ctx).dialogs {
+    if !close && !ctx.embed_viewports() {
         measured(ctx, key, response.response.rect, response.response.layer_id);
-    } else {
-        remember(ctx, key, Surface::Embedded);
     }
     DialogResponse {
         inner: response.inner,

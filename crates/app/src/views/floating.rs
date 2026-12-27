@@ -7,7 +7,7 @@ const MIN: Vec2 = vec2(340., 180.);
 
 impl Views {
     pub(super) fn native_group(&self, group: u64) -> bool {
-        group > 1 && (self.settings.native || self.detached.contains_key(&group))
+        group > 1
     }
     pub(super) fn dragging(&self, ui: &Ui) -> bool {
         self.drag
@@ -62,7 +62,6 @@ impl App {
         let desktop = !ctx.embed_viewports();
         let focus = self.views.focus.take();
         if desktop
-            && (self.views.settings.native || !self.views.detached.is_empty())
             && focus.is_some_and(|g| !self.views.native_group(g))
             && !ctx.input(|i| i.focused)
         {
@@ -101,12 +100,6 @@ impl App {
                     } else {
                         X11WindowType::Utility
                     });
-                let placement = self.views.detached.get(&group).copied();
-                let builder = if let Some(p) = placement {
-                    p.apply(builder)
-                } else {
-                    builder
-                };
                 ctx.show_viewport_immediate(id, builder, |child, _| {
                     let sub = child.ctx().clone();
                     if !enabled {
@@ -143,15 +136,6 @@ impl App {
                     CentralPanel::default()
                         .frame(Frame::new().fill(colors().background))
                         .show(child, |child| {
-                            if placement.is_some()
-                                && child
-                                    .small_button(crate::interface::tr("Rattacher"))
-                                    .clicked()
-                            {
-                                self.views.detached.remove(&group);
-                                sub.send_viewport_cmd_to(ViewportId::ROOT, ViewportCommand::Focus);
-                                sub.request_repaint_of(ViewportId::ROOT);
-                            }
                             self.pane(child, child.available_rect_before_wrap(), group, action);
                         });
                     self.finish_drag(&sub);
@@ -187,15 +171,9 @@ impl App {
                     .min_size(MIN)
                     .default_pos(pos)
                     .default_size(SIZE);
-                let (_, request) = crate::secondary::embedded(&ctx, window, |ui| {
+                window.show(&ctx, |ui| {
                     self.pane(ui, ui.available_rect_before_wrap(), group, action);
                 });
-                if let Some(rect) = request {
-                    self.views
-                        .detached
-                        .insert(group, crate::secondary::Placement::new(&ctx, rect));
-                    self.views.focus = Some(group);
-                }
             }
             if !open {
                 self.views.return_group(group);

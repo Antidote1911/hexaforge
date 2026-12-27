@@ -189,10 +189,6 @@ impl Viewer {
     fn draw(&mut self, ui: &mut Ui, tab: &Tab) -> Option<Jump> {
         ui.horizontal_wrapped(|ui| {
             ui.label(mono(tab.title(), colors().accent));
-            if self.detached.is_some() && ui.button(crate::interface::tr("Rattacher")).clicked() {
-                self.detached = None;
-                ui.ctx().request_repaint_of(ViewportId::ROOT);
-            }
             if ui.button("Fermer").clicked() {
                 self.target = None;
             }
@@ -255,7 +251,7 @@ impl App {
                 placement.apply(builder),
                 |root, _| {
                     if root.input(|i| i.viewport().close_requested()) {
-                        viewer.detached = None;
+                        open = false;
                         return;
                     }
                     if !enabled {
@@ -277,9 +273,7 @@ impl App {
                 .default_size(size)
                 .default_pos(rect.center() - size * 0.5)
                 .min_size(vec2(440., 235.));
-            let (_, request) =
-                crate::secondary::embedded(ctx, window, |ui| jump = viewer.draw(ui, tab));
-            viewer.detached = request.map(|r| crate::secondary::Placement::new(ctx, r));
+            window.show(ctx, |ui| jump = viewer.draw(ui, tab));
         }
         if !open {
             viewer.target = None;

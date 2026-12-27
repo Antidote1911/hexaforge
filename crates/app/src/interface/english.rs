@@ -1863,8 +1863,8 @@ pub(super) fn translate(source: &str) -> &str {
         "Recherchez des octets ou du texte dans le document actif." => {
             "Search for bytes or text in the active document."
         }
-        "Dans Sélection décodée, cliquez sur Détacher si la fenêtre est intégrée." => {
-            "If Decoded selection is embedded, click Detach in that window."
+        "Sélection décodée s’ouvre dans sa propre fenêtre." => {
+            "Decoded selection opens in its own window."
         }
         "Lisez la sélection dans un autre encodage, sans convertir le fichier." => {
             "Read the selection in another encoding without converting the file."
@@ -2037,23 +2037,13 @@ pub(super) fn translate(source: &str) -> &str {
         "Vide" => "Empty",
         "Aucune donnée à identifier" => "No data to identify",
         "Signature inconnue" => "Unknown signature",
-        "Ouvrir les outils dans des fenêtres système" => "Open tools in desktop windows",
-        "Ouvrir les dialogues dans des fenêtres système" => "Open dialogs in desktop windows",
-        "Ouvrir les groupes flottants dans des fenêtres système" => {
-            "Open floating groups in desktop windows"
-        }
         "Identification" => "Identification",
         "Recherche et résultats" => "Search and results",
         "Recherches spécialisées" => "Specialized searches",
         "Inspecteur et structure" => "Inspector and structure",
         "Aucun panneau visible" => "No visible panels",
         "Panneaux détachés" => "Detached panels",
-        "Détacher" => "Detach",
-        "Rattacher" => "Reattach",
         "Afficher la fenêtre" => "Show window",
-        "Déplacer dans une fenêtre système indépendante" => {
-            "Move to an independent desktop window"
-        }
         "Modèle ▾" => "Model ▾",
         "Modèle lié ▾" => "Linked model ▾",
         "Cible ▾" => "Target ▾",

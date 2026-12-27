@@ -116,21 +116,14 @@ fn empty_document_with_two_views_survives_opening_another_document() -> io::Resu
 }
 
 #[test]
-fn moving_one_group_to_the_desktop_does_not_change_other_groups_or_future_defaults()
--> io::Result<()> {
+fn a_detached_view_belongs_to_the_desktop_until_it_is_merged() -> io::Result<()> {
     let mut app = sample();
-    app.views.settings.native = false;
     app.view_command(Duplicate)?;
     app.view_command(Detach)?;
     let group = app.views.owner(app.tabs[0].id).unwrap().group;
-    let ctx = Context::default();
-    let placement = crate::secondary::Placement::new(&ctx, ctx.content_rect());
-    app.views.detached.insert(group, placement);
     assert!(app.views.native_group(group));
     assert!(!app.views.native_group(0));
-    assert!(!app.views.native_group(group + 1));
     app.view_command(Merge)?;
-    assert!(app.views.detached.is_empty());
     assert_eq!(app.views.items.len(), 2);
     Ok(())
 }

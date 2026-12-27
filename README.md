@@ -204,7 +204,7 @@ L’accueil permet d’ouvrir, de créer ou de déposer des fichiers et des proj
 **Aide → Prise en main…** propose deux visites. Sélectionnez l’exemple intégré `capteurs.cpp` en lecture seule ou un document actif non vide et sans lacunes. Les étapes avancent quand vous utilisez les boutons, les menus ou vos raccourcis personnalisés.
 
 - **Lire du code C++** passe en vue texte, sélectionne le texte puis retrouve les mêmes octets dans la grille. Les raccourcis initiaux sont **Ctrl+E**, **Ctrl+A**, **Ctrl+E**.
-- **Utiliser plusieurs écrans** ouvre *Sélection décodée* avec **Ctrl+Maj+T** après la sélection. Si la fenêtre est intégrée, utilisez **Détacher**. Faites glisser la barre de titre sur l’écran voulu, puis cliquez sur **Terminer**. La confirmation du déplacement reste manuelle sous Wayland.
+- **Utiliser plusieurs écrans** ouvre *Sélection décodée* avec **Ctrl+Maj+T** après la sélection. Faites glisser la barre de titre sur l’écran voulu, puis cliquez sur **Terminer**. La confirmation du déplacement reste manuelle sous Wayland.
 
 Changer d’onglet met la visite en pause. **Annuler la visite** ou **Échap** dans l’éditeur arrête le guide et laisse les onglets ouverts. Le survol des fonctions donne une explication et le raccourci associé. **Effacer le suivi** remet à zéro les six coches. Le fichier local `guide-progress.json` contient seulement ces découvertes et le choix du mode simplifié. Ces réglages peuvent aussi être transférés par le groupe *Prise en main* des préférences.
 
@@ -534,19 +534,19 @@ Les onglets sont toujours visibles par défaut. Si vous décochez cette option, 
 
 Les outils et les dialogues s’ouvrent par défaut dans des fenêtres du bureau. Par exemple, sélectionnez des octets puis utilisez **Ctrl+Maj+T** ou **Affichage → Sélection décodée**. Faites glisser la barre de titre de cette fenêtre sur un deuxième ou un troisième écran. La vue se met à jour quand la sélection change. Sous Wayland, le compositeur choisit la position de départ.
 
-**Rattacher** replace l’outil dans l’éditeur avec son contenu. Dans l’autre sens, utilisez **Détacher** ou faites glisser la barre de titre de l’outil flottant hors de l’éditeur. **Fenêtre → Réglages des fenêtres** permet de choisir séparément le mode d’ouverture des outils, des dialogues et des groupes de documents. Le choix reste enregistré pour les prochaines ouvertures.
+Chaque fenêtre se déplace librement par sa barre de titre, y compris hors de l’éditeur, et se ferme avec sa croix. Si le système ne permet pas d’ouvrir d’autres fenêtres, les outils s’affichent dans l’éditeur.
 
-Pour l’inspecteur, choisissez directement **Fenêtre → Panneaux détachés → Inspecteur et structure**. Ce sous-menu liste les panneaux visibles.
+Pour l’inspecteur, choisissez directement **Fenêtre → Panneaux détachés → Inspecteur et structure**. Ce sous-menu liste les panneaux visibles. Décochez le panneau pour le ramener à son bord. Fermer sa fenêtre le masque.
 
-Le **Journal de diagnostic**, par exemple, peut rester ouvert sur le côté pendant que vous travaillez. Les dialogues comme **Formater le texte** attendent toujours votre réponse. Si le dialogue est derrière une autre fenêtre, cliquez sur **Afficher la fenêtre** dans l’éditeur pour le retrouver. **Rattacher** est aussi disponible à cet endroit. Fermer un dialogue de confirmation avec la croix n’approuve aucune modification.
+Le **Journal de diagnostic**, par exemple, peut rester ouvert sur le côté pendant que vous travaillez. Les dialogues comme **Formater le texte** attendent toujours votre réponse. Si le dialogue est derrière une autre fenêtre, cliquez sur **Afficher la fenêtre** dans l’éditeur pour le retrouver. Fermer un dialogue de confirmation avec la croix n’approuve aucune modification.
 
-Pour sortir une vue de document, utilisez **Fenêtre → Détacher la vue** ou déposez son onglet en dehors des barres d’onglets et des éditeurs, par exemple sur la barre d’outils. Si vos préférences conservent les groupes dans l’éditeur, cochez **Ouvrir les groupes flottants dans des fenêtres système** ou sortez le groupe par sa barre de titre. La croix d’un groupe flottant ramène ses vues dans le groupe principal.
+Pour sortir une vue de document, utilisez **Fenêtre → Détacher la vue** ou déposez son onglet en dehors des barres d’onglets et des éditeurs, par exemple sur la barre d’outils. La croix d’un groupe flottant ramène ses vues dans le groupe principal.
 
 Les règles de `windows.json` s’appliquent aux prochaines ouvertures. Elles acceptent plusieurs masques de noms, par exemple `*.bt;*.hexpat`, sans tenir compte de la casse. Le premier masque compatible détermine le groupe. Un second volet suppose qu’un premier document soit ouvert. L’emplacement et la visibilité dans la barre des tâches sont soumis au gestionnaire de fenêtres. Sous X11, une fenêtre masquée dans la barre est déclarée comme utilitaire. Wayland peut ignorer ces demandes.
 
 ## Espaces de travail
 
-**Ctrl+Alt+W** ouvre l’éditeur de dispositions. L’ordre des panneaux va du bord extérieur vers la grille. L’explorateur et l’inspecteur peuvent s’ancrer à gauche ou à droite. Les bandeaux de modèles et d’identification, la comparaison, l’analyse, les recherches, les signets et l’historique s’ancrent en haut ou en bas. Pour déplacer un panneau visible sur un autre écran, cochez-le dans **Fenêtre → Panneaux détachés**. Décochez-le ou cliquez sur **Rattacher** pour le remettre à sa place. Cette opération conserve la disposition enregistrée, même pour un panneau ancré. Si la place devient insuffisante, un panneau peut flotter temporairement pour laisser la grille accessible.
+**Ctrl+Alt+W** ouvre l’éditeur de dispositions. L’ordre des panneaux va du bord extérieur vers la grille. L’explorateur et l’inspecteur peuvent s’ancrer à gauche ou à droite. Les bandeaux de modèles et d’identification, la comparaison, l’analyse, les recherches, les signets et l’historique s’ancrent en haut ou en bas. Pour déplacer un panneau visible sur un autre écran, cochez-le dans **Fenêtre → Panneaux détachés**. Décochez-le pour le remettre à sa place. Cette opération conserve la disposition enregistrée, même pour un panneau ancré. Si la place devient insuffisante, un panneau peut flotter temporairement pour laisser la grille accessible.
 
 Créer ou dupliquer un espace, régler son nom, ses dimensions et les panneaux visibles puis choisir *Appliquer*. Le menu *Affichage → Changer d’espace* bascule entre les dispositions. *Rétablir* reprend les valeurs de départ. Le verrouillage fige la disposition enregistrée. On peut toujours afficher temporairement un outil. L’espace *Minimal* est livré verrouillé. La géométrie de la fenêtre et les dispositions sont mémorisées dans `workspaces.json`. Le bureau peut ignorer la position demandée au lancement.
 
@@ -979,7 +979,7 @@ L’application prépare une seule opération annulable par onglet et laisse les
 
 **Ctrl+Maj+M** affiche aussi une mini-carte en vue texte. Elle indique la zone visible, la coloration syntaxique et les règles de couleur. Un clic ou un glissement déplace le curseur. L’aperçu échantillonne les longs documents sur 512 lignes au plus. Les lignes repliées restent représentées.
 
-**Outils → Visualiser les octets** ouvre une vue indépendante de la mini-carte. Régler les colonnes, le mode de couleur, la palette, le contraste et la luminosité. La molette déplace la vue. Le défilement automatique accepte une vitesse positive ou négative en lignes par seconde. **Détacher** place la visualisation dans une fenêtre native. **Rattacher** ou fermer cette fenêtre la ramène dans l’éditeur. Un clic sur un point sélectionne ses octets, y compris les groupes RGB565 et RGBA8.
+**Outils → Visualiser les octets** ouvre une vue indépendante de la mini-carte. Régler les colonnes, le mode de couleur, la palette, le contraste et la luminosité. La molette déplace la vue. Le défilement automatique accepte une vitesse positive ou négative en lignes par seconde. Elle s’ouvre dans sa propre fenêtre. Un clic sur un point sélectionne ses octets, y compris les groupes RGB565 et RGBA8.
 
 ### Catalogues de constantes
 

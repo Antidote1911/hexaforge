@@ -92,7 +92,6 @@ pub struct Views {
     settings: settings::Settings,
     draft: Option<settings::Settings>,
     initial: BTreeMap<u64, eframe::egui::Pos2>,
-    detached: BTreeMap<u64, crate::secondary::Placement>,
     issue: String,
     pub forwarded: Option<crate::Action>,
     focus: Option<u64>,
@@ -114,7 +113,6 @@ impl Default for Views {
             settings: Default::default(),
             draft: None,
             initial: Default::default(),
-            detached: Default::default(),
             issue: String::new(),
             forwarded: None,
             focus: None,
@@ -159,8 +157,6 @@ impl Views {
         for e in &self.items {
             self.selected.entry(e.group).or_insert(e.key);
         }
-        self.detached
-            .retain(|group, _| self.selected.contains_key(group));
         if self.selected.len() < 2 {
             self.synced = false;
             for e in &mut self.items {

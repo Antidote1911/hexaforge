@@ -594,7 +594,7 @@ Après **F5**, choisissez **Variables…** dans l’inspecteur Structure de la c
 - **Colonnes** masque ou rétablit les colonnes facultatives. La liste de formats change les valeurs entières entre l’affichage du modèle, le décimal, l’hexadécimal, le binaire et l’octal. Les valeurs négatives gardent leur signe.
 - Cliquez sur un champ pour sélectionner ses octets. **Déclaration** et **Définition du type** rejoignent la ligne de code correspondante, y compris dans une source incluse précédemment autorisée. Un type intégré n’a pas de définition dans le modèle.
 - **Suivre cette adresse** tient compte de la base affichée. **Aller à ce secteur** multiplie la valeur par la taille de secteur du document. Les destinations négatives, hors limites ou situées dans un trou ne sont pas proposées.
-- **Détacher** ouvre une fenêtre indépendante qui reste liée à la cible pendant la consultation du code. **Rattacher** la replace dans la fenêtre principale.
+- La table s’ouvre dans une fenêtre indépendante, qui reste liée à la cible pendant la consultation du code.
 
 ## Déboguer un modèle
 
