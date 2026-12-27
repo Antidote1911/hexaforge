@@ -2,6 +2,7 @@ mod scan;
 #[cfg(test)]
 mod tests;
 
+use super::tree::worker;
 use super::{Ending, Index, Job, Row, Syntax, Tab};
 use crate::theme::colors;
 use eframe::egui::{Color32, Context};
@@ -235,12 +236,12 @@ impl Code {
             Role::Comment => c.muted,
             Role::Keyword => c.accent,
             Role::Type => c.value,
-            Role::Function => crate::theme::readable(218, 173, 255),
+            Role::Function => crate::theme::readable(206, 173, 255),
             Role::Number => c.warning,
             Role::Member => crate::theme::readable(172, 209, 248),
             Role::Variable => crate::theme::readable(249, 202, 157),
             Role::Namespace => crate::theme::readable(220, 192, 253),
-            Role::Bracket(n) => [c.warning, c.value, c.accent][n as usize],
+            Role::Bracket(n) => [c.warning, c.value, c.accent, c.text][n as usize],
             Role::Invalid => crate::theme::readable(255, 111, 118),
             Role::Ordinary => c.text,
         })
@@ -337,6 +338,104 @@ impl Tab {
 }
 
 impl Code {
+    /// Moves colours and folds along with the text, waiting for a new analysis.
+    pub(super) fn follow(
+        &mut self,
+        old: &Index,
+        new: &Index,
+        report: &mut worker::Report,
+    ) -> io::Result<()> {
+        let a = old.source.slice(0..old.source.len())?;
+        let b = new.source.slice(0..new.source.len())?;
+        let start = a.iter().zip(&b).take_while(|(x, y)| x == y).count();
+        let same = a[start..]
+            .iter()
+            .rev()
+            .zip(b[start..].iter().rev())
+            .take_while(|(x, y)| x == y)
+            .count();
+        let (removed, added) = (a.len() - start - same, b.len() - start - same);
+        let word = b[start..start + added]
+            .iter()
+            .all(|c| c.is_ascii_alphanumeric() || *c == b'_' || *c >= 0x80);
+        let move_to = |at: u32| {
+            let at = at as usize;
+            (if at <= start {
+                at
+            } else if at >= start + removed {
+                at - removed + added
+            } else {
+                start
+            }) as u32
+        };
+        // Typing at the end of a word extends it.
+        let move_end = |at: u32| {
+            if at as usize == start && word {
+                (start + added) as u32
+            } else {
+                move_to(at)
+            }
+        };
+        let shift = |r: &mut std::ops::Range<u32>| *r = move_to(r.start)..move_to(r.end);
+        report.nodes.iter_mut().for_each(|n| shift(&mut n.span));
+        report.folds.iter_mut().for_each(shift);
+        report.pairs.iter_mut().flatten().for_each(shift);
+        let Some(scan) = &mut self.scan else {
+            return Ok(());
+        };
+        for t in &mut scan.tokens {
+            t.start = move_to(t.start);
+            t.end = move_end(t.end).max(t.start);
+            t.target = t.target.map(move_to);
+        }
+        scan.tokens.retain(|t| t.start < t.end);
+        let rows = new.rows as i64 - old.rows as i64;
+        let relayout = old.layout != new.layout;
+        let mut error = None;
+        scan.pairs.retain_mut(|p| {
+            let folded = self.collapsed.contains(&p.start);
+            let after = |at: u32| at as usize > start;
+            let (first, last) = (after(p.start), after(p.end));
+            p.start = move_to(p.start);
+            p.end = move_to(p.end);
+            if relayout {
+                // Only the folded blocks are worth locating again.
+                if !folded {
+                    return false;
+                }
+                let row = |at: u32| new.locate(at.into()).map(|r| r.index as u32);
+                match (row(p.start), row(p.end.saturating_sub(1))) {
+                    (Ok(a), Ok(b)) => (p.first, p.last) = (a, b),
+                    (Err(e), _) | (_, Err(e)) => error = Some(e),
+                }
+            } else {
+                let moved = |row: u32, after| {
+                    let delta = if after { rows } else { 0 };
+                    (i64::from(row) + delta).max(0) as u32
+                };
+                p.first = moved(p.first, first);
+                p.last = moved(p.last, last);
+            }
+            p.first < p.last && u64::from(p.last) < new.rows
+        });
+        if let Some(e) = error {
+            return Err(e);
+        }
+        self.collapsed = self.collapsed.iter().map(|&at| move_to(at)).collect();
+        self.rebuild();
+        Ok(())
+    }
+    /// Blocks folded before the analysis stay folded if they still exist.
+    pub(super) fn restore_folds(&mut self, old: Self) {
+        if let Some(scan) = &self.scan {
+            self.collapsed = old
+                .collapsed
+                .into_iter()
+                .filter(|at| scan.pairs.iter().any(|p| p.start == *at))
+                .collect();
+            self.rebuild();
+        }
+    }
     pub(super) fn from_tree(
         idx: &Arc<Index>,
         syntax: Syntax,
@@ -372,7 +471,7 @@ impl Code {
         let mut i = 0;
         let mut tokens = Vec::new();
         while i < r.colors.len() {
-            if tokens.len() > 160_000 {
+            if tokens.len() > 600_000 {
                 return Err(io::Error::other("Trop de segments de coloration"));
             }
             let start = i as u32;
@@ -383,7 +482,8 @@ impl Code {
                 tokens.push(Token {
                     start,
                     end,
-                    role: Role::Bracket(0),
+                    // Tags keep their colour, brackets that of the text.
+                    role: Role::Bracket(if r.colors[i] == 5 { 1 } else { 3 }),
                     target: Some(mate),
                 });
                 i = end as usize;
@@ -404,6 +504,7 @@ impl Code {
                 7 => Role::Variable,
                 8 => Role::Namespace,
                 9 => Role::Invalid,
+                worker::MEMBER => Role::Member,
                 _ => continue,
             };
             tokens.push(Token {

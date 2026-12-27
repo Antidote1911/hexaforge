@@ -11,6 +11,7 @@ Cette première version regroupe l’édition de fichiers binaires, l’analyse 
 - Le clic droit de l’éditeur reprend les commandes d’édition, de copie par format et de sélection, avec icônes et séparateurs. Un menu déjà personnalisé n’est pas modifié. La barre de menus affiche les mêmes icônes.
 - Les fichiers texte s’ouvrent directement en mode texte, sauf si l’option est décochée dans **Fichiers et modèles → Ouverture**. La coloration suit les règles de chaque langage, dont celles du Markdown, du HTML, du CSS et du YAML.
 - Le retour visuel du mode texte passe à la ligne entre les mots.
+- Trente-trois grammaires Tree-sitter libres sont intégrées. Elles colorent le code d’après sa structure, sans dossier à choisir, et permettent de replier ses blocs.
 - **Tout réinitialiser…**, dans les paramètres généraux, remet HexaForge à neuf au démarrage suivant et archive l’ancien profil.
 - La largeur de la mini-carte et celle des colonnes hexadécimale et ASCII se règlent en faisant glisser la ligne qui les sépare.
 - L’inspecteur affiche toutes les interprétations dans une seule liste, avec un aperçu des couleurs. La sélection de la grille est entourée d’un cadre.

@@ -16,14 +16,18 @@ fn cancelled() -> io::Error {
 }
 
 pub(super) fn parse(
-    dir: &Path,
+    dir: Option<&Path>,
     key: &str,
     text: &str,
     progress: Progress<'_>,
 ) -> io::Result<Report> {
+    // The test program cannot serve as a worker.
+    if cfg!(test) && dir.is_none() {
+        return worker::analyze(None, key, text.as_bytes());
+    }
     let mut child = Command::new(std::env::current_exe()?)
         .args([worker::FLAG])
-        .arg(dir)
+        .arg(dir.unwrap_or(Path::new("")))
         .arg(key)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -66,7 +70,7 @@ pub(super) fn parse(
     result
 }
 pub(super) fn analyze(
-    dir: &Path,
+    dir: Option<&Path>,
     key: &str,
     idx: &Index,
     progress: Progress<'_>,

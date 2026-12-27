@@ -141,3 +141,40 @@ fn tree_selection_matches_tags_and_folds_visible_lines() -> io::Result<()> {
     assert_eq!(code.physical(1), 1);
     Ok(())
 }
+
+#[test]
+fn colours_and_folds_follow_the_text_while_typing() -> io::Result<()> {
+    use super::super::tree::worker;
+    let text = "// a\nfn un() {\n    1\n}\nfn deux() {\n    22\n}\n";
+    let (_, old) = sample(text.into(), Encoding::Utf8, 80)?;
+    let mut report = worker::analyze(None, "rust", text.as_bytes())?;
+    let mut code = Code::from_tree(&old, Syntax::Rust, &report)?;
+    assert_eq!(code.marker(1), Some((false, 2)));
+    code.toggle(4, false);
+    // A line added above and a word extended at the same time.
+    let typed = text.replace("un()", "un_seul()\n");
+    let (_, new) = sample(typed.clone().into(), Encoding::Utf8, 80)?;
+    code.follow(&old, &new, &mut report)?;
+    assert_eq!(code.marker(5), Some((true, 2)));
+    let fresh = worker::analyze(None, "rust", typed.as_bytes())?;
+    let mut next = Code::from_tree(&new, Syntax::Rust, &fresh)?;
+    for word in ["// a", "deux", "22"] {
+        let at = typed.find(word).unwrap() as u64;
+        assert!(code.color(at).is_some());
+        assert_eq!(code.color(at), next.color(at), "{word}");
+    }
+    next.restore_folds(code);
+    assert_eq!(next.marker(5), Some((true, 2)));
+    assert_eq!(next.marker(2), Some((false, 2)));
+
+    // Another width only moves the folded block.
+    let (_, narrow) = sample(typed.into(), Encoding::Utf8, 8)?;
+    next.follow(&new, &narrow, &mut report)?;
+    let row = narrow.locate(typed_block(&narrow)?)?.index;
+    assert!(next.marker(row).is_some_and(|m| m.0));
+    Ok(())
+}
+fn typed_block(idx: &Index) -> io::Result<u64> {
+    let text = idx.source.slice(0..idx.source.len())?;
+    Ok(text.iter().rposition(|&b| b == b'{').unwrap() as u64)
+}

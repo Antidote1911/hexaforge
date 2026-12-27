@@ -1,8 +1,9 @@
 mod analysis;
+mod grammars;
 mod template;
 pub(crate) mod worker;
 use super::{Index, Job, Syntax, code::Code};
-use crate::theme::*;
+use crate::{interface::tr, theme::*};
 use eframe::egui::*;
 use std::{
     ops::Range,
@@ -36,7 +37,7 @@ pub(crate) fn validate_grammar(
             "Grammaire absente ou inconnue · {key}"
         )));
     }
-    let report = analysis::parse(dir, key, " ", &mut |_, _| true)?;
+    let report = analysis::parse(Some(dir), key, " ", &mut |_, _| true)?;
     if report.abi == 0 || report.grammars.get(key) != Some(&report.abi) {
         return Err(std::io::Error::other("Interface de grammaire non reconnue"));
     }
@@ -49,11 +50,29 @@ impl Folder {
         Self { path, count }
     }
 }
+/// Number of languages analysed without choosing a folder.
+pub(crate) const BUNDLED: usize = grammars::KEYS.len();
+
+#[derive(Clone, PartialEq, Eq)]
+enum Source {
+    Bundled,
+    Folder(Folder),
+}
+impl Source {
+    fn dir(&self) -> Option<&std::path::Path> {
+        match self {
+            Self::Bundled => None,
+            Self::Folder(f) => Some(&f.path),
+        }
+    }
+}
 #[derive(Default)]
 pub(super) struct Tree {
+    /// Keep the simple coloring in this view.
+    simple: bool,
     template: template::Highlighter,
     pub open: bool,
-    pending: Option<(Arc<Index>, Syntax, Folder)>,
+    pending: Option<(Arc<Index>, Syntax, Source)>,
     due: Option<Instant>,
     job: Option<Job<(Report, Code)>>,
     result: Option<Report>,
@@ -175,8 +194,14 @@ impl Tree {
     }
     pub fn sync(&mut self, ctx: &Context, idx: &Arc<Index>, syntax: Syntax, code: &mut Code) {
         self.template.sync(ctx, idx);
-        let folder = ctx.data(|d| d.get_temp::<Folder>(folder_id()));
-        let (Some(folder), Some(key)) = (folder, syntax.key()) else {
+        let source = match ctx.data(|d| d.get_temp::<Folder>(folder_id())) {
+            Some(folder) => Some(Source::Folder(folder)),
+            None => syntax
+                .key()
+                .filter(|key| !self.simple && grammars::KEYS.contains(key))
+                .map(|_| Source::Bundled),
+        };
+        let (Some(source), Some(key)) = (source, syntax.key()) else {
             self.clear(code);
             code.sync(ctx, idx, syntax);
             return;
@@ -184,26 +209,48 @@ impl Tree {
         if !self
             .pending
             .as_ref()
-            .is_some_and(|(old, s, f)| Arc::ptr_eq(old, idx) && *s == syntax && *f == folder)
+            .is_some_and(|(old, s, f)| Arc::ptr_eq(old, idx) && *s == syntax && *f == source)
         {
-            self.clear(code);
-            *code = Default::default();
-            self.pending = Some((idx.clone(), syntax, folder.clone()));
-            if idx.source.len() > analysis::LIMIT {
+            let large = idx.source.len() > analysis::LIMIT;
+            // Colours follow the text until the next analysis is ready.
+            let followed = !large
+                && !syntax.model()
+                && self.pending.as_ref().is_some_and(|(old, s, f)| {
+                    *s == syntax
+                        && *f == source
+                        && old.layout.encoding == idx.layout.encoding
+                        && self
+                            .result
+                            .as_mut()
+                            .is_some_and(|report| code.follow(old, idx, report).is_ok())
+                });
+            if followed {
+                self.job = None;
+                self.error.clear();
+            } else {
+                self.clear(code);
+                *code = Default::default();
+            }
+            self.pending = Some((idx.clone(), syntax, source.clone()));
+            if large {
                 self.error =
                     "Au-delà de 1 Mio, seule la coloration des lignes visibles est active.".into();
-            } else if !worker::library(&folder.path, key).is_file() {
+            } else if source
+                .dir()
+                .is_some_and(|dir| !worker::library(dir, key).is_file())
+            {
                 self.error = format!("Bibliothèque absente pour {}", syntax.name());
             } else {
-                self.due = Some(Instant::now() + Duration::from_millis(180));
+                let delay = if followed { 180 } else { 0 };
+                self.due = Some(Instant::now() + Duration::from_millis(delay));
             }
         }
         if self.due.is_some_and(|d| Instant::now() >= d) {
             self.due = None;
             let index = idx.clone();
-            let folder = folder.clone();
+            let dir = source.dir().map(PathBuf::from);
             self.job = Some(Job::named("Analyse syntaxique", move |progress| {
-                let mut report = analysis::analyze(&folder.path, key, &index, progress)?;
+                let mut report = analysis::analyze(dir.as_deref(), key, &index, progress)?;
                 let code = Code::from_tree(&index, syntax, &report)?;
                 report.colors = Vec::new();
                 if !progress(100, 100) {
@@ -215,16 +262,25 @@ impl Tree {
         if let Some(result) = Job::poll(&mut self.job) {
             match result {
                 Ok((report, ready)) => {
-                    record_usage(ctx, &folder, &report);
+                    if let Source::Folder(folder) = &source {
+                        record_usage(ctx, folder, &report);
+                    }
                     if syntax.model() {
                         code.sync(ctx, idx, syntax);
                     } else {
-                        *code = ready;
+                        let old = std::mem::replace(code, ready);
+                        code.restore_folds(old);
                     }
                     self.result = Some(report);
                     self.rebuild();
                 }
-                Err(e) => self.error = e.to_string(),
+                Err(e) => {
+                    if self.result.take().is_some() {
+                        *code = Default::default();
+                    }
+                    self.rows.clear();
+                    self.error = e.to_string();
+                }
             }
         }
         if self.job.is_some() || self.due.is_some() {
@@ -298,7 +354,20 @@ impl Tree {
                 }
             });
         } else if folder.is_none() {
-            ui.label("Choisissez le dossier contenant les bibliothèques de grammaires. Les descriptions peuvent se trouver dans le dossier ou dans l’archive ZIP de même nom placée à côté.");
+            if syntax
+                .key()
+                .is_some_and(|key| grammars::KEYS.contains(&key))
+            {
+                let mut enabled = !self.simple;
+                ui.checkbox(&mut enabled, tr("Utiliser la grammaire intégrée"))
+                    .on_hover_text(tr("Décochez pour revenir à la coloration simple"));
+                self.simple = !enabled;
+            } else if syntax.key().is_some() {
+                ui.label(tr(
+                    "Pas de grammaire intégrée pour ce langage. La coloration simple reste active.",
+                ));
+            }
+            ui.label("Pour d’autres grammaires, choisissez le dossier contenant leurs bibliothèques. Les descriptions peuvent se trouver dans le dossier ou dans l’archive ZIP de même nom placée à côté.");
         }
         if syntax.key().is_none() {
             ui.label(small(

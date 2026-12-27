@@ -73,6 +73,11 @@ fn extensions(ui: &mut Ui) {
         "Les grammaires Tree-sitter sont chargées à la demande dans un processus temporaire.",
     ));
     ui.add_space(8.);
+    ui.label(small(format!(
+        "{}  {}",
+        tr("Grammaires intégrées"),
+        tree::BUNDLED
+    )));
     if let Some((dir, count)) = session.folder {
         path(ui, tr("Dossier actif"), &dir);
         ui.label(small(format!("{}  {count}", tr("Grammaires détectées"))));

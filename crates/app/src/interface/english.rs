@@ -2686,6 +2686,14 @@ pub(super) fn translate(source: &str) -> &str {
         "Le contenu décide, pas l’extension. Au-delà de 64 Mio, le fichier s’ouvre en hexadécimal." => {
             "Contents decide, not the extension. Above 64 MiB, the file opens in hexadecimal."
         }
+        "Utiliser la grammaire intégrée" => "Use the built-in grammar",
+        "Décochez pour revenir à la coloration simple" => {
+            "Clear to return to simple highlighting"
+        }
+        "Pas de grammaire intégrée pour ce langage. La coloration simple reste active." => {
+            "No built-in grammar for this language. Simple highlighting stays active."
+        }
+        "Grammaires intégrées" => "Built-in grammars",
         "Tout réinitialiser…" => "Reset everything…",
         "Profil remis à neuf. L’ancien est conservé dans" => {
             "Profile reset. The previous one is kept in"
