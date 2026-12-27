@@ -124,7 +124,9 @@ impl Settings {
                             (255, "FF"),
                         ] {
                             ui.colored_label(
-                                super::raster::class(b).lerp_to_gamma(Color32::WHITE, 0.28),
+                                colors().readable(
+                                    super::raster::class(b).lerp_to_gamma(Color32::WHITE, 0.28),
+                                ),
                                 label,
                             );
                         }

@@ -1,0 +1,8 @@
+{
+  "name": "Papier rouge",
+  "base": "Papier",
+  "colors": {
+    "accent": "#a3123a",
+    "selection": "#f6cfd8"
+  }
+}

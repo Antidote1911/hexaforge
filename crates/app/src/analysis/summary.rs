@@ -4,10 +4,10 @@ pub(super) fn category(c: Category) -> (&'static str, Color32) {
     match c {
         Category::Null => ("Nul", colors().muted),
         Category::Control => ("Contrôle", colors().warning),
-        Category::Space => ("Espace", Color32::from_rgb(143, 191, 117)),
-        Category::Digit => ("Chiffre", Color32::from_rgb(196, 156, 255)),
+        Category::Space => ("Espace", crate::theme::readable(143, 191, 117)),
+        Category::Digit => ("Chiffre", crate::theme::readable(196, 156, 255)),
         Category::Letter => ("Lettre", colors().value),
-        Category::Symbol => ("Symbole", Color32::from_rgb(241, 145, 143)),
+        Category::Symbol => ("Symbole", crate::theme::readable(241, 145, 143)),
         Category::Extended => ("Étendu", colors().accent),
     }
 }

@@ -266,7 +266,7 @@ impl Lexer {
                     }
                 }
                 State::Quote(q, escaped) => {
-                    self.colors[i] = Color32::from_rgb(189, 216, 139);
+                    self.colors[i] = crate::theme::readable(189, 216, 139);
                     self.state = if !escaped && c == q {
                         State::Normal
                     } else {
@@ -295,7 +295,7 @@ impl Lexer {
                         i += 1;
                         self.state = State::Block;
                     } else if c == '"' || (syntax != Syntax::Json && c == '\'') {
-                        self.colors[i] = Color32::from_rgb(189, 216, 139);
+                        self.colors[i] = crate::theme::readable(189, 216, 139);
                         self.state = State::Quote(c, false);
                     } else if c.is_ascii_digit() {
                         let start = i;
@@ -318,12 +318,12 @@ impl Lexer {
                         }
                         let mut tint = syntax.word(&self.word);
                         if tint == colors().text && cells.get(i).is_some_and(|g| g.c == '(') {
-                            tint = Color32::from_rgb(206, 173, 255);
+                            tint = crate::theme::readable(206, 173, 255);
                         }
                         self.colors[start..i].fill(tint);
                         continue;
                     } else if matches!(c, '[' | ']' | '(' | ')' | '{' | '}' | '@' | '$') {
-                        self.colors[i] = Color32::from_rgb(183, 167, 244);
+                        self.colors[i] = crate::theme::readable(183, 167, 244);
                     }
                 }
             }

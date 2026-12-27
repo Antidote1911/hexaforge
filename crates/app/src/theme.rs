@@ -2,11 +2,11 @@ use eframe::egui::*;
 
 mod appearance;
 pub use appearance::{
-    Appearance, colors, grid_font, grid_scale, grid_spacing, grid_width, text_font, text_scale,
-    text_spacing, text_width, ui_size, value_size,
+    Appearance, colors, grid_font, grid_scale, grid_spacing, grid_width, readable, text_font,
+    text_scale, text_spacing, text_width, ui_size, value_size,
 };
 pub(crate) use appearance::{
-    DocumentFont, DocumentLook, Settings as Preferences, THEMES, swatches,
+    DocumentFont, DocumentLook, Look, Settings as Preferences, THEMES, swatches,
 };
 
 pub fn setup(ctx: &Context) {
@@ -14,9 +14,14 @@ pub fn setup(ctx: &Context) {
     style(ctx);
 }
 fn style(ctx: &Context) {
-    ctx.set_theme(Theme::Dark);
+    let light = colors().light();
+    ctx.set_theme(if light { Theme::Light } else { Theme::Dark });
     ctx.global_style_mut(|s| {
-        s.visuals = Visuals::dark();
+        s.visuals = if light {
+            Visuals::light()
+        } else {
+            Visuals::dark()
+        };
         s.visuals.panel_fill = colors().panel;
         s.visuals.window_fill = colors().panel;
         s.visuals.window_stroke = Stroke::new(1., colors().border);

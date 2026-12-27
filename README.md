@@ -587,13 +587,29 @@ HexaForge ne collecte pas de statistiques d’usage et n’envoie pas de rapport
 
 ## Apparence
 
-**Maj+F11** ou **Affichage → Apparence** ouvre le choix entre quatre thèmes sombres, douze couleurs modifiables et un aperçu de la grille. **Exporter** et **Importer** échangent les couleurs, la densité des commandes, l’arrondi des angles et les tailles en JSON sans les chemins des polices locales.
+**Maj+F11** ou **Affichage → Apparence** ouvre le choix entre onze thèmes, douze couleurs modifiables et un aperçu de la grille. Les thèmes sombres sont Graphite, Abysses, Aubergine, Ambre, Charbon (gris neutre), Noir et Sapin. Les thèmes clairs sont Papier (blanc neutre), Brume, Sable et Sauge. Sur fond clair, la coloration du code et les marques sont assombries pour rester lisibles. **Exporter** et **Importer** échangent les couleurs, la densité des commandes, l’arrondi des angles et les tailles en JSON sans les chemins des polices locales.
+
+#### Thèmes dans des fichiers
+
+Chaque fichier `.json` du dossier `themes` du profil ajoute un thème à la ligne **Fichiers**. **Ouvrir le dossier des thèmes** affiche cet emplacement, `~/.config/hexaforge/themes` par défaut sous Linux. Saisissez un nom puis **Ajouter à mes thèmes** pour créer un fichier à partir des couleurs affichées, sans remplacer un fichier existant. La liste est relue toutes les deux secondes tant que la page est ouverte. Resélectionnez le thème après une modification, puis **Appliquer**.
+
+Un fichier peut partir d’un thème intégré et changer seulement quelques couleurs :
+
+```json
+{
+  "name": "Papier rouge",
+  "base": "Papier",
+  "colors": { "accent": "#a3123a", "selection": "#f6cfd8" }
+}
+```
+
+Sans `base`, les douze couleurs sont obligatoires : `background`, `panel`, `surface`, `border`, `text`, `muted`, `accent`, `selection`, `warning`, `value`, `row` et `zero`, dans l’ordre de la palette. Un thème invalide apparaît grisé et son infobulle indique l’erreur. Les options `corners`, `compact` et `sizes` sont lues par **Importer**. Dans la ligne **Fichiers**, seules les couleurs sont reprises. Les dossiers de ressources peuvent aussi contenir un sous-dossier `themes`. Copiez [ardoise.json](examples/themes/ardoise.json) ou [papier-rouge.json](examples/themes/papier-rouge.json) pour commencer.
 
 Les zones **Interface**, **Valeurs**, **Grille** et **Texte** ont chacune leur taille et leur police TTF ou OTF, dans la limite de 32 Mio par fichier. Les trois dernières exigent une chasse fixe sur les caractères ASCII. Si une police manque au démarrage, la police intégrée prend le relais. L’onglet **Fenêtre** règle le zoom de 75 à 200 %, les décorations natives et le maintien au premier plan selon les possibilités du système. **F11** bascule le plein écran. **Appliquer** mémorise les préférences dans `appearance.json`.
 
 Le lissage concerne les contours des formes. L’alignement sur les pixels s’applique au texte, aux rectangles et aux traits. La fréquence maximale de 30 à 240 images par seconde limite les rafraîchissements en activité. *Auto* laisse le rythme au système. Un curseur animé continue à se rafraîchir au repos.
 
-Sous Linux avec X11, l’option *Partager les menus avec le bureau* publie 54 commandes dans huit menus via le [registre AppMenu](https://github.com/KDE/plasma-workspace/blob/master/appmenu/com.canonical.AppMenu.Registrar.xml) sur le bus de session. Le bureau doit proposer ce service. Les menus internes restent accessibles et conservent les commandes spécifiques, dont les listes de fichiers et d’onglets. Seuls les libellés de commandes et leur disponibilité sont transmis. Le partage est désactivé par défaut.
+Sous Linux avec X11, l’option *Partager les menus avec le bureau* publie 59 commandes dans neuf menus via le [registre AppMenu](https://github.com/KDE/plasma-workspace/blob/master/appmenu/com.canonical.AppMenu.Registrar.xml) sur le bus de session. Le bureau doit proposer ce service. Les menus internes restent accessibles et conservent les commandes spécifiques, dont les listes de fichiers et d’onglets. Seuls les libellés de commandes et leur disponibilité sont transmis. Le partage est désactivé par défaut.
 
 ### Curseurs et barres de recherche
 

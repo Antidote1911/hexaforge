@@ -247,7 +247,7 @@ impl Editor {
             }
             let c = self.draft.glyph(b);
             let tint = if i == self.index {
-                Color32::WHITE
+                colors().selected()
             } else if c != self.draft.symbols[i] {
                 colors().zero
             } else if i >= 128 {

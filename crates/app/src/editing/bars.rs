@@ -7,6 +7,10 @@ pub(crate) struct BarTimer {
 }
 
 impl BarTimer {
+    pub fn hidden(&self) -> bool {
+        self.hidden
+    }
+
     pub fn visible(&mut self, settings: Settings, opened: bool, reset: bool) -> bool {
         if !opened || reset || !settings.auto_hide {
             *self = Self::default();

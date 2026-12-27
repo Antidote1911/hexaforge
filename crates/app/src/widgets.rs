@@ -970,13 +970,21 @@ impl App {
                     }
                 });
             });
+        let mut clicked = None;
         if self.learning.simple() {
-            self.learning.toolbar(ui, t, keys, &mut action);
+            self.learning.toolbar(ui, t, keys, &mut clicked);
         } else if let Some(selected) =
             self.toolbar
                 .show(ui, t, &mut self.layout, self.inspector, self.search, keys)
         {
-            action = Some(selected);
+            clicked = Some(selected);
+        }
+        // The highlighted search button also closes the bar. The keyboard
+        // shortcut keeps moving the focus back to the query.
+        if clicked == Some(Find) && self.search && !self.search_timer.hidden() {
+            self.search = false;
+        } else if clicked.is_some() {
+            action = clicked;
         }
         if self.startup.safe_profile.is_some() {
             Panel::top("safe-mode").frame(strip(colors().row)).show(ui,|ui|{

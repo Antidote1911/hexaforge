@@ -88,6 +88,10 @@ pub(crate) fn modal<R>(
         Id::unique("general-settings"),
         "Paramètres généraux",
         |ui| {
+            // A detached window takes its size from this first layout.
+            if ctx.viewport_id() == ViewportId::ROOT {
+                ui.set_min_height((ctx.content_rect().height() - 96.).clamp(220., 640.));
+            }
             if !beside(ctx) {
                 ui.menu_button(format!("{}  ⏷", tr(page.label())), |ui| {
                     ui.set_width(SIDE);

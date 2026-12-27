@@ -243,7 +243,7 @@ impl Vertical {
                 if response.hovered() || response.dragged() {
                     colors().muted
                 } else {
-                    Color32::from_rgb(67, 78, 94)
+                    colors().border.lerp_to_gamma(colors().muted, 0.2)
                 },
             );
         }

@@ -1,4 +1,5 @@
 mod editor;
+mod files;
 use crate::config;
 pub(crate) use editor::swatches;
 use eframe::egui::*;
@@ -25,7 +26,7 @@ const fn scheme(hex: [u32; 12]) -> Swatches {
     }
     out
 }
-pub(crate) const THEMES: [(&str, Swatches); 4] = [
+pub(crate) const THEMES: [(&str, Swatches); 11] = [
     (
         "Graphite",
         scheme([
@@ -54,6 +55,55 @@ pub(crate) const THEMES: [(&str, Swatches); 4] = [
             0xff8e72, 0x9bd2ae, 0x30291e, 0x8f8475,
         ]),
     ),
+    (
+        "Charbon",
+        scheme([
+            0x1a1a1a, 0x222222, 0x2d2d2d, 0x424242, 0xe4e4e4, 0xacacac, 0x7fb8e6, 0x3a4a58,
+            0xf0b46c, 0x9ccf9c, 0x272727, 0x858585,
+        ]),
+    ),
+    (
+        "Noir",
+        scheme([
+            0x000000, 0x0c0c0c, 0x1b1b1b, 0x363636, 0xf2f2f2, 0xaaaaaa, 0x5cc8ff, 0x123f5a,
+            0xffb454, 0x74dfb4, 0x141414, 0x7d7d7d,
+        ]),
+    ),
+    (
+        "Sapin",
+        scheme([
+            0x121712, 0x1a211a, 0x252e25, 0x3a483a, 0xe2eadf, 0xa3b39f, 0x9bd67a, 0x35522b,
+            0xf4b76a, 0x7fd3c4, 0x1f2a1e, 0x7b8b78,
+        ]),
+    ),
+    (
+        "Papier",
+        scheme([
+            0xffffff, 0xf4f4f4, 0xe6e6e6, 0xc6c6c6, 0x1f1f1f, 0x595959, 0x0b5cad, 0xc5defa,
+            0xa34700, 0x12693f, 0xf0f5fb, 0x767676,
+        ]),
+    ),
+    (
+        "Brume",
+        scheme([
+            0xf3f5f8, 0xe8ecf1, 0xd9dfe7, 0xb7c1ce, 0x1d2631, 0x4d5a6a, 0x1257a0, 0xb9d3f0,
+            0x9a4200, 0x0c6358, 0xe4ebf4, 0x6b7888,
+        ]),
+    ),
+    (
+        "Sable",
+        scheme([
+            0xfbf6ea, 0xf2ebda, 0xe5dcc6, 0xc9bc9f, 0x33291b, 0x655740, 0x8a4b00, 0xf0d6a0,
+            0xa8321a, 0x2f6530, 0xf3ead2, 0x80725a,
+        ]),
+    ),
+    (
+        "Sauge",
+        scheme([
+            0xf5f8f3, 0xe9efe5, 0xdae3d5, 0xb8c6b1, 0x1f2a1d, 0x4f5f4a, 0x25682f, 0xc4e2bd,
+            0x9b4500, 0x14606b, 0xe7f0e3, 0x6d7c68,
+        ]),
+    ),
 ];
 #[derive(Clone, Copy)]
 pub struct Colors {
@@ -69,6 +119,48 @@ pub struct Colors {
     pub value: Color32,
     pub row: Color32,
     pub zero: Color32,
+}
+impl Colors {
+    pub fn light(&self) -> bool {
+        self.background.intensity() > self.text.intensity()
+    }
+    /// Background of search results, under text in the warning colour.
+    pub fn mark(&self) -> Color32 {
+        if self.light() {
+            Color32::from_rgb(255, 224, 150)
+        } else {
+            Color32::from_rgb(82, 64, 33)
+        }
+    }
+    /// Text over the selection colour.
+    pub fn selected(&self) -> Color32 {
+        if self.selection.intensity() < 0.5 {
+            Color32::WHITE
+        } else if self.text.intensity() < 0.4 {
+            self.text
+        } else {
+            Color32::BLACK
+        }
+    }
+    /// A faint layer that separates a region from its background.
+    pub fn veil(&self, alpha: u8) -> Color32 {
+        if self.light() {
+            Color32::from_black_alpha(alpha)
+        } else {
+            Color32::from_white_alpha(alpha)
+        }
+    }
+    /// Fixed hues were chosen for dark backgrounds. On a light one, keep the
+    /// hue but make pale colours darker and more saturated.
+    pub fn readable(&self, color: Color32) -> Color32 {
+        if !self.light() || color.intensity() < 0.4 {
+            return color;
+        }
+        let [r, g, b, _] = color.to_array();
+        let gray = f32::from(r.min(g).min(b)) * 0.6;
+        let [r, g, b] = [r, g, b].map(|v| ((f32::from(v) - gray) * 0.72).round() as u8);
+        Color32::from_rgb(r, g, b)
+    }
 }
 impl From<Swatches> for Colors {
     fn from(swatches: Swatches) -> Self {
@@ -198,6 +290,21 @@ pub(super) fn install_defaults() {
 pub(super) fn geometry() -> (u8, bool) {
     let m = CURRENT.get();
     (m.corners, m.compact)
+}
+/// Give a worker the theme of the window that started it.
+#[derive(Clone, Copy)]
+pub(crate) struct Look(Metrics);
+impl Look {
+    pub fn current() -> Self {
+        Self(CURRENT.get())
+    }
+    pub fn install(self) {
+        CURRENT.set(self.0);
+    }
+}
+/// For colours defined outside the theme and drawn as text or thin lines.
+pub fn readable(r: u8, g: u8, b: u8) -> Color32 {
+    colors().readable(Color32::from_rgb(r, g, b))
 }
 pub fn colors() -> Colors {
     CURRENT.get().colors
@@ -537,6 +644,46 @@ impl Appearance {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn every_theme_keeps_text_readable() {
+        fn luminance(c: Color32) -> f32 {
+            let c = Rgba::from(c);
+            0.2126 * c.r() + 0.7152 * c.g() + 0.0722 * c.b()
+        }
+        fn contrast(a: Color32, b: Color32) -> f32 {
+            let (a, b) = (luminance(a), luminance(b));
+            (a.max(b) + 0.05) / (a.min(b) + 0.05)
+        }
+        let light = THEMES.iter().filter(|t| Colors::from(t.1).light()).count();
+        assert_eq!((light, THEMES.len() - light), (4, 7));
+        for (name, palette) in THEMES {
+            let c = Colors::from(palette);
+            for (text, fill, min) in [
+                (c.text, c.surface, 7.),
+                (c.text, c.background, 7.),
+                (c.selected(), c.selection, 7.),
+                (c.muted, c.surface, 4.5),
+                (c.accent, c.panel, 4.5),
+                (c.accent, c.selection, 4.),
+                (c.warning, c.background, 4.5),
+                (c.warning, c.mark(), 4.),
+                (c.value, c.background, 4.5),
+                (c.zero, c.row, 3.),
+            ] {
+                let ratio = contrast(text, fill);
+                assert!(ratio >= min, "{name} · {text:?} / {fill:?} · {ratio}");
+            }
+            for [r, g, b] in [
+                [189, 216, 139],
+                [249, 202, 157],
+                [255, 111, 118],
+                [248, 191, 99],
+            ] {
+                let tint = c.readable(Color32::from_rgb(r, g, b));
+                assert!(contrast(tint, c.panel) >= 4.5, "{name} · {tint:?}");
+            }
+        }
+    }
     #[test]
     fn themes_round_trip_without_local_paths_or_window_state() {
         let mut settings = Settings::default();

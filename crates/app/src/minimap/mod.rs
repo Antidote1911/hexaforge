@@ -207,7 +207,7 @@ impl Map {
                 }
                 let frame = viewport(r, &g, t.grid.visible(t.cursor.pos, len));
                 if let Some(frame) = frame {
-                    p.rect_filled(frame, 1., Color32::from_white_alpha(26));
+                    p.rect_filled(frame, 1., colors().veil(26));
                     p.rect_stroke(
                         frame,
                         1.,

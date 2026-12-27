@@ -237,7 +237,7 @@ struct ResponseState<'a, 'v> {
     change: Option<(&'a Field, hexaforge_models::Change)>,
 }
 fn color(f: &Field) -> Color32 {
-    Color32::from_rgb(f.color[0], f.color[1], f.color[2])
+    crate::theme::readable(f.color[0], f.color[1], f.color[2])
 }
 fn details(f: &Field, base: crate::addressing::Base) -> String {
     let mut s = format!(
@@ -282,7 +282,7 @@ fn node<'a>(ui: &mut Ui, f: &'a Field, parent: &'a Field, state: &mut ResponseSt
     let open = presentation.and_then(|p| p.open);
     let foreground = presentation
         .and_then(|p| p.foreground)
-        .map(|[r, g, b]| Color32::from_rgb(r, g, b));
+        .map(|[r, g, b]| crate::theme::readable(r, g, b));
     let background = presentation
         .and_then(|p| p.background)
         .map(|[r, g, b]| Color32::from_rgb(r, g, b).gamma_multiply(0.23));

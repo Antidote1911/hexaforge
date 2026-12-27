@@ -813,7 +813,7 @@ impl Icon {
             );
         }
         let color = if !enabled {
-            Color32::from_rgb(95, 108, 128)
+            colors().muted.gamma_multiply(0.6)
         } else if hover || selected {
             colors().accent
         } else {

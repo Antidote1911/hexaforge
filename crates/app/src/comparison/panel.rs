@@ -7,7 +7,7 @@ pub(super) fn description(kind: Kind) -> (&'static str, Color32) {
     match kind {
         Kind::Changed => ("Modifié", colors().warning),
         Kind::Added => ("Ajout", colors().value),
-        Kind::Removed => ("Suppression", Color32::from_rgb(255, 136, 149)),
+        Kind::Removed => ("Suppression", crate::theme::readable(255, 136, 149)),
         Kind::Equal => ("Identique", colors().muted),
     }
 }

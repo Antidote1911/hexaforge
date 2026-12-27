@@ -10,7 +10,6 @@ fn decoded_step() -> f32 {
     11. * grid_width()
 }
 const SCROLL: f32 = 14.;
-const MARK: Color32 = Color32::from_rgb(82, 64, 33);
 
 mod cells;
 mod input;
@@ -776,7 +775,7 @@ fn draw(
                         } else if let Some(color) = group {
                             color.gamma_multiply(0.26)
                         } else {
-                            MARK
+                            colors().mark()
                         },
                     );
                 }
@@ -854,7 +853,7 @@ fn draw(
                 } else if overlay.is_some() {
                     colors().value
                 } else if selected {
-                    Color32::WHITE
+                    colors().selected()
                 } else if changed
                     || hit
                     || reason.is_some_and(|s| s != hexaforge_core::Unavailable::Gap)

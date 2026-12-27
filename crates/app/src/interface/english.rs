@@ -2090,6 +2090,22 @@ pub(super) fn translate(source: &str) -> &str {
         "Appliquez ou annulez les changements avant de changer de page." => {
             "Apply or cancel the changes before switching pages."
         }
+        "FICHIERS" => "FILES",
+        "Nom du thème" => "Theme name",
+        "Ajouter à mes thèmes" => "Add to my themes",
+        "Enregistrer ces couleurs dans un nouveau fichier" => "Save these colours in a new file",
+        "Ouvrir le dossier des thèmes" => "Open the themes folder",
+        "SOMBRES" => "DARK",
+        "CLAIRS" => "LIGHT",
+        "Ambre" => "Amber",
+        "Charbon" => "Charcoal",
+        "Noir" => "Black",
+        "Sapin" => "Fir",
+        "Papier" => "Paper",
+        "Brume" => "Mist",
+        "Sable" => "Sand",
+        "Sauge" => "Sage",
+        "Abysses" => "Abyss",
         "Affichage" => "View",
         "Afficher la mini-carte" => "Show minimap",
         "Afficher les fenêtres détachées dans la barre des tâches" => {

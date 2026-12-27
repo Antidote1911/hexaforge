@@ -21,13 +21,13 @@ fn color(tint: Tint) -> Color32 {
     match tint {
         Tint::Keyword => colors().accent,
         Tint::Type => colors().value,
-        Tint::String => Color32::from_rgb(189, 216, 139),
+        Tint::String => crate::theme::readable(189, 216, 139),
         Tint::Comment => colors().muted,
         Tint::Number => colors().warning,
-        Tint::Function => Color32::from_rgb(206, 173, 255),
-        Tint::Error => Color32::from_rgb(255, 111, 118),
+        Tint::Function => crate::theme::readable(206, 173, 255),
+        Tint::Error => crate::theme::readable(255, 111, 118),
         Tint::Text => colors().text,
-        Tint::Bgr(n) => Color32::from_rgb(n as u8, (n >> 8) as u8, (n >> 16) as u8),
+        Tint::Bgr(n) => crate::theme::readable(n as u8, (n >> 8) as u8, (n >> 16) as u8),
     }
 }
 fn load(path: &Path) -> io::Result<String> {

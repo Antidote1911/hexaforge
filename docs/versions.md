@@ -7,6 +7,7 @@ Cette première version regroupe l’édition de fichiers binaires, l’analyse 
 ### Reprendre son travail
 
 - Le nouveau menu **Outils** regroupe l’analyse, la comparaison, les modèles, les calculs et les extensions. **Affichage** se limite aux vues, à la grille et à la disposition. Des séparateurs structurent les menus.
+- **Apparence** propose onze thèmes, dont quatre clairs et un gris neutre. Le dossier `themes` du profil accepte d’autres thèmes, un fichier JSON par thème. La loupe de la barre d’outils ferme aussi la recherche.
 - **Outils → Paramètres généraux…** (**Ctrl+Alt+G**) réunit dans une fenêtre les réglages auparavant répartis entre plusieurs dialogues.
 - L’enregistrement vérifie désormais le contenu du fichier temporaire avant de remplacer l’original. Vous pouvez annuler pendant la relecture sans perdre vos modifications.
 - Le premier démarrage présente les échanges réseau possibles et permet de garder le profil hors ligne. La rubrique Assistance prépare un signalement à relire et à copier.

@@ -362,7 +362,7 @@ fn map(ui: &mut Ui, g: &Group, len: u64, base: Base) -> Option<u64> {
     }
     let x =
         rect.left() + rect.width() * (g.hits.get(g.index).unwrap_or(0) as f64 / len as f64) as f32;
-    painter.vline(x, rect.y_range(), (1.5, Color32::WHITE));
+    painter.vline(x, rect.y_range(), (1.5, colors().text));
     let p = response
         .interact_pointer_pos()
         .or_else(|| response.hover_pos())?;

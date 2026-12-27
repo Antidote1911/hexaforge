@@ -287,7 +287,7 @@ pub(super) fn draw_row(
                 p.rect_stroke(rect, 2., (1., colors().accent), StrokeKind::Inside);
             }
         } else if index % 2 == 1 {
-            p.rect_filled(rect, 1., Color32::from_white_alpha(6));
+            p.rect_filled(rect, 1., colors().veil(6));
         }
         let mut data = [0u8; 8];
         let complete = chunk.len() == cell.size && chunk.iter().all(Option::is_some);
@@ -301,7 +301,7 @@ pub(super) fn draw_row(
             (
                 value,
                 if selected || cursor {
-                    Color32::WHITE
+                    colors().selected()
                 } else if cell.mode == Mode::Float {
                     colors().value
                 } else {

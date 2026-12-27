@@ -231,17 +231,17 @@ impl Code {
         let t = self.token(at, false)?;
         let c = colors();
         Some(match t.role {
-            Role::String => Color32::from_rgb(189, 216, 139),
+            Role::String => crate::theme::readable(189, 216, 139),
             Role::Comment => c.muted,
             Role::Keyword => c.accent,
             Role::Type => c.value,
-            Role::Function => Color32::from_rgb(218, 173, 255),
+            Role::Function => crate::theme::readable(218, 173, 255),
             Role::Number => c.warning,
-            Role::Member => Color32::from_rgb(172, 209, 248),
-            Role::Variable => Color32::from_rgb(249, 202, 157),
-            Role::Namespace => Color32::from_rgb(220, 192, 253),
+            Role::Member => crate::theme::readable(172, 209, 248),
+            Role::Variable => crate::theme::readable(249, 202, 157),
+            Role::Namespace => crate::theme::readable(220, 192, 253),
             Role::Bracket(n) => [c.warning, c.value, c.accent][n as usize],
-            Role::Invalid => Color32::from_rgb(255, 111, 118),
+            Role::Invalid => crate::theme::readable(255, 111, 118),
             Role::Ordinary => c.text,
         })
     }

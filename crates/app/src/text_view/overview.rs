@@ -143,7 +143,11 @@ impl Overview {
             self.error = None;
             self.offsets.clear();
             let index = index.clone();
-            self.work = Some(Job::spawn(move |progress| render(&index, key, progress)));
+            let look = crate::theme::Look::current();
+            self.work = Some(Job::spawn(move |progress| {
+                look.install();
+                render(&index, key, progress)
+            }));
         }
         if let Some(result) = Job::poll(&mut self.work) {
             match result {
@@ -200,7 +204,7 @@ impl Overview {
             pos2(area.left(), y(start).min(area.bottom() - h)),
             vec2(area.width(), h),
         );
-        p.rect_filled(frame, 1., Color32::from_white_alpha(25));
+        p.rect_filled(frame, 1., colors().veil(25));
         p.rect_stroke(frame, 1., (1., colors().muted), StrokeKind::Inside);
         if settings.marks {
             for (i, &at) in self.offsets.iter().enumerate() {

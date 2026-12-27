@@ -1,5 +1,8 @@
 use super::*;
-use crate::theme::{mono, small};
+use crate::{
+    interface::tr,
+    theme::{mono, small},
+};
 
 const LABELS: [&str; 12] = [
     "Fond de la grille",
@@ -45,17 +48,72 @@ fn preview(ui: &mut Ui, value: &Swatches) {
             });
         });
 }
-pub(crate) fn swatches(ui: &mut Ui, value: &mut Swatches) {
-    ui.horizontal_wrapped(|ui| {
-        for (name, palette) in THEMES {
-            if ui.selectable_label(*value == palette, name).clicked() {
-                *value = palette;
-            }
-        }
-        if !THEMES.iter().any(|t| t.1 == *value) {
-            ui.label(small("Personnalisé"));
-        }
+fn caption(ui: &mut Ui, title: &str) {
+    ui.allocate_ui_with_layout(vec2(62., 24.), Layout::left_to_right(Align::Center), |ui| {
+        ui.set_min_width(62.);
+        ui.label(small(tr(title)));
     });
+}
+// Each button shows its own theme.
+fn choice(ui: &mut Ui, name: &str, palette: Swatches, value: &mut Swatches) -> Response {
+    let c = Colors::from(palette);
+    let chosen = *value == palette;
+    let (fill, stroke) = if chosen {
+        (c.selection, Stroke::new(2., c.accent))
+    } else {
+        (c.background, Stroke::new(1., c.border))
+    };
+    let color = if chosen { c.selected() } else { c.text };
+    let response = ui.add(
+        Button::new(RichText::new(name).color(color))
+            .fill(fill)
+            .stroke(stroke),
+    );
+    if response.clicked() {
+        *value = palette;
+    }
+    response
+}
+pub(crate) fn swatches(ui: &mut Ui, value: &mut Swatches) {
+    for (light, title) in [(false, "SOMBRES"), (true, "CLAIRS")] {
+        ui.horizontal_wrapped(|ui| {
+            caption(ui, title);
+            for (name, palette) in THEMES {
+                let c = Colors::from(palette);
+                if c.light() != light {
+                    continue;
+                }
+                choice(ui, tr(name), palette, value);
+            }
+        });
+    }
+    let external = files::list(ui.ctx());
+    if !external.is_empty() {
+        ui.horizontal_wrapped(|ui| {
+            caption(ui, "FICHIERS");
+            for (i, theme) in external.iter().enumerate() {
+                match &theme.theme {
+                    Ok(palette) => {
+                        ui.push_id(i, |ui| choice(ui, &theme.name, *palette, value))
+                            .inner
+                            .on_hover_text(theme.path.display().to_string());
+                    }
+                    Err(e) => {
+                        ui.add_enabled(false, Button::new(&theme.name))
+                            .on_disabled_hover_text(format!("{} · {e}", theme.path.display()));
+                    }
+                }
+            }
+        });
+    }
+    if !THEMES
+        .iter()
+        .map(|t| t.1)
+        .chain(external.iter().filter_map(|t| t.theme.clone().ok()))
+        .any(|palette| palette == *value)
+    {
+        ui.label(small("Personnalisé"));
+    }
     ui.add_space(6.);
     preview(ui, value);
     ui.add_space(6.);
@@ -98,13 +156,7 @@ fn palette(ui: &mut Ui, theme: &mut ThemeFile) -> io::Result<()> {
                 .add_filter("Thème HexaForge", &["json"])
                 .pick_file()
         {
-            let input = fs::File::open(path)?;
-            if !input.metadata()?.is_file() || input.metadata()?.len() > 65536 {
-                return Err(io::Error::other("Fichier de thème invalide"));
-            }
-            let value: ThemeFile = serde_json::from_reader(input.take(65537))?;
-            value.validate()?;
-            *theme = value;
+            *theme = files::read(&path, theme)?.1;
         }
         if ui.button("Exporter…").clicked()
             && let Some(path) = crate::locations::ThemeOut
@@ -113,10 +165,50 @@ fn palette(ui: &mut Ui, theme: &mut ThemeFile) -> io::Result<()> {
                 .set_file_name("theme.json")
                 .save_file()
         {
-            config::save(&path, theme)?;
+            let name = path.file_stem().unwrap_or_default().to_string_lossy();
+            let bytes = files::write(&name, theme)?;
+            config::write_atomic(&path, |f| io::Write::write_all(f, &bytes))?;
+            files::refresh();
         }
         ui.label(small("Couleurs, style et tailles de police."));
         Ok(())
+    })
+    .inner?;
+    ui.horizontal_wrapped(|ui| -> io::Result<()> {
+        let key = Id::unique("theme-name");
+        let mut name = ui.data(|d| d.get_temp::<String>(key)).unwrap_or_default();
+        ui.add(
+            TextEdit::singleline(&mut name)
+                .char_limit(48)
+                .desired_width(150.)
+                .hint_text(tr("Nom du thème")),
+        );
+        let add = ui
+            .add_enabled(
+                !name.trim().is_empty(),
+                Button::new(tr("Ajouter à mes thèmes")),
+            )
+            .on_hover_text(tr("Enregistrer ces couleurs dans un nouveau fichier"))
+            .clicked();
+        let saved = if add {
+            files::add(&files::folder()?, &name, theme).map(|_| {
+                name.clear();
+                files::refresh();
+            })
+        } else {
+            Ok(())
+        };
+        ui.data_mut(|d| d.insert_temp(key, name));
+        let dir = files::folder()?;
+        if ui
+            .button(tr("Ouvrir le dossier des thèmes"))
+            .on_hover_text(dir.display().to_string())
+            .clicked()
+        {
+            fs::create_dir_all(&dir)?;
+            std::thread::spawn(move || crate::documents::open_with_system(dir.as_os_str()));
+        }
+        saved
     })
     .inner
 }
@@ -200,7 +292,15 @@ impl Appearance {
                 ScrollArea::new([self.page == 2, true])
                     .id_salt(self.page)
                     .auto_shrink([false, true])
-                    .max_height((rect.height() - 220.).max(102.))
+                    .max_height(
+                        (rect.height()
+                            - if ctx.viewport_id() == ViewportId::ROOT {
+                                220.
+                            } else {
+                                140.
+                            })
+                        .max(102.),
+                    )
                     .show(ui, |ui| {
                         let result = match self.page {
                             0 => palette(ui, &mut draft.theme),

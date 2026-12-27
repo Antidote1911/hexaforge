@@ -8,7 +8,7 @@ impl Severity {
             Self::Debug => colors().muted,
             Self::Info => colors().accent,
             Self::Warning => colors().warning,
-            Self::Error => Color32::from_rgb(255, 118, 124),
+            Self::Error => crate::theme::readable(255, 118, 124),
         }
     }
 }

@@ -618,7 +618,7 @@ impl Tab {
                                     } else if let Some(color) = group {
                                         color.gamma_multiply(0.26)
                                     } else if found {
-                                        Color32::from_rgb(82, 64, 33)
+                                        colors().mark()
                                     } else {
                                         background.unwrap_or_default()
                                     },
@@ -652,7 +652,7 @@ impl Tab {
                                 c => (
                                     c,
                                     if selected {
-                                        Color32::WHITE
+                                        colors().selected()
                                     } else {
                                         foreground
                                             .or_else(|| v.code.color(g.begin))

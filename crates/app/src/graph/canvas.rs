@@ -8,8 +8,8 @@ const ROW: f32 = 25.;
 pub(super) fn color(ty: Type) -> Color32 {
     match ty {
         Type::Buffer => colors().value,
-        Type::Integer => Color32::from_rgb(248, 191, 99),
-        Type::Decimal => Color32::from_rgb(185, 151, 255),
+        Type::Integer => crate::theme::readable(248, 191, 99),
+        Type::Decimal => crate::theme::readable(185, 151, 255),
     }
 }
 

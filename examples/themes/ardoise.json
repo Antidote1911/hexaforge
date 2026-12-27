@@ -1,0 +1,17 @@
+{
+  "name": "Ardoise",
+  "colors": {
+    "background": "#1c1b1a",
+    "panel": "#252423",
+    "surface": "#302e2d",
+    "border": "#474442",
+    "text": "#e8e4df",
+    "muted": "#b0aaa3",
+    "accent": "#8cc5b0",
+    "selection": "#37504a",
+    "warning": "#eeb56f",
+    "value": "#a9c7e8",
+    "row": "#2a2827",
+    "zero": "#8a847d"
+  }
+}
