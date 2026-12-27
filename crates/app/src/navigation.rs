@@ -171,6 +171,11 @@ impl Navigation {
         self.unit = Unit::Address;
         self.end_mode = false;
     }
+    /// Open with an address already typed.
+    pub fn propose(&mut self, address: &str) {
+        self.open();
+        self.start = address.into();
+    }
     pub fn open_line(&mut self) {
         self.open();
         self.unit = Unit::Line;

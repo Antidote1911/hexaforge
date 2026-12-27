@@ -34,7 +34,7 @@ groups! {
     Keys => ("shortcuts.json", "Raccourcis"),
     Toolbar => ("toolbar.json", "Barres et menus"),
     Launch => ("launch.json", "Démarrage"),
-    Guide => ("guide-progress.json", "Prise en main"),
+    Guide => ("guide-progress.json", "Mode simplifié"),
     Files => ("files.json", "Fichiers et récupération"),
     Directories => ("directories.json", "Dossiers et dialogues"),
     Services => ("services.json", "Services en ligne"),

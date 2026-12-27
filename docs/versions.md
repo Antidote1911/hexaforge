@@ -24,7 +24,7 @@ Cette première version regroupe l’édition de fichiers binaires, l’analyse 
 - Le mode de secours utilise des préférences temporaires et désactive la relance automatique des modèles. Les commandes de réinitialisation archivent les réglages concernés.
 - La version détaillée, le contrôle des grammaires et les essais d’interface sont accessibles sans écran. Une option règle le niveau minimal du journal de la fenêtre.
 - L’aperçu détachable prépare un PDF du document ou de la sélection. Sous Linux, il permet aussi de choisir une file CUPS et d’y envoyer les pages demandées.
-- Le mode simplifié affiche les commandes essentielles avec leur nom. Deux visites interactives guident la lecture d’un fichier C++ et le déplacement de la sélection décodée sur un autre écran.
+- Le mode simplifié affiche les commandes essentielles avec leur nom. La **Visite guidée**, proposée sur l’accueil, ouvre les vrais outils sur des exemples et explique chacun d’eux.
 - **Source par commandes** propose un exemple à taille fixe et signale les écritures externes sans annulation. Le guide décrit deux essais sur une image de 512 octets et sur un tableau en mémoire de 16 octets.
 - **Fichier → Source → GDB Server…** lit les registres d’une cible de développement suspendue sur un serveur local. La vue signale les octets modifiés. Une copie figée reste consultable après la déconnexion.
 - **Fichier → Mémoire de test…** ouvre une capture `.hfproc` ou, sous Linux, une publication volontaire par PID ou par nom avec `--process`. Les filtres délimitent les plages lisibles à exporter avec ou sans leurs adresses. Sept fonctions 010 permettent aussi de consulter la carte depuis un modèle ou un script.

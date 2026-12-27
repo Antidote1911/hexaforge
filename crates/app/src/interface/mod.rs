@@ -46,11 +46,12 @@ pub(crate) fn tr(source: &str) -> &str {
     CURRENT.get().translate(source)
 }
 
-// Both verbs also occur on Cancel and Reset buttons.
+// These verbs also occur on Cancel and Reset buttons, or on the Slice graph node.
 pub(crate) fn command(label: &str) -> &str {
     match (CURRENT.get(), label) {
         (Language::En, "Annuler") => "Undo",
         (Language::En, "Rétablir") => "Redo",
+        (Language::En, "Extraire") => "Extract",
         _ => tr(label),
     }
 }

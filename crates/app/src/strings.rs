@@ -33,7 +33,7 @@ impl Strings {
             self.message = "Le contenu a changé. Relancez l’extraction.".into();
         }
     }
-    fn start(&mut self, doc: &hexaforge_core::Document) -> io::Result<()> {
+    pub(crate) fn start(&mut self, doc: &hexaforge_core::Document) -> io::Result<()> {
         let range = if self.within {
             self.scope
                 .clone()
@@ -161,7 +161,10 @@ pub fn show(ui: &mut Ui, t: &mut Tab, visible: &mut bool, message: &mut String) 
         }
         if state.job.is_none() {
             launch = ui
-                .add_enabled(len > 0, Button::new("Extraire").fill(colors().selection))
+                .add_enabled(
+                    len > 0,
+                    Button::new(crate::interface::command("Extraire")).fill(colors().selection),
+                )
                 .clicked();
         }
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {

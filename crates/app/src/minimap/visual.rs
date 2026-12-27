@@ -67,6 +67,11 @@ impl Visual {
         self.tiles.clear();
         self.last_position = None;
     }
+    /// Open with one shade per value, which reveals drawings.
+    pub(crate) fn demonstrate(&mut self) {
+        self.visible = true;
+        self.settings.mode = Mode::Value;
+    }
     pub fn show(&mut self, ctx: &Context, enabled: bool, t: &mut Tab) {
         if !self.visible {
             return;
@@ -99,12 +104,23 @@ impl Visual {
         } else {
             let window = Window::new("Visualisation des octets")
                 .id(Id::unique("visualize-window"))
-                .default_pos(ctx.content_rect().center() - vec2(260., 242.))
-                .default_size(vec2(520., 486.))
+                .default_pos(if crate::secondary::held(ctx) {
+                    ctx.content_rect().min + vec2(14., 96.)
+                } else {
+                    ctx.content_rect().center() - vec2(260., 242.)
+                })
+                .default_size(if crate::secondary::held(ctx) {
+                    // Tall enough for the whole example.
+                    vec2(400., (ctx.content_rect().height() - 150.).min(690.))
+                } else {
+                    vec2(520., 486.)
+                })
                 .min_size(vec2(320., 220.))
                 .open(&mut open)
                 .enabled(enabled);
-            window.show(ctx, |ui| self.draw(ui, t));
+            if let Some(shown) = window.show(ctx, |ui| self.draw(ui, t)) {
+                crate::learning::mark(ctx, crate::learning::Spot::Window, shown.response.rect);
+            }
         }
         self.visible = open;
         if !open {

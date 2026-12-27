@@ -73,6 +73,11 @@ impl Tab {
         runner: &crate::models::Runner,
         command: &mut Option<crate::Action>,
     ) -> io::Result<()> {
+        crate::learning::mark(
+            ui.ctx(),
+            crate::learning::Spot::Text,
+            ui.available_rect_before_wrap(),
+        );
         let model = self.code_tools();
         let mut action = None;
         let v = &mut self.text;
@@ -113,8 +118,10 @@ impl Tab {
                         );
                     });
                 });
-                ui.toggle_value(&mut v.tree.open, tr("Arbre"))
+                let tree = ui
+                    .toggle_value(&mut v.tree.open, tr("Arbre"))
                     .on_hover_text(tr("Grammaires et arbre syntaxique"));
+                crate::learning::mark(ui.ctx(), crate::learning::Spot::Tree, tree.rect.expand(3.));
                 if model {
                     ui.menu_button("Code", |ui| {
                         for (_, label, _, a) in crate::toolbar::commands() {

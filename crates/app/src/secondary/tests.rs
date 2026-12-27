@@ -59,7 +59,7 @@ fn automatic_size_leaves_room_for_the_compositor_on_small_outputs() {
         let Surface::Desktop(placement) = surface(ctx, id) else {
             panic!("desktop placement expected")
         };
-        assert_eq!(placement.size, vec2(810., 543.));
+        assert_eq!(placement.size, vec2(818., 543.));
     })
     .textures_delta
     .clear();
@@ -249,4 +249,21 @@ fn the_calculator_reserves_room_for_results_before_any_typing() {
     };
     assert!(placement.size.y >= 470.);
     assert!(placement.size.x >= 684.);
+}
+
+#[test]
+fn a_long_dialog_opens_tall_enough_for_its_content() {
+    let ctx = desktop(false);
+    let id = Id::unique("long");
+    frame(&ctx, vec![], |ctx| {
+        modal(ctx, id, "Long", |ui| {
+            ScrollArea::vertical()
+                .max_height(560.)
+                .show(ui, |ui| ui.allocate_space(vec2(300., 520.)));
+        });
+    });
+    let Surface::Desktop(placement) = surface(&ctx, id.with(("secondary", "Long"))) else {
+        panic!("native dialog expected");
+    };
+    assert!(placement.size.y >= 520., "{:?}", placement.size);
 }

@@ -156,6 +156,7 @@ impl App {
                 }
             });
         });
+        crate::learning::mark_also(ui.ctx(), crate::learning::Spot::Tabs, bar.inner_rect);
         if let Some(key) = drag {
             views.drag = Some((key, ui.ctx().viewport_id()));
         }
@@ -272,7 +273,18 @@ impl App {
             }
         }
         if let Some(response) = editor_surface.response {
-            response.context_menu(|ui| {
+            use crate::learning::{Show, Spot, mark, requested};
+            // The tour shows this menu next to the selection, without a click.
+            let shown = active && requested(ui.ctx()) == Some(Show::Context);
+            let menu = if shown {
+                Popup::menu(&response)
+                    .id(Id::unique("tour-context-menu"))
+                    .at_position(response.rect.left_top() + vec2(130., 70.))
+                    .open(true)
+            } else {
+                Popup::context_menu(&response)
+            };
+            let menu = menu.show(|ui| {
                 let mut selected = None;
                 self.toolbar
                     .menu_at(toolbar::Place::Editor, ui, &self.keys, t, &mut selected);
@@ -281,6 +293,9 @@ impl App {
                     *action = selected;
                 }
             });
+            if shown && let Some(menu) = menu {
+                mark(ui.ctx(), Spot::Window, menu.response.rect);
+            }
         }
         let mut update = None;
         if self.views.synced {

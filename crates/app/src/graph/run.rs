@@ -21,6 +21,11 @@ pub(super) struct Run {
 }
 
 impl Run {
+    /// Evaluate now, then after each change.
+    pub fn follow(&mut self) {
+        self.continuous = true;
+        self.requested = true;
+    }
     pub fn invalidate(&mut self) {
         if let Some(job) = &self.job {
             job.cancel();

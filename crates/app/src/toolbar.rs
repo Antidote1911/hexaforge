@@ -75,7 +75,7 @@ const CATALOG: &[Tool] = &[
         false,
     ),
     command("home", "Accueil", "", HomeScreen, 4, false),
-    command("learning", "Prise en main…", "", Learning, 4, false),
+    command("learning", "Visite guidée", "", Learning, 4, false),
     command(
         "manual",
         "Manuel",

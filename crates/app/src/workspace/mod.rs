@@ -448,6 +448,7 @@ impl App {
     }
     fn capture_workspace(&mut self, ctx: &Context) {
         if !self.spaces.data.current().locked
+            && !self.learning.touring()
             && !self.quitting
             && !self.home.visible()
             && !self.spaces.editing()

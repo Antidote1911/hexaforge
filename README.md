@@ -201,12 +201,9 @@ Les chemins internes des fichiers récents, du dernier modèle, des documents et
 
 L’accueil permet d’ouvrir, de créer ou de déposer des fichiers et des projets. **Échap** revient à la grille. Le menu *Aide* permet de retrouver l’accueil depuis un onglet. **F1** ouvre le manuel consultable hors ligne, avec un filtre par chapitre, des [exercices](docs/tutoriels.md), la [documentation des modèles](docs/modeles.md) et les [notes de version](docs/versions.md).
 
-**Aide → Prise en main…** propose deux visites. Sélectionnez l’exemple intégré `capteurs.cpp` en lecture seule ou un document actif non vide et sans lacunes. Les étapes avancent quand vous utilisez les boutons, les menus ou vos raccourcis personnalisés.
+**Visite guidée**, sur l’accueil ou dans le menu **Aide**, présente l’application en 36 étapes et sept chapitres : lire un fichier, le modifier, chercher, analyser, les outils et les sources, l’organisation. Chaque étape ouvre le véritable outil sur un petit exemple : deux fichiers comparés, un programme désassemblé, un modèle appliqué à une image, des octets visualisés, un script exécuté. Une flèche désigne la zone et une bulle l’explique. **Suivant** et **Précédent** restent toujours disponibles. **Sommaire** mène directement à un sujet. Les essais proposés sont facultatifs.
 
-- **Lire du code C++** passe en vue texte, sélectionne le texte puis retrouve les mêmes octets dans la grille. Les raccourcis initiaux sont **Ctrl+E**, **Ctrl+A**, **Ctrl+E**.
-- **Utiliser plusieurs écrans** ouvre *Sélection décodée* avec **Ctrl+Maj+T** après la sélection. Faites glisser la barre de titre sur l’écran voulu, puis cliquez sur **Terminer**. La confirmation du déplacement reste manuelle sous Wayland.
-
-Changer d’onglet met la visite en pause. **Annuler la visite** ou **Échap** dans l’éditeur arrête le guide et laisse les onglets ouverts. Le survol des fonctions donne une explication et le raccourci associé. **Effacer le suivi** remet à zéro les six coches. Le fichier local `guide-progress.json` contient seulement ces découvertes et le choix du mode simplifié. Ces réglages peuvent aussi être transférés par le groupe *Prise en main* des préférences.
+Les exemples restent en mémoire et chaque étape repart d’exemples neufs. Pendant la visite, les outils s’affichent dans la fenêtre principale au lieu d’ouvrir une fenêtre sur le bureau. **Quitter la visite** ou **Échap** ferme les exemples, revient au document précédent et remet les outils et les panneaux comme avant. Le fichier local `guide-progress.json` contient seulement le choix du mode simplifié.
 
 **Aide → Mode simplifié** remplace la barre d’outils par les commandes essentielles avec leur nom. Les menus restent disponibles. **Barre complète** retrouve la disposition personnalisée.
 

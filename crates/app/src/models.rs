@@ -108,6 +108,21 @@ pub enum Command {
     Run,
 }
 impl Runner {
+    /// A new panel that keeps the settings and permissions, for the guided tour.
+    pub(crate) fn lend(&mut self) -> Self {
+        Self {
+            settings: self.settings,
+            manual_only: self.manual_only,
+            quiet: self.quiet,
+            policy: std::mem::take(&mut self.policy),
+            repository: std::mem::take(&mut self.repository),
+            ..Default::default()
+        }
+    }
+    pub(crate) fn reclaim(&mut self, other: &mut Self) {
+        self.policy = std::mem::take(&mut other.policy);
+        self.repository = std::mem::take(&mut other.repository);
+    }
     pub fn link(&self) -> Option<(TabId, TabId)> {
         if !self.visible || self.place {
             return None;

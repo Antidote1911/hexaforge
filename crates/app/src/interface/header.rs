@@ -58,7 +58,19 @@ impl Header {
     }
 
     pub fn menu(self, ui: &mut Ui, title: &'static str, contents: impl FnOnce(&mut Ui)) {
+        use crate::learning::{Show, Spot, mark, requested};
         let response = ui.menu_button(tr(title), contents).response;
+        let popup = Popup::default_response_id(&response);
+        let mut lit = response.rect.expand(2.);
+        if requested(ui.ctx()) == Some(Show::Menu(title)) {
+            Popup::open_id(ui.ctx(), popup);
+        }
+        if Popup::is_id_open(ui.ctx(), popup)
+            && let Some(rect) = ui.ctx().memory(|m| m.area_rect(popup))
+        {
+            lit |= rect;
+        }
+        mark(ui.ctx(), Spot::Menu(title), lit);
         if let Some(remaining) = self.active(title, Instant::now()) {
             let r = response.rect;
             let alpha = (remaining.as_secs_f32() * 5.).min(1.);

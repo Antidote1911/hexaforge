@@ -182,6 +182,13 @@ impl Editor {
         self.select(None);
     }
 
+    /// Open the built-in example.
+    pub(crate) fn demonstrate(&mut self) {
+        self.open = true;
+        self.example(Sheet::example());
+        self.run.follow();
+    }
+
     fn header(&mut self, ui: &mut Ui) {
         ui.horizontal_wrapped(|ui| {
             self.file_menu(ui);

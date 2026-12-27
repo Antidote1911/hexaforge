@@ -1001,7 +1001,7 @@ impl App {
                             .menu(ui, &self.tabs, self.active, keys, &mut action)
                     });
                     header.menu(ui, "Aide", |ui| {
-                        item(ui, &mut action, Learning, "Prise en main…", keys, true);
+                        item(ui, &mut action, Learning, "Visite guidée", keys, true);
                         self.learning.mode(ui);
                         ui.separator();
                         self.home.menu(ui, keys, &mut action);
@@ -1013,6 +1013,13 @@ impl App {
                     }
                 });
             });
+        let area = ctx.content_rect();
+        let top = ui.available_rect_before_wrap().top();
+        crate::learning::mark(
+            &ctx,
+            crate::learning::Spot::MenuBar,
+            Rect::from_min_max(area.min, pos2(area.right(), top)),
+        );
         let mut clicked = None;
         if self.learning.simple() {
             self.learning.toolbar(ui, t, keys, &mut clicked);
@@ -1037,7 +1044,12 @@ impl App {
                 });
             });
         }
-        self.learning_panel(ui, &mut action);
+        let bottom = ui.available_rect_before_wrap().top();
+        crate::learning::mark(
+            &ctx,
+            crate::learning::Spot::Toolbar,
+            Rect::from_min_max(pos2(area.left(), top), pos2(area.right(), bottom)),
+        );
         self.services_notice(ui);
         if self.home.visible() {
             if let Some(reserved) = self.appearance.scale_width() {
@@ -1247,7 +1259,7 @@ impl App {
                 });
         }
         let mut zoom = None;
-        Panel::bottom("status")
+        let status = Panel::bottom("status")
             .frame(strip(colors().panel))
             .show(ui, |ui| {
                 let reserved = self.appearance.scale_width();
@@ -1273,9 +1285,20 @@ impl App {
                             bar.show(ui, t, &mut action);
                         },
                     );
+                    let left = ui.cursor().min;
                     zoom = self.appearance.scale(ui);
+                    crate::learning::mark(
+                        ui.ctx(),
+                        crate::learning::Spot::Scale,
+                        Rect::from_min_max(left, ui.min_rect().right_bottom()),
+                    );
                 });
             });
+        crate::learning::mark(
+            ui.ctx(),
+            crate::learning::Spot::Status,
+            status.response.rect,
+        );
         if let Some(zoom) = zoom
             && let Err(e) = self.appearance.set_zoom(ui.ctx(), zoom)
         {
@@ -1297,6 +1320,7 @@ impl App {
             let bar = editor
                 .bar("navigate")
                 .show(ui, |ui| navigation::panel(ui, t, &mut self.message));
+            crate::learning::mark(ui.ctx(), crate::learning::Spot::Jump, bar.response.rect);
             if t.nav
                 .timer
                 .update(&bar.response, editor, t.nav.pinned || t.nav.job.is_some())
@@ -1322,6 +1346,7 @@ impl App {
                     action = Some(a);
                 }
             });
+            crate::learning::mark(ui.ctx(), crate::learning::Spot::Search, bar.response.rect);
             self.search_timer.update(
                 &bar.response,
                 editor,

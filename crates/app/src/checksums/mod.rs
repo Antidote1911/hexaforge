@@ -80,6 +80,16 @@ pub struct Checksums {
 }
 
 impl Checksums {
+    /// A new window that keeps the saved profiles, for the guided tour.
+    pub(crate) fn lend(&mut self) -> Self {
+        Self {
+            saved: std::mem::take(&mut self.saved),
+            ..Default::default()
+        }
+    }
+    pub(crate) fn reclaim(&mut self, other: &mut Self) {
+        self.saved = std::mem::take(&mut other.saved);
+    }
     pub fn load(&mut self) -> io::Result<()> {
         self.saved = config::load(&config::path("checksums.json")?)?;
         Ok(())
@@ -131,7 +141,7 @@ impl Checksums {
             self.profile.end = format!("0x{:X}", t.base.display(r.end.saturating_sub(1)));
         }
     }
-    fn run(&mut self, t: &Tab) -> io::Result<()> {
+    pub(crate) fn run(&mut self, t: &Tab) -> io::Result<()> {
         self.reset();
         let algorithms = self.profile.algorithms()?;
         let input = self.profile.input(t, &self.text)?;

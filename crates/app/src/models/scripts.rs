@@ -32,6 +32,30 @@ pub(crate) struct Scripts {
     error: String,
 }
 
+impl Scripts {
+    #[cfg(test)]
+    pub(crate) fn succeeded(&self) -> Option<bool> {
+        let result = self.review.as_ref()?.outcome.as_ref();
+        Some(result.is_ok_and(|r| !r.changes.is_empty()))
+    }
+    /// Open the window and run a script. Its result waits in the preview.
+    pub(crate) fn demonstrate(
+        &mut self,
+        tabs: &[Tab],
+        script: TabId,
+        target: TabId,
+    ) -> io::Result<()> {
+        self.open = true;
+        self.script = Some(script);
+        self.target = Some(target);
+        let launch = self.capture(tabs)?;
+        self.job = Some(Job::named("Exécution du script", move |progress| {
+            launch.run(progress)
+        }));
+        Ok(())
+    }
+}
+
 struct Version {
     id: TabId,
     snapshot: Snapshot,

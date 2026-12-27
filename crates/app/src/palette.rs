@@ -1,4 +1,4 @@
-mod desk;
+pub(crate) mod desk;
 mod external;
 use crate::interface::tr;
 use crate::{Action, App, Tab, icons::Icon, tab::hex_string, theme::*, toolbar};
@@ -147,6 +147,11 @@ pub struct Palette {
     review: external::Review,
 }
 impl Palette {
+    /// Open with a search already typed.
+    pub(crate) fn propose(&mut self, query: &str) {
+        self.open(false);
+        self.line.query = query.into();
+    }
     pub fn open(&mut self, calculate: bool) {
         self.switch(if calculate {
             Mode::Calculate

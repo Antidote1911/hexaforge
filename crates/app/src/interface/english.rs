@@ -1796,51 +1796,8 @@ pub(super) fn translate(source: &str) -> &str {
         "Instantané" => "Snapshot",
         "Impression et aperçu" => "Print and preview",
         "Impression et aperçu…" => "Print and preview…",
-        "Échap arrête le guide et laisse vos onglets ouverts." => {
-            "Esc stops the tour and leaves your tabs open."
-        }
-        "Annuler la visite" => "Cancel tour",
-        "Toutes les visites" => "All tours",
         "Terminer" => "Finish",
-        "Visite en pause. Revenez à l’onglet de départ pour continuer." => {
-            "Tour paused. Return to the original tab to continue."
-        }
-        "Visite terminée. Vous pouvez changer de vue sans convertir le fichier." => {
-            "Tour complete. You can switch views without converting the file."
-        }
-        "Faites glisser la fenêtre Sélection décodée par sa barre de titre vers un autre écran, puis confirmez ici." => {
-            "Drag Decoded selection by its title bar to another display, then confirm here."
-        }
-        "Ce bureau intègre les fenêtres secondaires. Le déplacement sur un autre écran est indisponible." => {
-            "This desktop embeds secondary windows. Moving them to another display is unavailable."
-        }
-        "Ouvrez Sélection décodée. Elle suivra les changements de sélection." => {
-            "Open Decoded selection. The window will follow selection changes."
-        }
-        "Sélectionnez les octets à lire dans la fenêtre secondaire." => {
-            "Select the bytes to read in a separate window."
-        }
-        "Revenez à la grille. La sélection couvre les mêmes octets." => {
-            "Return to the grid. The selection covers the same bytes."
-        }
-        "Sélectionnez le texte pour retrouver les mêmes octets dans la grille." => {
-            "Select the text to find the same bytes in the grid."
-        }
-        "Affichez les octets en texte. Pour un fichier .cpp, vérifiez le langage C / C++ dans la barre d’état." => {
-            "View the bytes as text. For a .cpp file, check for C / C++ in the status bar."
-        }
-        "Efface seulement les coches de découverte de ce profil." => {
-            "Only clear the discovery check marks for this profile."
-        }
-        "Effacer le suivi" => "Clear progress",
-        "Fonctions découvertes" => "Features discovered",
-        "Utiliser plusieurs écrans" => "Use multiple displays",
-        "Lire du code C++" => "Read C++ code",
-        "Ouvrez un document non vide et continu pour l’utiliser ici." => {
-            "Open a nonempty document without gaps to use it here."
-        }
         "Document actif" => "Active document",
-        "Exemple capteurs.cpp · lecture seule" => "capteurs.cpp sample · read only",
         "Retrouver votre barre d’outils personnalisée." => "Restore your customized toolbar.",
         "Barre complète" => "Full toolbar",
         "Retrouvez une commande par son nom." => "Find a command by name.",
@@ -1857,27 +1814,213 @@ pub(super) fn translate(source: &str) -> &str {
             "Show essential commands with labels. Your menus and settings stay accessible."
         }
         "Mode simplifié" => "Simple mode",
-        "Consultez les diagnostics et le système de fenêtres utilisé." => {
-            "Check diagnostics and the current window system."
-        }
         "Recherchez des octets ou du texte dans le document actif." => {
             "Search for bytes or text in the active document."
-        }
-        "Sélection décodée s’ouvre dans sa propre fenêtre." => {
-            "Decoded selection opens in its own window."
         }
         "Lisez la sélection dans un autre encodage, sans convertir le fichier." => {
             "Read the selection in another encoding without converting the file."
         }
-        "Sélectionnez tous les octets du document actif." => {
-            "Select every byte in the active document."
-        }
         "Lisez les mêmes octets comme du texte. Le codage se règle dans la barre d’état." => {
             "Read the same bytes as text. Change the encoding in the status bar."
         }
-        "Fenêtre indépendante" => "Separate window",
-        "Prise en main" => "Getting started",
-        "Prise en main…" => "Getting started…",
+        "Visite guidée" => "Guided tour",
+        "Quitter la visite" => "Leave the tour",
+        "Échap ferme aussi la visite." => "Escape also closes the tour.",
+        "Commencer" => "Start",
+        "Essayez" => "Try it",
+        "La grille : les octets du fichier" => "The grid: the bytes of the file",
+        "Les mêmes octets, en caractères" => "The same bytes, as characters",
+        "L’inspecteur : ce que valent les octets" => "The inspector: what the bytes mean",
+        "Modifier un octet" => "Change a byte",
+        "Lire le fichier comme du texte" => "Read the file as text",
+        "Les modèles expliquent un format" => "Templates explain a format",
+        "Tout retrouver" => "Find everything",
+        "À vous de jouer" => "Your turn",
+        "Cliquez sur une case." => "Click a cell.",
+        "Sélectionnez un autre mot avec la souris et regardez la grille." => {
+            "Select another word with the mouse and watch the grid."
+        }
+        "Cliquez ailleurs dans la grille : les valeurs changent." => {
+            "Click elsewhere in the grid: the values change."
+        }
+        "Chaque case est un octet, écrit de 00 à FF. La colonne de gauche indique sa position dans le fichier." => {
+            "Each cell is one byte, written from 00 to FF. The left column gives its position in the file."
+        }
+        "Cette colonne montre le caractère de chaque octet. Les 8 octets sélectionnés à gauche forment ici le mot #include." => {
+            "This column shows the character of each byte. The 8 bytes selected on the left spell #include here."
+        }
+        "Il lit les octets à partir du curseur comme un nombre, un texte, une date ou une couleur." => {
+            "It reads the bytes at the cursor as a number, text, a date or a color."
+        }
+        "Voici le même exemple en mode texte. Les fichiers texte s’ouvrent directement ainsi. Vous pouvez revenir à la grille à tout moment, le fichier n’est pas converti." => {
+            "This is the same example in text mode. Text files open this way directly. You can return to the grid at any time. The file is not converted."
+        }
+        "Ouvrez un de vos fichiers pour commencer. Cette visite reste disponible dans Aide → Visite guidée." => {
+            "Open one of your files to begin. This tour stays available in Help → Guided tour."
+        }
+        "Sommaire" => "Contents",
+        "Bienvenue" => "Welcome",
+        "Lire un fichier" => "Reading a file",
+        "Modifier" => "Editing",
+        "Chercher et se repérer" => "Finding your way",
+        "Analyser" => "Analyzing",
+        "Outils et sources" => "Tools and sources",
+        "S’organiser" => "Getting organized",
+        "Un fichier est une suite d’octets. HexaForge les montre tels qu’ils sont enregistrés. Cette visite ouvre les vrais outils sur de petits exemples : vos fichiers ne risquent rien. Quittez-la quand vous voulez, ou choisissez un sujet dans le sommaire." => {
+            "A file is a sequence of bytes. HexaForge shows them exactly as they are stored. This tour opens the real tools on small examples, so your files are safe. Leave whenever you like, or pick a topic from the contents."
+        }
+        "HexaForge reconnaît le langage et colore le code. Le bouton Arbre ouvre cette fenêtre, qui montre la structure du fichier. Dans la marge, une petite flèche replie chaque bloc." => {
+            "HexaForge detects the language and colors the code. The Tree button opens this window, which shows the structure of the file. In the margin, a small arrow folds each block."
+        }
+        "Cliquez sur une ligne de l’arbre : elle est sélectionnée dans le texte." => {
+            "Click a row of the tree: it is selected in the text."
+        }
+        "Elle résume le fichier entier. Celui-ci contient du texte, une zone vide, un dégradé, un dessin et des données aléatoires : chaque partie se reconnaît. Un clic vous y emmène." => {
+            "It sums up the whole file. This one holds text, an empty area, a gradient, a drawing and random data: each part is easy to recognize. A click takes you there."
+        }
+        "La visite vient de remplacer le premier octet, 23, par 41. En bas, l’historique garde chaque modification. Dans vos fichiers, cliquez sur une case et tapez deux chiffres. Le disque ne change qu’à l’enregistrement." => {
+            "The tour has just replaced the first byte, 23, with 41. At the bottom, the history keeps every change. In your files, click a cell and type two digits. The disk only changes when you save."
+        }
+        "Annulez la modification avec le raccourci ci-dessous." => {
+            "Undo the change with the shortcut below."
+        }
+        "Voici le menu qui s’ouvre avec un clic droit sur la sélection. Il la copie en C, Python ou Base64, la remplit, la supprime, insère des octets ou suit une adresse." => {
+            "This is the menu that a right click on the selection opens. It copies it as C, Python or Base64, fills it, deletes it, inserts bytes or follows an address."
+        }
+        "Survolez Copier en tant que." => "Hover over Copy as.",
+        "Cette fenêtre du menu Édition calcule sur une plage d’octets : ajouter, inverser, décaler ou combiner avec une clé. Le même menu trie des enregistrements, convertit l’encodage d’un texte ou le met en forme." => {
+            "This window from the Edit menu computes over a range of bytes: add, invert, shift or combine with a key. The same menu sorts records, converts the encoding of a text or formats it."
+        }
+        "Choisissez une opération et appliquez-la à l’exemple." => {
+            "Choose an operation and apply it to the example."
+        }
+        "La visite vient de chercher le mot « valeur ». Les résultats sont surlignés dans la grille et listés en dessous. Vous pouvez aussi chercher des octets ou un nombre. La loupe de la barre d’outils ouvre et ferme cette barre." => {
+            "The tour has just searched for the word “valeur”. The results are highlighted in the grid and listed below. You can also search for bytes or a number. The magnifier in the toolbar opens and closes this bar."
+        }
+        "Passez au résultat suivant." => "Go to the next result.",
+        "Ce panneau liste les textes lisibles d’un programme ou d’une image, avec leur position. Voici ceux de l’exemple. Pour vos fichiers, cliquez sur Extraire." => {
+            "This panel lists the readable texts of a program or an image, with their position. These are those of the example. For your files, click Extract."
+        }
+        "Cliquez sur un texte de la liste." => "Click a text in the list.",
+        "Tapez une adresse pour y aller directement, avec une longueur à sélectionner si besoin. Vos sauts sont mémorisés : revenez en arrière comme dans un navigateur." => {
+            "Type an address to go straight to it, with a length to select if needed. Your jumps are remembered: go back as in a browser."
+        }
+        "Appuyez sur Entrée pour aller à l’adresse 0x40." => {
+            "Press Enter to go to address 0x40."
+        }
+        "Un modèle donne un nom à chaque partie d’un fichier. La visite vient d’en appliquer un à une image BMP : la structure montre sa taille, sa largeur et sa hauteur. Les modèles de 010 Editor et d’ImHex sont acceptés." => {
+            "A template names each part of a file. The tour has just applied one to a BMP image: the structure shows its size, width and height. Templates for 010 Editor and ImHex are accepted."
+        }
+        "Cliquez sur un champ : ses octets sont sélectionnés dans la grille." => {
+            "Click a field: its bytes are selected in the grid."
+        }
+        "Voici deux versions du même fichier : capteurs.cpp et capteurs-v2.cpp. Les différences sont colorées et listées. Pour vos fichiers, ouvrez les deux, puis lancez la comparaison dans le menu Outils." => {
+            "Here are two versions of the same file: capteurs.cpp and capteurs-v2.cpp. The differences are colored and listed. For your files, open both, then start the comparison from the Tools menu."
+        }
+        "Passez à la différence suivante." => "Go to the next difference.",
+        "Reconnaître un format" => "Recognizing a format",
+        "HexaForge lit les premiers octets et reconnaît ici une image BMP, même sans extension. Il propose ensuite les modèles qui conviennent." => {
+            "HexaForge reads the first bytes and recognizes a BMP image here, even without an extension. It then suggests the templates that fit."
+        }
+        "Vérifier un fichier avec son empreinte" => "Checking a file with its hash",
+        "Une empreinte résume un fichier en quelques caractères. Si celle d’un téléchargement correspond à celle du site, le fichier est intact. Voici celles de l’exemple." => {
+            "A hash sums up a file in a few characters. If the one of a download matches the one on the website, the file is intact. These are those of the example."
+        }
+        "Désassembler un programme" => "Disassembling a program",
+        "Voici un vrai petit programme de 14 octets, qui additionne 5, 4, 3, 2 et 1. Le désassemblage traduit ses octets en instructions du processeur." => {
+            "This is a real little program of 14 bytes, which adds 5, 4, 3, 2 and 1. Disassembly translates its bytes into processor instructions."
+        }
+        "Cliquez sur une instruction : ses octets sont sélectionnés dans la grille." => {
+            "Click an instruction: its bytes are selected in the grid."
+        }
+        "Voir les octets comme une image" => "Seeing the bytes as an image",
+        "Chaque octet devient un point. On distingue le texte, la zone vide, le dégradé, puis un hexagone invisible dans la grille. Les données aléatoires ressemblent à de la neige." => {
+            "Each byte becomes a dot. You can tell the text, the empty area, the gradient, then a hexagon that the grid does not reveal. Random data looks like snow."
+        }
+        "Changez le nombre de colonnes : le dessin se déforme." => {
+            "Change the number of columns: the drawing gets distorted."
+        }
+        "La calculatrice" => "The calculator",
+        "Elle accepte l’hexadécimal, le binaire et le décimal dans le même calcul, et donne le résultat dans chaque base. D’autres pages tracent des courbes ou convertissent des unités." => {
+            "It accepts hexadecimal, binary and decimal in the same calculation, and gives the result in each base. Other pages plot curves or convert units."
+        }
+        "Modifiez le calcul." => "Change the calculation.",
+        "Les convertisseurs" => "The converters",
+        "Celui-ci traduit une couleur en octets, en nombres et en nom. D’autres traitent les nombres à virgule, les droits Unix ou les expressions régulières. Ils sont dans le menu Outils." => {
+            "This one translates a color into bytes, numbers and a name. Others handle floating-point numbers, Unix permissions or regular expressions. They are in the Tools menu."
+        }
+        "Choisissez une autre couleur." => "Choose another color.",
+        "Automatiser avec un script" => "Automating with a script",
+        "Ce script 010 vient de remettre en forme une ligne de l’exemple. HexaForge montre chaque octet avant et après. Rien ne change tant que vous n’appliquez pas le résultat." => {
+            "This 010 script has just formatted a line of the example. HexaForge shows every byte before and after. Nothing changes until you apply the result."
+        }
+        "Cliquez sur Appliquer à la cible." => "Click Apply to target.",
+        "Relier des opérations sans programmer" => "Linking operations without programming",
+        "Dans le graphe de données, chaque boîte lit, calcule ou affiche. Ici, il lit la sélection, puis montre ses octets et sa taille. Les résultats suivent la sélection." => {
+            "In the data graph, each box reads, computes or displays. Here, it reads the selection, then shows its bytes and size. The results follow the selection."
+        }
+        "Déplacez une boîte avec la souris." => "Move a box with the mouse.",
+        "Survolez Source." => "Hover over Source.",
+        "Chaque fichier a son onglet. En voici deux affichés côte à côte. Vous pouvez aussi faire glisser un onglet hors de la barre pour le mettre dans sa propre fenêtre." => {
+            "Each file has its own tab. Here are two shown side by side. You can also drag a tab out of the bar to put it in its own window."
+        }
+        "Pendant la visite, les outils s’ouvrent ici. D’habitude, chacun a sa propre fenêtre, à placer sur un autre écran si vous voulez. Panneaux détachés sort aussi l’inspecteur ou les signets. Un espace de travail mémorise votre disposition." => {
+            "During the tour, tools open here. Usually, each one has its own window, which you can place on another screen. Detached panels also takes out the inspector or the bookmarks. A workspace remembers your layout."
+        }
+        "Voici les paramètres généraux, à la page des thèmes. Les autres pages règlent les raccourcis, la langue, les menus et les dossiers. L’une d’elles permet de tout remettre à neuf." => {
+            "These are the general settings, on the themes page. The other pages set the shortcuts, the language, the menus and the folders. One of them can reset everything."
+        }
+        "Parcourez les pages à gauche." => "Browse the pages on the left.",
+        "La palette trouve une commande par son nom. La visite a tapé « signet » : toutes les commandes sur les signets apparaissent. Les menus et le manuel contiennent aussi chaque fonction." => {
+            "The palette finds a command by its name. The tour typed “bookmark”: every bookmark command appears. The menus and the manual also contain every function."
+        }
+        "Remplacez le texte par un autre mot." => "Replace the text with another word.",
+        "signet" => "bookmark",
+        "Bienvenue dans HexaForge" => "Welcome to HexaForge",
+        "Le code en couleurs" => "Code in color",
+        "La mini-carte : tout le fichier d’un coup d’œil" => {
+            "The mini-map: the whole file at a glance"
+        }
+        "Cliquez dans la mini-carte." => "Click in the mini-map.",
+        "La barre d’état" => "The status bar",
+        "Elle donne la position du curseur, la taille de la sélection et celle du fichier." => {
+            "It gives the cursor position, the selection size and the file size."
+        }
+        "Le clic droit" => "The right click",
+        "Transformer des données" => "Transform data",
+        "Enregistrer et exporter" => "Save and export",
+        "Le menu Fichier enregistre une copie ou seulement la sélection, imprime, et exporte en Intel HEX, en correctif IPS ou en rapport. Récupérer des documents retrouve un travail non enregistré." => {
+            "The File menu saves a copy or just the selection, prints, and exports to Intel HEX, an IPS patch or a report. Recover documents finds unsaved work."
+        }
+        "Extraire les textes cachés" => "Extract hidden text",
+        "Se déplacer" => "Move around",
+        "Les signets" => "Bookmarks",
+        "Un signet marque une plage avec un nom, une couleur et une note. L’exemple en a un, visible dans la grille. Vos signets sont conservés d’une session à l’autre, sans modifier le fichier." => {
+            "A bookmark marks a range with a name, a color and a note. The example has one, visible in the grid. Your bookmarks are kept between sessions without changing the file."
+        }
+        "Ce panneau compte chaque valeur d’octet. L’entropie mesure le désordre : très haute, elle signale souvent des données compressées ou chiffrées." => {
+            "This panel counts each byte value. Entropy measures disorder: when very high, it often points to compressed or encrypted data."
+        }
+        "Comparer deux fichiers" => "Compare two files",
+        "Ouvrir autre chose qu’un fichier" => "Open more than files",
+        "Le menu Fichier lit aussi un disque ou un fichier distant par SSH. Son sous-menu Source reçoit des données d’un port série, du réseau ou d’un serveur GDB." => {
+            "The File menu also reads a disk or a remote file over SSH. Its Source submenu receives data from a serial port, the network or a GDB server."
+        }
+        "Onglets et vues côte à côte" => "Tabs and side-by-side views",
+        "Les projets" => "Projects",
+        "Un projet regroupe plusieurs fichiers avec leurs positions, leurs signets et leurs analyses. Vous retrouvez tout en l’ouvrant." => {
+            "A project gathers several files with their positions, bookmarks and analyses. Open it to find everything again."
+        }
+        "Disposer les fenêtres" => "Arrange windows",
+        "La barre d’outils" => "The toolbar",
+        "Elle réunit les commandes courantes. Laissez la souris sur un bouton pour voir son nom. Vous choisissez ses boutons dans les paramètres généraux." => {
+            "It gathers everyday commands. Rest the mouse on a button to see its name. Choose its buttons in the general settings."
+        }
+        "Régler HexaForge à votre goût" => "Make HexaForge yours",
+        "Si les textes sont trop petits, faites glisser cette réglette. Les boutons − et + avancent pas à pas." => {
+            "If the text is too small, drag this slider. The − and + buttons move step by step."
+        }
+        "Agrandissez un peu, puis revenez à 100 %." => "Enlarge a little, then return to 100%.",
         "Préférences" => "Preferences",
         "Dossier des modèles" => "Models folder",
         "Grammaires Tree-sitter" => "Tree-sitter grammars",

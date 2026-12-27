@@ -137,6 +137,9 @@ pub struct SavedView {
     whitespace: bool,
 }
 impl View {
+    pub(crate) fn open_tree(&mut self) {
+        self.tree.open = true;
+    }
     pub fn duplicate(&self) -> Self {
         let mut v = Self::default();
         v.restore(&self.state(), false);

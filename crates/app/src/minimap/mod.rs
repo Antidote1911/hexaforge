@@ -292,6 +292,7 @@ impl Map {
             })
             .response
             .rect;
+        crate::learning::mark(ui.ctx(), crate::learning::Spot::Map, area);
         self.area = Some((area, most));
     }
     /// Edge shared with the grid. Dragging it resizes the map. Called once the

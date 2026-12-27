@@ -140,6 +140,12 @@ pub(crate) struct Calculator {
 }
 
 impl Calculator {
+    /// Open with a calculation already typed.
+    pub(crate) fn propose(&mut self, query: &str) {
+        self.open = true;
+        self.page = Programmer;
+        self.line.query = query.into();
+    }
     pub fn toggle(&mut self) {
         self.open = !self.open;
         self.focus = self.open;

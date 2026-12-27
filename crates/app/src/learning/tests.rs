@@ -1,138 +1,213 @@
 use super::*;
 
-fn observe(app: &mut App, ctx: &Context) -> Step {
-    ctx.run_ui(
-        RawInput {
-            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(760., 550.))),
+fn frame(app: &mut App, ctx: &Context) -> Option<Action> {
+    let mut action = None;
+    let input = RawInput {
+        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1100., 700.))),
+        ..Default::default()
+    };
+    ctx.run_ui(input, |ui| app.show_tour(ui.ctx(), &mut action))
+        .textures_delta
+        .clear();
+    action
+}
+
+/// Draw the whole window, as on screen, until the background work is done.
+fn settle(app: &mut App, ctx: &Context) -> Option<Rect> {
+    let start = std::time::Instant::now();
+    let mut calm = 0;
+    let mut lit = None;
+    while calm < 8 {
+        let input = RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1500., 900.))),
+            time: Some(ctx.input(|i| i.time) + 0.02),
             ..Default::default()
-        },
-        |ui| app.learning_panel(ui, &mut None),
-    )
-    .textures_delta
-    .clear();
-    app.learning.tour.as_ref().unwrap().step
+        };
+        ctx.run_ui(input, |ui| {
+            app.show(ui);
+            lit = ctx
+                .data(|d| d.get_temp::<Option<Rect>>(Id::unique("tour-lit")))
+                .flatten();
+        })
+        .textures_delta
+        .clear();
+        let t = &app.tabs[app.active];
+        let ready = match STEPS[app.learning.tour.as_ref().unwrap().step].show {
+            Show::Search => !t.search.hits.is_empty(),
+            Show::Model => t.structure.report().is_some(),
+            Show::Script => app.scripts.succeeded() == Some(true),
+            Show::Compare => app.comparison.report.is_some(),
+            _ => true,
+        };
+        calm = if ready { calm + 1 } else { 0 };
+        assert!(start.elapsed() < std::time::Duration::from_secs(20));
+        std::thread::sleep(std::time::Duration::from_millis(4));
+    }
+    lit
 }
 
 #[test]
-fn text_tour_uses_a_separate_read_only_tab_and_real_actions() -> io::Result<()> {
+fn every_step_opens_what_it_explains_and_leaves_nothing_behind() -> io::Result<()> {
     let ctx = Context::default();
     let mut app = App::new(&ctx);
     app.tabs[0].doc.replace(0..0, vec![1, 2, 3], "Original")?;
     app.tabs[0].cursor.select(1..3);
-    app.start_tour(Topic::Text, false);
-    assert_eq!(app.tabs.len(), 2);
-    assert_eq!(app.active, 1);
-    let sample = &app.tabs[1];
-    assert_eq!(sample.title(), "capteurs.cpp");
-    assert_eq!(sample.text.current_syntax(), Some(Syntax::Cpp));
-    assert!(sample.source_path().is_none());
-    assert!(!sample.doc.capabilities().editable());
-    let length = sample.doc.len();
-    assert_eq!(observe(&mut app, &ctx), Step::Text);
-    app.action(Action::TextView, &ctx)?;
-    assert_eq!(observe(&mut app, &ctx), Step::Select);
-    app.action(Action::All, &ctx)?;
-    assert_eq!(observe(&mut app, &ctx), Step::Hex);
-    app.active = 0;
-    assert_eq!(observe(&mut app, &ctx), Step::Hex);
-    app.active = 1;
-    app.action(Action::TextView, &ctx)?;
-    assert_eq!(observe(&mut app, &ctx), Step::Done);
-    assert_eq!(app.tabs[1].cursor.selection(length), Some(0..length));
-    assert!(app.learning.dismiss());
+    app.home.hide();
+    app.inspector = false;
+    app.history = true;
+    // A tool already open must come back as it was.
+    app.checksums.toggle(&app.tabs[0]);
+    let panels = app.shared_panels();
+    let layout = app.layout;
+    let settings = app.last_settings;
+    let user = app.tabs[0].id;
+    app.start_tour(&ctx);
+    assert!(!app.checksums.visible);
+    for step in (0..STEPS.len()).chain([20, 3, 0]) {
+        // Wandering off to another tab never strands the tour.
+        app.active = 0;
+        app.tour_step(step, &ctx);
+        let Step {
+            show, spot, title, ..
+        } = STEPS[step];
+        assert_eq!(app.tabs.len(), 1 + show.samples().len(), "{title}");
+        assert_ne!(app.active, 0);
+        let lit = settle(&mut app, &ctx);
+        assert_eq!(app.message, "", "{title}");
+        assert_eq!(lit.is_some(), spot.is_some(), "{title}: {spot:?}");
+        assert_eq!(app.input_blocked(), show.dialog(), "{title}");
+        assert_eq!(app.layout, layout);
+    }
+    assert!(app.end_tour());
+    assert!(!app.end_tour());
+    assert_eq!(app.shared_panels(), panels);
+    assert!(app.checksums.visible && !app.input_blocked());
+    assert_eq!(app.last_settings, settings);
+    assert_eq!((app.tabs.len(), app.active), (1, 0));
+    assert_eq!(app.tabs[0].id, user);
     assert_eq!(app.tabs[0].cursor.selection(3), Some(1..3));
     assert!(app.tabs[0].doc.dirty());
-    assert_eq!(app.tabs[0].doc.undo().unwrap().label, "Original");
-    app.start_tour(Topic::Windows, false);
-    assert_eq!(app.tabs.len(), 2);
     Ok(())
 }
 
 #[test]
-fn window_tour_tracks_selection_and_reattachment_without_claiming_screen_position() -> io::Result<()>
-{
+fn escape_also_leaves_a_dialog_opened_by_the_tour() {
     let ctx = Context::default();
-    ctx.set_embed_viewports(false);
     let mut app = App::new(&ctx);
-    app.start_tour(Topic::Windows, false);
-    assert!(!app.placeholder());
-    assert_eq!(observe(&mut app, &ctx), Step::Select);
-    app.action(Action::All, &ctx)?;
-    assert_eq!(observe(&mut app, &ctx), Step::Decode);
-    app.action(Action::DecodeSelection, &ctx)?;
-    assert_eq!(observe(&mut app, &ctx), Step::Detach);
-    let id = Id::unique("decoded-selection");
-    crate::secondary::set_detached(
-        &ctx,
-        id,
-        Some(Rect::from_min_size(Pos2::ZERO, vec2(500., 300.))),
-    );
-    assert_eq!(observe(&mut app, &ctx), Step::Move);
-    assert!(app.learning.progress.discovered.contains(&Feature::Detach));
-    crate::secondary::set_detached(&ctx, id, None);
-    assert_eq!(observe(&mut app, &ctx), Step::Detach);
-    app.action(Action::DecodeSelection, &ctx)?;
-    assert_eq!(observe(&mut app, &ctx), Step::Decode);
-    assert!(app.learning.dismiss());
-    assert!(!app.learning.dismiss());
-    assert!(!app.tabs[0].doc.dirty());
-    Ok(())
+    app.start_tour(&ctx);
+    let step = STEPS.iter().position(|s| s.show == Show::Settings).unwrap();
+    app.tour_step(step, &ctx);
+    settle(&mut app, &ctx);
+    let input = RawInput {
+        events: vec![Event::Key {
+            key: Key::Escape,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        }],
+        ..Default::default()
+    };
+    ctx.run_ui(input, |ui| app.show(ui)).textures_delta.clear();
+    assert!(!app.learning.touring() && !app.input_blocked());
 }
 
 #[test]
-fn escape_cancels_the_tour_and_preserves_a_selection() -> io::Result<()> {
+fn starting_again_reuses_no_example_and_closing_it_ends_the_tour() {
+    let ctx = Context::default();
+    let mut app = App::new(&ctx);
+    app.start_tour(&ctx);
+    app.start_tour(&ctx);
+    assert_eq!(app.tabs.len(), 1);
+    app.remove();
+    frame(&mut app, &ctx);
+    assert!(app.learning.tour.is_none());
+}
+
+#[test]
+fn escape_ends_the_tour_and_preserves_a_selection() -> io::Result<()> {
     let ctx = Context::default();
     let mut app = App::new(&ctx);
     app.tabs[0].doc.replace(0..0, vec![42; 4], "Exemple")?;
     app.tabs[0].cursor.select(1..3);
-    app.start_tour(Topic::Windows, true);
-    ctx.run_ui(
-        RawInput {
-            events: vec![Event::Key {
-                key: Key::Escape,
-                physical_key: None,
-                pressed: true,
-                repeat: false,
-                modifiers: Modifiers::NONE,
-            }],
-            ..Default::default()
-        },
-        |ui| app.input(ui.ctx()),
-    )
-    .textures_delta
-    .clear();
-    assert!(!app.learning.open && app.learning.tour.is_none());
+    app.start_tour(&ctx);
+    let input = RawInput {
+        events: vec![Event::Key {
+            key: Key::Escape,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::NONE,
+        }],
+        ..Default::default()
+    };
+    ctx.run_ui(input, |ui| app.input(ui.ctx()))
+        .textures_delta
+        .clear();
+    assert!(app.learning.tour.is_none());
     assert_eq!(app.tabs.len(), 1);
     assert_eq!(app.tabs[0].cursor.selection(4), Some(1..3));
     Ok(())
 }
 
 #[test]
-fn profile_contains_only_simple_mode_and_discoveries_and_reset_waits_for_reopening()
--> io::Result<()> {
+fn every_text_of_the_tour_is_translated() {
+    let _english = crate::interface::Language::En.enter();
+    // The tour names this button, so both must agree.
+    let button = crate::interface::command("Extraire");
+    let strings = STEPS.iter().find(|s| s.show == Show::Strings).unwrap();
+    assert!(tr(strings.text).ends_with(&format!("click {button}.")));
+    for step in STEPS {
+        for text in [step.chapter, step.title, step.text, step.attempt] {
+            assert!(text.is_empty() || tr(text) != text, "{text}");
+        }
+        for action in step.keys {
+            assert!(!ui::name(*action).is_empty(), "{action:?}");
+        }
+    }
+}
+
+#[test]
+fn the_profile_keeps_only_the_simple_mode_and_reads_older_files() -> io::Result<()> {
     let dir = tempfile::tempdir()?;
     let path = dir.path().join("progress.json");
+    std::fs::write(&path, br#"{"simple":false,"discovered":["text","find"]}"#)?;
     let mut guide = Guide::default();
     guide.restore(path.clone())?;
-    guide.save()?;
-    assert!(!path.exists());
     guide.progress.simple = true;
-    guide.observe([true, false, false, false, true, false]);
     guide.save()?;
     let json: serde_json::Value = serde_json::from_slice(&std::fs::read(&path)?)?;
-    assert_eq!(
-        json,
-        serde_json::json!({"simple":true, "discovered":["text","find"]})
-    );
-    let mut other = Guide::default();
-    other.restore(path)?;
-    assert!(other.simple());
-    assert_eq!(other.progress.discovered.len(), 2);
-    guide.progress.discovered.clear();
-    guide.observe([true, false, false, false, true, false]);
-    assert!(guide.progress.discovered.is_empty());
-    guide.observe([false; 6]);
-    guide.observe([true, false, false, false, false, false]);
-    assert_eq!(guide.progress.discovered, BTreeSet::from([Feature::Text]));
+    assert_eq!(json, serde_json::json!({"simple":true}));
     Ok(())
+}
+
+#[test]
+fn next_answers_the_mouse_on_every_step() {
+    let ctx = Context::default();
+    let mut app = App::new(&ctx);
+    app.start_tour(&ctx);
+    for step in 0..STEPS.len() - 1 {
+        assert_eq!(app.learning.tour.as_ref().unwrap().step, step);
+        settle(&mut app, &ctx);
+        let card = ctx
+            .memory(|m| m.area_rect(Id::unique(("tour-card", step))))
+            .unwrap();
+        let pos = card.right_bottom() - vec2(40., 26.);
+        for pressed in [None, Some(true), Some(false)] {
+            let mut events = vec![Event::PointerMoved(pos)];
+            events.extend(pressed.map(|pressed| Event::PointerButton {
+                pos,
+                button: PointerButton::Primary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            }));
+            let input = RawInput {
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(1500., 900.))),
+                time: Some(ctx.input(|i| i.time) + 0.02),
+                events,
+                ..Default::default()
+            };
+            ctx.run_ui(input, |ui| app.show(ui)).textures_delta.clear();
+        }
+    }
 }

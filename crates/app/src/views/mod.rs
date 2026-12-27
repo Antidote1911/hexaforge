@@ -264,6 +264,23 @@ impl Views {
         self.synced = false;
         self.repair();
     }
+    /// Selected view of each group.
+    pub(crate) fn selection(&self) -> BTreeMap<u64, u64> {
+        self.selected.clone()
+    }
+    pub(crate) fn select_again(&mut self, selected: BTreeMap<u64, u64>) {
+        self.selected.extend(selected);
+        self.repair();
+    }
+    /// Show two documents next to each other.
+    pub(crate) fn side_by_side(&mut self, tabs: &[Tab], active: usize, left: TabId, right: TabId) {
+        self.sync(tabs, active);
+        let key = |doc| self.owner(doc).map(|v| v.key);
+        if let (Some(left), Some(right)) = (key(left), key(right)) {
+            self.move_to(right, 1, None);
+            self.selected.insert(0, left);
+        }
+    }
     fn cycle(&self, key: u64, reverse: bool) -> u64 {
         let i = self
             .items

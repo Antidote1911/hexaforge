@@ -447,6 +447,7 @@ fn add_tabs(data: &mut Manifest, tabs: &[Tab]) -> io::Result<()> {
 impl App {
     pub fn observe_project(&mut self) {
         if !self.quitting
+            && !self.learning.touring()
             && let Some(s) = &mut self.projects.current
         {
             s.observe(&self.tabs, self.active, self.models.link());

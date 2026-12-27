@@ -151,6 +151,11 @@ impl Workspaces {
                     render(ui)
                 })
                 .response;
+            let spot = match slot.kind {
+                Inspector => crate::learning::Spot::Inspector,
+                kind => crate::learning::Spot::Panel(kind),
+            };
+            crate::learning::mark(ui.ctx(), spot, response.rect);
             if !slot.kind.compact() {
                 slot.size = if slot.kind.vertical() {
                     response.rect.width()

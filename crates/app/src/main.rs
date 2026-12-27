@@ -201,7 +201,7 @@ fn main() -> eframe::Result {
                 app.message = format!("Raccourcis indisponibles — {e}");
             }
             if let Err(e) = app.learning.load() {
-                app.message = format!("Prise en main — {e}");
+                app.message = format!("Mode simplifié — {e}");
             }
             if let Err(e) = app.toolbar.load() {
                 app.message = format!("Réglages de la barre d’outils indisponibles — {e}");
@@ -716,6 +716,7 @@ impl App {
         }
     }
     fn quit(&mut self, ctx: &Context) {
+        self.end_tour();
         if !self.quitting
             && let Err(e) = self.flush_project()
         {
@@ -999,7 +1000,7 @@ impl App {
                     self.closing = None;
                 }
             }
-            if !self.recovery.keeping() {
+            if !self.recovery.keeping() && !self.learning.owns(t.id) {
                 t.protect(
                     self.recovery.root.as_deref(),
                     self.files.options().recovery,
@@ -1144,7 +1145,7 @@ impl App {
             Diagnostics => self.journal.visible = !self.journal.visible,
             WorkspaceSettings => self.spaces.edit(),
             HomeScreen => self.home.show(),
-            Learning => self.learning.open(),
+            Learning => self.start_tour(ctx),
             Help(page) => self.home.open(page),
             Projects => self.projects.visible = !self.projects.visible,
             NewProject => self.project_dialog(true, false)?,
@@ -1671,6 +1672,7 @@ impl App {
             || self.batch.is_some()
     }
     fn input(&mut self, ctx: &Context) {
+        self.tour_escape(ctx);
         if self.input_blocked() || self.launchers.capturing() {
             self.composition.clear(ctx);
             return;
@@ -1731,7 +1733,7 @@ impl App {
                 if key == Key::Escape
                     && !focused
                     && ctx.viewport_id() == ViewportId::ROOT
-                    && self.learning.dismiss()
+                    && self.end_tour()
                 {
                     ctx.request_repaint();
                     return;
@@ -1818,6 +1820,7 @@ impl App {
         self.appearance.pace(ui.ctx());
         self.appearance.bind();
         let ctx = ui.ctx().clone();
+        self.learning.bind(&ctx);
         if ctx.input(|i| i.viewport().close_requested()) && !self.exit {
             ctx.send_viewport_cmd(ViewportCommand::CancelClose);
             if !self.input_blocked() {
@@ -1990,6 +1993,11 @@ impl App {
         self.settings_navigation(&ctx);
         self.transfer_modal(&ctx);
         self.palette_modal(&ctx);
+        let mut action = None;
+        self.show_tour(&ctx, &mut action);
+        if let Some(action) = action {
+            self.run(action, &ctx);
+        }
         self.spaces.modal(&ctx);
         self.profile_modal(&ctx);
         self.switch_workspace(&ctx);

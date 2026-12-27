@@ -242,6 +242,7 @@ impl Runner {
             } else {
                 tr("Modèle ▾")
             };
+            let left = ui.cursor().min;
             self.picker.menu(
                 ui,
                 name,
@@ -253,6 +254,12 @@ impl Runner {
                     target: Some(tab),
                     current,
                 },
+            );
+            crate::learning::mark(
+                ui.ctx(),
+                crate::learning::Spot::Template,
+                Rect::from_min_max(left, pos2(ui.cursor().left(), ui.min_rect().bottom()))
+                    .expand(3.),
             );
         }
     }

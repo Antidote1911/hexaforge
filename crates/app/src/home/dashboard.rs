@@ -137,6 +137,10 @@ impl App {
         ui.add_space(10.);
         ui.separator();
         ui.add_space(8.);
+        let a = Action::Learning;
+        if item(ui, a, tr("Visite guidée"), &self.keys.label(a)) {
+            *action = Some(a);
+        }
         for (page, name) in [
             (Page::Manual, tr("Manuel")),
             (Page::Tutorials, tr("Tutoriels")),

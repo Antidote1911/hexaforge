@@ -280,6 +280,23 @@ pub fn show(
         m.fit_decoded();
     }
     let rect = ui.available_rect_before_wrap();
+    let line = (rect.left() + m.ascii - 15.).min(rect.right());
+    crate::learning::mark(
+        ui.ctx(),
+        crate::learning::Spot::Bytes,
+        Rect::from_min_max(rect.min, pos2(line, rect.bottom())),
+    );
+    crate::learning::mark(
+        ui.ctx(),
+        crate::learning::Spot::Characters,
+        Rect::from_min_max(
+            pos2(line, rect.top()),
+            pos2(
+                (line + 30. + m.cols as f32 * m.right_step).min(rect.right()),
+                rect.bottom(),
+            ),
+        ),
+    );
     let bar = Rect::from_min_max(
         pos2(rect.right() - SCROLL, rect.top() + m.head),
         rect.right_bottom(),

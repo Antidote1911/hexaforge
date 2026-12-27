@@ -25,9 +25,41 @@ impl Placement {
     }
 }
 
+fn hold_id() -> Id {
+    Id::unique("secondary-hold")
+}
+
+/// The guided tour draws new windows in the editor, where it can point at them.
+pub(crate) fn hold(ctx: &Context, on: bool) {
+    ctx.data_mut(|d| d.insert_temp(hold_id(), on));
+}
+
+pub(crate) fn held(ctx: &Context) -> bool {
+    ctx.viewport_id() == ViewportId::ROOT && ctx.data(|d| d.get_temp(hold_id())).unwrap_or(false)
+}
+
+/// Leave room for the explanation. A separate identity preserves the usual place.
+fn beside_tour<'a>(ctx: &Context, id: Id, window: Window<'a>) -> Window<'a> {
+    let screen = ctx.content_rect();
+    let window = window
+        .id(id.with("tour"))
+        .default_pos(screen.min + vec2(14., 96.))
+        .constrain_to(screen.shrink(4.));
+    let room = screen.width() - 470.;
+    if room >= 480. {
+        window.max_width(room)
+    } else {
+        window
+    }
+}
+
+fn show_to_tour(ctx: &Context, rect: Rect) {
+    crate::learning::mark(ctx, crate::learning::Spot::Window, rect);
+}
+
 /// Where a window opens on the desktop. None if the platform has no other windows.
 pub(crate) fn initial_tool(ctx: &Context, size: Vec2) -> Option<Placement> {
-    (!ctx.embed_viewports()).then(|| {
+    (!ctx.embed_viewports() && !held(ctx)).then(|| {
         Placement::new(
             ctx,
             Rect::from_center_size(ctx.content_rect().center(), size),
@@ -102,6 +134,9 @@ fn measured(ctx: &Context, key: Id, rect: Rect, layer: LayerId) {
     // The compositor adds its title bar outside the requested client area.
     // Size only the initial window. Later resizes belong to the desktop.
     let mut placement = Placement::new(ctx, rect);
+    // The margins of a desktop window are wider than those of a dialog. Without
+    // this room, content that fits exactly would open with scroll bars.
+    placement.size += Vec2::splat(8.);
     if let Some(screen) = ctx.input(|i| i.viewport().monitor_size) {
         let available = (screen - vec2(24., 84.)).max(vec2(300., 148.));
         placement.size = placement.size.min(available);
@@ -222,12 +257,20 @@ pub(crate) fn tool(
         }
         return None;
     }
-    let window = configure(Window::new(title).id(id).open(open).enabled(enabled));
+    let held = held(ctx);
+    let mut window = configure(Window::new(title).id(id).open(open).enabled(enabled));
+    if held {
+        window = beside_tour(ctx, id, window);
+    }
     let response = window.show(ctx, |ui| {
         ui.scope_builder(UiBuilder::new().scope_id(key.with("body")), body);
     })?;
     response.inner?;
     let rect = response.response.rect;
+    if held {
+        show_to_tour(ctx, rect);
+        return None;
+    }
     if *open && !ctx.embed_viewports() {
         measured(ctx, key, rect, LayerId::new(Order::Middle, id));
         return None;
@@ -245,7 +288,29 @@ pub(crate) fn modal<R>(
     if let Surface::Desktop(state) = current(ctx, key) {
         return state.show(ctx, key, title, true, true, body);
     }
-    let response = Modal::new(id).show(ctx, |ui| {
+    if held(ctx) {
+        let window = beside_tour(
+            ctx,
+            id,
+            Window::new(tr(title)).collapsible(false).auto_sized(),
+        );
+        if let Some(shown) = window.show(ctx, |ui| {
+            ui.scope_builder(
+                UiBuilder::new().scope_id(key.with("body")).closable(),
+                &mut body,
+            )
+        }) && let Some(result) = shown.inner
+        {
+            show_to_tour(ctx, shown.response.rect);
+            return DialogResponse {
+                close: result.response.should_close(),
+                inner: result.inner,
+            };
+        }
+    }
+    // egui measures a new area in 400 points, which cuts long dialogs short.
+    let area = Modal::default_area(id).default_height(ctx.content_rect().height());
+    let response = Modal::new(id).area(area).show(ctx, |ui| {
         ui.scope_builder(UiBuilder::new().scope_id(key.with("body")), &mut body)
             .inner
     });

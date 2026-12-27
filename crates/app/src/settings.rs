@@ -163,13 +163,17 @@ impl App {
         })
     }
 
-    pub(crate) fn open_settings(&mut self, page: Page) {
+    pub(crate) fn close_settings(&mut self) {
         self.views.discard();
         self.appearance.discard();
         self.toolbar.discard();
         self.keys.discard();
         self.files.discard();
         self.settings_manager = None;
+    }
+
+    pub(crate) fn open_settings(&mut self, page: Page) {
+        self.close_settings();
         match page {
             Page::Windows => self.views.configure(),
             Page::Appearance => self.appearance.edit(),
