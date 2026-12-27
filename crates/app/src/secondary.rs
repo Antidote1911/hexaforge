@@ -11,7 +11,7 @@ pub(crate) struct Placement {
 
 impl Placement {
     pub(crate) fn new(ctx: &Context, rect: Rect) -> Self {
-        let size = rect.size().max(vec2(300., 148.));
+        let size = rect.size().max(vec2(300., 112.));
         let position = ctx.input(|i| i.viewport().inner_rect.map(|r| r.min + rect.min.to_vec2()));
         Self { size, position }
     }
@@ -138,7 +138,7 @@ fn measured(ctx: &Context, key: Id, rect: Rect, layer: LayerId) {
     // this room, content that fits exactly would open with scroll bars.
     placement.size += Vec2::splat(8.);
     if let Some(screen) = ctx.input(|i| i.viewport().monitor_size) {
-        let available = (screen - vec2(24., 84.)).max(vec2(300., 148.));
+        let available = (screen - vec2(24., 84.)).max(vec2(300., 112.));
         placement.size = placement.size.min(available);
     }
     remember(ctx, key, Surface::Desktop(placement));
@@ -173,17 +173,18 @@ impl Placement {
                 .with_title(format!("{} — HexaForge", tr(title)))
                 .with_app_id("HexaForge")
                 .with_decorations(true)
-                .with_min_inner_size([270., 130.]),
+                .with_min_inner_size([270., 100.]),
         );
         if modal {
             // Keep the original modal layer. Clicking behind a detached dialog
             // should never discard the draft or confirm a pending operation.
-            Modal::new(id.with("parent")).show(ctx, |ui| {
-                ui.heading(tr(title));
-                if ui.button(tr("Afficher la fenêtre")).clicked() {
-                    ctx.send_viewport_cmd_to(viewport, ViewportCommand::Focus);
-                }
-            });
+            // The editor is only dimmed: the question itself appears once.
+            let behind = Modal::new(id.with("parent"))
+                .frame(Frame::NONE)
+                .show(ctx, |_| {});
+            if behind.backdrop_response.clicked() {
+                ctx.send_viewport_cmd_to(viewport, ViewportCommand::Focus);
+            }
         }
         let mut close = false;
         let inner = ctx.show_viewport_immediate(viewport, builder, |root, _| {

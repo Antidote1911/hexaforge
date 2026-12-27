@@ -137,6 +137,10 @@ pub struct SavedView {
     whitespace: bool,
 }
 impl View {
+    #[cfg(test)]
+    pub(crate) fn tree_ready(&self) -> bool {
+        self.tree.settled()
+    }
     pub(crate) fn open_tree(&mut self) {
         self.tree.open = true;
     }

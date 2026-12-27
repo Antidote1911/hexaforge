@@ -33,6 +33,8 @@ fn settle(app: &mut App, ctx: &Context) -> Option<Rect> {
         .clear();
         let t = &app.tabs[app.active];
         let ready = match STEPS[app.learning.tour.as_ref().unwrap().step].show {
+            // The card moves when the tree appears.
+            Show::Tree => t.text.tree_ready(),
             Show::Search => !t.search.hits.is_empty(),
             Show::Model => t.structure.report().is_some(),
             Show::Script => app.scripts.succeeded() == Some(true),

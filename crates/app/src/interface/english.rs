@@ -2186,7 +2186,6 @@ pub(super) fn translate(source: &str) -> &str {
         "Inspecteur et structure" => "Inspector and structure",
         "Aucun panneau visible" => "No visible panels",
         "Panneaux détachés" => "Detached panels",
-        "Afficher la fenêtre" => "Show window",
         "Modèle ▾" => "Model ▾",
         "Modèle lié ▾" => "Linked model ▾",
         "Cible ▾" => "Target ▾",

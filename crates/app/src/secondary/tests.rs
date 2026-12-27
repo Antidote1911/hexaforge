@@ -267,3 +267,30 @@ fn a_long_dialog_opens_tall_enough_for_its_content() {
     };
     assert!(placement.size.y >= 520., "{:?}", placement.size);
 }
+
+#[test]
+fn a_dialog_on_the_desktop_leaves_no_text_in_the_editor() {
+    let ctx = desktop(false);
+    let input = || RawInput {
+        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(940., 620.))),
+        ..Default::default()
+    };
+    let show = |ui: &mut Ui| {
+        modal(ui.ctx(), Id::unique("alone"), "Question", |ui| {
+            ui.label("Question")
+        });
+    };
+    ctx.run_ui(input(), show).textures_delta.clear();
+    let mut output = ctx.run_ui(input(), show);
+    output.textures_delta.clear();
+    let key = Id::unique("alone").with(("secondary", "Question"));
+    assert!(matches!(surface(&ctx, key), Surface::Desktop(_)));
+    fn text(shape: &Shape) -> bool {
+        match shape {
+            Shape::Text(_) => true,
+            Shape::Vec(all) => all.iter().any(text),
+            _ => false,
+        }
+    }
+    assert!(!output.shapes.iter().any(|s| text(&s.shape)));
+}

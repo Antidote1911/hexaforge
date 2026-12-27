@@ -55,7 +55,10 @@ impl Scan {
         let mut input = Vec::with_capacity(idx.source.len() as usize);
         idx.visit(0, idx.rows, |row| {
             if row.index % 128 == 0 && !progress(row.index, idx.rows * 2) {
-                return Err(io::Error::other("Analyse annulée"));
+                return Err(io::Error::new(
+                    io::ErrorKind::Interrupted,
+                    "Analyse annulée",
+                ));
             }
             let n = row.index as u32;
             input.extend(row.cells.iter().map(|g| Unit {
@@ -84,7 +87,10 @@ impl Scan {
         while i < input.len() {
             if i >= check {
                 if !progress(input.len() as u64 + i as u64, input.len() as u64 * 2) {
-                    return Err(io::Error::other("Analyse annulée"));
+                    return Err(io::Error::new(
+                        io::ErrorKind::Interrupted,
+                        "Analyse annulée",
+                    ));
                 }
                 check = i + 8192;
             }

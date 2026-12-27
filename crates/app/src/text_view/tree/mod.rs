@@ -192,6 +192,10 @@ impl Tree {
         self.rows.clear();
         self.error.clear();
     }
+    #[cfg(test)]
+    pub fn settled(&self) -> bool {
+        self.result.is_some() || !self.error.is_empty()
+    }
     pub fn sync(&mut self, ctx: &Context, idx: &Arc<Index>, syntax: Syntax, code: &mut Code) {
         self.template.sync(ctx, idx);
         let source = match ctx.data(|d| d.get_temp::<Folder>(folder_id())) {
@@ -254,7 +258,7 @@ impl Tree {
                 let code = Code::from_tree(&index, syntax, &report)?;
                 report.colors = Vec::new();
                 if !progress(100, 100) {
-                    return Err(std::io::Error::other("Analyse annulée"));
+                    return Err(analysis::cancelled());
                 }
                 Ok((report, code))
             }));

@@ -11,7 +11,8 @@ use std::{
 use worker::Report;
 pub const LIMIT: u64 = 1 << 20;
 type Progress<'a> = &'a mut dyn FnMut(u64, u64) -> bool;
-fn cancelled() -> io::Error {
+/// Not a failure: the activity list tells them apart.
+pub(super) fn cancelled() -> io::Error {
     io::Error::new(io::ErrorKind::Interrupted, "Analyse annulée")
 }
 

@@ -535,7 +535,7 @@ Chaque fenêtre se déplace librement par sa barre de titre, y compris hors de l
 
 Pour l’inspecteur, choisissez directement **Fenêtre → Panneaux détachés → Inspecteur et structure**. Ce sous-menu liste les panneaux visibles. Décochez le panneau pour le ramener à son bord. Fermer sa fenêtre le masque.
 
-Le **Journal de diagnostic**, par exemple, peut rester ouvert sur le côté pendant que vous travaillez. Les dialogues comme **Formater le texte** attendent toujours votre réponse. Si le dialogue est derrière une autre fenêtre, cliquez sur **Afficher la fenêtre** dans l’éditeur pour le retrouver. Fermer un dialogue de confirmation avec la croix n’approuve aucune modification.
+Le **Journal de diagnostic**, par exemple, peut rester ouvert sur le côté pendant que vous travaillez. Les dialogues comme **Formater le texte** attendent toujours votre réponse. Pendant ce temps, l’éditeur est assombri. Si le dialogue est caché par une autre fenêtre, retrouvez-le avec la barre des tâches ou le sélecteur de fenêtres de votre bureau. Fermer un dialogue de confirmation avec la croix n’approuve aucune modification.
 
 Pour sortir une vue de document, utilisez **Fenêtre → Détacher la vue** ou déposez son onglet en dehors des barres d’onglets et des éditeurs, par exemple sur la barre d’outils. La croix d’un groupe flottant ramène ses vues dans le groupe principal.
 
