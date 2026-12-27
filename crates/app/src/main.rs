@@ -121,6 +121,7 @@ fn main() -> eframe::Result {
         return identify::fullscreen::run(startup, path, source);
     }
     recovery::install_diagnostics();
+    let reset = config::path("").and_then(|dir| config::reset::at_startup(&dir));
     let (spaces, layout_error) = match workspace::Workspaces::load() {
         Ok(w) => (w, None),
         Err(e) => (Default::default(), Some(e)),
@@ -229,6 +230,17 @@ fn main() -> eframe::Result {
             app.models.manual_only = startup.safe_profile.is_some();
             if let Err(e) = app.extensions.load(app.models.manual_only) {
                 app.message = format!("Extensions · {e}");
+            }
+            match reset {
+                Ok(Some(backup)) => {
+                    app.message = format!(
+                        "{} — {}",
+                        interface::tr("Profil remis à neuf. L’ancien est conservé dans"),
+                        backup.display()
+                    );
+                }
+                Ok(None) => {}
+                Err(e) => app.message = format!("Réinitialisation interrompue — {e}"),
             }
             app.models.quiet = startup.quiet;
             if let Err(e) = app.models.load_permissions() {

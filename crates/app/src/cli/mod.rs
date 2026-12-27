@@ -38,6 +38,7 @@ Usage   hexaforge [options] [fichier …]
       --no-ui COMMANDE        Exiger une commande sans fenêtre ou --file-info FICHIER
       --reset-layout          Archiver la disposition et quitter
       --reset-settings        Archiver les préférences et quitter (avec --portable si besoin)
+      --reset-all             Archiver tout le profil et quitter (avec --portable si besoin)
       --new                   Créer un document vide
       --language fr|en        Choisir la langue de cette fenêtre
       --scaling FACTEUR       Choisir l’échelle de 0.75 à 2 (ou 75% à 200%)

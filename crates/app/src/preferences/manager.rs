@@ -28,6 +28,8 @@ pub(crate) struct Manager {
     files: Options,
     selected: Selection,
     pending: Option<Pending>,
+    /// Waiting for the confirmation of a full reset.
+    full: bool,
     notice: String,
     error: String,
 }
@@ -49,6 +51,7 @@ impl Manager {
             network: crate::services::Editor::new(services),
             selected: Group::ALL.iter().copied().collect(),
             pending: None,
+            full: false,
             notice: String::new(),
             error: String::new(),
         }
@@ -136,6 +139,62 @@ impl Manager {
         ui.separator();
         ui.label(small("Le JSON peut contenir des chemins locaux et une adresse de proxy. Les historiques, documents, signets, favoris de fichiers et journaux de récupération restent locaux."));
         ui.label(small("Les profils de fichier s’appliquent aux prochaines ouvertures. Importez uniquement un fichier de confiance."));
+        if self.pending.is_none() {
+            self.full_reset(ui);
+        }
+    }
+
+    fn full_reset(&mut self, ui: &mut Ui) {
+        ui.separator();
+        ui.label(small(tr("TOUT REMETTRE À NEUF")));
+        if !config::reset::available() {
+            ui.label(tr("Indisponible en mode de secours."));
+            return;
+        }
+        let dir = match config::path("") {
+            Ok(dir) => dir,
+            Err(e) => {
+                ui.colored_label(colors().warning, e.to_string());
+                return;
+            }
+        };
+        let mut change = None;
+        if config::reset::planned(&dir) {
+            ui.colored_label(
+                colors().warning,
+                tr("Réinitialisation prévue. Fermez toutes les fenêtres d’HexaForge, puis relancez-le."),
+            );
+            if ui.button(tr("Annuler la réinitialisation")).clicked() {
+                change = Some(false);
+            }
+        } else if self.full {
+            ui.colored_label(
+                colors().warning,
+                tr("Au prochain démarrage, réglages, signets, points d’arrêt, favoris, autorisations, extensions, thèmes et modèles installés seront mis de côté dans un dossier d’archive. Vos documents et les journaux de récupération ne changent pas."),
+            );
+            ui.horizontal(|ui| {
+                if ui.button(tr("Retour")).clicked() {
+                    self.full = false;
+                }
+                if ui
+                    .add(Button::new(tr("Confirmer")).fill(colors().selection))
+                    .clicked()
+                {
+                    change = Some(true);
+                }
+            });
+        } else {
+            ui.label(tr("Retrouvez HexaForge comme à la première installation. L’ancien profil est archivé, pas effacé."));
+            if ui.button(tr("Tout réinitialiser…")).clicked() {
+                self.full = true;
+            }
+        }
+        if let Some(enabled) = change {
+            self.full = false;
+            self.error = config::reset::plan(&dir, enabled)
+                .err()
+                .map_or_else(String::new, |e| e.to_string());
+        }
     }
 
     fn controls(

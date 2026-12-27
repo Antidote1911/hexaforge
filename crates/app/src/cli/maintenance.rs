@@ -35,7 +35,8 @@ pub(super) fn dispatch(args: &[OsString]) -> io::Result<bool> {
         }
         return Ok(true);
     }
-    let reset = |x: &OsString| x == "--reset-layout" || x == "--reset-settings";
+    let reset =
+        |x: &OsString| x == "--reset-layout" || x == "--reset-settings" || x == "--reset-all";
     let (option, portable) = match args {
         [a] if reset(a) => (a, false),
         [a, b] if a == "--portable" && reset(b) => (b, true),
@@ -51,7 +52,12 @@ pub(super) fn dispatch(args: &[OsString]) -> io::Result<bool> {
         config::portable::enable()?;
     }
     let dir = config::path("")?;
-    match archive(&dir, option == "--reset-layout")? {
+    let backup = if option == "--reset-all" {
+        config::reset::everything(&dir)?
+    } else {
+        archive(&dir, option == "--reset-layout")?
+    };
+    match backup {
         Some(backup) => println!("Réglages archivés dans {}", backup.display()),
         None => println!("Aucun réglage à réinitialiser."),
     }
@@ -63,7 +69,7 @@ fn archive(dir: &Path, layout_only: bool) -> io::Result<Option<PathBuf>> {
     for file in preferences::reset_files(layout_only) {
         let path = dir.join(file);
         match fs::symlink_metadata(&path) {
-            Ok(meta) if meta.is_file() => files.push(file),
+            Ok(meta) if meta.is_file() => files.push(file.into()),
             Ok(_) => {
                 return Err(io::Error::other(format!(
                     "Réglage non ordinaire · {}",
@@ -74,26 +80,7 @@ fn archive(dir: &Path, layout_only: bool) -> io::Result<Option<PathBuf>> {
             Err(e) => return Err(e),
         }
     }
-    if files.is_empty() {
-        return Ok(None);
-    }
-    // Keep the archive even on failure. Never drop a TempDir holding user files.
-    let backup = tempfile::Builder::new()
-        .prefix("avant-reinitialisation-")
-        .tempdir_in(dir)?
-        .keep();
-    for (i, file) in files.iter().enumerate() {
-        if let Err(error) = fs::rename(dir.join(file), backup.join(file)) {
-            for previous in files[..i].iter().rev() {
-                let _ = hexaforge_core::move_new(&backup.join(previous), &dir.join(previous));
-            }
-            return Err(io::Error::other(format!(
-                "Échec sur {file} · {error} · archive conservée dans {}",
-                backup.display()
-            )));
-        }
-    }
-    Ok(Some(backup))
+    config::reset::relocate(dir, &files)
 }
 
 #[cfg(test)]

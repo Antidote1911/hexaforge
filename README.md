@@ -57,6 +57,7 @@ target/release/hexaforge --safe-mode --wayland examples/formatting/capteurs.cpp
 
 - `hexaforge --reset-layout` archive uniquement les espaces de travail et leur disposition dans `workspaces.json`.
 - `hexaforge --reset-settings` archive les groupes de préférences, les tables de caractères personnalisées, les profils de calcul, les derniers dossiers et la session enregistrée. Les documents, les signets, les points d’arrêt, les favoris, les modèles installés et les journaux de récupération restent à leur place.
+- `hexaforge --reset-all` archive tout le profil : préférences, signets, points d’arrêt, favoris, autorisations, extensions, thèmes et modèles installés. Le même choix se trouve dans **Outils → Paramètres généraux → Dossiers et services → Transfert et réinitialisation → Tout réinitialiser…**. Il s’applique au démarrage suivant et peut être annulé d’ici là. Les documents et les journaux de récupération restent à leur place.
 - Ajoutez `--portable` pour viser le profil situé à côté de l’exécutable. La commande `--reset` seule conserve sa fonction de remise à zéro des options d’ouverture des prochains fichiers.
 
 ### Diagnostics de la version installée

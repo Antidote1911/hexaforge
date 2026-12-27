@@ -2670,6 +2670,22 @@ pub(super) fn translate(source: &str) -> &str {
         "Réinitialiser" => "Reset",
         "Réinitialiser l’inspecteur" => "Reset inspector",
         "Réinitialiser…" => "Reset…",
+        "TOUT REMETTRE À NEUF" => "START OVER",
+        "Indisponible en mode de secours." => "Unavailable in safe mode.",
+        "Réinitialisation prévue. Fermez toutes les fenêtres d’HexaForge, puis relancez-le." => {
+            "Reset scheduled. Close every HexaForge window, then start it again."
+        }
+        "Annuler la réinitialisation" => "Cancel the reset",
+        "Au prochain démarrage, réglages, signets, points d’arrêt, favoris, autorisations, extensions, thèmes et modèles installés seront mis de côté dans un dossier d’archive. Vos documents et les journaux de récupération ne changent pas." => {
+            "At the next launch, settings, bookmarks, breakpoints, favorites, permissions, extensions, themes and installed templates will be set aside in an archive folder. Your documents and the recovery journals do not change."
+        }
+        "Retrouvez HexaForge comme à la première installation. L’ancien profil est archivé, pas effacé." => {
+            "Get HexaForge back as first installed. The previous profile is archived, not erased."
+        }
+        "Tout réinitialiser…" => "Reset everything…",
+        "Profil remis à neuf. L’ancien est conservé dans" => {
+            "Profile reset. The previous one is kept in"
+        }
         "Répéter le déplacement" => "Repeat move",
         "Rétablir" => "Reset",
         "Rétablir les lignes masquées" => "Restore hidden rows",

@@ -1,4 +1,5 @@
 pub mod portable;
+pub(crate) mod reset;
 use serde::{Serialize, de::DeserializeOwned};
 use std::{
     fs,
