@@ -1,3 +1,6 @@
+pub mod instruction;
+pub mod time;
+
 use half::f16;
 use std::io;
 
@@ -12,6 +15,24 @@ pub enum Kind {
 }
 
 use Kind::*;
+
+/// Exact integers and the original floating-point precision for numeric views.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Number {
+    Integer(i128),
+    Single(f32),
+    Double(f64),
+}
+
+impl std::fmt::Display for Number {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Integer(v) => write!(f, "{v}"),
+            Self::Single(v) => write!(f, "{v:?}"),
+            Self::Double(v) => write!(f, "{v:?}"),
+        }
+    }
+}
 
 pub const TYPES: &[(&str, Kind)] = &[
     ("Binaire", Bits),
@@ -44,34 +65,47 @@ impl Kind {
         }
     }
 
-    pub fn decode(self, data: &[u8], big: bool) -> Option<String> {
+    fn raw(self, data: &[u8], big: bool) -> Option<u64> {
         let width = self.width(data);
-        if width == 0 {
+        if !(1..=8).contains(&width) {
             return None;
         }
         let data = data.get(..width)?;
-        if self == Text {
-            return std::str::from_utf8(data).ok().map(str::to_owned);
-        }
-        if width > 8 {
-            return None;
-        }
         let mut buf = [0; 8];
         buf[..width].copy_from_slice(data);
         if big {
             buf[..width].reverse();
         }
-        let v = u64::from_le_bytes(buf);
-        let shift = (8 - width) * 8;
+        Some(u64::from_le_bytes(buf))
+    }
+
+    pub fn number(self, data: &[u8], big: bool) -> Option<Number> {
+        let v = self.raw(data, big)?;
         Some(match self {
-            Bits => format!("{v:08b}"),
-            Hex => format!("0x{v:0n$X}", n = 2 * width),
-            Uint(_) => v.to_string(),
-            Int(_) => (((v << shift) as i64) >> shift).to_string(),
-            Float(2) => format!("{:?}", f16::from_bits(v as u16).to_f32()),
-            Float(4) => format!("{:?}", f32::from_bits(v as u32)),
-            Float(8) => format!("{:?}", f64::from_bits(v)),
+            Uint(_) => Number::Integer(v.into()),
+            Int(width) => {
+                let shift = (8 - width) * 8;
+                Number::Integer((((v << shift) as i64) >> shift).into())
+            }
+            Float(2) => Number::Single(f16::from_bits(v as u16).to_f32()),
+            Float(4) => Number::Single(f32::from_bits(v as u32)),
+            Float(8) => Number::Double(f64::from_bits(v)),
             _ => return None,
+        })
+    }
+
+    pub fn decode(self, data: &[u8], big: bool) -> Option<String> {
+        Some(match self {
+            Bits => format!("{:08b}", self.raw(data, big)?),
+            Hex => format!("0x{:0n$X}", self.raw(data, big)?, n = 2 * self.width(data)),
+            Text => {
+                let width = self.width(data);
+                if width == 0 {
+                    return None;
+                }
+                std::str::from_utf8(&data[..width]).ok()?.to_owned()
+            }
+            _ => self.number(data, big)?.to_string(),
         })
     }
 

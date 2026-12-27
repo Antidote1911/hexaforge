@@ -100,7 +100,8 @@ impl App {
     pub(super) fn markdown(&mut self, options: &Options) -> io::Result<bool> {
         let t = &self.tabs[self.active];
         let name = format!("{}.md", t.source_name());
-        let Some(path) = rfd::FileDialog::new()
+        let Some(path) = crate::locations::Report
+            .dialog()
             .set_file_name(name)
             .add_filter("Markdown", &["md"])
             .save_file()

@@ -1,0 +1,7 @@
+// L’onglet peut fournir la variable « station » via Environnement…
+ubyte marqueur;
+local string nom=GetEnv("station");
+if (nom=="") nom="Lyon";
+Printf("Station · %s\n",nom);
+Assert(SetEnv("station", "contrôle")==0);
+Printf("Variable locale · %s\n",GetEnv("station"));

@@ -104,7 +104,8 @@ impl Book {
 }
 impl App {
     pub fn import_marks(&mut self) -> io::Result<()> {
-        let Some(path) = rfd::FileDialog::new()
+        let Some(path) = crate::locations::Bookmarks
+            .dialog()
             .add_filter("Signets et résultats CSV", &["csv", "hexbm"])
             .pick_file()
         else {

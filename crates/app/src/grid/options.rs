@@ -166,7 +166,7 @@ impl LayoutOptions {
         config::save(&config::path("grid.json")?, self)
     }
     pub fn sync(&self, t: &mut Tab) {
-        t.nav.sector_default = self.ruler.sector;
+        t.nav.sector_default = t.device.as_ref().map_or(self.ruler.sector, |d| d.log_sec);
         let right = t.grid.right && self.two;
         let format = if right { self.right } else { self.left };
         if t.grid.format != format || t.grid.right != right {

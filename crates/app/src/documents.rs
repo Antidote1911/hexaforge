@@ -19,6 +19,10 @@ pub enum Completion {
         block: hexaforge_core::Snapshot,
     },
     Saved(Saved),
+    Published {
+        revision: u64,
+        data: hexaforge_core::Snapshot,
+    },
     Exported {
         path: PathBuf,
         backup: Option<PathBuf>,
@@ -102,7 +106,13 @@ impl App {
         } else {
             format!("copie-{}", t.source_name())
         };
-        let mut dialog = rfd::FileDialog::new().set_file_name(name);
+        let mut dialog = (if selection {
+            crate::locations::Selection
+        } else {
+            crate::locations::Copy
+        })
+        .dialog()
+        .set_file_name(name);
         if let Some(parent) = t.source_path().and_then(Path::parent) {
             dialog = dialog.set_directory(parent);
         }
@@ -159,6 +169,9 @@ impl Properties {
         let mut rows = Vec::new();
         use hexaforge_core::SourceKind;
         let kind = match t.doc.source_kind() {
+            _ if t.provider.is_some() => "Copie locale d’une source par commandes",
+            _ if t.process_map.is_some() => "Capture de processus",
+            SourceKind::Live if t.device.is_some() => "Périphérique en lecture seule",
             SourceKind::Live => "Fichier suivi en direct",
             SourceKind::Persistent => "Fichier persistant",
             SourceKind::Discontinuous => "Espace discontinu",
@@ -169,7 +182,12 @@ impl Properties {
         let path = t.source_path().map(Path::to_owned);
         let caps = t.doc.capabilities();
         let size = |n: u64| format!("{n} octets   ·   0x{n:X}");
-        if let Some(m) = &t.mapping {
+        if let Some(map) = &t.process_map {
+            rows.push(("Source", map.description()));
+            rows.push(("Régions", map.count().to_string()));
+            rows.push(("Données", size(map.readable())));
+            rows.push(("Taille du document", size(t.doc.len())));
+        } else if let Some(m) = &t.mapping {
             rows.push(("Format", m.format.label().to_owned()));
             rows.push(("Régions", m.regions.len().to_string()));
             rows.push(("Données", size(m.byte_count)));
@@ -182,7 +200,9 @@ impl Properties {
         } else {
             rows.push((
                 "Source",
-                if path.is_some() {
+                if t.device.is_some() {
+                    "Lecture directe par secteurs"
+                } else if path.is_some() {
                     if t.loading {
                         "Chargement en mémoire"
                     } else if t.doc.direct() {
@@ -208,6 +228,12 @@ impl Properties {
             }
             .into(),
         ));
+        if t.provider.is_some() && caps.save {
+            rows.push((
+                "Envoi à la source",
+                "Sur confirmation, sans annulation externe".into(),
+            ));
+        }
         rows.push((
             "Modifications",
             if t.doc.dirty() {
@@ -296,24 +322,28 @@ fn system_path(tab: &Tab, folder: bool) -> io::Result<PathBuf> {
     };
     Ok(path.to_owned())
 }
+pub(crate) fn open_with_system(target: &std::ffi::OsStr) -> io::Result<bool> {
+    use std::process::{Command, Stdio};
+    let opener = if cfg!(target_os = "macos") {
+        "open"
+    } else if cfg!(windows) {
+        "explorer.exe"
+    } else {
+        "xdg-open"
+    };
+    let status = Command::new(opener)
+        .arg(target)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()?;
+    Ok(status.success())
+}
+
 pub fn launch(tab: &Tab, folder: bool) -> io::Result<Job<()>> {
     let path = system_path(tab, folder)?;
     Ok(Job::spawn(move |_| {
-        use std::process::{Command, Stdio};
-        let opener = if cfg!(target_os = "macos") {
-            "open"
-        } else if cfg!(windows) {
-            "explorer.exe"
-        } else {
-            "xdg-open"
-        };
-        let status = Command::new(opener)
-            .arg(&path)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status()?;
-        if status.success() {
+        if open_with_system(path.as_os_str())? {
             Ok(())
         } else {
             Err(io::Error::other(format!(

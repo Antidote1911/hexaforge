@@ -1,3 +1,4 @@
+use crate::interface::tr;
 mod service;
 use crate::{Action, App, toolbar};
 use eframe::egui::{Context, ViewportCommand};
@@ -103,14 +104,14 @@ fn entries() -> Vec<Entry> {
         let parent = list.len() as i32;
         list.push(Entry {
             parent: 0,
-            label,
+            label: tr(label),
             command: None,
         });
         for id in items {
             if let Some((_, label, _, command)) = toolbar::commands().find(|t| t.0 == *id) {
                 list.push(Entry {
                     parent,
-                    label,
+                    label: crate::interface::command(label),
                     command: Some(command),
                 });
             }
@@ -133,14 +134,18 @@ pub struct Desktop {
     window: Option<u32>,
     link: Option<Link>,
     requested: bool,
+    language: crate::interface::Language,
 }
 impl Desktop {
-    pub fn init(&mut self, cc: &eframe::CreationContext<'_>) {
-        self.window = cc.window_handle().ok().and_then(|w| match w.as_raw() {
-            RawWindowHandle::Xlib(h) => u32::try_from(h.window).ok(),
-            RawWindowHandle::Xcb(h) => Some(h.window.get()),
-            _ => None,
-        });
+    pub fn init(&mut self, cc: &eframe::CreationContext<'_>) -> &'static str {
+        let (window, backend) = match cc.window_handle().map(|w| w.as_raw()) {
+            Ok(RawWindowHandle::Xlib(h)) => (u32::try_from(h.window).ok(), "X11"),
+            Ok(RawWindowHandle::Xcb(h)) => (Some(h.window.get()), "X11"),
+            Ok(RawWindowHandle::Wayland(_)) => (None, "Wayland"),
+            _ => (None, "Système de fenêtres inconnu"),
+        };
+        self.window = window;
+        backend
     }
     fn start(&mut self, ctx: &Context) -> Result<(), String> {
         let window = self.window.ok_or("AppMenu demande une fenêtre X11")?;
@@ -171,7 +176,8 @@ impl Desktop {
 impl App {
     pub fn desktop_menu(&mut self, ctx: &Context) {
         let show = self.appearance.desktop_menu();
-        if show != self.desktop.requested {
+        if show != self.desktop.requested || self.desktop.language != self.views.language() {
+            self.desktop.language = self.views.language();
             self.desktop.requested = show;
             self.desktop.link = None;
             if show && let Err(e) = self.desktop.start(ctx) {

@@ -7,6 +7,7 @@ use hexaforge_core::{Document, Snapshot};
 use regex::bytes::RegexBuilder;
 use std::{io, ops::Range, sync::Arc};
 use template::Template;
+pub use wildcards::expand as expand_wildcards;
 
 pub const MAX_INPUT: u64 = 64 << 20;
 pub const MAX_MATCHES: usize = 100_000;

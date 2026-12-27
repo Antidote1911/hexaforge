@@ -1,4 +1,8 @@
+mod desk;
+mod external;
+use crate::interface::tr;
 use crate::{Action, App, Tab, icons::Icon, tab::hex_string, theme::*, toolbar};
+pub(crate) use desk::Calculator;
 use eframe::egui::*;
 use hexaforge_editor::calculator::{Variables, evaluate, representations};
 use std::collections::VecDeque;
@@ -10,14 +14,19 @@ enum Mode {
     Tabs,
     Jump,
     Calculate,
+    Web,
+    System,
 }
 impl Mode {
     fn hint(self) -> &'static str {
         match self {
-            Self::Actions => "Commande, onglet ou raccourci…",
-            Self::Tabs => "Nom ou chemin du fichier…",
+            Self::Actions => tr("Commande, onglet ou raccourci…"),
+            Self::Tabs => tr("Nom ou chemin du fichier…"),
             Self::Jump => "0x1000, +32, <16 ou @0x10",
-            Self::Calculate => "Exemple   (taille - offset) / 4",
+            Self::Calculate => tr("Exemple   (taille - offset) / 4"),
+            Self::Web => "https://example.org/",
+            Self::System if cfg!(windows) => r"C:\Windows\System32\notepad.exe",
+            Self::System => "/usr/bin/gedit",
         }
     }
 }
@@ -56,8 +65,11 @@ fn commands(app: &App, query: &str, mode: Mode) -> Vec<Entry> {
     let mut list = Vec::new();
     let t = &app.tabs[app.active];
     if mode == Mode::Actions {
-        for (command, label, shortcut) in app.keys.actions() {
-            if command == Action::Palette || !matches(&query, &format!("{label} {shortcut}")) {
+        for (command, original, shortcut) in app.keys.actions() {
+            let label = crate::interface::command(original);
+            if command == Action::Palette
+                || !matches(&query, &format!("{label} {original} {shortcut}"))
+            {
                 continue;
             }
             let enabled = match command {
@@ -87,7 +99,13 @@ fn commands(app: &App, query: &str, mode: Mode) -> Vec<Entry> {
             list.push(Entry {
                 target: Target::Tab(i),
                 title,
-                detail: format!("Onglet {}   ·   {} o", i + 1, t.doc.len()),
+                detail: format!(
+                    "{} {}   ·   {} {}",
+                    tr("Onglet"),
+                    i + 1,
+                    t.doc.len(),
+                    tr("o")
+                ),
                 enabled: true,
             });
         }
@@ -100,31 +118,33 @@ struct Record {
     expression: String,
     result: i128,
 }
-pub struct Palette {
-    pub visible: bool,
-    mode: Mode,
+#[derive(Default)]
+struct Line {
     query: String,
     focus: bool,
-    active: usize,
     seed: Option<i128>,
-    reset_scroll: bool,
+}
+struct Integers {
     width: u32,
     history: VecDeque<Record>,
 }
-impl Default for Palette {
+impl Default for Integers {
     fn default() -> Self {
         Self {
-            visible: false,
-            mode: Mode::Actions,
-            query: String::new(),
-            focus: false,
-            active: 0,
-            seed: None,
-            reset_scroll: true,
             width: 32,
             history: VecDeque::new(),
         }
     }
+}
+#[derive(Default)]
+pub struct Palette {
+    pub visible: bool,
+    mode: Mode,
+    line: Line,
+    active: usize,
+    reset_scroll: bool,
+    integers: Integers,
+    review: external::Review,
 }
 impl Palette {
     pub fn open(&mut self, calculate: bool) {
@@ -136,7 +156,8 @@ impl Palette {
         self.visible = true;
     }
     fn changed(&mut self) {
-        self.seed = self.history.front().map(|r| r.result);
+        self.review = Default::default();
+        self.integers.changed(&mut self.line);
         self.active = 0;
         self.reset_scroll = true;
     }
@@ -144,11 +165,19 @@ impl Palette {
         self.changed();
         self.mode = mode;
         self.active = 0;
-        self.query.clear();
-        self.focus = true;
+        self.line.query.clear();
+        self.line.focus = true;
     }
-    fn remember(&mut self, value: i128) {
-        let expression = self.query.trim().to_owned();
+    pub fn desk(&mut self, calc: &mut Calculator, ctx: &Context, t: &Tab, enabled: bool) {
+        calc.show(ctx, t, enabled, &mut self.integers);
+    }
+}
+impl Integers {
+    fn changed(&self, line: &mut Line) {
+        line.seed = self.history.front().map(|r| r.result);
+    }
+    fn remember(&mut self, query: &str, value: i128) {
+        let expression = query.trim().to_owned();
         self.history
             .retain(|r| r.expression != expression || r.result != value);
         self.history.push_front(Record {
@@ -157,7 +186,7 @@ impl Palette {
         });
         self.history.truncate(32);
     }
-    fn variables(&self, t: &Tab) -> Variables {
+    fn variables(line: &Line, t: &Tab) -> Variables {
         Variables {
             offset: t.cursor.pos,
             address: t.base.display(t.cursor.pos),
@@ -166,10 +195,10 @@ impl Palette {
                 .selection(t.doc.len())
                 .map_or(0, |r| r.end - r.start),
             length: t.doc.len(),
-            previous: self.seed,
+            previous: line.seed,
         }
     }
-    fn calculate(&mut self, ui: &mut Ui, t: &Tab, enter: bool) {
+    fn calculate(&mut self, line: &mut Line, ui: &mut Ui, t: &Tab, enter: bool) {
         ui.horizontal_wrapped(|ui| {
             ui.label(small("LARGEUR"));
             for n in [8, 16, 32, 64] {
@@ -179,8 +208,8 @@ impl Palette {
                 ui.label(small("Clic pour copier"));
             });
         });
-        let result =
-            (!self.query.trim().is_empty()).then(|| evaluate(&self.query, self.variables(t)));
+        let result = (!line.query.trim().is_empty())
+            .then(|| evaluate(&line.query, Self::variables(line, t)));
         match result {
             Some(Ok(value)) => {
                 let mut save = enter;
@@ -250,8 +279,8 @@ impl Palette {
                     });
                 });
                 if save {
-                    self.remember(value);
-                    self.focus = true;
+                    self.remember(&line.query, value);
+                    line.focus = true;
                 }
             }
             Some(Err(e)) => {
@@ -267,9 +296,9 @@ impl Palette {
         ui.separator();
         ui.horizontal(|ui| {
             ui.strong("Calculs récents");
-            if !self.history.is_empty() && ui.small_button("Effacer").clicked() {
+            if !self.history.is_empty() && ui.small_button(tr("Effacer")).clicked() {
                 self.history.clear();
-                self.seed = None;
+                line.seed = None;
             }
         });
         if self.history.is_empty() {
@@ -281,7 +310,7 @@ impl Palette {
         ScrollArea::vertical().max_height(139.).show(ui, |ui| {
             for record in &self.history {
                 ui.horizontal(|ui| {
-                    if ui.small_button("Copier").clicked() {
+                    if ui.small_button(tr("Copier")).clicked() {
                         ui.ctx().copy_text(record.result.to_string());
                     }
                     if ui
@@ -306,14 +335,16 @@ impl Palette {
             }
         });
         if let Some(text) = recall {
-            self.query = text;
-            self.changed();
-            self.focus = true;
+            line.query = text;
+            self.changed(line);
+            line.focus = true;
         }
     }
+}
+impl Palette {
     fn list(&mut self, ui: &mut Ui, entries: &[Entry], enter: bool) -> Option<Target> {
         if entries.is_empty() {
-            ui.label(small("Aucune commande ni aucun onglet correspondant."));
+            ui.label(small(tr("Aucune commande ni aucun onglet correspondant.")));
             return None;
         }
         self.active = self.active.min(entries.len() - 1);
@@ -424,52 +455,117 @@ impl App {
         }
         let mut state = std::mem::take(&mut self.palette);
         let mut action = None;
-        let modal=Modal::new(Id::unique("command-palette")).show(ctx,|ui|{
-            ui.set_width((ctx.content_rect().width()-56.).clamp(340.,680.));
-            ui.horizontal_wrapped(|ui|{
-                for (mode,label) in [(Mode::Actions,"Commandes"),(Mode::Tabs,"Onglets"),(Mode::Jump,"Aller à"),(Mode::Calculate,"Calculer")]{
-                    if ui.selectable_label(state.mode==mode,label).clicked(){state.switch(mode);}
-                }
-                ui.with_layout(Layout::right_to_left(Align::Center),|ui|{if ui.button("×").clicked(){ui.close();}});
-            });
-            let input=ui.add(TextEdit::singleline(&mut state.query).font(TextStyle::Monospace).desired_width(f32::INFINITY).hint_text(state.mode.hint()));
-            if std::mem::take(&mut state.focus){input.request_focus();}
-            if input.changed(){
-                state.changed();
-                if state.mode==Mode::Actions{
-                    let mode=match state.query.chars().next(){Some('=')=>Mode::Calculate,Some('@')=>Mode::Tabs,Some('>')=>Mode::Jump,_=>Mode::Actions};
-                    if mode!=Mode::Actions{state.mode=mode;state.query.remove(0);}
-                }
-            }
-            let enter=ui.input(|i|i.key_pressed(Key::Enter));
-            let t=&self.tabs[self.active];
-            ui.separator();
-            match state.mode{
-                Mode::Calculate=>state.calculate(ui,t,enter),
-                Mode::Jump=>{
-                    if state.query.trim().is_empty(){ui.label(small("Saisissez une adresse absolue ou relative au curseur."));}
-                    else{match t.base.parse(&state.query,t.cursor.pos,t.doc.len()){
-                        Ok(pos)=>{
-                            let preview=t.doc.snapshot().preview(pos,12).map(|d|hex_string(&d)).unwrap_or_default();
-                            let row=Entry{target:Target::Jump(pos),title:format!("Aller à 0x{:08X}",t.base.display(pos)),detail:preview,enabled:true};
-                            action=state.list(ui,&[row],enter);
+        let mut external = None;
+        let modal = crate::secondary::modal(
+            ctx,
+            Id::unique("command-palette"),
+            "Palette de commandes",
+            |ui| {
+                ui.set_width((ctx.content_rect().width() - 56.).clamp(340., 680.));
+                ui.horizontal_wrapped(|ui| {
+                    for (mode, label) in [
+                        (Mode::Actions, tr("Commandes")),
+                        (Mode::Tabs, tr("Onglets")),
+                        (Mode::Jump, tr("Aller à")),
+                        (Mode::Calculate, tr("Calculer")),
+                        (Mode::Web, tr("Web")),
+                        (Mode::System, tr("Système")),
+                    ] {
+                        if ui.selectable_label(state.mode == mode, label).clicked() {
+                            state.switch(mode);
                         }
-                        Err(e)=>{ui.colored_label(colors().warning,e.to_string());}
-                    }}
+                    }
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        if ui.button("×").clicked() {
+                            ui.close();
+                        }
+                    });
+                });
+                let input = ui.add(
+                    TextEdit::singleline(&mut state.line.query)
+                        .font(TextStyle::Monospace)
+                        .desired_width(f32::INFINITY)
+                        .hint_text(state.mode.hint()),
+                );
+                if std::mem::take(&mut state.line.focus) {
+                    input.request_focus();
                 }
-                mode=>{
-                    let rows=commands(self,&state.query,mode);
-                    action=state.list(ui,&rows,enter);
-                    ui.separator();
-                    ui.label(small("Entrée pour valider    ·    @ onglets    ·    > adresse    ·    = calcul    ·    Échap pour fermer"));
+                if input.changed() {
+                    state.changed();
+                    if state.mode == Mode::Actions
+                        && let Some((mode, skip)) = external::prefix(&state.line.query)
+                    {
+                        state.mode = mode;
+                        state.line.query.drain(..skip);
+                    }
                 }
-            }
-        });
-        if action.is_some() || modal.should_close() {
+                let enter = ui.input(|i| i.key_pressed(Key::Enter));
+                let t = &self.tabs[self.active];
+                ui.separator();
+                match state.mode {
+                    Mode::Web | Mode::System => {
+                        external = state.review.show(
+                            ui,
+                            state.mode,
+                            &state.line.query,
+                            enter,
+                            &self.services,
+                        );
+                    }
+                    Mode::Calculate => state.integers.calculate(&mut state.line, ui, t, enter),
+                    Mode::Jump => {
+                        if state.line.query.trim().is_empty() {
+                            ui.label(small(tr(
+                                "Saisissez une adresse absolue ou relative au curseur.",
+                            )));
+                        } else {
+                            match t.base.parse(&state.line.query, t.cursor.pos, t.doc.len()) {
+                                Ok(pos) => {
+                                    let preview = t
+                                        .doc
+                                        .snapshot()
+                                        .preview(pos, 12)
+                                        .map(|d| hex_string(&d))
+                                        .unwrap_or_default();
+                                    let row = Entry {
+                                        target: Target::Jump(pos),
+                                        title: format!("Aller à 0x{:08X}", t.base.display(pos)),
+                                        detail: preview,
+                                        enabled: true,
+                                    };
+                                    action = state.list(ui, &[row], enter);
+                                }
+                                Err(e) => {
+                                    ui.colored_label(colors().warning, e.to_string());
+                                }
+                            }
+                        }
+                    }
+                    mode => {
+                        let rows = commands(self, &state.line.query, mode);
+                        action = state.list(ui, &rows, enter);
+                        ui.separator();
+                        ui.label(small(tr("Entrée pour valider    ·    @ onglets    ·    > adresse    ·    = calcul    ·    /web adresse web    ·    $ programme")));
+                    }
+                }
+            },
+        );
+        if modal.should_close() {
+            action = None;
+            external = None;
+        }
+        if action.is_some() || external.is_some() || modal.should_close() {
             state.visible = false;
+            state.review = Default::default();
+            state.line.query.clear();
             ctx.memory_mut(|m| m.stop_text_input());
         }
         self.palette = state;
+        if let Some(request) = external {
+            self.message = request
+                .launch(&self.services, &mut self.programs)
+                .unwrap_or_else(|e| e.to_string());
+        }
         match action {
             Some(Target::Command(a)) => self.run(a, ctx),
             Some(Target::Tab(i)) => self.active = i,
@@ -486,6 +582,21 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn english_palette_matches_both_languages_and_preserves_tab_names() {
+        let mut app = App::new(&Context::default());
+        app.tabs[0].alias = "Ouvrir".into();
+        let _en = crate::interface::Language::En.enter();
+        for query in ["save as", "enregistrer sous"] {
+            assert!(
+                commands(&app, query, Mode::Actions)
+                    .iter()
+                    .any(|e| e.title == "Save as")
+            );
+        }
+        assert_eq!(commands(&app, "ouvrir", Mode::Tabs)[0].title, "Ouvrir");
+    }
+
     #[test]
     fn search_ignores_accents_and_keeps_actions_in_sync_with_active_tab() {
         let mut app = App::new(&Context::default());
@@ -511,18 +622,24 @@ mod tests {
         let tab = Tab::default();
         let mut p = Palette::default();
         p.open(true);
-        p.query = "255".into();
-        p.remember(255);
-        p.query = "ans + 1".into();
+        p.line.query = "255".into();
+        p.integers.remember(&p.line.query, 255);
+        p.line.query = "ans + 1".into();
         p.changed();
-        let value = evaluate(&p.query, p.variables(&tab)).unwrap();
-        p.remember(value);
-        assert_eq!(evaluate(&p.query, p.variables(&tab)).unwrap(), 256);
+        let value = evaluate(&p.line.query, Integers::variables(&p.line, &tab)).unwrap();
+        p.integers.remember(&p.line.query, value);
+        assert_eq!(
+            evaluate(&p.line.query, Integers::variables(&p.line, &tab)).unwrap(),
+            256
+        );
         p.changed();
-        assert_eq!(evaluate(&p.query, p.variables(&tab)).unwrap(), 257);
+        assert_eq!(
+            evaluate(&p.line.query, Integers::variables(&p.line, &tab)).unwrap(),
+            257
+        );
         for n in 0..40 {
-            p.remember(n);
+            p.integers.remember(&p.line.query, n);
         }
-        assert_eq!(p.history.len(), 32);
+        assert_eq!(p.integers.history.len(), 32);
     }
 }

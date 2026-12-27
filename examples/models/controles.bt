@@ -1,0 +1,21 @@
+// Exemple sur 12 octets — 01 05 80 38 9A FF 01 63 18 42 89 C0
+LittleEndian();
+typedef enum <ushort> {
+    Lecture = 1, Ecriture = 2, Partage = 4, Archive = 8
+} Options <edit=flags, format=hex>;
+
+typedef struct {
+    ubyte bleu;
+    ubyte vert;
+    ubyte rouge;
+} Couleur <edit=color,
+    read=Str("#%02X%02X%02X", rouge, vert, bleu),
+    write=SScanf(value, "#%02X%02X%02X", rouge, vert, bleu)>;
+
+ubyte actif <edit=check>;
+Options droits;
+Couleur accent;
+ubyte visible : 1;
+ubyte reserve : 7 <hidden=true>;
+ubyte version <edit=none>;
+ubyte fond[4] <edit=color>;

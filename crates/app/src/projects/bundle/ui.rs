@@ -52,36 +52,41 @@ impl App {
         let mut close = false;
         let mut choose = false;
         let mut retry = false;
-        let modal = Modal::new(Id::unique("project-export")).show(ctx, |ui| {
-            ui.set_width((ctx.content_rect().width() - 72.).clamp(280., 710.));
-            ui.heading("Copie autonome du projet");
-            ui.separator();
-            if let Some(job) = &export.scan {
-                ui.horizontal(|ui| widgets::progress(ui, "Inventaire", job));
-            } else if let Some(job) = &export.copy {
-                ui.horizontal(|ui| widgets::progress(ui, "Copie des sources", job));
-            } else if let Some(plan) = &export.plan {
-                preview(ui, plan, &mut export.filter, &mut export.rows);
-            }
-            if !export.error.is_empty() {
-                ui.colored_label(colors().warning, &export.error);
-            }
-            if export.copy.is_none() && export.scan.is_none() {
+        let modal = crate::secondary::modal(
+            ctx,
+            Id::unique("project-export"),
+            "Copie autonome du projet",
+            |ui| {
+                ui.set_width((ctx.content_rect().width() - 72.).clamp(280., 710.));
+                ui.heading("Copie autonome du projet");
                 ui.separator();
-                ui.horizontal(|ui| {
-                    close = ui.button("Fermer").clicked();
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if export.plan.is_some() {
-                            choose = ui.button("Choisir un dossier vide…").clicked();
-                        } else {
-                            retry = ui.button("Vérifier à nouveau").clicked();
-                        }
+                if let Some(job) = &export.scan {
+                    ui.horizontal(|ui| widgets::progress(ui, "Inventaire", job));
+                } else if let Some(job) = &export.copy {
+                    ui.horizontal(|ui| widgets::progress(ui, "Copie des sources", job));
+                } else if let Some(plan) = &export.plan {
+                    preview(ui, plan, &mut export.filter, &mut export.rows);
+                }
+                if !export.error.is_empty() {
+                    ui.colored_label(colors().warning, &export.error);
+                }
+                if export.copy.is_none() && export.scan.is_none() {
+                    ui.separator();
+                    ui.horizontal(|ui| {
+                        close = ui.button("Fermer").clicked();
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            if export.plan.is_some() {
+                                choose = ui.button("Choisir un dossier vide…").clicked();
+                            } else {
+                                retry = ui.button("Vérifier à nouveau").clicked();
+                            }
+                        });
                     });
-                });
-            } else {
-                ctx.request_repaint_after(Duration::from_millis(40));
-            }
-        });
+                } else {
+                    ctx.request_repaint_after(Duration::from_millis(40));
+                }
+            },
+        );
         if modal.should_close() || close {
             if let Some(job) = &export.copy {
                 job.cancel();
@@ -96,7 +101,8 @@ impl App {
             return;
         }
         if choose
-            && let Some(path) = rfd::FileDialog::new()
+            && let Some(path) = crate::locations::Bundle
+                .dialog()
                 .set_title("Dossier vide de la copie autonome")
                 .pick_folder()
             && let Some(plan) = export.plan.take()

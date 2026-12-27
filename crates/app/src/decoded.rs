@@ -53,6 +53,9 @@ fn load(path: PathBuf) -> io::Result<Table> {
 }
 
 impl Decoded {
+    pub fn detached(&self, ctx: &Context) -> bool {
+        self.visible && crate::secondary::is_detached(ctx, Id::unique("decoded-selection"))
+    }
     pub fn toggle(&mut self, t: &Tab) {
         self.visible = !self.visible;
         self.reset();
@@ -80,7 +83,8 @@ impl Decoded {
         self.error.clear();
     }
     pub fn choose(&mut self) {
-        if let Some(path) = rfd::FileDialog::new()
+        if let Some(path) = crate::locations::Thingy
+            .dialog()
             .add_filter("Table Thingy", &["tbl"])
             .add_filter("Tous les fichiers", &["*"])
             .pick_file()
@@ -282,15 +286,21 @@ impl Decoded {
             return;
         }
         let mut open = true;
-        Window::new("Sélection décodée")
-            .id(Id::unique("decoded-selection"))
-            .open(&mut open)
-            .enabled(enabled)
-            .default_width(540.)
-            .default_height(368.)
-            .min_width(358.)
-            .default_pos(pos2(362., 273.))
-            .show(ctx, |ui| self.content(ui, t));
+        crate::secondary::tool(
+            ctx,
+            Id::unique("decoded-selection"),
+            "Sélection décodée",
+            &mut open,
+            enabled,
+            |window| {
+                window
+                    .default_width(540.)
+                    .default_height(368.)
+                    .min_width(358.)
+                    .default_pos(pos2(362., 273.))
+            },
+            |ui| self.content(ui, t),
+        );
         if !open {
             self.visible = false;
             self.reset();

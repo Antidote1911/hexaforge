@@ -651,37 +651,42 @@ impl App {
         let mut action = None;
         let mut open = None;
         let mut add = None;
-        let modal = Modal::new(Id::unique("project-disk")).show(ctx, |ui| {
-            ui.set_width((ctx.content_rect().width() - 72.).clamp(340., 760.));
-            ui.horizontal(|ui| {
-                ui.heading("Fichiers du projet");
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if ui
-                        .add_enabled(m.work.is_none(), Button::new("Fermer"))
-                        .clicked()
-                    {
-                        close = true;
-                    }
+        let modal = crate::secondary::modal(
+            ctx,
+            Id::unique("project-disk"),
+            "Fichiers du projet",
+            |ui| {
+                ui.set_width((ctx.content_rect().width() - 72.).clamp(340., 760.));
+                ui.horizontal(|ui| {
+                    ui.heading("Fichiers du projet");
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        if ui
+                            .add_enabled(m.work.is_none(), Button::new("Fermer"))
+                            .clicked()
+                        {
+                            close = true;
+                        }
+                    });
                 });
-            });
-            let path = m.dir.display().to_string();
-            ui.add(Label::new(mono(&path, colors().accent)).truncate())
-                .on_hover_text(&path);
-            ui.separator();
-            if let Some(job) = &m.work {
-                ui.horizontal(|ui| widgets::progress(ui, "Opération sur disque", job));
-            } else if m.edit.is_some() {
-                action = m.confirmation(ui);
-            } else if let Some(s) = &self.projects.current {
-                m.browser(ui, s, &mut open, &mut add);
-            }
-            if !m.error.is_empty() {
-                ui.colored_label(colors().warning, &m.error);
-            }
-            if !m.message.is_empty() {
-                ui.label(small(&m.message).color(colors().value));
-            }
-        });
+                let path = m.dir.display().to_string();
+                ui.add(Label::new(mono(&path, colors().accent)).truncate())
+                    .on_hover_text(&path);
+                ui.separator();
+                if let Some(job) = &m.work {
+                    ui.horizontal(|ui| widgets::progress(ui, "Opération sur disque", job));
+                } else if m.edit.is_some() {
+                    action = m.confirmation(ui);
+                } else if let Some(s) = &self.projects.current {
+                    m.browser(ui, s, &mut open, &mut add);
+                }
+                if !m.error.is_empty() {
+                    ui.colored_label(colors().warning, &m.error);
+                }
+                if !m.message.is_empty() {
+                    ui.label(small(&m.message).color(colors().value));
+                }
+            },
+        );
         if close {
             return;
         }

@@ -1,0 +1,25 @@
+[Desktop Entry]
+Type=Application
+Name=HexaForge
+GenericName=Hex editor
+GenericName[fr]=Éditeur hexadécimal
+Comment=Inspect bytes, text and structured data
+Comment[fr]=Examiner les octets, le texte et les structures de fichiers
+Icon=HexaForge
+Exec=$COMMAND -- %F
+Terminal=false
+StartupWMClass=HexaForge
+Categories=Development;
+MimeType=application/octet-stream;application/x-hexaforge-project;application/x-hexaforge-layout;text/x-hexaforge-pattern;
+Actions=Wayland;X11;
+X-HexaForge-Managed=true
+
+[Desktop Action Wayland]
+Name=Open on Wayland
+Name[fr]=Ouvrir sous Wayland
+Exec=$BINARY --wayland
+
+[Desktop Action X11]
+Name=Open on X11
+Name[fr]=Ouvrir sous X11
+Exec=$BINARY --x11

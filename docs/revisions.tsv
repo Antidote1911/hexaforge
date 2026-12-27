@@ -1,0 +1,11 @@
+d61478f	2026-12-26	Antidote1911	Édite la définition XML et personnalise les sections et tris de l’explorateur
+06fa961	2026-12-26	Antidote1911	Migre les anciens projets ImHex avec rapport et correctifs sur copies
+238c2dc	2026-12-26	Antidote1911	Détache les analyses et les réassocie aux sources du projet
+f32eecb	2026-12-26	Antidote1911	Gère les fichiers du projet et restaure les suppressions locales
+cb5d4bc	2026-12-26	Antidote1911	Relie les cartes des paires et des distributions à la grille
+0af2cc5	2026-12-26	Antidote1911	Ajoute les histogrammes numériques et les repères d’entropie
+0e99473	2026-12-26	Antidote1911	Exporte une copie autonome et vérifiée des projets HexaForge
+b543521	2026-12-26	Antidote1911	Ajoute les règles de coloration de texte par modèle Binary Template
+9d11f0f	2026-12-26	Antidote1911	Surligne les occurrences et ajoute le dépôt local et le débogueur de modèles
+33347c7	2026-12-26	Antidote1911	Ajoute le formatage de neuf langages avec aperçu et profils par langage
+d0945b3	2026-12-26	Antidote1911	Initialise HexaForge, éditeur hexadécimal en Rust et egui

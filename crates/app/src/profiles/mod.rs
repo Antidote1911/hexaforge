@@ -163,7 +163,7 @@ struct Memory {
 }
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(default)]
-struct Settings {
+pub(crate) struct Settings {
     profiles: Vec<Profile>,
     new: Choice,
     keep: Keep,
@@ -226,7 +226,7 @@ impl Settings {
         }
         Ok(rules)
     }
-    fn normalize(&mut self) -> io::Result<()> {
+    pub(crate) fn normalize(&mut self) -> io::Result<()> {
         if self.profiles.len() > 64 {
             return Err(io::Error::other("Limite de 64 profils"));
         }
@@ -406,6 +406,7 @@ impl Settings {
 }
 #[derive(Default)]
 pub struct Applied {
+    pub(crate) model_tab: Option<TabId>,
     pub layout: Option<LayoutOptions>,
     pub look: DocumentLook,
     id: Option<u32>,
@@ -413,6 +414,15 @@ pub struct Applied {
     before_text: Option<(SavedView, bool)>,
     choice: Choice,
     links: Links,
+}
+impl Applied {
+    pub(crate) fn model_path(&self) -> Option<&std::path::Path> {
+        self.links.model.as_deref()
+    }
+    pub(crate) fn associate_model(&mut self, tab: Option<TabId>, path: Option<PathBuf>) {
+        self.model_tab = tab;
+        self.links.model = path;
+    }
 }
 struct Draft {
     data: Settings,

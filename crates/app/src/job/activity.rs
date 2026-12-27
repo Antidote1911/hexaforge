@@ -1,4 +1,5 @@
 use super::*;
+use crate::interface::tr;
 use crate::theme::*;
 use eframe::egui::*;
 use std::{
@@ -72,7 +73,7 @@ impl Activity {
             .filter(|r| r.blocking && r.job.outcome.get().is_none())
             .count()
     }
-    pub fn update(&mut self, ctx: &Context) {
+    pub fn update(&mut self, ctx: &Context, journal: &mut crate::diagnostics::Journal) {
         let mut log = self.log.borrow_mut();
         let mut running = 0;
         let mut done = 0usize;
@@ -81,6 +82,7 @@ impl Activity {
                 done += 1;
                 if !row.seen {
                     row.seen = true;
+                    journal.job(&row.label, outcome);
                     let elapsed = end.saturating_duration_since(row.start);
                     if elapsed >= Duration::from_millis(250) || !matches!(outcome, Outcome::Success)
                     {
@@ -127,7 +129,7 @@ impl Activity {
         let label = if count > 0 {
             format!("Tâches · {count}")
         } else {
-            "Tâches".into()
+            tr("Tâches").into()
         };
         let color = if count > 0 {
             colors().accent
@@ -154,15 +156,20 @@ impl Activity {
             return;
         }
         let mut log = self.log.borrow_mut();
-        Window::new("Tâches en arrière-plan")
-            .id(Id::unique("job-activity"))
-            .default_width(605.)
-            .default_pos(ctx.content_rect().center() - vec2(304., 164.))
-            .enabled(enabled)
-            .open(&mut self.visible)
-            .resizable(true)
-            .collapsible(false)
-            .show(ctx, |ui| {
+        crate::secondary::tool(
+            ctx,
+            Id::unique("job-activity"),
+            tr("Tâches en arrière-plan"),
+            &mut self.visible,
+            enabled,
+            |window| {
+                window
+                    .default_width(605.)
+                    .default_pos(ctx.content_rect().center() - vec2(304., 164.))
+                    .resizable(true)
+                    .collapsible(false)
+            },
+            |ui| {
                 let running = log
                     .rows
                     .iter()
@@ -176,7 +183,7 @@ impl Activity {
                         if ui
                             .add_enabled(
                                 log.rows.len() > running,
-                                Button::new("Effacer les résultats"),
+                                Button::new(tr("Effacer les résultats")),
                             )
                             .clicked()
                         {
@@ -232,7 +239,9 @@ impl Activity {
                                             );
                                             if row.job.stop.load(Ordering::Relaxed) {
                                                 ui.label(small("Arrêt demandé"));
-                                            } else if row.cancel && ui.button("Annuler").clicked() {
+                                            } else if row.cancel
+                                                && ui.button(tr("Annuler")).clicked()
+                                            {
                                                 row.job.stop.store(true, Ordering::Relaxed);
                                             }
                                         }
@@ -247,7 +256,8 @@ impl Activity {
                             }
                         }
                     });
-            });
+            },
+        );
     }
 }
 fn duration(t: Duration) -> String {
@@ -280,7 +290,7 @@ mod tests {
         }
         let _ = Job::<()>::named("Essai", |_| Err(io::Error::other("invalide"))).join();
         let _ = Job::<()>::named("Annulation", |_| Err(io::ErrorKind::Interrupted.into())).join();
-        tasks.update(&ctx);
+        tasks.update(&ctx, &mut crate::diagnostics::Journal::default());
         let log = tasks.log.borrow();
         assert_eq!(log.rows.len(), HISTORY);
         assert!(matches!(

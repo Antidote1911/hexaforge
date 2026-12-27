@@ -1,0 +1,16 @@
+// Deux octets. Essayez 03 02, puis 03 00 pour inspecter la division.
+int teinte(ubyte n) {
+    return n == 0 ? cRed : cGreen;
+}
+
+typedef struct {
+    ubyte valeur;
+    ubyte facteur <bgcolor=teinte>;
+} Paire <size=2>;
+
+int quotient(int a, int b) {
+    return a / b;
+}
+
+Paire paire;
+local int resultat = quotient(paire.valeur, paire.facteur);

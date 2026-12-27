@@ -112,7 +112,8 @@ impl Highlighter {
                 .button("Charger un modèle…")
                 .on_hover_text("Modèle de syntaxe UTF-8 avec HighlightLineRealtime")
                 .clicked()
-                && let Some(file) = rfd::FileDialog::new()
+                && let Some(file) = crate::locations::Syntax
+                    .dialog()
                     .add_filter("Modèles de coloration", &["bt"])
                     .pick_file()
             {

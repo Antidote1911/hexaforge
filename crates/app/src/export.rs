@@ -96,7 +96,8 @@ impl App {
         if self.tabs[self.active].save.is_some() {
             return Err(io::Error::other("Opération en cours"));
         }
-        let Some(path) = rfd::FileDialog::new()
+        let Some(path) = crate::locations::Results
+            .dialog()
             .set_file_name(format!("{name}.{ext}"))
             .add_filter(label, &[ext])
             .save_file()

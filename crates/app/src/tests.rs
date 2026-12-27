@@ -464,6 +464,35 @@ fn welcome_reuses_only_an_untouched_placeholder_and_keeps_real_tabs() {
 }
 
 #[test]
+fn function_help_is_contextual_and_never_types_the_filter_in_the_source() {
+    let ctx = Context::default();
+    let mut app = App::new(&ctx);
+    app.model_command(models::Command::New(
+        hexaforge_models::language::Language::Template,
+    ))
+    .unwrap();
+    app.tabs[1].cursor.pos = 5;
+    let before = app.tabs[1].doc.revision();
+    render(&mut app, &ctx, vec![]);
+    render(&mut app, &ctx, vec![key(Key::F1)]);
+    assert!(app.models.browsing_functions());
+    render(&mut app, &ctx, vec![]);
+    let rect = ctx
+        .memory(|m| m.area_rect(Id::unique("function-reference")))
+        .unwrap();
+    assert!(ctx.content_rect().contains_rect(rect), "{rect:?}");
+    assert!(rect.height() > 300.);
+
+    render(&mut app, &ctx, vec![Event::Text("FileSave".into())]);
+    assert_eq!(before, app.tabs[1].doc.revision());
+    render(&mut app, &ctx, vec![key(Key::Escape)]);
+    assert!(!app.models.browsing_functions());
+    app.tabs[1].cursor.pos = 22;
+    render(&mut app, &ctx, vec![key(Key::F1)]);
+    assert!(app.home.editing());
+}
+
+#[test]
 fn help_is_modal_and_each_section_renders_without_an_open_file() {
     let ctx = Context::default();
     let mut app = App::new(&ctx);
@@ -476,6 +505,8 @@ fn help_is_modal_and_each_section_renders_without_an_open_file() {
         home::Page::Tutorials,
         home::Page::Models,
         home::Page::Releases,
+        home::Page::Updates,
+        home::Page::Support,
         home::Page::About,
         home::Page::Options,
     ] {

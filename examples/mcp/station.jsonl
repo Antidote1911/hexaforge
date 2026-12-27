@@ -1,0 +1,8 @@
+{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"Atelier","version":"1.0"}}}
+{"jsonrpc":"2.0","method":"notifications/initialized"}
+{"jsonrpc":"2.0","id":2,"method":"tools/list"}
+{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"list_open_data_sources","arguments":{}}}
+{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"read_data","arguments":{"address":0,"size":5}}}
+{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"execute_pattern_code","arguments":{"source_code":"#pragma endian little\n// Relevé de la station HF\nu8 signature[2] @ 0;\nu8 version @ 2;\ns16 mesure @ 3;\nbuiltin::std::print(\"Température · {:.1f} °C\", mesure / 10.0);\n"}}}
+{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"get_pattern_console_content","arguments":{}}}
+{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"get_patterns","arguments":{}}}

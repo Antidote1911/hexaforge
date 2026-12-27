@@ -1,0 +1,11 @@
+// Appliquer à examples/models/vecteur.hfv (deux réels 32 bits, petit-boutiste).
+Assert(FileSize() == 8);
+LittleEndian();
+float x = ReadFloat(0), y = ReadFloat(4);
+uchar tampon[4];
+BigEndian();
+Assert(ConvertDataToBytes((float)(x / 2.0), tampon) == 4);
+WriteBytes(tampon, 0, 4);
+WriteFloat(4, y / 2.0);
+Assert(ConvertBytesToFloat(tampon) == ReadFloat(0));
+Printf("Mesures en grand-boutiste : %.2f et %.2f\n", ReadFloat(0), ReadFloat(4));

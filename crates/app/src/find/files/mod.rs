@@ -1,3 +1,4 @@
+use crate::interface::tr;
 mod batch;
 mod exchange;
 use std::sync::Arc;
@@ -43,8 +44,13 @@ impl WindowState {
             self.spec.input.clone_from(&tab.search.query);
             self.spec.settings = tab.search.settings;
             self.spec.big = tab.big;
-            if let Some(dir) = tab.source_path().and_then(|p| p.parent()) {
-                self.spec.directory = dir.to_owned();
+            if let Some(dir) = tab
+                .source_path()
+                .and_then(|p| p.parent())
+                .map(std::path::PathBuf::from)
+                .or_else(crate::locations::working)
+            {
+                self.spec.directory = dir;
             }
         }
     }
@@ -86,8 +92,8 @@ impl WindowState {
         let mut launch = false;
         ui.horizontal_wrapped(|ui| {
             ui.selectable_value(&mut s.settings.mode, Mode::Hex, "Hex");
-            ui.selectable_value(&mut s.settings.mode, Mode::Text, "Texte");
-            ui.selectable_value(&mut s.settings.mode, Mode::Number, "Nombre");
+            ui.selectable_value(&mut s.settings.mode, Mode::Text, tr("Texte"));
+            ui.selectable_value(&mut s.settings.mode, Mode::Number, tr("Nombre"));
             let input = ui.add(
                 TextEdit::singleline(&mut s.input)
                     .font(TextStyle::Monospace)
@@ -127,7 +133,7 @@ impl WindowState {
                 }
             }
             if ui
-                .add(Button::new("Rechercher").fill(colors().selection))
+                .add(Button::new(tr("Rechercher")).fill(colors().selection))
                 .clicked()
             {
                 launch = true;
@@ -136,20 +142,20 @@ impl WindowState {
         ui.horizontal_wrapped(|ui|{
             ui.label(small("PÉRIMÈTRE"));
             ui.selectable_value(&mut s.scope,Scope::Open,"Onglets ouverts");
-            ui.add_enabled_ui(project,|ui|ui.selectable_value(&mut s.scope,Scope::Project,"Projet"));
+            ui.add_enabled_ui(project,|ui|ui.selectable_value(&mut s.scope,Scope::Project,tr("Projet")));
             ui.selectable_value(&mut s.scope,Scope::Directory,"Dossier");
             ui.separator();
             ui.label("Masques");
             ui.add(TextEdit::singleline(&mut s.masks).desired_width(176.).char_limit(1024)
                 .hint_text("*.bin;*.dat;!copie*"))
                 .on_hover_text("Séparer par des points-virgules. Utiliser * ou ? et le préfixe ! pour exclure un masque.");
-            ui.label("Alignement");
+            ui.label(tr("Alignement"));
             ui.add(DragValue::new(&mut s.settings.alignment).range(1..=1<<30).suffix(" o"));
         });
         if s.scope == Scope::Directory {
             ui.horizontal(|ui| {
                 if ui.button("Parcourir…").clicked()
-                    && let Some(path) = rfd::FileDialog::new().pick_folder()
+                    && let Some(path) = crate::locations::Search.dialog().pick_folder()
                 {
                     s.directory = path;
                 }
@@ -168,7 +174,7 @@ impl WindowState {
         }
         ui.horizontal_wrapped(|ui| {
             ui.checkbox(&mut s.empty, "Inclure les fichiers sans résultat");
-            ui.checkbox(&mut s.count, "Compter seulement");
+            ui.checkbox(&mut s.count, tr("Compter seulement"));
             if s.scope != Scope::Open {
                 ui.checkbox(&mut s.recursive, "Sous-dossiers");
                 ui.checkbox(&mut s.follow, "Suivre les liens symboliques");
@@ -180,7 +186,8 @@ impl WindowState {
         let mut prepare = false;
         ui.horizontal_wrapped(|ui| {
             if ui.button("Importer CSV…").clicked()
-                && let Some(path) = rfd::FileDialog::new()
+                && let Some(path) = crate::locations::ReadHits
+                    .dialog()
                     .add_filter("Résultats CSV", &["csv"])
                     .pick_file()
             {
@@ -193,7 +200,8 @@ impl WindowState {
                 if ui
                     .add_enabled(!report.rows.is_empty(), Button::new("Exporter CSV…"))
                     .clicked()
-                    && let Some(path) = rfd::FileDialog::new()
+                    && let Some(path) = crate::locations::SaveHits
+                        .dialog()
                         .set_file_name("recherches.csv")
                         .save_file()
                 {
@@ -213,7 +221,7 @@ impl WindowState {
                     && report.listed > 0
                     && report.total == u128::from(report.listed);
                 ui.add_enabled_ui(allowed, |ui| {
-                    ui.toggle_value(&mut self.replace, "Remplacer");
+                    ui.toggle_value(&mut self.replace, tr("Remplacer"));
                 })
                 .response
                 .on_disabled_hover_text(
@@ -234,7 +242,7 @@ impl WindowState {
                             .font(TextStyle::Monospace)
                             .desired_width(200.)
                             .char_limit(1 << 20)
-                            .hint_text("Vide pour supprimer"),
+                            .hint_text(tr("Vide pour supprimer")),
                     );
                     prepare = ui.button("Prévisualiser le lot…").clicked();
                 }
@@ -395,14 +403,19 @@ impl App {
         let mut prepare = false;
         let mut apply = false;
         let mut jump = None;
-        Window::new("Rechercher dans les fichiers")
-            .id(Id::unique("file-search"))
-            .open(&mut open)
-            .enabled(enabled)
-            .default_size(vec2(850., 448.))
-            .min_width(580.)
-            .default_pos(ctx.content_rect().center() - vec2(425., 225.))
-            .show(ctx, |ui| {
+        crate::secondary::tool(
+            ctx,
+            Id::unique("file-search"),
+            tr("Rechercher dans les fichiers"),
+            &mut open,
+            enabled,
+            |window| {
+                window
+                    .default_size(vec2(850., 448.))
+                    .min_width(580.)
+                    .default_pos(ctx.content_rect().center() - vec2(425., 225.))
+            },
+            |ui| {
                 if let Some(log) = &mut state.log {
                     if log.show(ui, &mut self.tabs) {
                         state.log = None;
@@ -429,7 +442,8 @@ impl App {
                     ui.colored_label(colors().warning, &state.message);
                 }
                 jump = state.list(ui);
-            });
+            },
+        );
         state.visible = open;
         if apply {
             let preview = state.preview.take().unwrap();

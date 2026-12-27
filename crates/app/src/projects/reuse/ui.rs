@@ -78,7 +78,7 @@ impl Transfer {
             ui.strong("Fichier cible");
             ui.horizontal_wrapped(|ui| {
                 if ui.button("Choisir un fichier…").clicked()
-                    && let Some(path) = rfd::FileDialog::new().pick_file()
+                    && let Some(path) = crate::locations::Target.dialog().pick_file()
                 {
                     self.choose(path);
                 }
@@ -177,40 +177,47 @@ impl App {
         };
         let mut start = false;
         let mut close = false;
-        let modal = Modal::new(Id::unique("project-reuse")).show(ctx, |ui| {
-            ui.set_width((ctx.content_rect().width() - 72.).clamp(340., 575.));
-            ui.set_max_height((ctx.content_rect().height() - 60.).max(250.));
-            ui.horizontal(|ui| {
-                ui.heading(match transfer.origin {
-                    Origin::Detached(_) => "Analyses détachées",
-                    Origin::Member(_) if transfer.original => "Copier le fichier dans le projet",
-                    Origin::Member(_) => "Appliquer l’analyse à un autre fichier",
-                });
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    if ui
-                        .add_enabled(transfer.job.is_none(), Button::new("Fermer"))
-                        .clicked()
-                    {
-                        close = true;
-                    }
-                });
-            });
-            ui.separator();
-            if let Some(job) = &transfer.job {
-                ui.horizontal(|ui| widgets::progress(ui, "Préparation de la cible", job));
-                ctx.request_repaint_after(Duration::from_millis(40));
-            } else {
-                ScrollArea::vertical()
-                    .max_height((ctx.content_rect().height() - 138.).max(120.))
-                    .show(ui, |ui| {
-                        transfer.form(ui, s);
+        let modal = crate::secondary::modal(
+            ctx,
+            Id::unique("project-reuse"),
+            "Réutiliser une analyse",
+            |ui| {
+                ui.set_width((ctx.content_rect().width() - 72.).clamp(340., 575.));
+                ui.set_max_height((ctx.content_rect().height() - 60.).max(250.));
+                ui.horizontal(|ui| {
+                    ui.heading(match transfer.origin {
+                        Origin::Detached(_) => "Analyses détachées",
+                        Origin::Member(_) if transfer.original => {
+                            "Copier le fichier dans le projet"
+                        }
+                        Origin::Member(_) => "Appliquer l’analyse à un autre fichier",
                     });
-                if !transfer.error.is_empty() {
-                    ui.colored_label(colors().warning, &transfer.error);
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        if ui
+                            .add_enabled(transfer.job.is_none(), Button::new("Fermer"))
+                            .clicked()
+                        {
+                            close = true;
+                        }
+                    });
+                });
+                ui.separator();
+                if let Some(job) = &transfer.job {
+                    ui.horizontal(|ui| widgets::progress(ui, "Préparation de la cible", job));
+                    ctx.request_repaint_after(Duration::from_millis(40));
+                } else {
+                    ScrollArea::vertical()
+                        .max_height((ctx.content_rect().height() - 138.).max(120.))
+                        .show(ui, |ui| {
+                            transfer.form(ui, s);
+                        });
+                    if !transfer.error.is_empty() {
+                        ui.colored_label(colors().warning, &transfer.error);
+                    }
+                    start = transfer.submit(ui);
                 }
-                start = transfer.submit(ui);
-            }
-        });
+            },
+        );
         if close || modal.should_close() {
             if let Some(job) = &transfer.job {
                 job.cancel();

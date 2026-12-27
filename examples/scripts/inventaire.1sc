@@ -1,0 +1,11 @@
+// Les noms du dossier virtuel sont fournis au lancement.
+string masque="*.cpp;*.h";
+if (GetNumArgs()>0) masque=GetArg(0);
+TFileList liste=FindFiles(GetWorkingDirectory(), masque);
+Printf("Fichiers retenus · %d\n", liste.filecount);
+int i;
+for (i=0; i<liste.filecount; i++)
+    Printf("  %s\n", liste.file[i].filename);
+Printf("Sous-dossiers · %d\n", liste.dircount);
+for (i=0; i<liste.dircount; i++)
+    Printf("  %s/\n", liste.dir[i].dirname);

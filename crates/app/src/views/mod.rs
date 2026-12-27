@@ -1,6 +1,7 @@
 mod draw;
 mod floating;
 mod settings;
+pub(crate) use settings::Settings as Preferences;
 #[cfg(test)]
 mod tests;
 
@@ -61,6 +62,7 @@ struct Item {
     revision: u64,
     pending_top: Option<u64>,
     last_top: Option<u64>,
+    blink: crate::editing::Blink,
 }
 impl Item {
     fn check(&mut self, t: &mut Tab) {
@@ -90,6 +92,7 @@ pub struct Views {
     settings: settings::Settings,
     draft: Option<settings::Settings>,
     initial: BTreeMap<u64, eframe::egui::Pos2>,
+    detached: BTreeMap<u64, crate::secondary::Placement>,
     issue: String,
     pub forwarded: Option<crate::Action>,
     focus: Option<u64>,
@@ -111,6 +114,7 @@ impl Default for Views {
             settings: Default::default(),
             draft: None,
             initial: Default::default(),
+            detached: Default::default(),
             issue: String::new(),
             forwarded: None,
             focus: None,
@@ -132,6 +136,7 @@ impl Views {
             revision: t.doc.revision(),
             pending_top: None,
             last_top: None,
+            blink: Default::default(),
         });
         self.selected.insert(group, key);
         key
@@ -154,6 +159,8 @@ impl Views {
         for e in &self.items {
             self.selected.entry(e.group).or_insert(e.key);
         }
+        self.detached
+            .retain(|group, _| self.selected.contains_key(group));
         if self.selected.len() < 2 {
             self.synced = false;
             for e in &mut self.items {
@@ -163,6 +170,9 @@ impl Views {
     }
     pub fn has_multiple(&self, doc: TabId) -> bool {
         self.items.iter().filter(|v| v.doc == doc).nth(1).is_some()
+    }
+    pub(crate) fn active_key(&self, doc: TabId) -> Option<u64> {
+        self.owner(doc).map(|v| v.key)
     }
     fn owner(&self, doc: TabId) -> Option<&Item> {
         self.items

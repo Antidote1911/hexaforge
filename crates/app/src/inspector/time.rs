@@ -1,61 +1,11 @@
 use super::{Row, raw};
 use chrono::{
-    DateTime, NaiveDate, NaiveTime, TimeDelta, Utc,
+    DateTime, Utc,
     format::{Item, StrftimeItems},
 };
 
-fn datetime(seconds: i64, nanos: u32, fmt: &str) -> Option<String> {
-    let d = DateTime::<Utc>::from_timestamp(seconds, nanos)?;
-    Some(d.format(fmt).to_string())
-}
-fn dos_date(v: u16) -> Option<String> {
-    let d = NaiveDate::from_ymd_opt(
-        1980 + (v >> 9) as i32,
-        ((v >> 5) & 15) as u32,
-        (v & 31) as u32,
-    )?;
-    Some(d.to_string())
-}
-fn dos_time(v: u16) -> Option<String> {
-    let t = NaiveTime::from_hms_opt(
-        (v >> 11) as u32,
-        ((v >> 5) & 63) as u32,
-        ((v & 31) * 2) as u32,
-    )?;
-    Some(t.to_string())
-}
-fn filetime(v: u64, fmt: &str) -> Option<String> {
-    let secs = (v / 10_000_000) as i64 - 11_644_473_600;
-    datetime(secs, ((v % 10_000_000) * 100) as u32, fmt)
-}
-fn ole(v: f64, fmt: &str) -> Option<String> {
-    if !v.is_finite() || v <= -657435. || v >= 2958466. {
-        return None;
-    }
-    let fraction = (v.fract().abs() * 86_400_000.).round() as i64;
-    let base = NaiveDate::from_ymd_opt(1899, 12, 30)?.and_hms_opt(0, 0, 0)?;
-    let value = base
-        .checked_add_signed(TimeDelta::days(v.trunc() as i64))?
-        .checked_add_signed(TimeDelta::milliseconds(fraction))?;
-    Some(value.and_utc().format(fmt).to_string())
-}
-pub fn guid(data: &[u8], big: bool) -> Option<String> {
-    let mut b: [u8; 16] = data.get(..16)?.try_into().ok()?;
-    if !big {
-        b[..4].reverse();
-        b[4..6].reverse();
-        b[6..8].reverse();
-    }
-    let mut s = String::new();
-    use std::fmt::Write as _;
-    for (i, v) in b.iter().enumerate() {
-        if matches!(i, 4 | 6 | 8 | 10) {
-            s.push('-');
-        }
-        write!(s, "{v:02X}").ok()?;
-    }
-    Some(s)
-}
+pub use hexaforge_editor::inspector::time::guid;
+use hexaforge_editor::inspector::time::{datetime, dos_date, dos_time, filetime, ole};
 pub fn valid(fmt: &str) -> bool {
     use std::fmt::Write as _;
     fmt.len() <= 96

@@ -1,3 +1,4 @@
+use crate::interface::{command, shortcut};
 use crate::{
     Action::{self, *},
     config,
@@ -49,6 +50,7 @@ impl Setting {
     fn display(&self) -> String {
         self.combos()
             .filter(|s| !s.is_empty())
+            .map(shortcut)
             .collect::<Vec<_>>()
             .join("  ·  ")
     }
@@ -89,7 +91,7 @@ fn name(key: Key) -> &'static str {
         _ => key.name(),
     }
 }
-fn combo(key: Key, m: Modifiers) -> String {
+pub(crate) fn combo(key: Key, m: Modifiers) -> String {
     let mut result = String::new();
     if m.command || m.ctrl {
         result.push_str("Ctrl+");
@@ -103,7 +105,36 @@ fn combo(key: Key, m: Modifiers) -> String {
     result.push_str(name(key));
     result
 }
+fn modifier(key: Key) -> bool {
+    matches!(
+        key,
+        Key::ShiftLeft
+            | Key::ShiftRight
+            | Key::ControlLeft
+            | Key::ControlRight
+            | Key::AltLeft
+            | Key::AltRight
+            | Key::SuperLeft
+            | Key::SuperRight
+    )
+}
+
+// The native backend also emits presses for each physical modifier. Wait for
+// the actual key, whose event carries the complete modifier state.
+pub(crate) fn capture(events: &mut Vec<Event>) -> Option<(Key, Modifiers)> {
+    let i = events.iter().position(
+        |event| matches!(event,Event::Key{key,pressed:true,repeat:false,..} if !modifier(*key)),
+    )?;
+    match events.remove(i) {
+        Event::Key { key, modifiers, .. } => Some((key, modifiers)),
+        _ => None,
+    }
+}
+
 fn allowed(key: Key, m: Modifiers) -> bool {
+    if modifier(key) {
+        return false;
+    }
     !matches!(
         key,
         Key::Escape | Key::Copy | Key::Cut | Key::Paste | Key::Tab
@@ -117,7 +148,7 @@ fn allowed(key: Key, m: Modifiers) -> bool {
             .strip_prefix('F')
             .is_some_and(|s| s.parse::<u8>().is_ok()))
 }
-fn valid(combo_text: &str) -> bool {
+pub(crate) fn valid(combo_text: &str) -> bool {
     if combo_text.is_empty() {
         return true;
     }
@@ -234,6 +265,13 @@ impl Default for Map {
         )
     }
 }
+pub(crate) fn preferences(raw: Option<serde_json::Value>) -> io::Result<serde_json::Value> {
+    let saved = raw
+        .map(serde_json::from_value)
+        .transpose()?
+        .unwrap_or_default();
+    Ok(serde_json::to_value(Map::restore(saved)?.stored())?)
+}
 impl Map {
     fn stored(&self) -> Stored {
         self.0
@@ -327,6 +365,14 @@ pub struct Keys {
     path: Option<PathBuf>,
 }
 impl Keys {
+    pub(crate) fn assigned(&self, shortcut: &str) -> bool {
+        !shortcut.is_empty()
+            && self
+                .map
+                .0
+                .iter()
+                .any(|e| e.setting.combos().any(|s| s == shortcut))
+    }
     pub fn catalog(&self) -> impl Iterator<Item = (&'static str, &'static str, Action)> + '_ {
         self.map.0.iter().map(|e| (e.id, e.label, e.action))
     }
@@ -342,21 +388,22 @@ impl Keys {
         self.map = Map::restore(config::load(&path)?)?;
         Ok(())
     }
-    pub fn label(&self, a: Action) -> &str {
+    pub fn label(&self, a: Action) -> String {
         self.map
             .0
             .iter()
             .find(|e| e.action == a)
-            .map_or("", |e| e.setting.combo.as_str())
+            .map(|e| shortcut(&e.setting.combo))
+            .unwrap_or_default()
     }
     pub fn hint(&self, a: Action) -> String {
         let Some(entry) = self.map.0.iter().find(|e| e.action == a) else {
             return String::new();
         };
         if entry.setting.combo.is_empty() {
-            entry.label.into()
+            command(entry.label).into()
         } else {
-            format!("{}   ·   {}", entry.label, entry.setting.display())
+            format!("{}   ·   {}", command(entry.label), entry.setting.display())
         }
     }
     pub fn lookup(&self, key: Key, m: Modifiers, focused: bool) -> Option<Action> {
@@ -406,203 +453,197 @@ impl Keys {
             return;
         };
         let was_capturing = edit.capture.is_some();
-        if let Some((index, slot)) = edit.capture
-            && let Some((key, m)) = ctx.input_mut(|input| {
-                let i = input.events.iter().position(|event| {
-                    matches!(
-                        event,
-                        Event::Key {
-                            pressed: true,
-                            repeat: false,
-                            ..
-                        }
-                    )
-                })?;
-                if let Event::Key { key, modifiers, .. } = input.events.remove(i) {
-                    Some((key, modifiers))
-                } else {
-                    None
-                }
-            })
-        {
-            if key == Key::Escape {
-                edit.error.clear();
-                edit.capture = None;
-            } else {
-                match edit.draft.assign(index, slot, key, m) {
-                    Ok(()) => {
-                        edit.capture = None;
-                        edit.error.clear();
-                    }
-                    Err(e) => edit.error = e.to_string(),
-                }
-            }
-        }
         let mut cancel = false;
         let mut apply = false;
-        let modal = Modal::new(Id::unique("keyboard-shortcuts")).show(ctx, |ui| {
-            ui.set_width(676f32.min((ctx.content_rect().width() - 48.).max(330.)));
-            ui.heading("Raccourcis clavier");
-            ui.add_space(6.);
-            ui.label(small(
-                "Les raccourcis de grille sont inactifs dans les champs de saisie.",
-            ));
-            ui.add_space(5.);
-            let modified = edit
-                .draft
-                .0
-                .iter()
-                .filter(|e| e.setting != e.factory)
-                .count();
-            ui.horizontal_wrapped(|ui| {
-                ui.add_enabled(
-                    edit.capture.is_none(),
-                    TextEdit::singleline(&mut edit.filter)
-                        .hint_text("Commande ou raccourci")
-                        .desired_width(330.),
-                );
-                ui.checkbox(&mut edit.changed_only, format!("Modifiés ({modified})"));
-            });
-            let filter = edit.filter.to_lowercase();
-            ui.separator();
-            ScrollArea::vertical()
-                .id_salt("shortcuts")
-                .auto_shrink([false, false])
-                .max_height((ctx.content_rect().height() - 272.).clamp(115., 416.))
-                .show(ui, |ui| {
-                    for (i, entry) in edit.draft.0.iter_mut().enumerate() {
-                        let changed = entry.setting != entry.factory;
-                        if edit.changed_only && !changed {
-                            continue;
-                        }
-                        if !entry.label.to_lowercase().contains(&filter)
-                            && !entry.setting.display().to_lowercase().contains(&filter)
-                        {
-                            continue;
-                        }
-                        ui.push_id(entry.id, |ui| {
-                            let mut remove = None;
-                            let mut reset = false;
-                            let n = entry.setting.extra.len() + 1;
-                            let capturing_extra = edit.capture == Some((i, n));
-                            for slot in 0..n + usize::from(capturing_extra) {
-                                ui.horizontal_wrapped(|ui| {
-                                    let active = edit.capture == Some((i, slot));
-                                    let label = if slot == 0 { entry.label } else { "" };
-                                    let tint = if changed {
-                                        colors().warning
-                                    } else {
-                                        colors().text
-                                    };
-                                    ui.allocate_ui_with_layout(
-                                        vec2(232., 26.),
-                                        Layout::left_to_right(Align::Center),
-                                        |ui| {
-                                            ui.set_width(232.);
-                                            ui.add(
-                                                Label::new(RichText::new(label).color(tint))
-                                                    .truncate(),
-                                            )
-                                            .on_hover_text(format!(
-                                                "{}\nPar défaut · {}",
-                                                entry.label,
-                                                entry.factory.display()
-                                            ));
-                                        },
-                                    );
-                                    let shortcut =
-                                        entry.setting.combos().nth(slot).unwrap_or_default();
-                                    let label = if active {
-                                        "Saisir les touches…"
-                                    } else if shortcut.is_empty() {
-                                        "—"
-                                    } else {
-                                        shortcut
-                                    };
-                                    let button =
-                                        Button::new(RichText::new(label).color(if active {
-                                            colors().warning
-                                        } else {
-                                            colors().accent
-                                        }));
-                                    if ui.add_sized([145., 27.], button).clicked() {
-                                        edit.capture = (!active).then_some((i, slot));
-                                        edit.error.clear();
-                                        ui.ctx().memory_mut(|m| m.stop_text_input());
-                                    }
-                                    if ui
-                                        .add_enabled(
-                                            slot < n && !shortcut.is_empty(),
-                                            Button::new("×"),
-                                        )
-                                        .on_hover_text("Retirer ce raccourci")
-                                        .clicked()
-                                    {
-                                        remove = Some(slot);
-                                    }
-                                    if slot == 0 {
-                                        if ui
-                                            .button("+")
-                                            .on_hover_text("Ajouter une autre combinaison")
-                                            .clicked()
-                                        {
-                                            edit.capture =
-                                                Some((i, if shortcut.is_empty() { 0 } else { n }));
-                                            edit.error.clear();
-                                            ui.ctx().memory_mut(|m| m.stop_text_input());
-                                        }
-                                        ui.selectable_value(
-                                            &mut entry.setting.grid,
-                                            false,
-                                            "Global",
-                                        );
-                                        ui.selectable_value(
-                                            &mut entry.setting.grid,
-                                            true,
-                                            "Grille",
-                                        );
-                                        if changed && ui.small_button("Rétablir").clicked() {
-                                            reset = true;
-                                        }
-                                    }
-                                });
-                            }
-                            if let Some(slot) = remove {
-                                entry.setting.remove(slot);
-                            }
-                            if reset {
-                                entry.setting = entry.factory.clone();
-                            }
-                            if remove.is_some() || reset {
+        let modal = crate::secondary::modal(
+            ctx,
+            Id::unique("keyboard-shortcuts"),
+            "Raccourcis clavier",
+            |ui| {
+                if let Some((index, slot)) = edit.capture
+                    && let Some((key, m)) = ui.input_mut(|input| capture(&mut input.events))
+                {
+                    if key == Key::Escape {
+                        edit.error.clear();
+                        edit.capture = None;
+                    } else {
+                        match edit.draft.assign(index, slot, key, m) {
+                            Ok(()) => {
                                 edit.capture = None;
                                 edit.error.clear();
                             }
-                        });
+                            Err(e) => edit.error = e.to_string(),
+                        }
                     }
-                });
-            ui.separator();
-            if !edit.error.is_empty() {
-                ui.colored_label(colors().warning, &edit.error);
-            } else if edit.capture.is_some() {
-                ui.label(small(
-                    "Appuyez sur la combinaison souhaitée. Échap annule la saisie.",
-                ));
-            }
-            ui.horizontal(|ui| {
-                if ui.button("Réinitialiser").clicked() {
-                    edit = Editor::default();
                 }
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    apply = ui
-                        .add_enabled(
-                            edit.capture.is_none(),
-                            Button::new("Appliquer").fill(colors().selection),
-                        )
-                        .clicked();
-                    cancel = ui.button("Annuler").clicked();
+
+                ui.set_width(676f32.min((ctx.content_rect().width() - 48.).max(330.)));
+                ui.heading("Raccourcis clavier");
+                ui.add_space(6.);
+                ui.label(small(
+                    "Les raccourcis de grille sont inactifs dans les champs de saisie.",
+                ));
+                ui.add_space(5.);
+                let modified = edit
+                    .draft
+                    .0
+                    .iter()
+                    .filter(|e| e.setting != e.factory)
+                    .count();
+                ui.horizontal_wrapped(|ui| {
+                    ui.add_enabled(
+                        edit.capture.is_none(),
+                        TextEdit::singleline(&mut edit.filter)
+                            .hint_text("Commande ou raccourci")
+                            .desired_width(330.),
+                    );
+                    ui.checkbox(&mut edit.changed_only, format!("Modifiés ({modified})"));
                 });
-            });
-        });
+                let filter = edit.filter.to_lowercase();
+                ui.separator();
+                ScrollArea::vertical()
+                    .id_salt("shortcuts")
+                    .auto_shrink([false, false])
+                    .max_height((ctx.content_rect().height() - 272.).clamp(115., 416.))
+                    .show(ui, |ui| {
+                        for (i, entry) in edit.draft.0.iter_mut().enumerate() {
+                            let changed = entry.setting != entry.factory;
+                            if edit.changed_only && !changed {
+                                continue;
+                            }
+                            if !command(entry.label).to_lowercase().contains(&filter)
+                                && !entry.label.to_lowercase().contains(&filter)
+                                && !entry.setting.display().to_lowercase().contains(&filter)
+                            {
+                                continue;
+                            }
+                            ui.push_id(entry.id, |ui| {
+                                let mut remove = None;
+                                let mut reset = false;
+                                let n = entry.setting.extra.len() + 1;
+                                let capturing_extra = edit.capture == Some((i, n));
+                                for slot in 0..n + usize::from(capturing_extra) {
+                                    ui.horizontal_wrapped(|ui| {
+                                        let active = edit.capture == Some((i, slot));
+                                        let label =
+                                            if slot == 0 { command(entry.label) } else { "" };
+                                        let tint = if changed {
+                                            colors().warning
+                                        } else {
+                                            colors().text
+                                        };
+                                        ui.allocate_ui_with_layout(
+                                            vec2(232., 26.),
+                                            Layout::left_to_right(Align::Center),
+                                            |ui| {
+                                                ui.set_width(232.);
+                                                ui.add(
+                                                    Label::new(RichText::new(label).color(tint))
+                                                        .truncate(),
+                                                )
+                                                .on_hover_text(format!(
+                                                    "{}\nPar défaut · {}",
+                                                    entry.label,
+                                                    entry.factory.display()
+                                                ));
+                                            },
+                                        );
+                                        let shortcut =
+                                            entry.setting.combos().nth(slot).unwrap_or_default();
+                                        let label = if active {
+                                            "Saisir les touches…"
+                                        } else if shortcut.is_empty() {
+                                            "—"
+                                        } else {
+                                            shortcut
+                                        };
+                                        let button =
+                                            Button::new(RichText::new(label).color(if active {
+                                                colors().warning
+                                            } else {
+                                                colors().accent
+                                            }));
+                                        if ui.add_sized([145., 27.], button).clicked() {
+                                            edit.capture = (!active).then_some((i, slot));
+                                            edit.error.clear();
+                                            ui.ctx().memory_mut(|m| m.stop_text_input());
+                                        }
+                                        if ui
+                                            .add_enabled(
+                                                slot < n && !shortcut.is_empty(),
+                                                Button::new("×"),
+                                            )
+                                            .on_hover_text("Retirer ce raccourci")
+                                            .clicked()
+                                        {
+                                            remove = Some(slot);
+                                        }
+                                        if slot == 0 {
+                                            if ui
+                                                .button("+")
+                                                .on_hover_text("Ajouter une autre combinaison")
+                                                .clicked()
+                                            {
+                                                edit.capture = Some((
+                                                    i,
+                                                    if shortcut.is_empty() { 0 } else { n },
+                                                ));
+                                                edit.error.clear();
+                                                ui.ctx().memory_mut(|m| m.stop_text_input());
+                                            }
+                                            ui.selectable_value(
+                                                &mut entry.setting.grid,
+                                                false,
+                                                "Global",
+                                            );
+                                            ui.selectable_value(
+                                                &mut entry.setting.grid,
+                                                true,
+                                                "Grille",
+                                            );
+                                            if changed && ui.small_button("Rétablir").clicked() {
+                                                reset = true;
+                                            }
+                                        }
+                                    });
+                                }
+                                if let Some(slot) = remove {
+                                    entry.setting.remove(slot);
+                                }
+                                if reset {
+                                    entry.setting = entry.factory.clone();
+                                }
+                                if remove.is_some() || reset {
+                                    edit.capture = None;
+                                    edit.error.clear();
+                                }
+                            });
+                        }
+                    });
+                ui.separator();
+                if !edit.error.is_empty() {
+                    ui.colored_label(colors().warning, &edit.error);
+                } else if edit.capture.is_some() {
+                    ui.label(small(
+                        "Appuyez sur la combinaison souhaitée. Échap annule la saisie.",
+                    ));
+                }
+                ui.horizontal(|ui| {
+                    if ui.button("Réinitialiser").clicked() {
+                        edit = Editor::default();
+                    }
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        apply = ui
+                            .add_enabled(
+                                edit.capture.is_none(),
+                                Button::new("Appliquer").fill(colors().selection),
+                            )
+                            .clicked();
+                        cancel = ui.button("Annuler").clicked();
+                    });
+                });
+            },
+        );
         if cancel || (!was_capturing && modal.should_close()) {
             return;
         }
@@ -626,6 +667,28 @@ impl Keys {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn capturing_waits_for_the_key_after_left_and_right_modifiers() {
+        let press = |key, modifiers| Event::Key {
+            key,
+            physical_key: Some(key),
+            pressed: true,
+            repeat: false,
+            modifiers,
+        };
+        let both = Modifiers::CTRL | Modifiers::SHIFT;
+        let mut events = vec![
+            press(Key::ControlLeft, Modifiers::NONE),
+            press(Key::ShiftRight, Modifiers::CTRL),
+        ];
+        assert_eq!(capture(&mut events), None);
+        events.push(press(Key::F7, both));
+        let (key, mods) = capture(&mut events).unwrap();
+        assert_eq!(combo(key, mods), "Ctrl+Maj+F7");
+        assert!(!valid("Ctrl+ShiftRight"));
+        assert_eq!(capture(&mut events), None);
+    }
     #[test]
     fn defaults_have_no_collisions_and_modes_respect_text_editors() -> io::Result<()> {
         let keys = Keys::default();

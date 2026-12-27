@@ -1,7 +1,7 @@
 mod arrays;
 mod between;
-mod code;
-mod format;
+pub(crate) mod code;
+pub(crate) mod format;
 pub mod image;
 mod markdown;
 mod uu;
@@ -19,6 +19,18 @@ use std::{
 };
 
 const MAX_TEXT: usize = 32 << 20;
+pub(crate) fn read_input(path: &std::path::Path) -> io::Result<String> {
+    let mut data = String::new();
+    let f = std::fs::File::open(path)?;
+    if !f.metadata()?.is_file() {
+        return Err(io::Error::other("Fichier texte ordinaire attendu"));
+    }
+    f.take(MAX_TEXT as u64 + 1).read_to_string(&mut data)?;
+    if data.len() > MAX_TEXT {
+        return Err(io::Error::other("Entrée textuelle limitée à 32 Mio"));
+    }
+    Ok(data)
+}
 #[derive(Clone, Copy, Serialize, Deserialize, Default, PartialEq, Eq)]
 enum Single {
     #[default]
@@ -28,7 +40,7 @@ enum Single {
 }
 #[derive(Default, Serialize, Deserialize, Clone)]
 #[serde(default)]
-struct Preferences {
+pub(crate) struct Preferences {
     records: hexaforge_core::records::ExportOptions,
     styles: BTreeMap<String, Style>,
     format: Format,
@@ -469,14 +481,10 @@ impl App {
             Action::ImportText | Action::PasteAs => {
                 let new = action == Action::ImportText;
                 let source = if new {
-                    let Some(path) = rfd::FileDialog::new().pick_file() else {
+                    let Some(path) = crate::locations::ImportText.dialog().pick_file() else {
                         return Ok(());
                     };
-                    let mut data = String::new();
-                    std::fs::File::open(path)?
-                        .take(MAX_TEXT as u64 + 1)
-                        .read_to_string(&mut data)?;
-                    data
+                    read_input(&path)?
                 } else {
                     self.clipboard.text()?
                 };
@@ -496,7 +504,8 @@ impl App {
         let source = t.doc.snapshot().subrange(form.range(t))?;
         if form.file {
             let ext = form.format.extension();
-            let Some(path) = rfd::FileDialog::new()
+            let Some(path) = crate::locations::ExportText
+                .dialog()
                 .set_file_name(format!("export.{ext}"))
                 .add_filter(form.format.label(), &[ext])
                 .save_file()
@@ -587,54 +596,99 @@ impl App {
             return;
         };
         let mut done = false;
-        let modal=Modal::new(Id::unique("transfer")).show(ctx,|ui|{
-            ui.set_width((ctx.content_rect().width()-70.).clamp(300.,644.));
-            match &mut form{
-                Form::Report(f)=>{
-                    if f.show(ui,&self.tabs[self.active]){
-                        match self.markdown(f){Ok(finished)=>done=finished,Err(e)=>f.error=e.to_string()}
-                    }
-                }
-                Form::Image(f)=>{
-                    if f.show(ui,&self.tabs[self.active]){
-                        match self.export_image(f){Ok(finished)=>done=finished,Err(e)=>f.error=e.to_string()}
-                    }
-                }
-                Form::Output(f)=>{
-                    if f.show(ui,&self.tabs[self.active]){
-                        match self.output(f,ctx){Ok(finished)=>done=finished,Err(e)=>f.error=e.to_string()}
-                    }
-                }
-                Form::Between(f)=>{
-                    if f.show(ui,&self.tabs){
-                        match f.apply(&mut self.tabs){Ok(i)=>{self.active=i;done=true;},Err(e)=>f.error=e.to_string()}
-                    }
-                }
-                Form::Input(f)=>{
-                    if f.show(ui,&self.tabs[self.active]){
-                        match self.import_format(f){Ok(())=>done=true,Err(e)=>{f.error=e.to_string();f.decoded=f.format.decode(&f.source);}}
-                    }
-                }
-                Form::Single{value,remember,limit}=>{
-                    ui.heading("Coller un octet");
-                    let t=&mut self.tabs[self.active];
-                    let n=t.cursor.selection(t.doc.len()).map_or(0,|r|r.end-r.start);
-                    ui.label(format!("La sélection contient {n} octets. Comment utiliser la valeur 0x{value:02X} ?"));
-                    ui.checkbox(remember,"Mémoriser ce choix");
-                    ui.separator();
-                    ui.horizontal(|ui|{
-                        if ui.button("Annuler").clicked(){ui.close();}
-                        for (fill,label) in [(false,"Coller une fois"),(true,"Remplir toute la sélection")]{
-                            if ui.button(label).clicked(){
-                                if *remember {self.transfer.prefs.single=if fill{Single::Fill}else{Single::Once};}
-                                if let Err(e)=self.transfer.paste(t,vec![*value],*limit,Some(fill)){self.message=e.to_string();}
-                                done=true;
+        let modal = crate::secondary::modal(
+            ctx,
+            Id::unique("transfer"),
+            "Copier, coller et exporter",
+            |ui| {
+                ui.set_width((ctx.content_rect().width() - 70.).clamp(300., 644.));
+                match &mut form {
+                    Form::Report(f) => {
+                        if f.show(ui, &self.tabs[self.active]) {
+                            match self.markdown(f) {
+                                Ok(finished) => done = finished,
+                                Err(e) => f.error = e.to_string(),
                             }
                         }
-                    });
+                    }
+                    Form::Image(f) => {
+                        if f.show(ui, &self.tabs[self.active]) {
+                            match self.export_image(f) {
+                                Ok(finished) => done = finished,
+                                Err(e) => f.error = e.to_string(),
+                            }
+                        }
+                    }
+                    Form::Output(f) => {
+                        if f.show(ui, &self.tabs[self.active]) {
+                            match self.output(f, ctx) {
+                                Ok(finished) => done = finished,
+                                Err(e) => f.error = e.to_string(),
+                            }
+                        }
+                    }
+                    Form::Between(f) => {
+                        if f.show(ui, &self.tabs) {
+                            match f.apply(&mut self.tabs) {
+                                Ok(i) => {
+                                    self.active = i;
+                                    done = true;
+                                }
+                                Err(e) => f.error = e.to_string(),
+                            }
+                        }
+                    }
+                    Form::Input(f) => {
+                        if f.show(ui, &self.tabs[self.active]) {
+                            match self.import_format(f) {
+                                Ok(()) => done = true,
+                                Err(e) => {
+                                    f.error = e.to_string();
+                                    f.decoded = f.format.decode(&f.source);
+                                }
+                            }
+                        }
+                    }
+                    Form::Single {
+                        value,
+                        remember,
+                        limit,
+                    } => {
+                        ui.heading("Coller un octet");
+                        let t = &mut self.tabs[self.active];
+                        let n = t
+                            .cursor
+                            .selection(t.doc.len())
+                            .map_or(0, |r| r.end - r.start);
+                        ui.label(format!("La sélection contient {n} octets. Comment utiliser la valeur 0x{value:02X} ?"));
+                        ui.checkbox(remember, "Mémoriser ce choix");
+                        ui.separator();
+                        ui.horizontal(|ui| {
+                            if ui.button("Annuler").clicked() {
+                                ui.close();
+                            }
+                            for (fill, label) in [
+                                (false, "Coller une fois"),
+                                (true, "Remplir toute la sélection"),
+                            ] {
+                                if ui.button(label).clicked() {
+                                    if *remember {
+                                        self.transfer.prefs.single =
+                                            if fill { Single::Fill } else { Single::Once };
+                                    }
+                                    if let Err(e) =
+                                        self.transfer.paste(t, vec![*value], *limit, Some(fill))
+                                    {
+                                        self.message = e.to_string();
+                                    }
+                                    done = true;
+                                }
+                            }
+                        });
+                    }
                 }
-            }
-        });
+            },
+        );
         if done {
             self.transfer.save(&mut self.message);
             ctx.request_repaint();

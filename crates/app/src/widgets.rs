@@ -1,4 +1,5 @@
 use super::*;
+use crate::interface::tr;
 mod status;
 use Action::*;
 use tab::hex_string;
@@ -14,7 +15,7 @@ fn item(
     if ui
         .add_enabled(
             enabled,
-            Button::new(title.into()).shortcut_text(keys.label(action)),
+            Button::new(tr(&title.into())).shortcut_text(keys.label(action)),
         )
         .clicked()
     {
@@ -24,6 +25,11 @@ fn item(
 }
 fn source_menu(ui: &mut Ui, a: &mut Option<Action>, keys: &shortcuts::Keys, t: &Tab) {
     let named = t.source_path().is_some();
+    item(ui, a, GdbServer, "GDB Server…", keys, true);
+    item(ui, a, Udp, "Réception UDP…", keys, true);
+    item(ui, a, SerialConsole, "Console série…", keys, true);
+    item(ui, a, LocalApi, "Interface locale…", keys, true);
+    item(ui, a, CommandSource, "Source par commandes…", keys, true);
     item(ui, a, RenameTab, "Renommer l’onglet…", keys, true);
     item(
         ui,
@@ -66,14 +72,18 @@ fn source_menu(ui: &mut Ui, a: &mut Option<Action>, keys: &shortcuts::Keys, t: &
         named,
     );
     if t.doc.dirty() && named {
-        ui.label(small("L’application externe lit la version sur disque."));
+        ui.label(small(tr(
+            "L’application externe lit la version sur disque.",
+        )));
     }
 }
 impl App {
     pub(super) fn panels(&mut self, ui: &mut Ui) {
         self.reconcile_views();
+        let panels = self.visible_panels();
         let keys = &self.keys;
         let mut project_command = None;
+        let header = self.header;
         let mut configure_keys = false;
         let mut action = None;
         let mut recent = None;
@@ -96,16 +106,26 @@ impl App {
                             .color(colors().text),
                     );
                     ui.add_space(13.);
-                    ui.menu_button("Fichier", |ui| {
+                    header.menu(ui, "Fichier", |ui| {
                         self.toolbar
                             .menu_at(toolbar::Place::File, ui, keys, t, &mut action);
                         item(ui, &mut action, New, "Nouveau", keys, true);
                         item(ui, &mut action, Open, "Ouvrir…", keys, true);
+                        item(ui, &mut action, Devices, "Disques et volumes…", keys, true);
+                        item(ui, &mut action, ProcessMap, "Mémoire de test…", keys, true);
+                        item(
+                            ui,
+                            &mut action,
+                            RemoteFile,
+                            "Fichier distant SSH / SFTP…",
+                            keys,
+                            true,
+                        );
                         if self.files.options().records.automatic
-                            && ui.button("Ouvrir sans import automatique…").clicked()
+                            && ui.button(tr("Ouvrir sans import automatique…")).clicked()
                         {
                             ui.close();
-                            if let Some(paths) = rfd::FileDialog::new().pick_files() {
+                            if let Some(paths) = crate::locations::OpenRaw.dialog().pick_files() {
                                 raw = paths;
                             }
                         }
@@ -114,12 +134,20 @@ impl App {
                         item(
                             ui,
                             &mut action,
+                            Programs,
+                            "Programmes externes…",
+                            keys,
+                            true,
+                        );
+                        item(
+                            ui,
+                            &mut action,
                             ImportText,
                             "Importer des données textuelles…",
                             keys,
                             true,
                         );
-                        ui.menu_button("Correctifs binaires", |ui| {
+                        ui.menu_button(tr("Correctifs binaires"), |ui| {
                             item(
                                 ui,
                                 &mut action,
@@ -137,7 +165,7 @@ impl App {
                                 t.save.is_none() && caps.editable(),
                             );
                             ui.separator();
-                            ui.label(small("Depuis le dernier enregistrement"));
+                            ui.label(small(tr("Depuis le dernier enregistrement")));
                             for f in [
                                 hexaforge_core::patch::Format::Ips,
                                 hexaforge_core::patch::Format::Ips32,
@@ -193,7 +221,7 @@ impl App {
                             keys,
                             self.tabs.iter().any(|t| t.doc.dirty()),
                         );
-                        ui.menu_button("Exporter", |ui| {
+                        ui.menu_button(tr("Exporter"), |ui| {
                             let exportable = caps.save_as && t.save.is_none();
                             item(
                                 ui,
@@ -239,6 +267,30 @@ impl App {
                         item(
                             ui,
                             &mut action,
+                            Print,
+                            "Impression et aperçu…",
+                            keys,
+                            !t.doc.is_empty(),
+                        );
+                        item(
+                            ui,
+                            &mut action,
+                            FileParts,
+                            "Découper et recombiner…",
+                            keys,
+                            true,
+                        );
+                        item(
+                            ui,
+                            &mut action,
+                            EraseFile,
+                            "Effacer un fichier par réécriture…",
+                            keys,
+                            true,
+                        );
+                        item(
+                            ui,
+                            &mut action,
                             Reload,
                             "Recharger…",
                             keys,
@@ -249,7 +301,7 @@ impl App {
                         if ui
                             .add_enabled(
                                 t.doc.can_lock() && t.save.is_none(),
-                                Checkbox::new(&mut locked, "Lecture seule"),
+                                Checkbox::new(&mut locked, tr("Lecture seule")),
                             )
                             .changed()
                         {
@@ -257,7 +309,14 @@ impl App {
                             ui.close();
                         }
                         item(ui, &mut action, Properties, "Propriétés…", keys, true);
-                        if ui.button("Préférences de fichiers…").clicked() {
+                        if ui.button(tr("Dossiers et préférences…")).clicked() {
+                            self.settings_manager = Some(crate::preferences::Manager::new(
+                                &self.files,
+                                &self.services,
+                            ));
+                            ui.close();
+                        }
+                        if ui.button(tr("Préférences de fichiers…")).clicked() {
                             self.files.edit();
                             ui.close();
                         }
@@ -274,14 +333,18 @@ impl App {
                         item(ui, &mut action, CloseAll, "Tout fermer", keys, true);
                         item(ui, &mut action, Exit, "Quitter", keys, true);
                     });
-                    ui.menu_button("Édition", |ui| {
+                    header.menu(ui, "Édition", |ui| {
                         self.toolbar
                             .menu_at(toolbar::Place::Edit, ui, keys, t, &mut action);
                         item(
                             ui,
                             &mut action,
                             Undo,
-                            format!("Annuler  {}", undo.map_or("", |e| e.label)),
+                            format!(
+                                "{}  {}",
+                                interface::command("Annuler"),
+                                undo.map_or("", |e| e.label)
+                            ),
                             keys,
                             undo.is_some() && writable,
                         );
@@ -289,7 +352,11 @@ impl App {
                             ui,
                             &mut action,
                             Redo,
-                            format!("Rétablir  {}", redo.map_or("", |e| e.label)),
+                            format!(
+                                "{}  {}",
+                                interface::command("Rétablir"),
+                                redo.map_or("", |e| e.label)
+                            ),
                             keys,
                             redo.is_some() && writable,
                         );
@@ -321,7 +388,7 @@ impl App {
                         item(ui, &mut action, CopyAs, "Copier sous…", keys, true);
                         item(ui, &mut action, Paste, "Coller", keys, writable);
                         item(ui, &mut action, PasteAs, "Collage spécial…", keys, writable);
-                        ui.menu_button("Presse-papiers", |ui| {
+                        ui.menu_button(tr("Presse-papiers"), |ui| {
                             self.clipboard.menu(ui, &mut self.message)
                         });
                         item(
@@ -372,6 +439,14 @@ impl App {
                             keys,
                             writable && caps.overwrite,
                         );
+                        item(
+                            ui,
+                            &mut action,
+                            InsertFormatted,
+                            "Insérer une date, une heure ou une couleur…",
+                            keys,
+                            converters::insert::available(t),
+                        );
                         let format = t.text.visible
                             && writable
                             && caps.overwrite
@@ -393,7 +468,7 @@ impl App {
                             keys,
                             format,
                         );
-                        ui.menu_button("Lignes et texte", |ui| {
+                        ui.menu_button(tr("Lignes et texte"), |ui| {
                             for &(_, label, _, a) in text_view::COMMANDS {
                                 if let LineCommand(cmd) = a {
                                     item(
@@ -407,7 +482,7 @@ impl App {
                                 }
                             }
                         });
-                        ui.menu_button("Transformer le texte", |ui| {
+                        ui.menu_button(tr("Transformer le texte"), |ui| {
                             if !t.text.visible {
                                 ui.label(small(format!(
                                     "Disponible en vue texte   {}",
@@ -446,7 +521,7 @@ impl App {
                             caps.can_insert() && writable,
                         );
                     });
-                    ui.menu_button("Recherche", |ui| {
+                    header.menu(ui, "Recherche", |ui| {
                         self.toolbar
                             .menu_at(toolbar::Place::Search, ui, keys, t, &mut action);
                         item(
@@ -500,7 +575,7 @@ impl App {
                             keys,
                             self.timeline.forward(),
                         );
-                        ui.menu_button("Historique des sauts", |ui| {
+                        ui.menu_button(tr("Historique des sauts"), |ui| {
                             self.timeline.menu(ui, &self.tabs, &mut action)
                         });
                         ui.menu_button("Navigation", |ui| {
@@ -518,7 +593,7 @@ impl App {
                         item(ui, &mut action, Prev, "Précédent", keys, true);
                         item(ui, &mut action, Clear, "Effacer les résultats", keys, true);
                     });
-                    ui.menu_button("Signets", |ui| {
+                    header.menu(ui, "Signets", |ui| {
                         self.toolbar
                             .menu_at(toolbar::Place::Marks, ui, keys, t, &mut action);
                         let valid = !t.cursor.selected_or_byte(t.doc.len()).is_empty();
@@ -574,7 +649,7 @@ impl App {
                             self.history = false;
                         }
                     });
-                    ui.menu_button("Affichage", |ui| {
+                    header.menu(ui, "Affichage", |ui| {
                         self.toolbar
                             .menu_at(toolbar::Place::Display, ui, keys, t, &mut action);
                         item(
@@ -610,7 +685,22 @@ impl App {
                             keys,
                             self.comparison.visible(),
                         );
+                        item(ui, &mut action, Wikipedia, "Wikipédia…", keys, true);
+                        item(
+                            ui,
+                            &mut action,
+                            Network,
+                            "Requêtes HTTP et TCP…",
+                            keys,
+                            true,
+                        );
                         item(ui, &mut action, Calculate, "Calculatrice…", keys, true);
+                        item(ui, &mut action, DataGraph, "Graphe de données", keys, true);
+                        ui.menu_button(tr("Convertisseurs"), |ui| {
+                            for kind in converters::Kind::ALL {
+                                item(ui, &mut action, Converter(kind), kind.title(), keys, true);
+                            }
+                        });
                         ui.separator();
                         item(
                             ui,
@@ -693,6 +783,14 @@ impl App {
                         item(
                             ui,
                             &mut action,
+                            Instructions,
+                            "Désassemblage…",
+                            keys,
+                            !t.doc.is_empty(),
+                        );
+                        item(
+                            ui,
+                            &mut action,
                             Analyse,
                             "Fréquences et entropie",
                             keys,
@@ -715,8 +813,34 @@ impl App {
                             true,
                         );
                         item(ui, &mut action, Structure, "Structure binaire", keys, true);
+                        item(
+                            ui,
+                            &mut action,
+                            Catalogue,
+                            "Catalogue de ressources",
+                            keys,
+                            true,
+                        );
                         item(ui, &mut action, Models, "Modèles binaires", keys, true);
+                        item(ui, &mut action, Scripts, "Scripts 010", keys, true);
+                        item(
+                            ui,
+                            &mut action,
+                            Launchers,
+                            "Mes modèles et scripts",
+                            keys,
+                            true,
+                        );
                         item(ui, &mut action, RunModel, "Appliquer le modèle", keys, true);
+                        item(ui, &mut action, RustModules, "Extensions Rust", keys, true);
+                        item(
+                            ui,
+                            &mut action,
+                            ManageExtensions,
+                            "Gérer les extensions…",
+                            keys,
+                            true,
+                        );
                         ui.separator();
                         item(
                             ui,
@@ -747,7 +871,7 @@ impl App {
                             true,
                         );
                         self.toolbar.menu(ui, &mut self.message);
-                        if ui.button("Raccourcis clavier…").clicked() {
+                        if ui.button(tr("Raccourcis clavier…")).clicked() {
                             configure_keys = true;
                             ui.close();
                         }
@@ -766,9 +890,11 @@ impl App {
                             |name| format!("Éditer en tant que · {name}…"),
                         );
                         item(ui, &mut action, ProfileSettings, title, keys, true);
-                        ui.menu_button("Grille", |ui| toolbar::grid_options(ui, &mut self.layout));
+                        ui.menu_button(tr("Grille"), |ui| {
+                            toolbar::grid_options(ui, &mut self.layout)
+                        });
                     });
-                    ui.menu_button("Projet", |ui| {
+                    header.menu(ui, "Projet", |ui| {
                         let ready = !self.projects.busy();
                         item(ui, &mut action, Projects, "Explorateur", keys, true);
                         ui.separator();
@@ -791,7 +917,7 @@ impl App {
                         self.projects
                             .menu(ui, &mut project_command, t.source_path().is_some());
                     });
-                    ui.menu_button("Fenêtre", |ui| {
+                    header.menu(ui, "Fenêtre", |ui| {
                         item(
                             ui,
                             &mut action,
@@ -800,21 +926,52 @@ impl App {
                             keys,
                             true,
                         );
+                        item(
+                            ui,
+                            &mut action,
+                            Diagnostics,
+                            "Journal de diagnostic",
+                            keys,
+                            true,
+                        );
+                        if !self.home.visible() {
+                            self.spaces.panel_windows(ui, &panels);
+                        }
                         ui.separator();
                         self.views
                             .menu(ui, &self.tabs, self.active, keys, &mut action)
                     });
-                    ui.menu_button("Aide", |ui| self.home.menu(ui, keys, &mut action));
+                    header.menu(ui, "Aide", |ui| {
+                        item(ui, &mut action, Learning, "Prise en main…", keys, true);
+                        self.learning.mode(ui);
+                        ui.separator();
+                        self.home.menu(ui, keys, &mut action);
+                    });
                     self.toolbar
                         .menu_at(toolbar::Place::Main, ui, keys, t, &mut action);
+                    if self.views.palette_in_title() {
+                        interface::Header::palette(ui, keys, &mut action);
+                    }
                 });
             });
-        if let Some(selected) =
+        if self.learning.simple() {
+            self.learning.toolbar(ui, t, keys, &mut action);
+        } else if let Some(selected) =
             self.toolbar
                 .show(ui, t, &mut self.layout, self.inspector, self.search, keys)
         {
             action = Some(selected);
         }
+        if self.startup.safe_profile.is_some() {
+            Panel::top("safe-mode").frame(strip(colors().row)).show(ui,|ui|{
+                ui.horizontal_wrapped(|ui|{
+                    ui.colored_label(colors().warning,tr("Mode de secours"));
+                    ui.label(tr("Préférences temporaires · Exécution automatique des modèles désactivée"));
+                });
+            });
+        }
+        self.learning_panel(ui, &mut action);
+        self.services_notice(ui);
         if self.home.visible() {
             self.welcome(ui, &mut action, &mut project_command);
             if let Some(command) = project_command {
@@ -831,6 +988,7 @@ impl App {
         let mut identification = None;
         let mut model_command = None;
         let t = &mut self.tabs[self.active];
+        self.catalogue.suggest(ui, t, &mut self.message);
         if let Some(source) = &t.section {
             Panel::top("range-source")
                 .frame(strip(colors().panel))
@@ -945,7 +1103,7 @@ impl App {
                             ui.label(small("Lecture seule · vérification chaque seconde"));
                             ui.label(mono(format!("{} octets", t.doc.len()), colors().text));
                         }
-                        if ui.button("Arrêter le suivi").clicked() {
+                        if ui.button(tr("Arrêter le suivi")).clicked() {
                             action = Some(FollowFile);
                         }
                     });
@@ -955,7 +1113,7 @@ impl App {
             Panel::top("changed").frame(strip(colors().surface)).show(ui,|ui|{
                 ui.horizontal_wrapped(|ui|{
                     ui.colored_label(colors().warning,"Le fichier sur disque a changé. Les données affichées peuvent être périmées.");
-                    if ui.button("Recharger…").clicked(){action=Some(Reload);}
+                    if ui.button(tr("Recharger…")).clicked(){action=Some(Reload);}
                     if ui.button("Ignorer").clicked(){t.ignored=true;}
                 });
             });
@@ -1004,28 +1162,6 @@ impl App {
                     });
                 });
         }
-        if t.nav.visible {
-            Panel::top("navigate")
-                .frame(strip(colors().panel))
-                .show(ui, |ui| navigation::panel(ui, t, &mut self.message));
-        }
-        t.search.sync(&t.cursor);
-        if self.search {
-            Panel::top("search")
-                .frame(strip(colors().panel))
-                .show(ui, |ui| {
-                    if let Some(a) = find::controls(
-                        keys,
-                        ui,
-                        t,
-                        &mut self.search,
-                        &mut self.focus_search,
-                        &mut self.message,
-                    ) {
-                        action = Some(a);
-                    }
-                });
-        }
         Panel::bottom("status")
             .frame(strip(colors().panel))
             .show(ui, |ui| {
@@ -1051,28 +1187,63 @@ impl App {
                     );
                 });
         }
+        let editor = self.appearance.editor();
+        if t.nav.visible {
+            let bar = editor
+                .bar("navigate")
+                .show(ui, |ui| navigation::panel(ui, t, &mut self.message));
+            if t.nav
+                .timer
+                .update(&bar.response, editor, t.nav.pinned || t.nav.job.is_some())
+            {
+                t.nav.visible = false;
+            }
+        }
+        t.search.sync(&t.cursor);
+        if self.search_timer.visible(
+            editor,
+            self.search,
+            self.focus_search || t.search.pending.is_some(),
+        ) {
+            let bar = editor.bar("search").show(ui, |ui| {
+                if let Some(a) = find::controls(
+                    keys,
+                    ui,
+                    t,
+                    &mut self.search,
+                    &mut self.focus_search,
+                    &mut self.message,
+                ) {
+                    action = Some(a);
+                }
+            });
+            self.search_timer.update(
+                &bar.response,
+                editor,
+                t.search.job.is_some() || t.search.pending.is_some(),
+            );
+        }
         {
             let t = &mut self.tabs[self.active];
             t.structure.focus = None;
             t.structure.parent = None;
             t.expressions.active = self.text_search == Some(Expressions);
         }
-        for slot in self.spaces.slots() {
+        for slot in panels {
             use workspace::Kind as K;
-            if !self.workspace_visibility(slot.kind) {
-                continue;
-            }
-            if slot.kind == K::Results
-                && self.tabs[self.active].search.hits.is_empty()
-                && self.tabs[self.active].search.report.is_none()
-            {
-                continue;
-            }
             self.spaces.draw(ui, slot, |ui| match slot.kind {
                 K::Identification => {
                     identification = self.tabs[self.active].detection.show(ui, &self.library)
                 }
-                K::Models => model_command = self.models.show(ui, &self.tabs, keys.label(RunModel)),
+                K::Models => {
+                    model_command = self.models.show(
+                        ui,
+                        &self.tabs,
+                        &self.files,
+                        &self.library,
+                        &keys.label(RunModel),
+                    )
+                }
                 K::Comparison => self.comparison.panel(
                     ui,
                     &mut self.tabs,
@@ -1158,7 +1329,7 @@ impl App {
             });
         }
         let t = &mut self.tabs[self.active];
-        t.rules.show(ui.ctx(), t.id, t.base);
+        t.rules.show(ui, t.id, t.base);
         self.mini.panel(ui, t, &mut self.layout.map);
         self.editors(ui, &mut action);
         if let Some(a) = self
@@ -1193,6 +1364,9 @@ impl App {
                 self.message = format!("Projet — {e}");
             }
             ctx.request_repaint();
+        }
+        if let Err(e) = self.apply_model_pick() {
+            self.message = e.to_string();
         }
         if let Some(command) = model_command {
             if let Err(e) = self.model_command(command) {
@@ -1247,7 +1421,7 @@ pub(super) fn progress<T: Send + 'static>(ui: &mut Ui, title: &str, j: &Job<T>) 
             .desired_width(150.)
             .show_percentage(),
     );
-    if ui.button("Annuler").clicked() {
+    if ui.button(tr("Annuler")).clicked() {
         j.cancel();
     }
 }
@@ -1324,7 +1498,7 @@ fn results(
         }
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             ui.add_enabled_ui(t.save.is_none(), |ui| {
-                ui.menu_button("Exporter…", |ui| {
+                ui.menu_button(tr("Exporter…"), |ui| {
                     for format in export::Format::ALL {
                         item(
                             ui,

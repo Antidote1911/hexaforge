@@ -86,6 +86,69 @@ pub(crate) fn matches_name(pattern: &str, name: &str) -> bool {
     }
     pattern[j..].iter().all(|&c| c == '*')
 }
+/// Check every alternative before publishing a new catalogue entry. Legacy
+/// catalogues may contain unsupported alternatives, which the reader skips.
+pub(crate) fn valid_catalogue_criteria(masks: &str, signature: &str) -> bool {
+    if [masks, signature]
+        .iter()
+        .any(|s| s.len() > 4096 || s.contains("//") || s.chars().any(char::is_control))
+    {
+        return false;
+    }
+    let mut count = 0;
+    if !masks.trim().is_empty() {
+        for mask in masks.split([',', ';']) {
+            if mask.trim().is_empty() || mask.contains(['/', '\\']) {
+                return false;
+            }
+            count += 1;
+        }
+    }
+    if !signature.trim().is_empty() {
+        for value in signature.split(',') {
+            if Signature::template(value.trim()).is_none() {
+                return false;
+            }
+            count += 1;
+        }
+    }
+    count <= 64
+}
+
+/// A catalogue mask and signature must both match when both are supplied.
+/// Never treat a generic wildcard as a reason to interrupt the editor.
+pub(crate) fn catalogue_reason(
+    masks: &str,
+    signature: &str,
+    name: &str,
+    source: &Snapshot,
+    origin: u64,
+) -> Option<String> {
+    if [masks, signature]
+        .iter()
+        .any(|s| s.len() > 4096 || s.contains(['\n', '\r']))
+    {
+        return None;
+    }
+    let masks = masks
+        .split([',', ';'])
+        .map(str::trim)
+        .filter(|m| {
+            !matches!(
+                m.to_ascii_lowercase().as_str(),
+                "" | "*" | "*.*" | "*.dat" | "*.bin"
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(",");
+    let signature = signature.split("//").next()?.trim();
+    if masks.is_empty() && signature.is_empty() {
+        return None;
+    }
+    let header = format!("// File Mask: {masks}\n// ID Bytes: {signature}");
+    Rule::parse(Path::new("catalogue.bt"), &header)?.reason(name, source, origin, "")
+}
+
 impl Rule {
     pub fn parse(path: &Path, header: &str) -> Option<Self> {
         let language = Language::from_path(path)?;
@@ -172,40 +235,101 @@ fn pragma(line: &str) -> Option<(&str, &str)> {
     Some((name, value.trim().trim_matches('"')))
 }
 
-pub fn load(folder: &Path, progress: &mut dyn FnMut(u64, u64) -> bool) -> io::Result<Vec<Rule>> {
-    if !folder.exists() {
-        return Ok(vec![]);
+#[derive(Default)]
+pub(super) struct Catalog {
+    pub installed: Vec<PathBuf>,
+    pub rules: Vec<Rule>,
+}
+
+pub(super) fn load_all(
+    primary: &Path,
+    resources: &[PathBuf],
+    progress: &mut dyn FnMut(u64, u64) -> bool,
+) -> io::Result<Catalog> {
+    let mut folders = vec![primary.to_owned()];
+    for dir in resources {
+        folders.push(dir.clone());
+        let models = dir.join("models");
+        if models.symlink_metadata().is_ok_and(|m| m.is_dir()) {
+            folders.push(models);
+        }
     }
-    let mut rules = Vec::new();
+    let mut catalog = Catalog::default();
+    let mut seen = std::collections::BTreeSet::new();
+    let total = folders.len() as u64 * 4096;
     let mut bytes = Vec::new();
-    for (i, entry) in fs::read_dir(folder)?.take(2048).enumerate() {
-        if !progress(i as u64, 2048) {
-            return Err(io::Error::other("Lecture des modèles interrompue"));
-        }
-        let Ok(entry) = entry else { continue };
-        if !entry.file_type().is_ok_and(|f| f.is_file())
-            || Language::from_path(&entry.path()).is_none()
-        {
+    for (i, dir) in folders.iter().enumerate() {
+        if !dir.exists() || !seen.insert(dir.canonicalize().unwrap_or_else(|_| dir.clone())) {
             continue;
         }
-        bytes.clear();
-        let Ok(f) = fs::File::open(entry.path()) else {
-            continue;
-        };
-        if f.take(16384).read_to_end(&mut bytes).is_err() {
-            continue;
+        let mut paths = Vec::new();
+        for (index, entry) in fs::read_dir(dir)?.take(2048).enumerate() {
+            if !progress(i as u64 * 4096 + index as u64, total) {
+                return Err(io::Error::other("Lecture des modèles interrompue"));
+            }
+            let Ok(entry) = entry else {
+                continue;
+            };
+            let path = entry.path();
+            if entry.file_type().is_ok_and(|f| f.is_file()) && Language::from_path(&path).is_some()
+            {
+                paths.push(path);
+            }
         }
-        if let Some(r) = Rule::parse(&entry.path(), &String::from_utf8_lossy(&bytes)) {
-            rules.push(r);
+        paths.sort();
+        for (index, path) in paths.into_iter().enumerate() {
+            if !progress(i as u64 * 4096 + 2048 + index as u64, total) {
+                return Err(io::Error::other("Lecture des modèles interrompue"));
+            }
+            bytes.clear();
+            if let Ok(file) = fs::File::open(&path)
+                && file.take(16384).read_to_end(&mut bytes).is_ok()
+                && let Some(rule) = Rule::parse(&path, &String::from_utf8_lossy(&bytes))
+            {
+                catalog.rules.push(rule);
+            }
+            // A template without detection metadata is still available for manual use.
+            catalog.installed.push(path);
+            if catalog.installed.len() == 2048 {
+                return Ok(catalog);
+            }
         }
     }
-    rules.sort_by(|a, b| a.path.cmp(&b.path));
-    Ok(rules)
+    Ok(catalog)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn resources_extend_the_library_in_order_without_repeating_roots() -> io::Result<()> {
+        let d = tempfile::tempdir()?;
+        let root = d.path();
+        let other = root.join("pack");
+        let models = other.join("models");
+        fs::create_dir_all(&models)?;
+        for (dir, name) in [(root, "z.bt"), (&other, "b.bt"), (&models, "a.bt")] {
+            fs::write(dir.join(name), "// File Mask: *.foo")?;
+        }
+        fs::write(models.join("manuel.hexpat"), "u8 valeur @ 0;")?;
+        let catalog = load_all(
+            root,
+            &[other.clone(), models.clone(), other.clone()],
+            &mut |_, _| true,
+        )?;
+        assert_eq!(
+            catalog
+                .rules
+                .into_iter()
+                .map(|r| r.path)
+                .collect::<Vec<_>>(),
+            [root.join("z.bt"), other.join("b.bt"), models.join("a.bt")]
+        );
+        assert_eq!(catalog.installed.len(), 4);
+        assert_eq!(catalog.installed[3], models.join("manuel.hexpat"));
+        assert!(load_all(root, &[other], &mut |_, _| false).is_err());
+        Ok(())
+    }
     #[test]
     fn template_masks_require_one_of_the_supplied_signatures() {
         let src = Snapshot::bytes(b"RIFF1234WAVE".to_vec());

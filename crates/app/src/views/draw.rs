@@ -1,4 +1,5 @@
 use super::*;
+use crate::interface::tr;
 use crate::{Action, icons::Icon, shortcuts::Keys, theme::*, toolbar};
 use eframe::egui::*;
 
@@ -14,7 +15,7 @@ impl Views {
                 Previous | Next | Move => self.items.len() > 1,
                 _ => true,
             };
-            let b = Button::new(title)
+            let b = Button::new(tr(title))
                 .shortcut_text(keys.label(a))
                 .selected(cmd == Synchronize && self.synced);
             if ui.add_enabled(enabled, b).clicked() {
@@ -73,12 +74,12 @@ impl Views {
     }
     pub(super) fn group_name(&self, group: u64) -> String {
         match group {
-            0 => "Principal".into(),
+            0 => tr("Principal").into(),
             1 => {
                 if self.horizontal {
-                    "Bas".into()
+                    tr("Bas").into()
                 } else {
-                    "Droite".into()
+                    tr("Droite").into()
                 }
             }
             _ => format!("Flottant {}", group - 1),
@@ -91,7 +92,7 @@ impl Views {
 impl App {
     pub fn main_tabs(&mut self, ui: &mut Ui, action: &mut Option<Action>) {
         self.views.frame_start();
-        if self.views.selected.contains_key(&1) {
+        if self.views.selected.contains_key(&1) || !self.views.tabs_visible(0) {
             return;
         }
         Panel::top("tabs")
@@ -125,13 +126,13 @@ impl App {
                                 let mut selected=None;
                                 self.toolbar.menu_at(toolbar::Place::Tabs,ui,keys,t,&mut selected);
                                 ui.separator();
-                                ui.menu_button("Vues et groupes",|ui|views.actions(ui,keys,&mut selected));
-                                if t.doc.dirty()&&t.source_path().is_some(){ui.label(small("L’application externe lit la version sur disque."));}
+                                ui.menu_button(tr("Vues et groupes"),|ui|views.actions(ui,keys,&mut selected));
+                                if t.doc.dirty()&&t.source_path().is_some(){ui.label(small(tr("L’application externe lit la version sur disque.")));}
                                 if let Some(a)=selected{choose=Some(key);*action=Some(a);}
                             });
                             if let Some(path)=t.source_path(){title.on_hover_text(path.display().to_string());}
                             ui.add_space(9.);
-                            if ui.add(Button::new("×").frame(false)).on_hover_text("Fermer la vue").clicked()||close{
+                            if ui.add(Button::new("×").frame(false)).on_hover_text(tr("Fermer la vue")).clicked()||close{
                                 choose=Some(key);*action=Some(Action::Close);
                             }
                         }).response
@@ -147,6 +148,11 @@ impl App {
                 }
                 if Icon::Command(Action::New).button(ui,"",&keys.hint(Action::New),16.,true,false).clicked(){
                     views.new_group=Some(group);*action=Some(Action::New);
+                }
+                if let Some(key)=views.selected.get(&group)
+                    && let Some(view)=views.items.iter().find(|item|item.key==*key)
+                    && let Some(tab)=self.tabs.iter().find(|t|t.id==view.doc) {
+                    self.models.file_menu(ui, tab, &self.tabs, &self.files, &self.library);
                 }
             });
         });
@@ -169,7 +175,7 @@ impl App {
     fn group_editor(&mut self, ui: &mut Ui, group: u64, action: &mut Option<Action>) {
         let Some(key) = self.views.selected.get(&group).copied() else {
             ui.centered_and_justified(|ui| {
-                if ui.button("Réunir les groupes").clicked() {
+                if ui.button(tr("Réunir les groupes")).clicked() {
                     *action = Some(Action::View(Merge));
                 }
             });
@@ -193,13 +199,15 @@ impl App {
         if let Some(at) = received {
             t.scroll_view(at);
         }
-        let mut editor_surface = None;
         let mut layout = if index == self.active {
             self.layout
         } else {
             t.profile.layout.unwrap_or(self.views.base_layout)
         };
         layout.scrolling.middle &= !self.clipboard.middle_paste();
+        let settings = self.appearance.editor();
+        let mut editor_surface =
+            crate::editing::Surface::new(ui, settings, &mut item.blink, t, active, layout.cursor);
         ui.push_id(("document-view", key), |ui| {
             let result = if t.text.visible {
                 t.show_text(
@@ -239,7 +247,7 @@ impl App {
                         ui.add_space(13.);
                         if ui
                             .add(
-                                Button::new("Ouvrir un fichier…")
+                                Button::new(tr("Ouvrir un fichier…"))
                                     .fill(colors().selection)
                                     .min_size(vec2(150., 32.)),
                             )
@@ -253,7 +261,10 @@ impl App {
                 });
             }
         });
-        if let Some(response) = editor_surface {
+        if active {
+            self.composition.show(ui, settings, key, t, &editor_surface);
+        }
+        if let Some(response) = editor_surface.response {
             response.context_menu(|ui| {
                 let mut selected = None;
                 self.toolbar
@@ -310,7 +321,9 @@ impl App {
             |ui| {
                 ui.set_clip_rect(ui.clip_rect().intersect(rect));
                 ui.set_min_size(rect.size());
-                self.group_bar(ui, group, action);
+                if self.views.tabs_visible(group) {
+                    self.group_bar(ui, group, action);
+                }
                 self.group_editor(ui, group, action);
             },
         );

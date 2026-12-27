@@ -1,0 +1,124 @@
+{
+  "links": {
+    "1": {
+      "from": 1,
+      "id": 1,
+      "to": 5
+    },
+    "2": {
+      "from": 2,
+      "id": 2,
+      "to": 7
+    },
+    "3": {
+      "from": 3,
+      "id": 3,
+      "to": 9
+    },
+    "4": {
+      "from": 8,
+      "id": 4,
+      "to": 11
+    }
+  },
+  "nodes": {
+    "1": {
+      "attrs": [
+        1
+      ],
+      "data": {
+        "constantString": "000102030405060708090A0B",
+        "size": 12
+      },
+      "id": 1,
+      "name": "hex.builtin.nodes.constants.buffer.header",
+      "pos": {
+        "x": 12.0,
+        "y": 14.0
+      },
+      "type": "hex.builtin.nodes.constants.buffer"
+    },
+    "2": {
+      "attrs": [
+        2
+      ],
+      "data": {
+        "constantString": "2D21731D7C62AA899E62A243",
+        "size": 12
+      },
+      "id": 2,
+      "name": "hex.builtin.nodes.constants.buffer.header",
+      "pos": {
+        "x": 12.0,
+        "y": 130.0
+      },
+      "type": "hex.builtin.nodes.constants.buffer"
+    },
+    "3": {
+      "attrs": [
+        3
+      ],
+      "data": {
+        "constantString": "06F353EC2B1998E9F57A3F5A3E96FD2E",
+        "size": 16
+      },
+      "id": 3,
+      "name": "hex.builtin.nodes.constants.buffer.header",
+      "pos": {
+        "x": 12.0,
+        "y": 246.0
+      },
+      "type": "hex.builtin.nodes.constants.buffer"
+    },
+    "4": {
+      "attrs": [
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "data": {
+        "data": {
+          "mode": 4,
+          "key_length": 0
+        }
+      },
+      "id": 4,
+      "name": "hex.builtin.nodes.crypto.aes.header",
+      "pos": {
+        "x": 302.0,
+        "y": 77.0
+      },
+      "type": "hex.builtin.nodes.crypto.aes"
+    },
+    "5": {
+      "attrs": [
+        11
+      ],
+      "data": null,
+      "id": 5,
+      "name": "hex.builtin.nodes.display.string.header",
+      "pos": {
+        "x": 586.0,
+        "y": 80.0
+      },
+      "type": "hex.builtin.nodes.display.string"
+    },
+    "6": {
+      "attrs": [],
+      "data": {
+        "comment": "Démonstration AES-GCM. Sélectionnez le nœud AES puis saisissez la clé indiquée dans le manuel."
+      },
+      "id": 6,
+      "name": "hex.builtin.nodes.constants.comment.header",
+      "pos": {
+        "x": 586.0,
+        "y": 214.0
+      },
+      "type": "hex.builtin.nodes.constants.comment"
+    }
+  }
+}

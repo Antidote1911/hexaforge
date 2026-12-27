@@ -1,0 +1,9 @@
+// Ouvrir maillage.bin puis choisir Maillage 3D sur le champ positions.
+LittleEndian();
+uint nb_sommets;
+float positions[nb_sommets * 3] <optimize=true>;
+ushort indices[17280] <optimize=true>;
+float normales[nb_sommets * 3] <optimize=true>;
+ubyte couleurs[nb_sommets * 4] <optimize=true>;
+float uv[nb_sommets * 2] <optimize=true>;
+ubyte texture[3126] <optimize=true>;

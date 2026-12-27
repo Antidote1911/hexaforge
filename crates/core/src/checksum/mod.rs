@@ -1,8 +1,13 @@
 //! File identification over a stream of mapped bytes, in address order.
+mod compat;
 mod crc;
+mod extra;
 use crate::Snapshot;
 pub use crc::{Crc, PROFILES};
 use digest::DynDigest;
+pub use extra::{BUFFERED_LIMIT, DEFAULT_SIP_KEY, Extra, Parameters};
+use siphasher::sip128::Hasher128;
+use std::hash::Hasher;
 use std::{io, ops::Range};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -28,6 +33,7 @@ pub enum Algorithm {
     Sha512,
     Ripemd160,
     Tiger,
+    Extra(Extra),
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -132,9 +138,14 @@ enum State {
     Standard(crc32fast::Hasher),
     Adler(adler2::Adler32),
     Hash(Box<dyn DynDigest>),
+    Xx32(xxhash_rust::xxh32::Xxh32),
+    Xx64(xxhash_rust::xxh64::Xxh64),
+    Sip64(siphasher::sip::SipHasher24),
+    Sip128(siphasher::sip128::SipHasher24),
+    Compatible(compat::Digest),
 }
 impl State {
-    fn new(algorithm: Algorithm) -> io::Result<Self> {
+    fn new(algorithm: Algorithm, parameters: Parameters<'_>) -> io::Result<Self> {
         use Algorithm::*;
         Ok(match algorithm {
             Sum(params) => Self::Sum(Addition::new(params)?),
@@ -150,19 +161,26 @@ impl State {
             Sha512 => Self::Hash(Box::<sha2::Sha512>::default()),
             Ripemd160 => Self::Hash(Box::<ripemd::Ripemd160>::default()),
             Tiger => Self::Hash(Box::<tiger::Tiger>::default()),
+            Extra(extra) => extra.start(parameters)?,
         })
     }
-    fn update(&mut self, bytes: &[u8]) {
+    fn update(&mut self, bytes: &[u8]) -> io::Result<()> {
         match self {
             Self::Sum(s) => s.update(bytes),
             Self::Crc(c) => c.update(bytes),
             Self::Standard(c) => c.update(bytes),
             Self::Adler(a) => a.write_slice(bytes),
             Self::Hash(h) => h.update(bytes),
+            Self::Xx32(h) => h.update(bytes),
+            Self::Xx64(h) => h.update(bytes),
+            Self::Sip64(h) => h.write(bytes),
+            Self::Sip128(h) => h.write(bytes),
+            Self::Compatible(h) => h.update(bytes)?,
         }
+        Ok(())
     }
-    fn finish(self) -> Value {
-        match self {
+    fn finish(self) -> io::Result<Value> {
+        Ok(match self {
             Self::Sum(s) => {
                 let bits = s.params.output_bits;
                 Value::Number(s.finish(), bits)
@@ -174,7 +192,12 @@ impl State {
             Self::Standard(c) => Value::Number(c.finalize().into(), 32),
             Self::Adler(a) => Value::Number(a.checksum().into(), 32),
             Self::Hash(h) => Value::Digest(h.finalize()),
-        }
+            Self::Xx32(h) => Value::Number(h.digest().into(), 32),
+            Self::Xx64(h) => Value::Number(h.digest(), 64),
+            Self::Sip64(h) => Value::Digest(Box::new(h.finish().to_le_bytes())),
+            Self::Sip128(h) => Value::Digest(Box::new(h.finish128().as_bytes())),
+            Self::Compatible(h) => Value::Digest(h.finish()?),
+        })
     }
 }
 #[derive(Debug)]
@@ -225,33 +248,68 @@ pub fn calculate(
     algorithms: &[Algorithm],
     progress: &mut dyn FnMut(u64, u64) -> bool,
 ) -> io::Result<Report> {
+    calculate_with(
+        source,
+        range,
+        excluded,
+        algorithms,
+        Parameters::default(),
+        progress,
+    )
+}
+
+pub fn calculate_with(
+    source: &Snapshot,
+    range: Range<u64>,
+    excluded: &[Range<u64>],
+    algorithms: &[Algorithm],
+    parameters: Parameters<'_>,
+    progress: &mut dyn FnMut(u64, u64) -> bool,
+) -> io::Result<Report> {
     if algorithms.is_empty() {
         return Err(io::Error::other("Choisissez au moins un calcul"));
+    }
+    let parts = included(source, range, excluded)?;
+    let total = parts.iter().map(|r| r.end - r.start).sum::<u64>();
+    if total > BUFFERED_LIMIT
+        && let Some(method) = algorithms.iter().find_map(|algo| match algo {
+            Algorithm::Extra(extra) if extra.buffered() => Some(extra),
+            _ => None,
+        })
+    {
+        return Err(io::Error::other(format!(
+            "{} exige une entrée de 16 Mio au plus. Réduisez la plage ou décochez les calculs en mémoire.",
+            method.name()
+        )));
     }
     let mut states = algorithms
         .iter()
         .copied()
-        .map(State::new)
+        .map(|a| State::new(a, parameters))
         .collect::<io::Result<Vec<_>>>()?;
-    let parts = included(source, range, excluded)?;
-    let total = parts.iter().map(|r| r.end - r.start).sum::<u64>();
     let mut bytes = 0;
     let mut buf = vec![0; total.min(128 << 10) as usize];
     let interrupted = || io::Error::new(io::ErrorKind::Interrupted, "Calcul interrompu");
     source.check_sources()?;
+    let mut used = 0usize;
     for part in parts {
         let mut at = part.start;
         while at < part.end {
             if !progress(bytes, total) {
                 return Err(interrupted());
             }
-            let n = (part.end - at).min(buf.len() as u64);
-            source.read(at, &mut buf[..n as usize])?;
-            for state in &mut states {
-                state.update(&buf[..n as usize]);
-            }
+            let n = (part.end - at).min((buf.len() - used) as u64);
+            source.read(at, &mut buf[used..used + n as usize])?;
+            used += n as usize;
             bytes += n;
             at += n;
+            // Keep update boundaries independent of the mapping and excluded ranges.
+            if used == buf.len() || bytes == total {
+                for state in &mut states {
+                    state.update(&buf[..used])?;
+                }
+                used = 0;
+            }
         }
     }
     if !progress(total, total) {
@@ -260,6 +318,9 @@ pub fn calculate(
     source.check_sources()?;
     Ok(Report {
         bytes,
-        values: states.into_iter().map(State::finish).collect(),
+        values: states
+            .into_iter()
+            .map(State::finish)
+            .collect::<io::Result<_>>()?,
     })
 }

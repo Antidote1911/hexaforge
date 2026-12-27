@@ -22,6 +22,17 @@ sha1 = "0.11"
 sha2 = "0.11"
 ripemd = "0.2"
 tiger = "0.3"
+sha3 = "0.12"
+blake2 = { version = "0.11", features = ["reset"] }
+whirlpool = "0.11"
+gost94 = "0.11"
+streebog = "0.11"
+hmac = { version = "0.13", features = ["zeroize"] }
+siphasher = "1"
+xxhash-rust = { version = "0.8", features = ["xxh32", "xxh64"] }
 
 [target.'cfg(any(target_os = "linux", target_os = "android", target_vendor = "apple"))'.dependencies]
 rustix = { version = "1.1.7", features = ["fs"] }
+
+[build-dependencies]
+cc = "1.2"

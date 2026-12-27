@@ -1,5 +1,6 @@
 mod custom;
 mod menus;
+use crate::interface::command as translated;
 use crate::{
     Action::{self, *},
     grid::LayoutOptions,
@@ -7,7 +8,8 @@ use crate::{
     tab::Tab,
     theme::*,
 };
-use custom::{Configuration, Draft};
+pub(crate) use custom::Configuration;
+use custom::Draft;
 use eframe::egui::*;
 pub use menus::Place;
 use serde::{Deserialize, Serialize};
@@ -42,10 +44,37 @@ const fn command(
     }
 }
 
+const fn converter(id: &'static str, kind: crate::converters::Kind) -> Tool {
+    command(id, kind.title(), "", Converter(kind), 0, false)
+}
+
 const CATALOG: &[Tool] = &[
     command("new", "Nouveau", "Ctrl+N", New, 0, true),
     command("open", "Ouvrir", "Ctrl+O", Open, 0, true),
+    command("process-map", "Mémoire de test", "", ProcessMap, 0, false),
+    command("devices", "Disques et volumes", "", Devices, 0, false),
+    command(
+        "remote",
+        "Fichier distant SSH / SFTP",
+        "",
+        RemoteFile,
+        0,
+        false,
+    ),
+    command("gdb-server", "GDB Server", "", GdbServer, 0, false),
+    command("udp", "Réception UDP", "", Udp, 0, false),
+    command("serial", "Console série", "", SerialConsole, 0, false),
+    command("local-api", "Interface locale", "", LocalApi, 0, false),
+    command(
+        "command-source",
+        "Source par commandes",
+        "",
+        CommandSource,
+        0,
+        false,
+    ),
     command("home", "Accueil", "", HomeScreen, 4, false),
+    command("learning", "Prise en main…", "", Learning, 4, false),
     command(
         "manual",
         "Manuel",
@@ -145,6 +174,31 @@ const CATALOG: &[Tool] = &[
         0,
         false,
     ),
+    command("print", "Impression et aperçu…", "", Print, 0, false),
+    command(
+        "file-parts",
+        "Découper et recombiner…",
+        "",
+        FileParts,
+        0,
+        false,
+    ),
+    command(
+        "erase-file",
+        "Effacer un fichier par réécriture…",
+        "",
+        EraseFile,
+        0,
+        false,
+    ),
+    command(
+        "external-programs",
+        "Programmes externes…",
+        "",
+        Programs,
+        0,
+        false,
+    ),
     command("copy-path", "Copier le chemin", "", CopyPath, 0, false),
     command(
         "rename-file",
@@ -204,6 +258,18 @@ const CATALOG: &[Tool] = &[
         0,
         false,
     ),
+    command("wikipedia", "Wikipédia", "", Wikipedia, 0, false),
+    command("http-tcp", "Requêtes HTTP et TCP", "", Network, 0, false),
+    command("data-graph", "Graphe de données", "", DataGraph, 0, false),
+    converter("unix-permissions", crate::converters::Kind::Permissions),
+    converter("ieee-754", crate::converters::Kind::Float),
+    converter("byte-swap", crate::converters::Kind::Swap),
+    converter("euclid", crate::converters::Kind::Euclid),
+    converter("division-multiplier", crate::converters::Kind::Division),
+    converter("demangle", crate::converters::Kind::Symbol),
+    converter("ascii-table", crate::converters::Kind::Ascii),
+    converter("color-picker", crate::converters::Kind::Color),
+    converter("regex-tester", crate::converters::Kind::Regex),
     command("undo", "Annuler", "Ctrl+Z", Undo, 1, true),
     command("redo", "Rétablir", "Ctrl+Y", Redo, 1, true),
     command("history", "Historique", "Ctrl+Maj+H", History, 1, false),
@@ -242,6 +308,14 @@ const CATALOG: &[Tool] = &[
         "Trier les enregistrements, le texte ou le CSV",
         "",
         Sort,
+        2,
+        false,
+    ),
+    command(
+        "insert-formatted",
+        "Insérer une date, une heure ou une couleur",
+        "",
+        InsertFormatted,
         2,
         false,
     ),
@@ -509,6 +583,14 @@ const CATALOG: &[Tool] = &[
         false,
     ),
     command(
+        "diagnostics",
+        "Journal de diagnostic",
+        "",
+        Diagnostics,
+        4,
+        false,
+    ),
+    command(
         "window-settings",
         "Réglages des fenêtres…",
         "",
@@ -607,6 +689,7 @@ const CATALOG: &[Tool] = &[
         false,
     ),
     command("fullscreen", "Plein écran", "F11", Fullscreen, 4, false),
+    command("instructions", "Désassemblage", "", Instructions, 4, false),
     command(
         "checksums",
         "Sommes de contrôle et empreintes",
@@ -620,6 +703,32 @@ const CATALOG: &[Tool] = &[
         "Format et modèles suggérés",
         "Ctrl+Maj+I",
         Identify,
+        4,
+        false,
+    ),
+    command(
+        "catalogue",
+        "Catalogue de ressources",
+        "",
+        Catalogue,
+        4,
+        false,
+    ),
+    command(
+        "launchers",
+        "Mes modèles et scripts",
+        "",
+        Launchers,
+        4,
+        false,
+    ),
+    command("scripts", "Scripts 010", "", Scripts, 4, false),
+    command("rust-modules", "Extensions Rust", "", RustModules, 4, false),
+    command(
+        "manage-extensions",
+        "Gérer les extensions et scripts .NET",
+        "",
+        ManageExtensions,
         4,
         false,
     ),
@@ -752,7 +861,7 @@ impl Tool {
             Icon::Command(a) => match a {
                 CopyPath => t.source_path().is_some(),
                 DiskFile(op) => op.enabled(t),
-                Analyse => !t.doc.is_empty(),
+                Analyse | Instructions => !t.doc.is_empty(),
                 Save => idle && caps.save,
                 Lock => idle && t.doc.can_lock(),
                 Paste => idle && (caps.overwrite || caps.can_insert()),
@@ -773,6 +882,7 @@ impl Tool {
                         && !t.columns.active()
                         && !t.doc.is_empty()
                 }
+                InsertFormatted => crate::converters::insert::available(t),
                 ConvertText => idle && caps.overwrite,
                 Sort => idle && caps.overwrite && !t.columns.active() && !t.doc.is_empty(),
                 TransformValues => idle && caps.overwrite && !t.doc.is_empty(),
@@ -796,7 +906,7 @@ impl Tool {
                         && (t.columns.active() || t.cursor.selection(t.doc.len()).is_some())
                 }
                 Copy => !t.cursor.selected_or_byte(t.doc.len()).is_empty(),
-                All => !t.doc.is_empty(),
+                Print | All => !t.doc.is_empty(),
                 Reverse => t.cursor.anchor.is_some(),
                 SaveAs | SaveCopy => idle && caps.save_as,
                 SaveSelection => idle && caps.save_as && t.cursor.selection(t.doc.len()).is_some(),
@@ -813,9 +923,9 @@ impl Tool {
     #[cfg(test)]
     fn tip(&self) -> String {
         if self.shortcut.is_empty() {
-            self.label.to_string()
+            translated(self.label).to_string()
         } else {
-            format!("{}   ·   {}", self.label, self.shortcut)
+            format!("{}   ·   {}", translated(self.label), self.shortcut)
         }
     }
 }
@@ -976,7 +1086,11 @@ impl Toolbar {
                             .map(Entry::spec)
                             .collect();
                         for (i, spec) in visible.iter().enumerate() {
-                            let label = if prefs.labels { spec.label } else { "" };
+                            let label = if prefs.labels {
+                                translated(spec.label)
+                            } else {
+                                ""
+                            };
                             let width = if prefs.labels {
                                 ui.painter()
                                     .layout_no_wrap(
@@ -1011,7 +1125,7 @@ impl Toolbar {
                                             if ui
                                                 .add_enabled(
                                                     s.enabled(t),
-                                                    Button::new(s.label)
+                                                    Button::new(translated(s.label))
                                                         .shortcut_text(keys.label(a)),
                                                 )
                                                 .clicked()
@@ -1020,7 +1134,9 @@ impl Toolbar {
                                                 ui.close();
                                             }
                                         } else {
-                                            ui.menu_button(s.label, |ui| grid_options(ui, layout));
+                                            ui.menu_button(translated(s.label), |ui| {
+                                                grid_options(ui, layout)
+                                            });
                                         }
                                     }
                                 });
@@ -1053,7 +1169,7 @@ impl Toolbar {
                                 if let Icon::Command(a) = spec.icon {
                                     keys.hint(a)
                                 } else {
-                                    spec.label.into()
+                                    translated(spec.label).into()
                                 }
                             };
                             let button = spec.icon.button(ui, label, &tip, size, enabled, selected);
@@ -1106,7 +1222,7 @@ fn command_list(ui: &mut Ui, prefs: &mut Preferences, keys: &crate::shortcuts::K
     let mut drag = None;
     for (i, b) in prefs.buttons.iter_mut().enumerate() {
         let spec = b.spec();
-        if !spec.label.to_lowercase().contains(&filter) {
+        if !translated(spec.label).to_lowercase().contains(&filter) {
             continue;
         }
         let row = ui
@@ -1140,7 +1256,7 @@ fn command_list(ui: &mut Ui, prefs: &mut Preferences, keys: &crate::shortcuts::K
                     );
                     if ui
                         .add(
-                            Label::new(RichText::new(spec.label).color(if b.show {
+                            Label::new(RichText::new(translated(spec.label)).color(if b.show {
                                 colors().text
                             } else {
                                 colors().muted

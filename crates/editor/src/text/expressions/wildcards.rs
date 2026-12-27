@@ -1,6 +1,6 @@
 use std::{fmt::Write, io};
 
-pub(super) fn expand(input: &str, limit: u16) -> io::Result<String> {
+pub fn expand(input: &str, limit: u16) -> io::Result<String> {
     if limit == 0 {
         return Err(io::Error::other(
             "La longueur maximale du joker doit être positive",

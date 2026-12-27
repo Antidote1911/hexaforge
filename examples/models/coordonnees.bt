@@ -1,0 +1,4 @@
+// Exemples fictifs. L’index public des points va de 1 à 3.
+LittleEndian();
+uint nombre;
+double gps[nombre * 2];

@@ -1,0 +1,113 @@
+{
+  "links": {
+    "1": {
+      "from": 5,
+      "id": 1,
+      "to": 7
+    },
+    "2": {
+      "from": 1,
+      "id": 2,
+      "to": 3
+    },
+    "3": {
+      "from": 2,
+      "id": 3,
+      "to": 4
+    },
+    "4": {
+      "from": 5,
+      "id": 4,
+      "to": 6
+    },
+    "5": {
+      "from": 8,
+      "id": 5,
+      "to": 9
+    }
+  },
+  "nodes": {
+    "1": {
+      "attrs": [
+        1,
+        2
+      ],
+      "data": null,
+      "id": 1,
+      "name": "hex.builtin.nodes.data_access.selection.header",
+      "pos": {
+        "x": 28.0,
+        "y": 116.0
+      },
+      "type": "hex.builtin.nodes.data_access.selection"
+    },
+    "2": {
+      "attrs": [
+        3,
+        4,
+        5
+      ],
+      "data": null,
+      "id": 2,
+      "name": "hex.builtin.nodes.data_access.read.header",
+      "pos": {
+        "x": 250.0,
+        "y": 116.0
+      },
+      "type": "hex.builtin.nodes.data_access.read"
+    },
+    "3": {
+      "attrs": [
+        6
+      ],
+      "data": null,
+      "id": 3,
+      "name": "hex.builtin.nodes.display.buffer.header",
+      "pos": {
+        "x": 250.0,
+        "y": 384.0
+      },
+      "type": "hex.builtin.nodes.display.buffer"
+    },
+    "4": {
+      "attrs": [
+        7,
+        8
+      ],
+      "data": null,
+      "id": 4,
+      "name": "hex.builtin.nodes.buffer.size.header",
+      "pos": {
+        "x": 472.0,
+        "y": 204.0
+      },
+      "type": "hex.builtin.nodes.buffer.size"
+    },
+    "5": {
+      "attrs": [
+        9
+      ],
+      "data": null,
+      "id": 5,
+      "name": "hex.builtin.nodes.display.int.header",
+      "pos": {
+        "x": 694.0,
+        "y": 204.0
+      },
+      "type": "hex.builtin.nodes.display.int"
+    },
+    "6": {
+      "attrs": [],
+      "data": {
+        "comment": "Sélectionnez une plage dans l’éditeur pour examiner ses octets et sa taille."
+      },
+      "id": 6,
+      "name": "hex.builtin.nodes.constants.comment.header",
+      "pos": {
+        "x": 28.0,
+        "y": 258.0
+      },
+      "type": "hex.builtin.nodes.constants.comment"
+    }
+  }
+}

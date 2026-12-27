@@ -46,7 +46,7 @@ impl Item {
             return;
         };
         let title = if self.title.trim().is_empty() {
-            label
+            translated(label)
         } else {
             self.title.trim()
         };

@@ -117,6 +117,30 @@ pub struct ReportMark {
     pub color: [u8; 3],
 }
 impl Book {
+    pub(crate) fn for_template(
+        &self,
+        cursor: u64,
+        range: &Range<u64>,
+    ) -> Vec<hexaforge_models::language::Bookmark> {
+        self.marks
+            .iter()
+            .filter_map(|m| {
+                let span = m.span(cursor);
+                if m.hidden || span.start < range.start || span.end > range.end {
+                    return None;
+                }
+                Some(hexaforge_models::language::Bookmark {
+                    name: m.name.clone(),
+                    ty: m.type_name.clone(),
+                    position: span.start - range.start,
+                    array: m.attributes.array,
+                    moving: m.follow,
+                    foreground: (!m.attributes.auto_fg).then_some(m.fg),
+                    background: (!m.attributes.auto_bg).then_some(m.bg),
+                })
+            })
+            .collect()
+    }
     pub fn for_report(&self, cursor: u64) -> impl Iterator<Item = ReportMark> + '_ {
         self.marks
             .iter()

@@ -8,11 +8,13 @@ pub struct Origin {
     path: Option<PathBuf>,
     language: Language,
     problem: Option<Problem>,
+    roots: std::sync::Arc<std::collections::BTreeMap<PathBuf, PathBuf>>,
 }
 #[derive(Clone)]
 struct Problem {
     line: usize,
     included: Option<(PathBuf, usize)>,
+    base: Option<PathBuf>,
     message: String,
 }
 impl Origin {
@@ -63,8 +65,14 @@ impl Runner {
             name: src.title(),
             path: src.doc.path().map(Path::to_owned),
             language: self.language,
+            roots: std::sync::Arc::new(self.include_roots.clone()),
             problem: problem.map(|e| Problem {
                 line: e.line,
+                base: e
+                    .included
+                    .as_ref()
+                    .and_then(|(file, _)| self.include_roots.get(file))
+                    .cloned(),
                 included: e.included.clone(),
                 message: e.message.clone(),
             }),
@@ -101,14 +109,43 @@ impl App {
             .clone()
             .ok_or_else(|| io::Error::other("Aucune source associée"))?;
         let problem = link.problem.as_ref().filter(|_| diagnostic);
+        self.open_model_location(&link, problem, "Diagnostic du modèle")
+    }
+    pub(crate) fn open_variable_line(&mut self, index: usize, line: usize) -> io::Result<()> {
+        let tab = &self.tabs[index];
+        let link = tab
+            .structure
+            .origin
+            .clone()
+            .ok_or_else(|| io::Error::other("Aucune source associée"))?;
+        let report = tab
+            .structure
+            .snapshot(tab.doc.revision())
+            .ok_or_else(|| io::Error::other("Résultats périmés"))?;
+        let (file, line) = report.variables.sources.location(line);
+        let location = Problem {
+            line,
+            included: file.map(|p| (p.to_owned(), line)),
+            base: file.and_then(|p| link.roots.get(p)).cloned(),
+            message: String::new(),
+        };
+        self.open_model_location(&link, Some(&location), "Source de la variable")
+    }
+    fn open_model_location(
+        &mut self,
+        link: &Origin,
+        problem: Option<&Problem>,
+        reason: &'static str,
+    ) -> io::Result<()> {
         let source = find(&self.tabs, Some(link.tab));
         let root = source
             .and_then(|i| self.tabs[i].doc.path())
             .or(link.path.as_deref());
         let (index, path, line) =
             if let Some((file, line)) = problem.and_then(|e| e.included.as_ref()) {
-                let base = root
-                    .and_then(Path::parent)
+                let base = problem
+                    .and_then(|e| e.base.as_deref())
+                    .or_else(|| root.and_then(Path::parent))
                     .ok_or_else(|| io::Error::other("Dossier d’inclusion indisponible"))?;
                 let metadata = permission::open_relative(base, file)?.metadata()?;
                 if !metadata.is_file() || metadata.len() > language::MAX_SOURCE as u64 {
@@ -155,7 +192,7 @@ impl App {
             } else {
                 t.cursor.select(span);
             }
-            t.reason = Some("Diagnostic du modèle");
+            t.reason = Some(reason);
             self.message = format!("{} · ligne {n}", t.title());
         }
         Ok(())

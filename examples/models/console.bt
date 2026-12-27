@@ -1,0 +1,10 @@
+// Extrait de 13 octets — 69 6D 67 5F 34 32 2E 62 69 6E 00 05 A0
+Assert(FileSize() >= 3, "Nom et options attendus");
+local int n = ReadStringLength(0);
+Assert(n + 2 <= FileSize(), "Options absentes après le nom");
+char chemin[n];
+ushort options <format=hex>;
+Printf("%s · %d octets\n", FileNameGetBase(GetFileName()), FileSize());
+Printf("Nom lu = %s\nOptions = 0x%04X", chemin, options);
+if (options & 0x8000) Warning("Le bit 15 est actif");
+StatusMessage("%s · lecture terminée", GetTemplateName());

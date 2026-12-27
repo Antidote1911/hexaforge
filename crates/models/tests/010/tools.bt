@@ -1,0 +1,18 @@
+Assert(GetSectorSize()==512 && !IsDrive() && !IsProcess() && !IsLogicalDrive() && !IsPhysicalDrive());
+Assert(ConvertEBCDICToASCII(ConvertASCIIToEBCDIC('a'))=='a');
+local uchar raw[2]="ab"; local uchar b[4]; local wchar_t w[2];
+ConvertASCIIToUNICODE(2,raw,b); ConvertUNICODEToASCII(2,b,raw);
+ConvertASCIIToUNICODEW(2,raw,w); ConvertUNICODEToASCIIW(2,w,b);
+Assert(b[0]=='a' && b[1]=='b');
+local int64 hist[256]; Assert(Histogram(0,2,hist)==2 && hist[97]==1);
+local string hex;
+Assert(Checksum(CHECKSUM_BYTE,0,2)==195);
+Assert(ChecksumAlgStr(CHECKSUM_SUM8,hex,0,2)==2 && hex=="C3");
+Assert(ChecksumAlgBytes(CHECKSUM_SUM8,b,0,2)==1 && b[0]==195);
+Assert(ChecksumAlgArrayStr(CHECKSUM_SUM8,hex,raw,2)==2 && hex=="C3");
+Assert(ChecksumAlgArrayBytes(CHECKSUM_SUM8,b,raw,2)==1 && b[0]==195);
+Assert(FindFirst("ab")==0 && FindNext()==-1);
+local TFindResults hits=FindAll("ab"); Assert(hits.count==1 && hits.start[0]==0);
+local TFindStringsResults words=FindStrings(2,FINDSTRING_ASCII,FINDSTRING_LETTERS);
+Assert(words.count==1 && words.size[0]==2);
+ubyte first;

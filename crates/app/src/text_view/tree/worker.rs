@@ -27,6 +27,8 @@ pub struct Item {
 }
 #[derive(Default, Serialize, Deserialize)]
 pub struct Report {
+    #[serde(default)]
+    pub grammars: std::collections::BTreeMap<String, usize>,
     pub nodes: Vec<Item>,
     pub colors: Vec<u8>,
     pub folds: Vec<Range<u32>>,
@@ -148,6 +150,9 @@ impl Analyzer<'_> {
         };
         let mut parser = Parser::new();
         parser.set_language(&lang).map_err(io::Error::other)?;
+        self.report
+            .grammars
+            .insert(key.to_owned(), lang.abi_version());
         if level == 0 {
             self.report.abi = lang.abi_version();
         }

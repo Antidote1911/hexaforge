@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- HexaForge -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-hexaforge-project">
+    <comment>HexaForge project</comment>
+    <comment xml:lang="fr">Projet HexaForge</comment>
+    <sub-class-of type="application/json"/>
+    <glob pattern="*.hfproj"/>
+    <icon name="HexaForge"/>
+  </mime-type>
+  <mime-type type="application/x-hexaforge-layout">
+    <comment>Hex editor layout</comment>
+    <comment xml:lang="fr">Disposition d’éditeur hexadécimal</comment>
+    <glob pattern="*.hexlyt"/>
+    <icon name="HexaForge"/>
+  </mime-type>
+  <mime-type type="text/x-hexaforge-pattern">
+    <comment>Pattern Language model</comment>
+    <comment xml:lang="fr">Modèle Pattern Language</comment>
+    <sub-class-of type="text/plain"/>
+    <glob pattern="*.hexpat"/>
+    <icon name="HexaForge"/>
+  </mime-type>
+</mime-info>

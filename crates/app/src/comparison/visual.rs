@@ -458,7 +458,7 @@ impl Views {
 impl Comparison {
     pub(super) fn visual_panel(
         &mut self,
-        ctx: &Context,
+        parent: &Ui,
         tabs: &mut [Tab],
         pair: [usize; 2],
         active: &mut usize,
@@ -469,13 +469,20 @@ impl Comparison {
         let mut navigate = None;
         let current = self.current;
         let v = &mut self.visual;
-        Window::new("Comparaison visuelle")
-            .id(Id::unique("visual-diff"))
-            .open(&mut open)
-            .default_size(vec2(958., 530.))
-            .min_size(vec2(490., 360.))
-            .default_pos(ctx.content_rect().center() - vec2(479., 265.))
-            .show(ctx, |ui| {
+        let ctx = parent.ctx();
+        crate::secondary::tool(
+            ctx,
+            Id::unique("visual-diff"),
+            "Comparaison visuelle",
+            &mut open,
+            parent.is_enabled(),
+            |window| {
+                window
+                    .default_size(vec2(958., 530.))
+                    .min_size(vec2(490., 360.))
+                    .default_pos(ctx.content_rect().center() - vec2(479., 265.))
+            },
+            |ui| {
                 ui.horizontal_wrapped(|ui| {
                     if ui
                         .selectable_value(&mut v.stacked, false, "Côte à côte")
@@ -570,7 +577,8 @@ impl Comparison {
                     );
                 }
                 v.reveal = false;
-            });
+            },
+        );
         v.open = open;
         if !open {
             v.cache = Default::default();

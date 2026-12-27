@@ -1,4 +1,5 @@
 use super::*;
+use crate::interface::tr;
 use crate::{icons::Icon, projects::Command};
 use std::path::Path;
 
@@ -120,35 +121,38 @@ fn recent(ui: &mut Ui, p: &Path, mapped: bool) -> bool {
 
 impl App {
     fn quick(&self, ui: &mut Ui, action: &mut Option<Action>) {
-        ui.label(RichText::new("Démarrer").strong().size(ui_size() + 4.));
+        ui.label(RichText::new(tr("Démarrer")).strong().size(ui_size() + 4.));
         ui.add_space(10.);
         for (a, name) in [
-            (Action::Open, "Ouvrir un fichier"),
-            (Action::New, "Nouveau document"),
-            (Action::OpenProject, "Ouvrir un projet"),
-            (Action::NewProject, "Créer un projet"),
-            (Action::Import, "Importer une image"),
+            (Action::Open, tr("Ouvrir un fichier")),
+            (Action::New, tr("Nouveau document")),
+            (Action::OpenProject, tr("Ouvrir un projet")),
+            (Action::NewProject, tr("Créer un projet")),
+            (Action::Import, tr("Importer une image")),
         ] {
-            if item(ui, a, name, self.keys.label(a)) {
+            if item(ui, a, name, &self.keys.label(a)) {
                 *action = Some(a);
             }
         }
         ui.add_space(10.);
         ui.separator();
         ui.add_space(8.);
-        for (page, name) in [(Page::Manual, "Manuel"), (Page::Tutorials, "Tutoriels")] {
+        for (page, name) in [
+            (Page::Manual, tr("Manuel")),
+            (Page::Tutorials, tr("Tutoriels")),
+        ] {
             let a = Action::Help(page);
-            if item(ui, a, name, self.keys.label(a)) {
+            if item(ui, a, name, &self.keys.label(a)) {
                 *action = Some(a);
             }
         }
     }
     fn recents(&mut self, ui: &mut Ui, command: &mut Option<Command>) {
         ui.horizontal_wrapped(|ui| {
-            ui.label(RichText::new("Récents").strong().size(ui_size() + 4.));
+            ui.label(RichText::new(tr("Récents")).strong().size(ui_size() + 4.));
             ui.add_space(12.);
-            ui.selectable_value(&mut self.home.projects, false, "Fichiers");
-            ui.selectable_value(&mut self.home.projects, true, "Projets");
+            ui.selectable_value(&mut self.home.projects, false, tr("Fichiers"));
+            ui.selectable_value(&mut self.home.projects, true, tr("Projets"));
         });
         ui.add_space(7.);
         let project = self.home.projects;
@@ -160,9 +164,9 @@ impl App {
         if empty {
             ui.add_space(14.);
             ui.label(small(if project {
-                "Aucun projet récent"
+                tr("Aucun projet récent")
             } else {
-                "Aucun fichier récent"
+                tr("Aucun fichier récent")
             }));
         } else {
             ScrollArea::vertical()
@@ -227,7 +231,10 @@ impl App {
         );
         if self.tabs.len() > 1 || self.tabs[0].source_path().is_some() || self.tabs[0].doc.dirty() {
             let rect = Rect::from_center_size(r.right_center() - vec2(92., 0.), vec2(184., 32.));
-            if ui.put(rect, Button::new("Reprendre l’édition")).clicked() {
+            if ui
+                .put(rect, Button::new(tr("Reprendre l’édition")))
+                .clicked()
+            {
                 self.home.hide();
             }
         }
@@ -257,24 +264,24 @@ impl App {
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.horizontal(|ui| {
-                    ui.colored_label(colors().accent, "Astuce");
+                    ui.colored_label(colors().accent, tr("Astuce"));
                     ui.label(mono(self.keys.label(a), colors().muted));
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if ui.small_button("Suivante").clicked() {
+                        if ui.small_button(tr("Suivante")).clicked() {
                             self.home.tip = (self.home.tip + 1) % TIPS.len();
                         }
                     });
                 });
                 ui.add_space(3.);
-                ui.label(tip);
+                ui.label(tr(tip));
             });
         ui.add_space(10.);
         ui.horizontal_wrapped(|ui| {
-            if self.home.settings.news && ui.link("Nouveautés de cette version").clicked() {
+            if self.home.settings.news && ui.link(tr("Nouveautés de cette version")).clicked() {
                 *action = Some(Action::Help(Page::Releases));
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if ui.link("Options de démarrage").clicked() {
+                if ui.link(tr("Options de démarrage")).clicked() {
                     *action = Some(Action::Help(Page::Options));
                 }
             });
@@ -306,7 +313,7 @@ impl App {
                 if self.projects.busy() || self.import.is_some() {
                     ui.horizontal(|ui| {
                         ui.spinner();
-                        ui.label("Ouverture…");
+                        ui.label(tr("Ouverture…"));
                     });
                 }
                 if self.home.empty {

@@ -28,8 +28,61 @@ Pour isoler un jalon dans le fichier, rechercher `[ ] P0`, `[ ] P1`, `[ ] P2` ou
 
 ## Feuille de route
 
-**État du 26 décembre 2026** — [Version de travail](README.md) en Rust et egui. Les 35 tâches P0 et les 144 tâches P1 sont cochées sur le périmètre décrit dans le guide. Les phases P2 et P3 approfondissent notamment les formats, les interpréteurs et les intégrations système.
+**État du 27 décembre 2026** — [Version de travail](README.md) en Rust et egui. Les 339 tâches sont cochées sur le périmètre décrit dans le guide, dont 35 en P0, 144 en P1, 135 en P2 et 25 en P3.
 
+- L’[enregistrement](README.md#fichiers-et-historique) vérifie le contenu du fichier temporaire avant de remplacer la destination. Les [tests de sauvegarde](crates/core/tests/verified_saves.rs) couvrent notamment une altération sans changement de taille et l’annulation pendant la relecture.
+- La fenêtre [Disques et volumes](README.md#disques-et-volumes) consulte les supports en lecture seule et exporte le document ou une plage en image brute.
+- Les [options du terminal](README.md#options-du-terminal) ouvrent la vue texte à la ligne voulue, un projet, un import, un support en lecture seule ou une capture de processus.
+- La [mémoire de test](README.md#mémoire-de-test) accepte les captures enregistrées sur chaque système et les publications volontaires par PID ou par nom sous Linux. Les filtres, les conversions d’adresses et les exports suivent les plages de la carte.
+- Les [essais à taille fixe](README.md#écritures-à-taille-fixe) distinguent une image de support et un tableau en mémoire. Les écritures externes confirmées persistent après une annulation locale.
+- [GDB Server](README.md#gdb-server) consulte en lecture seule le motif d’arrêt et les registres d’une cible de développement locale. La copie figée s’ouvre dans un onglet indépendant.
+- Le [désassemblage personnalisé](README.md#architecture-json) lit les descriptions JSON statiques et désigne les champs non pris en charge.
+- La [recherche Wikipédia](README.md#wikipédia) consulte une introduction dans la langue choisie et copie le texte avec sa source.
+- L’[effacement par réécriture](README.md#effacer-un-fichier-par-réécriture) exige le nom exact du fichier et vérifie les zéros écrits, sauf en mode rapide.
+- La [réception UDP](README.md#réception-udp) horodate les datagrammes et ouvre le message choisi dans un onglet indépendant.
+- Les [requêtes HTTP et TCP](README.md#requêtes-http-et-tcp) envoient du texte, des octets hexadécimaux ou une copie d’un onglet. Le serveur TCP local permet de vérifier les deux sens de l’échange.
+- L’ouverture de [fichiers distants](README.md#fichiers-distants) permet de parcourir un dossier en SFTP ou de lire une copie via SSH.
+- Le [traitement par lots](README.md#traitement-par-lots) enchaîne modèles, scripts, remplacements, comparaisons et enregistrements explicites.
+- Les [commandes du Pattern Language](docs/modeles.md#pattern-language-sans-fenêtre) produisent des informations, une documentation ou un export sans fenêtre. L’[éditeur de sauvegardes](docs/modeles.md#éditeur-de-sauvegardes) valide les valeurs avec le modèle avant de les appliquer.
+- Le [catalogue](README.md#catalogue-de-ressources) lit les paquets locaux, les exemples intégrés et les historiques 010 Editor. Il échange des listes, reconstruit l’inventaire et conserve une copie hors ligne de la source suivie. La mise à jour par lot garde une version restaurable de chaque ressource.
+- Les [directives de modèle](docs/modeles.md#directives-du-modèle) règlent les budgets, le décodage des caractères et l’ordre des bits. Les exemples montrent aussi le choix entre formats et la reprise d’une lecture facultative.
+- La vue [Coordonnées](docs/modeles.md#coordonnées-géographiques) affiche les points hors ligne. La recherche dans le navigateur nécessite une confirmation.
+- Le [maillage 3D](docs/modeles.md#maillage-3d) relie les triangles visibles aux indices du fichier. La vue permet de régler les arêtes, la texture et la lumière.
+- L’[exemple multimédia](docs/modeles.md#images-audio-et-horodatages) présente une image encodée, un bitmap RVB, des trames PCM et un horodatage.
+- Les [séries numériques](docs/modeles.md#séries-numériques) relient la courbe, le nuage de points, le signal et le tableau aux octets du modèle.
+- Les [rendus de champ](docs/modeles.md#rendus-de-champ) ajoutent une jauge, une couleur ou un bouton dans Structure. Un clic sur la courbe d’entropie sélectionne les octets du bloc dans l’éditeur.
+- Le [mode de secours](README.md#mode-de-secours-et-réinitialisation) utilise un profil temporaire. Les commandes de réinitialisation archivent les réglages avant le retour aux valeurs par défaut.
+- Les [diagnostics du terminal](README.md#diagnostics-de-la-version-installée) contrôlent les grammaires, le niveau du journal et trois comportements de l’interface sans écran.
+- L’[aperçu détachable](README.md#impression-et-aperçu) prépare les pages du document ou de la sélection, avec export PDF et envoi à CUPS sous Linux.
+- La [prise en main](README.md#accueil-et-démarrage) propose une barre simplifiée et deux visites interactives sur la vue C++ et les fenêtres indépendantes.
+- [À propos](README.md#accueil-et-démarrage) liste les bibliothèques, les grammaires utilisées, les dossiers de ressources, les contributeurs et les révisions.
+- Les [programmes externes](README.md#programmes-externes) disposent d’un aperçu des arguments, avec substitution du chemin et des positions avant le lancement manuel.
+- Le [découpage et la recombinaison](README.md#découpage-et-recombinaison) gèrent les tailles libres ou prédéfinies, l’ordre des parties et l’annulation sans écrasement.
+- Le [démarrage](README.md#documents-et-modèles-au-démarrage) permet de créer un onglet, de choisir la langue et l’échelle, de charger un modèle ou d’afficher la fiche d’un fichier en plein écran.
+- Les [outils sans interface](README.md#outils-sans-interface) reprennent la calculatrice entière, le rendu des octets, l’identification, les empreintes sans clé et les conversions de texte ou de symboles.
+- La [vue texte](README.md#édition) insère une date, une heure ou une couleur dans le format choisi, avec aperçu et annulation.
+- Les [convertisseurs](README.md#convertisseurs) affichent les droits UNIX, les champs IEEE 754, la permutation d’octets, la table ASCII, les couleurs, les essais de remplacement, le décodage de symboles, les calculs de Bézout et les divisions par multiplication dans des fenêtres indépendantes.
+- Le [lanceur Linux](README.md#wayland-et-lanceur-linux) gère les associations et le choix de Wayland ou X11. Le [profil portable](README.md#profil-portable) suit le déplacement de l’exécutable avec ses dossiers.
+- Les [réglages d’exécution](docs/modeles.md#réglages-dexécution) des modèles contrôlent les avertissements, la fenêtre de sortie, le retour à la cible et la navigation vers les erreurs. Chaque onglet Pattern Language dispose de son propre [environnement](docs/modeles.md#environnement-et-console).
+- La [vérification des fonctions 010](docs/modeles.md#vérification-des-fonctions-010) couvre les 392 noms des cinq groupes. Les essais exécutent 292 fonctions de modèle et 29 fonctions propres aux scripts. Ils contrôlent aussi les 71 refus expliqués dans l’aide **F1**.
+- Les [attributs Binary Template](docs/modeles.md#présentation-et-placement) contrôlent le placement des champs et leur présentation. Les fonctions de taille et les conversions de lecture et d’écriture sont évaluées avec des limites de ressources.
+- Le [préprocesseur 010](docs/modeles.md#préprocesseur-010) traite les définitions et conditions avant les demandes d’inclusion. Les prototypes externes sont enregistrés sans charger les bibliothèques.
+- Les [chaînes, dates et instructions](docs/modeles.md#chaînes-dates-et-instructions) des modèles Binary Template comprennent les chaînes locales, UTF-16, les dates DOS, Unix et Windows, les GUID et les tableaux d’instructions x86 et ARM.
+- Les modèles Binary Template peuvent [mesurer un champ et retrouver sa structure parente](docs/modeles.md#taille-et-position-des-champs) ou vérifier qu’une variable ou une fonction existe.
+- Les [déclarations et paramètres](docs/modeles.md#déclarations-et-paramètres) couvrent les arguments facultatifs, les références aux entiers locaux et les structures paramétrées, locales et récursives.
+- Les [champs de bits](docs/modeles.md#ordre-et-bourrage-des-bits) des modèles Binary Template acceptent les deux sens de lecture, les flux sans bourrage, les énumérations et les cases automatiques.
+- Les [sections et fichiers virtuels](docs/modeles.md#sections-et-fichiers-virtuels) séparent les octets calculés de la cible et ouvrent les extraits en mémoire.
+- Les [structures à la demande](docs/modeles.md#structures-à-la-demande) et les tableaux réguliers paginés limitent les lectures. L’arbre regroupe les déclarations répétées.
+- Les [contrôles des modèles](docs/modeles.md#contrôles-de-champ) permettent de modifier les cases, les couleurs et les drapeaux tout en respectant les champs masqués et protégés.
+- La [vue Variables](docs/modeles.md#variables-du-modèle) se détache dans une fenêtre indépendante et donne accès aux déclarations, aux types et aux valeurs locales.
+- La [barre des fichiers](README.md#détection-et-choix-des-modèles) associe un modèle ouvert, récent ou installé à une cible et retient le dernier choix.
+- La [classification locale](README.md#classification-locale) utilise des bases Magic et des règles YARA sur la révision ouverte. Les correspondances sont navigables depuis la grille et la vue texte.
+- Les [sommes et empreintes](README.md#sommes-de-contrôle-et-empreintes) couvrent les 74 entrées du catalogue avec 90 choix filtrables et des clés de session.
+- Le [journal de diagnostic](README.md#journal-de-diagnostic) filtre les événements de la session et affiche les ressources du processus sous Windows et Linux.
+- Les [réglages des fenêtres](README.md#langue-titre-et-onglets) permettent de changer de langue avec repli en français et de personnaliser le titre, les onglets et le repérage des menus.
+- Les [services en ligne](README.md#services-en-ligne) proposent un proxy facultatif et un test de connexion explicite. Le mode hors ligne est actif par défaut.
+- Les [dossiers et préférences](README.md#dossiers-et-préférences) regroupent les chemins de départ des dialogues, les ressources et le transfert des réglages par groupe.
+- Les [réglages de l’éditeur](README.md#curseurs-et-barres-de-recherche) personnalisent les curseurs, l’interligne, la saisie Linux et la position des barres de recherche et de navigation.
 - L’[explorateur](README.md#organiser-lexplorateur) mémorise les sections et les tris. L’ordre manuel et l’[édition XML](README.md#éditer-la-définition-xml) conservent les vues des sources communes.
 - La [migration des anciens projets ImHex](README.md#migrer-un-ancien-projet-imhex) applique les correctifs sur les copies choisies et détaille les éléments non repris.
 - Les [analyses détachées](README.md#réutiliser-une-analyse) se réassocient à une cible ou s’appliquent à plusieurs fichiers, avec copie locale facultative.
@@ -38,10 +91,18 @@ Pour isoler un jalon dans le fichier, rechercher `[ ] P0`, `[ ] P1`, `[ ] P2` ou
 - Les [fréquences et l’entropie](README.md#fréquences-et-entropie) proposent dix types numériques, des classes réglables et une synthèse avec repères cliquables sur la courbe.
 - La [copie autonome](README.md#copie-autonome) inventorie les fichiers, vérifie les sources et conserve les vues du projet dans un dossier déplaçable.
 - Les règles de coloration `HighlightLineRealtime` du [profil de coloration](docs/modeles.md) complètent les descriptions Tree-sitter.
-- La vue texte suit les occurrences sélectionnées. Les onglets de modèle donnent accès au dépôt local et au débogueur avec points d’arrêt persistants, variables et commandes de pas à pas.
+- La vue texte suit les occurrences sélectionnées. Les onglets de modèle donnent accès au dépôt local et au [débogueur](docs/modeles.md#déboguer-un-modèle) avec points d’arrêt persistants, infobulles, expressions surveillées et pause sur erreur.
 - Le formatage des neuf langages présente le résultat coloré et sa taille avant application. Les profils par langage acceptent les réglages Artistic Style documentés dans le guide.
+- Les [fenêtres secondaires](README.md#fenêtres-détachées) se détachent sur le bureau et se rattachent avec leur contenu. Les outils et les groupes flottants acceptent aussi un glissement par la barre de titre.
 - Les vues scindées et détachées partagent les données. Le menu Fenêtre choisit les groupes et les règles d’ouverture. Le menu du bureau est proposé sur X11 avec AppMenu.
-- Les expressions et les blocs conditionnels lisent des structures variables dans les deux langages. Les lectures externes par inclusion nécessitent une autorisation distincte. Les scripts et extensions exécutables restent hors du moteur actuel.
+- Les expressions et les blocs conditionnels lisent des structures variables dans les deux langages. Les lectures externes par inclusion nécessitent une autorisation distincte. Les scripts 010 travaillent sur un aperçu isolé. Les fonctions natives des déclarations `#link` restent désactivées.
+- Les [calculs sur les réels](docs/modeles.md#mesures-et-fonctions-mathématiques) couvrent les 16 fonctions du groupe Math de 010 et les 26 fonctions du groupe math de Pattern.
+- En Pattern, les [lectures et recherches](docs/modeles.md#lire-la-mémoire-et-la-sélection) couvrent les 15 fonctions de mémoire et les 5 fonctions de chaînes. Le modèle `piste.hexpat` lit la sélection et la température du fichier `thermo.hfm`.
+- Les [cinq fonctions de date](docs/modeles.md#convertir-une-date-unix) de Pattern distinguent l’heure UTC, le fuseau local et les deux passages à la même heure lors du retour à l’heure d’hiver.
+- Les [16 fonctions du groupe core de Pattern](docs/modeles.md#examiner-et-présenter-les-champs) examinent les champs et adaptent leur présentation. La vue Structure distingue les champs superposés lors d’un clic.
+- Les [conversions des modèles](docs/modeles.md#convertir-et-contrôler-un-message) partagent les encodages, le décodeur de symboles et les CRC de l’éditeur. Le modèle `cafe.hexpat` vérifie le passage par une table contenant des octets nuls et non UTF-8.
+- La fenêtre [Désassemblage](README.md#désassemblage) suit la sélection de la grille, propose 23 familles et exporte les instructions et leurs adresses en `.asm`.
+- Les [modèles Pattern Language](docs/modeles.md#profil-pattern-language) lisent les entiers de 96 et 128 bits, les pointeurs typés et les types paramétrés importés.
 - Le suivi en direct surveille les fichiers locaux en lecture seule. La grille distingue octets nuls, trous, refus de lecture et erreurs.
 - Les profils par masque et la mémoire facultative des documents complètent les espaces de travail. L’éditeur de modèles propose navigation, pliage et remplacement sélectif.
 - Les espaces de travail proposent dix panneaux déplaçables et une disposition minimale. L’échange .hexlyt est vérifié sur les vues communes avec ImHex.
@@ -160,7 +221,7 @@ Le parcours suivant sert aussi à la vérification manuelle de la fenêtre.
 - [x] P0 · `DOC-02` · **Commun** · Enregistrer et enregistrer sous un autre nom. Afficher le chemin, le nom et l’état modifié dans l’onglet ou le titre.
 - [x] P0 · `DOC-03` · **Commun** · Fermer un fichier ou quitter en proposant d’enregistrer, d’abandonner ou d’annuler la fermeture si des modifications subsistent.
 - [x] P0 · `DOC-04` · **Commun** · Ouvrir en lecture seule lorsque l’écriture est impossible. Signaler le verrou et empêcher les changements depuis toutes les vues.
-- [x] P0 · `DOC-05` · **HF** · Écrire dans un fichier temporaire, vérifier le résultat puis remplacer la destination pour les fichiers ordinaires. En cas d’échec, garder l’original et les changements en mémoire.
+- [x] P0 · `DOC-05` · **HF** · Écrire dans un fichier temporaire, vérifier sa taille et son contenu par relecture puis remplacer la destination pour les fichiers ordinaires. En cas d’échec, garder l’original et les changements en mémoire.
 - [x] P0 · `DOC-06` · **Commun** · Détecter les changements sur disque et proposer de recharger ou d’ignorer. Avertir avant de perdre des modifications locales.
 - [x] P1 · `DOC-07` · **Commun** · Rouvrir les fichiers récents, retirer des entrées, vider la liste et désactiver la mémorisation.
 - [x] P1 · `DOC-08` · **010** · Enregistrer une copie sans changer la cible, enregistrer tous les fichiers, fermer tous les onglets ou tous sauf l’actif.
@@ -400,11 +461,11 @@ Le parcours suivant sert aussi à la vérification manuelle de la fenêtre.
 - [x] P1 · `UI-12` · **ImHex** · Éditer et partager un thème, régler accent, styles, lissage, mise à l’échelle nette, décorations natives, barre de menus système, fenêtres multiples, premier plan et limite d’images par seconde.
 - [x] P1 · `UI-13` · **010** · Créer des profils « Éditer en tant que » par type de fichier avec masques, héritage, police, largeur, couleurs, encodage, règles, mini-carte et valeurs initiales des nouveaux documents.
 - [x] P1 · `UI-14` · **010** · Cliquer sur les champs d’état pour copier une taille, naviguer ou changer un réglage. Afficher aussi syntaxe, fins de ligne, tabulations, presse-papiers, base et récupération.
-- [ ] P2 · `UI-15` · **010** · Régler curseurs actif et inactif, forme et animation par mode, interligne, méthode de saisie Linux et barres de recherche au-dessus ou au-dessous de la grille avec masquage différé.
-- [ ] P2 · `UI-16` · **010** · Choisir les répertoires de sauvegarde, de travail, d’inclusions et de ressources et le dossier initial de chaque dialogue. Importer, exporter et réinitialiser les préférences par groupe ou globalement.
-- [ ] P2 · `UI-17` · **ImHex** · Configurer un proxy pour les services en ligne et ajouter ou retirer des dossiers de ressources.
-- [ ] P2 · `UI-18` · **ImHex** · Changer de langue avec repli pour les traductions absentes. Régler la palette dans le titre, le titre aléatoire, les onglets toujours visibles et l’indication du menu lors d’un raccourci.
-- [ ] P2 · `UI-19` · **ImHex** · Filtrer le journal par niveau de gravité et afficher le composant et le message. Afficher la consommation de ressources sous Windows.
+- [x] P2 · `UI-15` · **010** · Régler curseurs actif et inactif, forme et animation par mode, interligne, méthode de saisie Linux et barres de recherche au-dessus ou au-dessous de la grille avec masquage différé.
+- [x] P2 · `UI-16` · **010** · Choisir les répertoires de sauvegarde, de travail, d’inclusions et de ressources et le dossier initial de chaque dialogue. Importer, exporter et réinitialiser les préférences par groupe ou globalement.
+- [x] P2 · `UI-17` · **ImHex** · Configurer un proxy pour les services en ligne et ajouter ou retirer des dossiers de ressources.
+- [x] P2 · `UI-18` · **ImHex** · Changer de langue avec repli pour les traductions absentes. Régler la palette dans le titre, le titre aléatoire, les onglets toujours visibles et l’indication du menu lors d’un raccourci.
+- [x] P2 · `UI-19` · **ImHex** · Filtrer le journal par niveau de gravité et afficher le composant et le message. Afficher la consommation de ressources sous Windows.
 
 <a id="ana"></a>
 
@@ -419,8 +480,8 @@ Le parcours suivant sert aussi à la vérification manuelle de la fenêtre.
 - [x] P2 · `ANA-07` · **010** · Configurer le type des valeurs, le nombre de classes, les bornes d’histogramme et le nombre maximal de blocs d’entropie.
 - [x] P2 · `ANA-08` · **ImHex** · Afficher la répartition des types d’octets, la part de texte lisible, les entropies minimale et maximale, les pics et creux annotés. Signaler qu’une entropie élevée reste un indice ambigu.
 - [x] P2 · `ANA-09` · **ImHex** · Tracer les paires d’octets et distributions superposées, avec échantillonnage, filtre et luminosité réglables.
-- [ ] P2 · `ANA-10` · **ImHex** · Couvrir les autres entrées de la [liste des 74 calculs](docs/imhex.md#analyse), dont SHA-2/3, BLAKE2, xxHash, Murmur, SipHash et HMAC, via des bibliothèques éprouvées.
-- [ ] P2 · `ANA-11` · **ImHex** · Importer des bases `.mgc` et appliquer plusieurs règles locales YARA de classification. Lister les règles, variables et plages correspondantes, les surligner et compléter les informations de fichier.
+- [x] P2 · `ANA-10` · **ImHex** · Couvrir les autres entrées de la [liste des 74 calculs](docs/imhex.md#analyse), dont SHA-2/3, BLAKE2, xxHash, Murmur, SipHash et HMAC, via des bibliothèques éprouvées.
+- [x] P2 · `ANA-11` · **ImHex** · Importer des bases `.mgc` et appliquer plusieurs règles locales YARA de classification. Lister les règles, variables et plages correspondantes, les surligner et compléter les informations de fichier.
 
 <a id="mod"></a>
 
@@ -434,12 +495,12 @@ Le parcours suivant sert aussi à la vérification manuelle de la fenêtre.
 - [x] P1 · `MOD-06` · **Commun** · Modifier un champ adressable depuis ses résultats, mettre à jour les octets et permettre l’annulation depuis la grille.
 - [x] P1 · `MOD-07` · **ImHex** · Placer directement au curseur un type intégré ou défini par l’utilisateur, seul ou en tableau. Proposer l’évaluation automatique et indiquer sa progression.
 - [x] P1 · `MOD-08` · **010** · Exécuter un modèle à un décalage, limiter la taille puis changer ou effacer ces paramètres. Afficher les adresses globales, locales ou relatives à l’origine du modèle.
-- [ ] P2 · `MOD-09` · **010** · Choisir parmi les modèles ouverts, récents et installés, mémoriser le dernier choix et associer un modèle à un fichier cible depuis la barre de fichier.
-- [ ] P2 · `MOD-10` · **010** · Afficher les variables locales, détacher la vue Variables, choisir colonnes et formats, rejoindre la déclaration ou la définition du type et suivre une valeur vers son adresse ou secteur.
-- [ ] P2 · `MOD-11` · **010** · Présenter cases à cocher, sélecteurs de couleur et drapeaux d’énumération. Respecter les champs masqués et la désactivation de l’édition.
-- [ ] P2 · `MOD-12` · **010** · Charger les grandes structures sur demande, optimiser les tableaux réguliers, regrouper les déclarations répétées et gérer les éléments de taille variable.
+- [x] P2 · `MOD-09` · **010** · Choisir parmi les modèles ouverts, récents et installés, mémoriser le dernier choix et associer un modèle à un fichier cible depuis la barre de fichier.
+- [x] P2 · `MOD-10` · **010** · Afficher les variables locales, détacher la vue Variables, choisir colonnes et formats, rejoindre la déclaration ou la définition du type et suivre une valeur vers son adresse ou secteur.
+- [x] P2 · `MOD-11` · **010** · Présenter cases à cocher, sélecteurs de couleur et drapeaux d’énumération. Respecter les champs masqués et la désactivation de l’édition.
+- [x] P2 · `MOD-12` · **010** · Charger les grandes structures sur demande, optimiser les tableaux réguliers, regrouper les déclarations répétées et gérer les éléments de taille variable.
 - [x] P2 · `MOD-13` · **ImHex** · Filtrer les champs, mémoriser les favoris et choisir arbre compact, dépliage automatique, liste aplatie ou mode simplifié. Paginer les résultats volumineux.
-- [ ] P2 · `MOD-14` · **ImHex** · Séparer les sections calculées et principales, inspecter leurs octets bruts, parcourir un système de fichiers virtuel et ouvrir les éléments extraits en mémoire.
+- [x] P2 · `MOD-14` · **ImHex** · Séparer les sections calculées et principales, inspecter leurs octets bruts, parcourir un système de fichiers virtuel et ouvrir les éléments extraits en mémoire.
 - [x] P2 · `MOD-15` · **Commun** · Copier noms, valeurs, adresses et commentaires. Exporter les résultats en CSV/XML pour 010 et JSON/YAML/HTML pour ImHex.
 - [x] P2 · `MOD-16` · **HF** · Vérifier les deux lecteurs sur une même structure BMP ou ZIP. Vérifier les positions, les tailles et les octets modifiés depuis l’arbre.
 
@@ -451,84 +512,84 @@ Le parcours suivant sert aussi à la vérification manuelle de la fenêtre.
 - [x] P1 · `LNG-02` · **Commun** · Décoder types scalaires signés et non signés, flottants, caractères, chaînes, tableaux, structures, unions, énumérations et champs de bits dans l’ordre d’octets demandé.
 - [x] P1 · `LNG-03` · **Commun** · Prendre en charge alias, fonctions, expressions, conversions, conditions, boucles, retours, inclusions, constantes et variables locales. Distinguer stockage temporaire et champ lié au fichier.
 - [x] P1 · `LNG-04` · **HF** · Arrêter proprement une lecture tronquée, une récursion excessive ou une boucle sans fin. Limiter temps, mémoire, profondeur, éléments et taille des valeurs affichées.
-- [ ] P2 · `LNG-05` · **010** · Couvrir les règles de déclaration de 010, arguments par défaut, passages par référence, structures paramétrées, locales et récursives, énumérations de drapeaux et tableaux de doublons.
-- [ ] P2 · `LNG-06` · **010** · Choisir le sens de lecture et le remplissage des champs de bits. Interpréter les énumérations et proposer des cases à cocher pour les champs d’un bit.
-- [ ] P2 · `LNG-07` · **010** · Gérer chaînes étroites et larges, séquences d’échappement, terminaison nulle, types de date, GUID, demi-précision et Opcode.
-- [ ] P2 · `LNG-08` · **010** · Prendre en charge `sizeof`, `startof`, `exists`, `function_exists`, `this` et `parentof`. Signaler les limites du dialecte 010, notamment les pointeurs C et les tableaux multidimensionnels directs.
-- [ ] P2 · `LNG-09` · **010** · Interpréter le préprocesseur 010, ses constantes d’environnement, inclusions, définitions conditionnelles, avertissements, erreurs et déclarations de fonctions externes.
-- [ ] P2 · `LNG-10` · **010** · Gérer les attributs de présentation et de placement, expressions en ligne, styles de titres, sections, marqueurs et données, fonctions personnalisées de lecture, d’écriture et de taille.
-- [ ] P2 · `LNG-11` · **010** · Vérifier les [392 fonctions documentées](docs/010-editor.md#api) par groupe. Couvrir interface, E/S, mathématiques, chaînes et outils avec arguments par défaut, erreurs et effets de bord.
-- [ ] P2 · `LNG-12` · **ImHex** · Gérer les largeurs d’entier spécifiques au Pattern Language, pointeurs typés, placements explicites, sections, espaces de noms, types paramétrés, imports et attributs de rendu.
-- [ ] P2 · `LNG-13` · **ImHex** · Gérer `match`, `try/catch`, arguments variadiques, paramètres d’entrée et sortie, variables d’environnement et directives de limites, d’encodage et d’ordre des bits.
-- [ ] P2 · `LNG-14` · **ImHex** · Vérifier les [103 fonctions enregistrées](docs/imhex.md#pl) des espaces `builtin::std` et `builtin::hex`, y compris mémoire, sections, introspection, chaînes, calculs, temps, fichiers et sélection.
-- [ ] P2 · `LNG-15` · **ImHex** · Décoder JSON, BSON, CBOR, BJData, MessagePack, UBJSON et chaînes encodées comme types de modèle. Utiliser les métadonnées de la source.
-- [ ] P2 · `LNG-16` · **ImHex** · Proposer les décompresseurs zlib, bzip, LZMA, Zstandard, LZ4, LZF et DCL du module `decompress`, avec limite explicite sur le volume produit.
+- [x] P2 · `LNG-05` · **010** · Couvrir les règles de déclaration de 010, arguments par défaut, passages par référence, structures paramétrées, locales et récursives, énumérations de drapeaux et tableaux de doublons.
+- [x] P2 · `LNG-06` · **010** · Choisir le sens de lecture et le remplissage des champs de bits. Interpréter les énumérations et proposer des cases à cocher pour les champs d’un bit.
+- [x] P2 · `LNG-07` · **010** · Gérer chaînes étroites et larges, séquences d’échappement, terminaison nulle, types de date, GUID, demi-précision et Opcode.
+- [x] P2 · `LNG-08` · **010** · Prendre en charge `sizeof`, `startof`, `exists`, `function_exists`, `this` et `parentof`. Signaler les limites du dialecte 010, notamment les pointeurs C et les tableaux multidimensionnels directs.
+- [x] P2 · `LNG-09` · **010** · Interpréter le préprocesseur 010, ses constantes d’environnement, inclusions, définitions conditionnelles, avertissements, erreurs et déclarations de fonctions externes.
+- [x] P2 · `LNG-10` · **010** · Gérer les attributs de présentation et de placement, expressions en ligne, styles de titres, sections, marqueurs et données, fonctions personnalisées de lecture, d’écriture et de taille.
+- [x] P2 · `LNG-11` · **010** · Vérifier les [392 fonctions documentées](docs/010-editor.md#api) par groupe. Couvrir interface, E/S, mathématiques, chaînes et outils avec arguments par défaut, erreurs et effets de bord. [Tests des 321 appels disponibles et des 71 refus](docs/modeles.md#vérification-des-fonctions-010).
+- [x] P2 · `LNG-12` · **ImHex** · Gérer les largeurs d’entier spécifiques au Pattern Language, pointeurs typés, placements explicites, sections, espaces de noms, types paramétrés, imports et attributs de rendu.
+- [x] P2 · `LNG-13` · **ImHex** · Gérer `match`, `try/catch`, arguments variadiques, paramètres d’entrée et sortie, variables d’environnement et directives de limites, d’encodage et d’ordre des bits.
+- [x] P2 · `LNG-14` · **ImHex** · Vérifier les [103 fonctions enregistrées](docs/imhex.md#pl) des espaces `builtin::std` et `builtin::hex`, y compris mémoire, sections, introspection, chaînes, calculs, temps, fichiers et sélection. [Tests par groupe et limites des accès externes](docs/modeles.md#vérification-des-fonctions-pattern).
+- [x] P2 · `LNG-15` · **ImHex** · Décoder JSON, BSON, CBOR, BJData, MessagePack, UBJSON et chaînes encodées comme types de modèle. Utiliser les métadonnées de la source.
+- [x] P2 · `LNG-16` · **ImHex** · Proposer les décompresseurs zlib, bzip, LZMA, Zstandard, LZ4, LZF et DCL du module `decompress`, avec limite explicite sur le volume produit.
 
 <a id="aut"></a>
 
 ## AUT · Scripts, débogage et extensions
 
 - [x] P1 · `AUT-01` · **HF** · Demander une autorisation distincte pour les effets externes des modèles, scripts et extensions. Ouvrir un projet inconnu sans exécuter automatiquement son code.
-- [ ] P2 · `AUT-02` · **010** · Créer, ouvrir, éditer et exécuter des scripts `.1sc` sur la cible choisie, avec arguments, variables, sortie et valeur de retour. Lancer un modèle depuis un script et modifier ses variables.
-- [ ] P2 · `AUT-03` · **010** · Installer, classer et masquer les modèles ou scripts, leur attribuer un raccourci et régler leur affichage ou leur exécution à l’ouverture. Prévoir aussi lancement et arrêt de l’application pour les scripts.
-- [ ] P2 · `AUT-04` · **010** · Afficher l’aide des fonctions par groupe ou par ordre alphabétique, insérer un appel depuis la liste et accéder à la documentation contextuelle.
+- [x] P2 · `AUT-02` · **010** · Créer, ouvrir, éditer et exécuter des scripts `.1sc` sur la cible choisie, avec arguments, variables, sortie et valeur de retour. Lancer un modèle depuis un script et modifier ses variables.
+- [x] P2 · `AUT-03` · **010** · Installer, classer et masquer les modèles ou scripts, leur attribuer un raccourci et régler leur affichage ou leur exécution à l’ouverture. Prévoir aussi lancement et arrêt de l’application pour les scripts.
+- [x] P2 · `AUT-04` · **010** · Afficher l’aide des fonctions par groupe ou par ordre alphabétique, insérer un appel depuis la liste et accéder à la documentation contextuelle.
 - [x] P2 · `AUT-05` · **Commun** · Poser des points d’arrêt, exécuter, interrompre, reprendre, avancer pas à pas et examiner les variables accessibles au point d’arrêt.
 - [x] P2 · `AUT-06` · **010** · Activer le débogueur à la demande, gérer et persister les points d’arrêt, avancer sans entrer, entrer, sortir ou exécuter jusqu’au curseur.
-- [ ] P2 · `AUT-07` · **010** · Examiner pile d’appels, variables locales, infobulles, expressions surveillées et évaluation rapide. Déboguer erreurs d’exécution, structures différées et fonctions de coloration.
-- [ ] P2 · `AUT-08` · **010** · Régler les avertissements de compilation, dossiers d’inclusion, sortie automatique, retour au fichier cible et réaction aux erreurs d’exécution.
-- [ ] P2 · `AUT-09` · **010** · Gérer les décisions globales et individuelles de lecture et écriture sur d’autres fichiers et d’appel à des bibliothèques externes, avec demande, refus, autorisation et révocation.
-- [ ] P2 · `AUT-10` · **ImHex** · Éditer les variables d’environnement du modèle, afficher sorties et erreurs dans la console, explorer la portée globale et les portées locales du débogueur.
-- [ ] P2 · `AUT-11` · **HF** · Définir des interfaces Rust versionnées pour ajouter une source, un inspecteur, une commande, une vue, un rendu, un calcul ou un format sans dépendre de l’état interne d’egui.
-- [ ] P3 · `AUT-12` · **ImHex** · Inventorier et gérer les extensions actives au démarrage, leurs fonctions expérimentales et le chargement de scripts .NET interactifs ou en arrière-plan.
-- [ ] P3 · `AUT-13` · **ImHex** · Étudier les [points d’entrée C v1](docs/imhex.md#pl) pour les signets, lectures, modifications, journaux, dialogues, fournisseurs, menus et vues. Identifier les dépendances directes à ImGui.
-- [ ] P3 · `AUT-14` · **010** · Évaluer séparément les fonctions natives déclarées par `#link` et `#endlink`, les conventions d’appel et les restrictions de plateforme.
+- [x] P2 · `AUT-07` · **010** · Examiner pile d’appels, variables locales, infobulles, expressions surveillées et évaluation rapide. Déboguer erreurs d’exécution, structures différées et fonctions de coloration.
+- [x] P2 · `AUT-08` · **010** · Régler les avertissements de compilation, dossiers d’inclusion, sortie automatique, retour au fichier cible et réaction aux erreurs d’exécution.
+- [x] P2 · `AUT-09` · **010** · Gérer les décisions globales et individuelles de lecture et écriture sur d’autres fichiers et d’appel à des bibliothèques externes, avec demande, refus, autorisation et révocation.
+- [x] P2 · `AUT-10` · **ImHex** · Éditer les variables d’environnement du modèle, afficher sorties et erreurs dans la console, explorer la portée globale et les portées locales du débogueur.
+- [x] P2 · `AUT-11` · **HF** · Définir des interfaces Rust versionnées pour ajouter une source, un inspecteur, une commande, une vue, un rendu, un calcul ou un format sans dépendre de l’état interne d’egui.
+- [x] P3 · `AUT-12` · **ImHex** · Inventorier et gérer les extensions actives au démarrage, leurs fonctions expérimentales et le chargement de scripts .NET interactifs ou en arrière-plan.
+- [x] P3 · `AUT-13` · **ImHex** · Étudier les [points d’entrée C v1](docs/imhex.md#api-c-v1) pour les signets, lectures, modifications, journaux, dialogues, fournisseurs, menus et vues. Identifier les dépendances directes à ImGui.
+- [x] P3 · `AUT-14` · **010** · [Évaluer séparément les fonctions natives](docs/010-editor.md#fonctions-natives) déclarées par `#link` et `#endlink`, les conventions d’appel et les restrictions de plateforme.
 
 <a id="vis"></a>
 
 ## VIS · Visualisations et traitement par graphe
 
-- [ ] P2 · `VIS-01` · **ImHex** · Associer aux champs les rendus intégrés couleur, jauge et bouton, et ouvrir une grille hexadécimale ou une courbe d’entropie par blocs.
-- [ ] P2 · `VIS-02` · **ImHex** · Tracer courbes, nuages de points, signaux numériques et tableaux à partir des données d’un modèle. Identifier les paramètres manquants ou incompatibles.
-- [ ] P2 · `VIS-03` · **ImHex** · Afficher image encodée ou bitmap brut avec dimensions, lire des échantillons audio et interpréter un horodatage.
-- [ ] P2 · `VIS-04` · **ImHex** · Afficher un maillage 3D avec indices, normales, couleurs, coordonnées de texture, texture et réglages d’éclairage. Valider les dimensions des tableaux.
-- [ ] P2 · `VIS-05` · **ImHex** · Afficher latitude et longitude et proposer une recherche d’adresse en ligne sur demande.
-- [ ] P2 · `VIS-06` · **ImHex** · Créer un graphe visuel, relier des ports typés, déplacer, sélectionner, supprimer des nœuds ou des connexions et annoter le graphe.
-- [ ] P2 · `VIS-07` · **ImHex** · Évaluer le graphe une fois ou en continu. Présenter les résultats en surcouche, isoler les erreurs par nœud et préserver la source originale.
-- [ ] P2 · `VIS-08` · **ImHex** · Importer et exporter les graphes `.hexnode`. Encapsuler un sous-graphe avec entrées et sorties, puis le sauvegarder comme nœud réutilisable.
-- [ ] P2 · `VIS-09` · **ImHex** · Couvrir les [64 types de nœuds](docs/imhex.md#graphes), dont constantes, accès aux plages et à la sélection, conversions, sorties du modèle et affichage des valeurs.
-- [ ] P2 · `VIS-10` · **ImHex** · Combiner, extraire, répéter, inverser ou modifier des tampons et mesurer leur taille. Décoder hexadécimal et Base64.
-- [ ] P2 · `VIS-11` · **ImHex** · Relier opérations arithmétiques, statistiques, opérations sur les bits, conditions, comparaisons, opérateurs booléens et boucles.
-- [ ] P2 · `VIS-12` · **ImHex** · Visualiser dans le graphe des images, les fréquences d’octets, les digrammes et les distributions superposées.
-- [ ] P3 · `VIS-13` · **ImHex** · Évaluer le nœud de déchiffrement AES avec clé fournie par l’utilisateur pour ses propres données, via une implémentation standard.
+- [x] P2 · `VIS-01` · **ImHex** · Associer aux champs les rendus intégrés couleur, jauge et bouton, et ouvrir une grille hexadécimale ou une courbe d’entropie par blocs.
+- [x] P2 · `VIS-02` · **ImHex** · Tracer courbes, nuages de points, signaux numériques et tableaux à partir des données d’un modèle. Identifier les paramètres manquants ou incompatibles.
+- [x] P2 · `VIS-03` · **ImHex** · Afficher image encodée ou bitmap brut avec dimensions, lire des échantillons audio et interpréter un horodatage.
+- [x] P2 · `VIS-04` · **ImHex** · Afficher un maillage 3D avec indices, normales, couleurs, coordonnées de texture, texture et réglages d’éclairage. Valider les dimensions des tableaux.
+- [x] P2 · `VIS-05` · **ImHex** · Afficher latitude et longitude et proposer une recherche d’adresse en ligne sur demande.
+- [x] P2 · `VIS-06` · **ImHex** · Créer un graphe visuel, relier des ports typés, déplacer, sélectionner, supprimer des nœuds ou des connexions et annoter le graphe.
+- [x] P2 · `VIS-07` · **ImHex** · Évaluer le graphe une fois ou en continu. Présenter les résultats en surcouche, isoler les erreurs par nœud et préserver la source originale.
+- [x] P2 · `VIS-08` · **ImHex** · Importer et exporter les graphes `.hexnode`. Encapsuler un sous-graphe avec entrées et sorties, puis le sauvegarder comme nœud réutilisable.
+- [x] P2 · `VIS-09` · **ImHex** · Couvrir les [64 types de nœuds](docs/imhex.md#graphes), dont constantes, accès aux plages et à la sélection, conversions, sorties du modèle et affichage des valeurs.
+- [x] P2 · `VIS-10` · **ImHex** · Combiner, extraire, répéter, inverser ou modifier des tampons et mesurer leur taille. Décoder hexadécimal et Base64.
+- [x] P2 · `VIS-11` · **ImHex** · Relier opérations arithmétiques, statistiques, opérations sur les bits, conditions, comparaisons, opérateurs booléens et boucles.
+- [x] P2 · `VIS-12` · **ImHex** · Visualiser dans le graphe des images, les fréquences d’octets, les digrammes et les distributions superposées.
+- [x] P3 · `VIS-13` · **ImHex** · Évaluer le nœud de déchiffrement AES avec clé fournie par l’utilisateur pour ses propres données, via une implémentation standard.
 
 <a id="asm"></a>
 
 ## ASM · Désassemblage et architectures
 
-- [ ] P2 · `ASM-01` · **Commun** · Désassembler la sélection ou le document. Afficher adresse, taille, octets et instruction et synchroniser chaque ligne avec la grille.
-- [ ] P2 · `ASM-02` · **Commun** · Choisir famille, largeur, ordre des octets et syntaxe. Couvrir x86 16/32/64, ARM et AArch64, MIPS, PowerPC, SPARC, SystemZ, XCore et M68K.
-- [ ] P2 · `ASM-03` · **Commun** · Présenter les instructions comme champs de modèle. Gérer les tableaux d’opcodes de taille variable et les paramètres de décodage.
-- [ ] P2 · `ASM-04` · **ImHex** · Distinguer adresse de début de l’image dans la source et adresse de chargement, visualiser les liens entre instructions et exporter en `.asm`.
-- [ ] P2 · `ASM-05` · **ImHex** · Compléter les [23 familles et variantes](docs/imhex.md#analyse) disponibles selon Capstone, dont RISC-V, WASM, MOS65XX, BPF, SuperH, TriCore, EVM, M680X et TMS320C64X.
-- [ ] P2 · `ASM-06` · **010** · Exposer au script le choix du mode, le texte et la longueur de l’instruction depuis un tampon ou le fichier.
-- [ ] P3 · `ASM-07` · **ImHex** · Charger les descriptions d’architectures personnalisées et rapporter précisément les définitions non prises en charge.
+- [x] P2 · `ASM-01` · **Commun** · Désassembler la sélection ou le document. Afficher adresse, taille, octets et instruction et synchroniser chaque ligne avec la grille.
+- [x] P2 · `ASM-02` · **Commun** · Choisir famille, largeur, ordre des octets et syntaxe. Couvrir x86 16/32/64, ARM et AArch64, MIPS, PowerPC, SPARC, SystemZ, XCore et M68K.
+- [x] P2 · `ASM-03` · **Commun** · Présenter les instructions comme champs de modèle. Gérer les tableaux d’opcodes de taille variable et les paramètres de décodage.
+- [x] P2 · `ASM-04` · **ImHex** · Distinguer adresse de début de l’image dans la source et adresse de chargement, visualiser les liens entre instructions et exporter en `.asm`.
+- [x] P2 · `ASM-05` · **ImHex** · Compléter les [23 familles et variantes](docs/imhex.md#analyse) disponibles selon Capstone, dont RISC-V, WASM, MOS65XX, BPF, SuperH, TriCore, EVM, M680X et TMS320C64X.
+- [x] P2 · `ASM-06` · **010** · Exposer au script le choix du mode, le texte et la longueur de l’instruction depuis un tampon ou le fichier.
+- [x] P3 · `ASM-07` · **ImHex** · Charger les descriptions d’architectures personnalisées et rapporter précisément les définitions non prises en charge.
 
 <a id="src"></a>
 
 ## SRC · Disques, mémoire et sources distantes
 
 - [x] P1 · `SRC-01` · **HF** · Distinguer les sources persistantes, temporaires, discontinues et en direct. Représenter les trous, erreurs et plages interdites séparément des octets de valeur zéro.
-- [ ] P2 · `SRC-02` · **Commun** · Afficher disques, volumes et partitions disponibles avec taille, secteurs et droits d’accès. Ouvrir les périphériques autorisés en lecture seule par défaut.
-- [ ] P2 · `SRC-03` · **010** · Créer une image de disque ou de plage. Afficher système de fichiers, numéro de série, secteurs, grappes, pistes et cylindres lorsque disponibles.
-- [ ] P2 · `SRC-04` · **ImHex** · Parcourir des fichiers distants en SFTP ou les lire en mode SSH direct. Gérer le choix du fichier, la connexion et les erreurs.
-- [ ] P3 · `SRC-05` · **Commun** · Examiner la carte mémoire d’un processus de test autorisé, ses régions et leurs droits. Distinguer capacités par système, notamment l’absence de cette vue dans 010 Editor sous Linux.
-- [ ] P3 · `SRC-06` · **010** · Filtrer par tas, module ou plage, distinguer adresses locales et adresses du processus, lire les propriétés et exporter une image des plages accessibles.
-- [ ] P3 · `SRC-07` · **Commun** · Évaluer séparément l’écriture sur supports à taille fixe et mémoire de test. Respecter les permissions, interdire les changements de taille et indiquer les écritures sans annulation.
-- [ ] P3 · `SRC-08` · **010** · Identifier le niveau de privilèges requis pour un disque et présenter l’option de redémarrage avec privilèges de 010 selon la plateforme.
-- [ ] P3 · `SRC-09` · **ImHex** · Connecter une cible de développement autorisée via GDB Server et distinguer l’accès en direct d’un fichier à enregistrer.
-- [ ] P3 · `SRC-10` · **ImHex** · Recevoir des datagrammes UDP et sélectionner un message dans une liste horodatée avec sa taille.
-- [ ] P3 · `SRC-11` · **ImHex** · Exposer une source personnalisée par commandes de lecture, taille, écriture, redimensionnement et sauvegarde configurées explicitement.
-- [ ] P3 · `SRC-12` · **ImHex** · Sur Windows, gérer une console série avec port, débit, parité, bits de données et d’arrêt, contrôle CTS, défilement, effacement et caractères EOT, ETX et SUB.
+- [x] P2 · `SRC-02` · **Commun** · Afficher disques, volumes et partitions disponibles avec taille, secteurs et droits d’accès. Ouvrir les périphériques autorisés en lecture seule par défaut.
+- [x] P2 · `SRC-03` · **010** · Créer une image de disque ou de plage. Afficher système de fichiers, numéro de série, secteurs, grappes, pistes et cylindres lorsque disponibles.
+- [x] P2 · `SRC-04` · **ImHex** · Parcourir des fichiers distants en SFTP ou les lire en mode SSH direct. Gérer le choix du fichier, la connexion et les erreurs.
+- [x] P3 · `SRC-05` · **Commun** · Examiner la carte mémoire d’un processus de test autorisé, ses régions et leurs droits. Distinguer capacités par système, notamment l’absence de cette vue dans 010 Editor sous Linux.
+- [x] P3 · `SRC-06` · **010** · Filtrer par tas, module ou plage, distinguer adresses locales et adresses du processus, lire les propriétés et exporter une image des plages accessibles.
+- [x] P3 · `SRC-07` · **Commun** · Évaluer séparément l’écriture sur supports à taille fixe et mémoire de test. Respecter les permissions, interdire les changements de taille et indiquer les écritures sans annulation. [Essais sur image et tableau de mesures](README.md#écritures-à-taille-fixe).
+- [x] P3 · `SRC-08` · **010** · Identifier le niveau de privilèges requis pour un disque et présenter l’option de redémarrage avec privilèges de 010 selon la plateforme.
+- [x] P3 · `SRC-09` · **ImHex** · Connecter une cible de développement autorisée via [GDB Server](README.md#gdb-server) et distinguer l’accès en direct d’un fichier à enregistrer.
+- [x] P3 · `SRC-10` · **ImHex** · Recevoir des datagrammes UDP et sélectionner un message dans une liste horodatée avec sa taille.
+- [x] P3 · `SRC-11` · **ImHex** · Exposer une source personnalisée par commandes de lecture, taille, écriture, redimensionnement et sauvegarde configurées explicitement.
+- [x] P3 · `SRC-12` · **ImHex** · Sur Windows, gérer une console série avec port, débit, parité, bits de données et d’arrêt, contrôle CTS, défilement, effacement et caractères EOT, ETX et SUB.
 
 <a id="out"></a>
 
@@ -536,54 +597,54 @@ Le parcours suivant sert aussi à la vérification manuelle de la fenêtre.
 
 - [x] P1 · `OUT-01` · **Commun** · Évaluer des expressions dans plusieurs bases, retrouver et copier les derniers résultats et réutiliser les calculs précédents.
 - [x] P1 · `OUT-02` · **Commun** · Convertir entre binaire, octal, décimal et hexadécimal. Choisir la largeur de représentation et contrôler la valeur obtenue.
-- [ ] P2 · `OUT-03` · **010** · Évaluer des variables, fonctions et blocs d’expressions de style C. Convertir aussi flottants, caractères ASCII, EBCDIC et Unicode dans les deux ordres.
-- [ ] P2 · `OUT-04` · **ImHex** · Ajouter les modes standard, ingénieur, scientifique et programmeur, et une calculatrice graphique pour tracer des fonctions.
-- [ ] P2 · `OUT-05` · **ImHex** · Explorer les champs IEEE 754, ajuster exposant et mantisse et basculer entre rendu simple et détaillé. Proposer une permutation d’octets autonome.
-- [ ] P2 · `OUT-06` · **ImHex** · Afficher la table ASCII avec octal facultatif, un sélecteur de couleur en hexadécimal, vecteur, pourcentage ou nom, et un testeur de remplacement regex.
-- [ ] P2 · `OUT-07` · **010** · Insérer date, heure et couleur dans le texte selon un format choisi.
-- [ ] P2 · `OUT-08` · **ImHex** · Décoder les noms de symboles Itanium, MSVC, Rust et D avec un outil dédié.
-- [ ] P2 · `OUT-09` · **ImHex** · Calculer PGCD, PPCM et coefficients de Bézout, signaler les dépassements et examiner les divisions représentées par une multiplication constante.
-- [ ] P2 · `OUT-10` · **ImHex** · Convertir les droits UNIX entre bits et notation numérique, y compris les bits spéciaux.
-- [ ] P2 · `OUT-11` · **ImHex** · Découper un fichier selon une taille libre ou un préréglage et recombiner les parties dans l’ordre choisi.
-- [ ] P2 · `OUT-12` · **010** · Définir des programmes externes et leur répertoire de travail. Substituer fichier, curseur, début et longueur de sélection dans les arguments.
-- [ ] P3 · `OUT-13` · **ImHex** · Proposer l’effacement d’un fichier par réécriture, avec mode rapide, avertissement et confirmation. Préciser les limites sur SSD et systèmes à instantanés.
-- [ ] P3 · `OUT-14` · **ImHex** · Proposer des requêtes HTTP avec méthode, en-têtes, corps et réponse, ainsi qu’un client et serveur TCP de test avec historique des messages et envoi depuis une source choisie.
-- [ ] P3 · `OUT-15` · **ImHex** · Consulter la définition d’un terme dans Wikipédia avec langue réglable.
+- [x] P2 · `OUT-03` · **010** · Évaluer des variables, fonctions et blocs d’expressions de style C. Convertir aussi flottants, caractères ASCII, EBCDIC et Unicode dans les deux ordres.
+- [x] P2 · `OUT-04` · **ImHex** · Ajouter les modes standard, ingénieur, scientifique et programmeur, et une calculatrice graphique pour tracer des fonctions.
+- [x] P2 · `OUT-05` · **ImHex** · Explorer les champs IEEE 754, ajuster exposant et mantisse et basculer entre rendu simple et détaillé. Proposer une permutation d’octets autonome.
+- [x] P2 · `OUT-06` · **ImHex** · Afficher la table ASCII avec octal facultatif, un sélecteur de couleur en hexadécimal, vecteur, pourcentage ou nom, et un testeur de remplacement regex.
+- [x] P2 · `OUT-07` · **010** · Insérer date, heure et couleur dans le texte selon un format choisi.
+- [x] P2 · `OUT-08` · **ImHex** · Décoder les noms de symboles Itanium, MSVC, Rust et D avec un outil dédié.
+- [x] P2 · `OUT-09` · **ImHex** · Calculer PGCD, PPCM et coefficients de Bézout, signaler les dépassements et examiner les divisions représentées par une multiplication constante.
+- [x] P2 · `OUT-10` · **ImHex** · Convertir les droits UNIX entre bits et notation numérique, y compris les bits spéciaux.
+- [x] P2 · `OUT-11` · **ImHex** · Découper un fichier selon une taille libre ou un préréglage et recombiner les parties dans l’ordre choisi.
+- [x] P2 · `OUT-12` · **010** · Définir des programmes externes et leur répertoire de travail. Substituer fichier, curseur, début et longueur de sélection dans les arguments.
+- [x] P3 · `OUT-13` · **ImHex** · Proposer l’effacement d’un fichier par réécriture, avec mode rapide, avertissement et confirmation. Préciser les limites sur SSD et systèmes à instantanés.
+- [x] P3 · `OUT-14` · **ImHex** · Proposer des requêtes HTTP avec méthode, en-têtes, corps et réponse, ainsi qu’un client et serveur TCP de test avec historique des messages et envoi depuis une source choisie.
+- [x] P3 · `OUT-15` · **ImHex** · Consulter la définition d’un terme dans Wikipédia avec langue réglable.
 
 <a id="cli"></a>
 
 ## CLI · Ligne de commande et intégrations
 
 - [x] P1 · `CLI-01` · **Commun** · Ouvrir des fichiers, positionner la sélection et afficher l’aide depuis la ligne de commande. Transmettre les requêtes à une instance déjà ouverte lorsque ce mode est actif.
-- [ ] P2 · `CLI-02` · **010** · Indiquer au lancement projet, disque, processus, import, ligne, décalage, base et lecture seule par fichier ou pour tous les fichiers.
-- [ ] P2 · `CLI-03` · **010** · Enchaîner modèle ou script avec arguments, remplacement, comparaison, enregistrement simple ou global, fermeture et sortie conditionnelle en traitement par lots.
-- [ ] P2 · `CLI-04` · **010** · Démarrer sans interface, sans avertissements ou en mode de secours sans exécution automatique. Réinitialiser la disposition ou tous les réglages.
-- [ ] P2 · `CLI-05` · **ImHex** · Créer un document, choisir la langue et l’échelle, charger un modèle depuis son texte ou son chemin et lancer le mode d’information plein écran.
-- [ ] P2 · `CLI-06` · **ImHex** · Calculer une expression, afficher une plage en hexadécimal, identifier un fichier, décoder un symbole, calculer une empreinte et encoder ou décoder hexadécimal et Base64.
-- [ ] P2 · `CLI-07` · **ImHex** · Exposer les commandes du Pattern Language pour exécution, documentation, informations et export formaté des résultats. Ouvrir un éditeur simplifié de fichiers de sauvegarde à partir d’un modèle local ou d’un Gist.
-- [ ] P2 · `CLI-08` · **ImHex** · Afficher version courte ou longue et extensions installées, valider une extension, régler la verbosité, réinitialiser les paramètres et lancer les tests d’interface si compilés.
-- [ ] P2 · `CLI-09` · **010** · Prévoir le mode portable à chemins relatifs, la reprise des étapes d’installation, les associations de fichiers, le lanceur du bureau et le choix de Wayland sous Linux.
-- [ ] P3 · `CLI-10` · **ImHex** · Déclarer une entrée dans le menu contextuel Windows. Proposer dans la palette une adresse web ou une commande système explicitement validée.
-- [ ] P3 · `CLI-11` · **ImHex** · Étudier l’interface réseau pour découvrir les capacités et transférer du texte à l’éditeur de modèles. Rendre visibles son activation et son état.
-- [ ] P3 · `CLI-12` · **ImHex** · Inventorier les [sept outils MCP](docs/imhex.md#interfaces) de gestion des sources, lecture, exécution de modèles, consultation de la console et récupération des résultats. Afficher le client et la version du protocole.
-- [ ] P3 · `CLI-13` · **HF** · Désactiver les services de contrôle à distance par défaut et limiter les actions aux fichiers explicitement partagés. Distinguer autorisation de lecture et autorisation d’exécution.
+- [x] P2 · `CLI-02` · **010** · Indiquer au lancement projet, disque, processus, import, ligne, décalage, base et lecture seule par fichier ou pour tous les fichiers.
+- [x] P2 · `CLI-03` · **010** · Enchaîner modèle ou script avec arguments, remplacement, comparaison, enregistrement simple ou global, fermeture et sortie conditionnelle en traitement par lots.
+- [x] P2 · `CLI-04` · **010** · Démarrer sans interface, sans avertissements ou en mode de secours sans exécution automatique. Réinitialiser la disposition ou tous les réglages.
+- [x] P2 · `CLI-05` · **ImHex** · Créer un document, choisir la langue et l’échelle, charger un modèle depuis son texte ou son chemin et lancer le mode d’information plein écran.
+- [x] P2 · `CLI-06` · **ImHex** · Calculer une expression, afficher une plage en hexadécimal, identifier un fichier, décoder un symbole, calculer une empreinte et encoder ou décoder hexadécimal et Base64.
+- [x] P2 · `CLI-07` · **ImHex** · Exposer les commandes du Pattern Language pour exécution, documentation, informations et export formaté des résultats. Ouvrir un éditeur simplifié de fichiers de sauvegarde à partir d’un modèle local ou d’un Gist.
+- [x] P2 · `CLI-08` · **ImHex** · Afficher version courte ou longue et extensions installées, valider une extension, régler la verbosité, réinitialiser les paramètres et lancer les tests d’interface si compilés.
+- [x] P2 · `CLI-09` · **010** · Prévoir le mode portable à chemins relatifs, la reprise des étapes d’installation, les associations de fichiers, le lanceur du bureau et le choix de Wayland sous Linux.
+- [x] P3 · `CLI-10` · **ImHex** · Déclarer une entrée dans le menu contextuel Windows. Proposer dans la palette une adresse web ou une commande système explicitement validée.
+- [x] P3 · `CLI-11` · **ImHex** · Étudier l’interface réseau pour découvrir les capacités et transférer du texte à l’éditeur de modèles. Rendre visibles son activation et son état.
+- [x] P3 · `CLI-12` · **ImHex** · Inventorier les [sept outils MCP](docs/imhex.md#interfaces) de gestion des sources, lecture, exécution de modèles, consultation de la console et récupération des résultats. Afficher le client et la version du protocole.
+- [x] P3 · `CLI-13` · **HF** · Désactiver les services de contrôle à distance par défaut et limiter les actions aux fichiers explicitement partagés. Distinguer autorisation de lecture et autorisation d’exécution.
 
 <a id="cat"></a>
 
 ## CAT · Catalogue, installation et mises à jour
 
-- [ ] P2 · `CAT-01` · **Commun** · Parcourir un catalogue par catégorie et auteur, distinguer contenu disponible et installé, installer, mettre à jour, désinstaller et actualiser la liste.
-- [ ] P2 · `CAT-02` · **ImHex** · Classer les modèles, bibliothèques, encodages, nœuds, thèmes, constantes, désassembleurs, bases Magic et règles YARA. Signaler les éléments gérés par le système.
-- [ ] P2 · `CAT-03` · **ImHex** · Mettre à jour un élément ou l’ensemble, montrer progression et échecs.
-- [ ] P2 · `CAT-04` · **010** · Gérer le [catalogue de modèles et scripts](docs/010-editor.md#catalogue), ses versions, prérequis, masques, signatures, historique, statut et tri chronologique ou alphabétique.
-- [ ] P2 · `CAT-05` · **010** · Proposer un modèle à l’ouverture d’un fichier compatible. Permettre l’installation, le report, le refus ponctuel ou la désactivation des suggestions.
-- [ ] P2 · `CAT-06` · **010** · Comparer version locale, version du dépôt et version précédente. Détecter les changements locaux, conserver, écraser, fusionner, résoudre les conflits ou revenir en arrière.
-- [ ] P2 · `CAT-07` · **010** · Importer et exporter les listes de scripts ou modèles avec ou sans fichiers, choisir le dossier cible et gérer les doublons séparément pour les enregistrements et les fichiers.
-- [ ] P2 · `CAT-08` · **010** · Consulter les informations locales et distantes, surveiller les mises à jour et reconstruire le catalogue local. Conserver un état consultable hors ligne.
-- [ ] P2 · `CAT-09` · **HF** · Tester l’installation depuis un paquet local, afficher les permissions demandées, vérifier l’intégrité et prévoir un retour à la version précédente.
-- [ ] P3 · `CAT-10` · **010** · Préparer la soumission d’une ressource avec auteur, version, objet, catégorie, critères de reconnaissance et historique. Exiger une action volontaire avant publication.
-- [ ] P3 · `CAT-11` · **Commun** · Vérifier les mises à jour de l’application à la demande ou périodiquement et afficher les notes de version.
-- [ ] P3 · `CAT-12` · **ImHex** · Distinguer canal stable et versions de développement, proposer la mise à jour ou le retour au canal stable.
+- [x] P2 · `CAT-01` · **Commun** · Parcourir un catalogue par catégorie et auteur, distinguer contenu disponible et installé, installer, mettre à jour, désinstaller et actualiser la liste.
+- [x] P2 · `CAT-02` · **ImHex** · Classer les modèles, bibliothèques, encodages, nœuds, thèmes, constantes, désassembleurs, bases Magic et règles YARA. Signaler les éléments gérés par le système.
+- [x] P2 · `CAT-03` · **ImHex** · Mettre à jour un élément ou l’ensemble, montrer progression et échecs.
+- [x] P2 · `CAT-04` · **010** · Gérer le [catalogue de modèles et scripts](docs/010-editor.md#catalogue), ses versions, prérequis, masques, signatures, historique, statut et tri chronologique ou alphabétique.
+- [x] P2 · `CAT-05` · **010** · Proposer un modèle à l’ouverture d’un fichier compatible. Permettre l’installation, le report, le refus ponctuel ou la désactivation des suggestions.
+- [x] P2 · `CAT-06` · **010** · Comparer version locale, version du dépôt et version précédente. Détecter les changements locaux, conserver, écraser, fusionner, résoudre les conflits ou revenir en arrière.
+- [x] P2 · `CAT-07` · **010** · Importer et exporter les listes de scripts ou modèles avec ou sans fichiers, choisir le dossier cible et gérer les doublons séparément pour les enregistrements et les fichiers.
+- [x] P2 · `CAT-08` · **010** · Consulter les informations locales et distantes, surveiller les mises à jour et reconstruire le catalogue local. Conserver un état consultable hors ligne.
+- [x] P2 · `CAT-09` · **HF** · Tester l’installation depuis un paquet local, afficher les permissions demandées, vérifier l’intégrité et prévoir un retour à la version précédente.
+- [x] P3 · `CAT-10` · **010** · Préparer la soumission d’une ressource avec auteur, version, objet, catégorie, critères de reconnaissance et historique. Exiger une action volontaire avant publication.
+- [x] P3 · `CAT-11` · **Commun** · Vérifier les mises à jour de l’application à la demande ou périodiquement et afficher les notes de version.
+- [x] P3 · `CAT-12` · **ImHex** · Distinguer canal stable et versions de développement, proposer la mise à jour ou le retour au canal stable.
 
 <a id="aid"></a>
 
@@ -592,12 +653,12 @@ Le parcours suivant sert aussi à la vérification manuelle de la fenêtre.
 - [x] P1 · `AID-01` · **Commun** · Afficher au démarrage les actions rapides, les fichiers et projets récents, les astuces et l’accès à l’aide. Accepter le dépôt d’un fichier sur l’accueil.
 - [x] P1 · `AID-02` · **010** · Choisir entre accueil, restauration des fichiers, document neuf ou interface vide. Régler l’écran de lancement, les actualités et le retour à l’accueil après la dernière fermeture.
 - [x] P1 · `AID-03` · **Commun** · Donner accès au manuel, aux tutoriels, aux notes de version et à une boîte « À propos » avec version et licences.
-- [ ] P2 · `AID-04` · **ImHex** · Proposer un mode simplifié, des visites guidées interactives avec annulation, une aide au survol et un suivi des fonctions découvertes.
-- [ ] P2 · `AID-05` · **ImHex** · Afficher les extensions chargées, bibliothèques, contributeurs, dossiers de ressources et historique des révisions.
-- [ ] P2 · `AID-06` · **010** · Configurer l’impression du fichier, d’une sélection ou de pages, police, octets par ligne, marges, unités, orientation, imprimante, copies et assemblage.
-- [ ] P2 · `AID-07` · **010** · Définir en-têtes et pieds avec chemin, pagination, dates et heures. Prévisualiser, changer de page et revenir aux réglages avant impression.
-- [ ] P3 · `AID-08` · **Commun** · Donner accès à l’assistance et aux forums. Proposer un signalement de problème sans joindre automatiquement le document ouvert.
-- [ ] P3 · `AID-09` · **ImHex** · Présenter les échanges réseau au premier lancement. Distinguer mises à jour, statistiques d’usage et rapports de plantage, fournir un aperçu et permettre le refus.
+- [x] P2 · `AID-04` · **ImHex** · Proposer un mode simplifié, des visites guidées interactives avec annulation, une aide au survol et un suivi des fonctions découvertes.
+- [x] P2 · `AID-05` · **ImHex** · Afficher les extensions chargées, bibliothèques, contributeurs, dossiers de ressources et historique des révisions.
+- [x] P2 · `AID-06` · **010** · Configurer l’impression du fichier, d’une sélection ou de pages, police, octets par ligne, marges, unités, orientation, imprimante, copies et assemblage.
+- [x] P2 · `AID-07` · **010** · Définir en-têtes et pieds avec chemin, pagination, dates et heures. Prévisualiser, changer de page et revenir aux réglages avant impression.
+- [x] P3 · `AID-08` · **Commun** · Donner accès à l’assistance et aux forums. Proposer un signalement de problème sans joindre automatiquement le document ouvert.
+- [x] P3 · `AID-09` · **ImHex** · Présenter les échanges réseau au premier lancement. Distinguer mises à jour, statistiques d’usage et rapports de plantage, fournir un aperçu et permettre le refus.
 
 <a id="perimetre"></a>
 

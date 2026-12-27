@@ -1,5 +1,7 @@
+use crate::interface::tr;
 mod dashboard;
 mod guide;
+mod updates;
 
 use crate::{Action, App, config, theme::*};
 use eframe::egui::*;
@@ -22,7 +24,7 @@ enum Start {
 
 #[derive(Serialize, Deserialize, PartialEq, Eq, Clone, Copy)]
 #[serde(default)]
-struct Options {
+pub(crate) struct Options {
     start: Start,
     news: bool,
     splash: bool,
@@ -44,18 +46,22 @@ pub enum Page {
     Tutorials,
     Models,
     Releases,
+    Updates,
+    Support,
     Options,
     About,
 }
 impl Page {
     pub fn label(self) -> &'static str {
         match self {
-            Self::Manual => "Manuel",
-            Self::Tutorials => "Tutoriels",
-            Self::Models => "Modèles binaires",
-            Self::Releases => "Notes de version",
-            Self::Options => "Démarrage",
-            Self::About => "À propos",
+            Self::Manual => tr("Manuel"),
+            Self::Tutorials => tr("Tutoriels"),
+            Self::Models => tr("Modèles binaires"),
+            Self::Releases => tr("Notes de version"),
+            Self::Updates => tr("Mises à jour"),
+            Self::Support => tr("Assistance"),
+            Self::Options => tr("Démarrage"),
+            Self::About => tr("À propos"),
         }
     }
 }
@@ -71,10 +77,11 @@ pub struct Home {
     tip: usize,
     projects: bool,
     guide: guide::Guide,
+    pub(crate) updates: updates::Updates,
     error: String,
 }
 impl Home {
-    fn load(&mut self, has_files: bool) -> io::Result<()> {
+    pub(crate) fn load(&mut self, has_files: bool) -> io::Result<()> {
         let path = config::path("launch.json")?;
         self.settings = config::load(&path)?;
         self.session = Some(config::path("previous-session.json")?);
@@ -215,6 +222,7 @@ impl App {
         if matches!(
             action,
             Action::HomeScreen
+                | Action::Learning
                 | Action::Help(_)
                 | Action::Palette
                 | Action::Exit

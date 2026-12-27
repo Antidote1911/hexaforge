@@ -1,0 +1,19 @@
+// Exemple sur sept octets — 03 10 11 12 20 21 01
+void ajouter(int &total, int nombre = 1) {
+    total += nombre;
+}
+typedef struct (int longueur = 2) {
+    ubyte donnees[longueur];
+} Bloc;
+local struct {
+    int total;
+    int limite;
+} bilan;
+ubyte longueur;
+bilan.limite = longueur;
+Bloc premier(bilan.limite);
+ajouter(bilan.total, bilan.limite);
+Bloc suivant;
+ajouter(bilan.total, 2);
+ubyte fin;
+ajouter(bilan.total);

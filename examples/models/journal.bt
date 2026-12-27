@@ -1,0 +1,10 @@
+// Ouvrir un journal vide en premier, puis examples/catalogue/thermo.hfm.
+// FPrintf écrit dans le premier onglet. Le modèle lit le deuxième.
+Assert(GetFileNum() == 1, "Placez le journal en premier et thermo.hfm en deuxième.");
+LittleEndian();
+char signature[2];
+ubyte version;
+ushort mesure;
+Assert(signature == "HF");
+FPrintf(0, "Capteur v%d", version);
+FPrintf(0, " · %.1f °C\n", mesure / 10.0);

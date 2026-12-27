@@ -1,7 +1,50 @@
 use super::*;
+use crate::{interface::tr, secondary};
+
+impl App {
+    fn panel_shown(&self, kind: Kind) -> bool {
+        let search = &self.tabs[self.active].search;
+        self.workspace_visibility(kind)
+            && (kind != Results || !search.hits.is_empty() || search.report.is_some())
+    }
+
+    pub(crate) fn visible_panels(&self) -> Vec<Slot> {
+        let mut slots = self.spaces.slots();
+        slots.retain(|slot| self.panel_shown(slot.kind));
+        slots
+    }
+}
 
 impl Workspaces {
-    pub fn draw(&mut self, ui: &mut Ui, mut slot: Slot, render: impl FnOnce(&mut Ui)) {
+    pub(crate) fn panel_windows(&self, ui: &mut Ui, slots: &[Slot]) {
+        if ui.ctx().embed_viewports() {
+            return;
+        }
+        ui.menu_button(tr("Panneaux détachés"), |ui| {
+            for slot in slots {
+                let id = self.window_id(*slot);
+                let mut detached = secondary::is_detached(ui.ctx(), id);
+                if ui.checkbox(&mut detached, tr(slot.kind.name())).changed() {
+                    let rect = detached.then(|| {
+                        let screen = ui.ctx().content_rect();
+                        let size = Vec2::from(slot.window).min(screen.size());
+                        Rect::from_center_size(screen.center(), size)
+                    });
+                    secondary::set_detached(ui.ctx(), id, rect);
+                    ui.close();
+                }
+            }
+            if slots.is_empty() {
+                ui.label(tr("Aucun panneau visible"));
+            }
+        });
+    }
+
+    fn window_id(&self, slot: Slot) -> Id {
+        Id::unique(("panneau", slot.kind, slot.edge, self.revision))
+    }
+
+    pub fn draw(&mut self, ui: &mut Ui, mut slot: Slot, mut render: impl FnMut(&mut Ui)) {
         let locked = self.data.current().locked;
         let old = slot;
         let salt = ("panneau", slot.kind, slot.edge, self.revision);
@@ -12,7 +55,8 @@ impl Workspaces {
             } else {
                 ui.available_height() < slot.kind.limits().0 + 98.
             };
-        if slot.edge == Floating || temporary {
+        let id = self.window_id(slot);
+        if slot.edge == Floating || temporary || secondary::is_detached(ui.ctx(), id) {
             let ctx = ui.ctx().clone();
             let screen = ctx.content_rect();
             let min = vec2(
@@ -30,34 +74,36 @@ impl Workspaces {
                 .min(screen.max - size - vec2(22., 50.))
                 .max(screen.min);
             let mut open = true;
-            let response = Window::new(slot.kind.name())
-                .id(Id::unique(salt))
-                .enabled(ui.is_enabled())
-                .min_size(min)
-                .default_size(size)
-                .default_pos(pos)
-                .constrain_to(screen)
-                .resizable(!locked)
-                .movable(!locked)
-                .collapsible(false)
-                .open(&mut open)
-                .show(&ctx, |ui| {
+            let response = secondary::tool(
+                &ctx,
+                id,
+                slot.kind.name(),
+                &mut open,
+                ui.is_enabled(),
+                |window| {
+                    window
+                        .min_size(min)
+                        .default_size(size)
+                        .default_pos(pos)
+                        .constrain_to(screen)
+                        .resizable(!locked)
+                        .movable(!locked)
+                        .collapsible(false)
+                },
+                |ui| {
                     let available = ui.available_size();
                     ui.set_min_size(available);
                     render(ui);
-                });
+                },
+            );
             if !open {
                 self.close = Some(slot.kind);
             }
-            if let Some(response) = response
-                && response.inner.is_some()
-                && !temporary
+            if let Some(rect) = response
+                && slot.edge == Floating
             {
-                slot.position = [response.response.rect.min.x, response.response.rect.min.y];
-                slot.window = [
-                    response.response.rect.width(),
-                    response.response.rect.height(),
-                ];
+                slot.position = [rect.min.x, rect.min.y];
+                slot.window = [rect.width(), rect.height()];
             }
         } else {
             let mut panel = match slot.edge {

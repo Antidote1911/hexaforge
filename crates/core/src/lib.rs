@@ -139,6 +139,12 @@ impl Document {
     pub fn path(&self) -> Option<&Path> {
         self.binding.as_ref().map(|b| b.path.as_path())
     }
+    /// File information captured when this version was opened, without new I/O.
+    pub fn file_metadata(&self) -> Option<&std::fs::Metadata> {
+        self.binding
+            .as_ref()?
+            .metadata(self.current().disk.as_deref()?)
+    }
     pub fn capabilities(&self) -> Capabilities {
         if self.live {
             Capabilities {
@@ -168,6 +174,10 @@ impl Document {
     }
     pub fn history_len(&self) -> usize {
         self.history.len()
+    }
+    /// Validate a proposed move in history without changing the active revision.
+    pub fn history_snapshot(&self, index: usize) -> Option<&Snapshot> {
+        self.history.get(index).map(|version| &version.bytes)
     }
     pub fn history_step(&self, index: usize) -> Option<HistoryStep> {
         let v = self.history.get(index)?;
@@ -204,6 +214,27 @@ impl Document {
     }
     pub fn dirty(&self) -> bool {
         self.revision() != self.saved_revision
+    }
+    /// Record a verified external write on an unbound, editable document.
+    /// A later edit can remain active while the submitted revision becomes
+    /// the checkpoint for undo and for the provider's next comparison.
+    pub fn finish_publication(&mut self, revision: u64, data: Snapshot) -> io::Result<()> {
+        if self.binding.is_some()
+            || self.live
+            || !self.capabilities.save
+            || !self
+                .history
+                .iter()
+                .any(|v| v.revision == revision && v.bytes.same_root(&data))
+        {
+            return Err(io::Error::other(
+                "La version transmise n’est plus dans l’historique",
+            ));
+        }
+        self.saved_revision = revision;
+        self.saved_bytes = data;
+        self.reset_recovery();
+        Ok(())
     }
     pub fn disk_change(&self) -> Option<DiskChange> {
         self.binding.as_ref().and_then(Binding::change)

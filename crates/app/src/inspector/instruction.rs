@@ -1,74 +1,7 @@
 use super::Row;
-use capstone::{Endian, prelude::*};
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Cpu {
-    X86,
-    X64,
-    Arm,
-    Thumb,
-    Arm64,
-}
+#[cfg(test)]
 use Cpu::*;
-
-impl Cpu {
-    const ALL: [Self; 5] = [X86, X64, Arm, Thumb, Arm64];
-    fn name(self) -> &'static str {
-        match self {
-            X86 => "x86 32 bits",
-            X64 => "x86 64 bits",
-            Arm => "ARM 32 bits",
-            Thumb => "Thumb",
-            Arm64 => "ARM 64 bits",
-        }
-    }
-    fn engine(self, big: bool, att: bool) -> capstone::CsResult<Capstone> {
-        let endian = if big { Endian::Big } else { Endian::Little };
-        match self {
-            X86 | X64 => Capstone::new()
-                .x86()
-                .mode(if self == X64 {
-                    arch::x86::ArchMode::Mode64
-                } else {
-                    arch::x86::ArchMode::Mode32
-                })
-                .syntax(if att {
-                    arch::x86::ArchSyntax::Att
-                } else {
-                    arch::x86::ArchSyntax::Intel
-                })
-                .build(),
-            Arm | Thumb => Capstone::new()
-                .arm()
-                .mode(if self == Arm {
-                    arch::arm::ArchMode::Arm
-                } else {
-                    arch::arm::ArchMode::Thumb
-                })
-                .endian(endian)
-                .build(),
-            Arm64 => Capstone::new()
-                .arm64()
-                .mode(arch::arm64::ArchMode::Arm)
-                .endian(endian)
-                .build(),
-        }
-    }
-    fn decode(self, bytes: &[u8], address: u64, big: bool, att: bool) -> Option<(usize, String)> {
-        if bytes.is_empty() {
-            return None;
-        }
-        let cs = self.engine(big, att).ok()?;
-        let decoded = cs.disasm_count(bytes, address, 1).ok()?;
-        let ins = decoded.iter().next()?;
-        let mut text = ins.mnemonic()?.to_owned();
-        if let Some(args) = ins.op_str().filter(|s| !s.is_empty()) {
-            text.push(' ');
-            text.push_str(args);
-        }
-        Some((ins.bytes().len(), text))
-    }
-}
+use hexaforge_editor::inspector::instruction::Cpu;
 #[derive(Default)]
 pub(super) struct Preview {
     key: Option<(Vec<u8>, u64, bool, bool)>,
@@ -81,7 +14,7 @@ impl Preview {
         if !self.key.as_ref().is_some_and(|(data, addr, b, a)| {
             data == bytes && *addr == address && *b == big && *a == self.att
         }) {
-            self.decoded = Cpu::ALL
+            self.decoded = Cpu::PREVIEWS
                 .into_iter()
                 .map(|cpu| {
                     let result = cpu.decode(bytes, address, big, self.att);
@@ -114,7 +47,7 @@ mod tests {
             Some((1, "nop".into()))
         );
         assert!(X64.decode(&[0x0F], 0, false, false).is_none());
-        for cpu in Cpu::ALL {
+        for cpu in Cpu::PREVIEWS {
             assert!(cpu.decode(&[], 0, false, false).is_none());
         }
     }

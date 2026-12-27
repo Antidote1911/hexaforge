@@ -1,4 +1,7 @@
+mod staged;
+
 use crate::{Snapshot, backup::Backup};
+use staged::StagedFile;
 use std::{
     fs::{self, File, Metadata, OpenOptions},
     io::{self, Read, Seek, SeekFrom, Write},
@@ -6,7 +9,6 @@ use std::{
     sync::{Arc, Mutex},
     time::SystemTime,
 };
-use tempfile::NamedTempFile;
 
 const PAGE: usize = 64 * 1024;
 const SLOTS: usize = 32;
@@ -23,6 +25,7 @@ struct Reader {
 pub(crate) struct Disk {
     reader: Mutex<Reader>,
     stamp: Stamp,
+    metadata: Metadata,
 }
 
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -63,9 +66,11 @@ impl Stamp {
 
 impl Disk {
     pub(crate) fn new(file: File) -> io::Result<Arc<Self>> {
-        let stamp = Stamp::new(&file.metadata()?)?;
+        let metadata = file.metadata()?;
+        let stamp = Stamp::new(&metadata)?;
         Ok(Arc::new(Self {
             stamp,
+            metadata,
             reader: Mutex::new(Reader {
                 file,
                 pages: std::array::from_fn(|_| None),
@@ -158,6 +163,10 @@ pub(crate) struct Binding {
 }
 
 impl Binding {
+    pub(crate) fn metadata<'a>(&self, disk: &'a Disk) -> Option<&'a Metadata> {
+        (self.stamp == disk.stamp).then_some(&disk.metadata)
+    }
+
     pub fn open(path: &Path) -> io::Result<(Self, Arc<Disk>, bool)> {
         let path = path.canonicalize()?;
         let meta = path.metadata()?;
@@ -201,7 +210,34 @@ pub struct Saved {
     pub backup: Option<PathBuf>,
 }
 
+fn writable_permissions(path: &Path) -> io::Result<fs::Permissions> {
+    let meta = path.symlink_metadata()?;
+    if !meta.is_file() {
+        return Err(conflict());
+    }
+    let perms = meta.permissions();
+    if perms.readonly() || OpenOptions::new().write(true).open(path).is_err() {
+        return Err(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            "Destination en lecture seule",
+        ));
+    }
+    Ok(perms)
+}
+
 impl SavePlan {
+    /// Require a new destination. The commit will also reject a file created
+    /// between planning and publication.
+    pub fn require_new(self) -> io::Result<Self> {
+        if self.expected.is_some() {
+            return Err(io::Error::new(
+                io::ErrorKind::AlreadyExists,
+                "Choisissez un nouveau nom de fichier",
+            ));
+        }
+        Ok(self)
+    }
+
     pub(crate) fn path(&self) -> &Path {
         &self.path
     }
@@ -229,14 +265,8 @@ impl SavePlan {
         {
             return Err(conflict());
         }
-        if expected.is_some()
-            && (path.metadata()?.permissions().readonly()
-                || OpenOptions::new().write(true).open(&path).is_err())
-        {
-            return Err(io::Error::new(
-                io::ErrorKind::PermissionDenied,
-                "Destination en lecture seule",
-            ));
+        if expected.is_some() {
+            writable_permissions(&path)?;
         }
         Ok(Self {
             path,
@@ -257,7 +287,8 @@ impl SavePlan {
         self.snapshot.check_sources()
     }
 
-    /// The callback returns false to abort before the atomic replacement.
+    /// Return false to abort before the atomic replacement. Writing and
+    /// verification each account for half of the document's logical size.
     pub fn run(self, progress: impl FnMut(u64, u64) -> bool) -> io::Result<Saved> {
         self.write(false, progress)
     }
@@ -310,53 +341,36 @@ impl SavePlan {
         mut progress: impl FnMut(u64, u64) -> bool,
     ) -> io::Result<Saved> {
         self.check()?;
-        let mut tmp = NamedTempFile::new_in(self.path.parent().unwrap())?;
-        let size = self.snapshot.len();
-        let mut buf = vec![0; 1024 * 1024];
-        let mut offset = 0;
-        loop {
-            if !progress(offset, size) {
-                return Err(io::Error::new(
-                    io::ErrorKind::Interrupted,
-                    "Enregistrement annulé",
-                ));
-            }
-            if offset == size {
-                break;
-            }
-            let n = (size - offset).min(buf.len() as u64) as usize;
-            let block = &mut buf[..n];
-            self.snapshot.read(offset, block)?;
-            // Preserve large holes when saving sparse images.
-            if block.chunks(8192).all(|c| c == &[0u8; 8192][..c.len()]) {
-                tmp.seek(SeekFrom::Current(n as i64))?;
-            } else {
-                tmp.write_all(block)?;
-            }
-            offset += n as u64;
-        }
-        tmp.as_file().set_len(size)?;
-        self.commit(tmp, size, preserve_modified)
+        let mut staged = StagedFile::new(&self.path)?;
+        staged.write_snapshot(&self.snapshot, |n, total| progress(n / 2, total))?;
+        self.commit(staged, preserve_modified, |n, total| {
+            progress(total.midpoint(n), total)
+        })
     }
 
-    fn commit(self, tmp: NamedTempFile, size: u64, preserve_modified: bool) -> io::Result<Saved> {
-        if self.expected.is_some() {
-            let mut perms = self.path.metadata()?.permissions();
+    fn commit(
+        self,
+        staged: StagedFile,
+        preserve_modified: bool,
+        progress: impl FnMut(u64, u64) -> bool,
+    ) -> io::Result<Saved> {
+        let (tmp, file) = staged.verify(progress)?;
+        if let Some(original) = &self.expected {
+            // Keep the temporary private during verification and recheck write
+            // access in case the destination became read-only in the meantime.
+            let perms = writable_permissions(&self.path)?;
             #[cfg(unix)]
-            {
+            let perms = {
                 use std::os::unix::fs::PermissionsExt;
-                perms.set_mode(perms.mode() & 0o777);
-            }
+                fs::Permissions::from_mode(perms.mode() & 0o777)
+            };
             tmp.as_file().set_permissions(perms)?;
+            if preserve_modified {
+                tmp.as_file().set_modified(original.time)?;
+            }
+            tmp.as_file().sync_all()?;
         }
-        if preserve_modified && let Some(original) = &self.expected {
-            tmp.as_file().set_modified(original.time)?;
-        }
-        tmp.as_file().sync_all()?;
-        let disk = Disk::new(tmp.reopen()?)?;
-        if disk.stamp.len != size {
-            return Err(io::Error::other("Taille écrite incorrecte"));
-        }
+        let disk = Disk::new(file)?;
         self.check()?;
         if self.expected.is_none() {
             tmp.persist_noclobber(&self.path)
@@ -385,6 +399,39 @@ pub(crate) fn snapshot(disk: &Arc<Disk>) -> Snapshot {
     Snapshot::file(disk.clone(), disk.stamp.len)
 }
 
+impl Snapshot {
+    /// Publish an exact byte range as a new raw image. A failed read or a
+    /// canceled job leaves no partial destination or document checkpoint.
+    pub fn image(
+        &self,
+        path: impl AsRef<Path>,
+        range: std::ops::Range<u64>,
+        progress: impl FnMut(u64, u64) -> bool,
+    ) -> io::Result<()> {
+        if range.is_empty() {
+            return Err(io::Error::other("Plage d’image vide"));
+        }
+        let data = self.subrange(range)?;
+        if data.has_gaps() {
+            return Err(io::Error::other(
+                "Une image exige une plage entièrement lisible",
+            ));
+        }
+        SavePlan::new(path.as_ref(), None, data, None, 0)?
+            .require_new()?
+            .run(progress)?;
+        Ok(())
+    }
+
+    /// Open a regular file for reading without probing write access or
+    /// creating any document state. Reads use the usual bounded disk cache.
+    pub fn open_read_only(path: impl AsRef<Path>) -> io::Result<Self> {
+        let path = path.as_ref();
+        Stamp::new(&path.metadata()?)?;
+        Ok(snapshot(&Disk::new(File::open(path)?)?))
+    }
+}
+
 /// Write a generated stream atomically with the same destination checks as a document save.
 pub struct Output(SavePlan);
 impl Output {
@@ -406,18 +453,22 @@ impl Output {
     ) -> io::Result<Option<PathBuf>> {
         let plan = self.0;
         plan.check()?;
-        let mut tmp = NamedTempFile::new_in(plan.path.parent().unwrap())?;
+        let mut staged = StagedFile::new(&plan.path)?;
         {
-            let mut out = io::BufWriter::new(tmp.as_file_mut());
-            produce(&mut out, &mut progress)?;
+            let mut out = io::BufWriter::new(&mut staged);
+            produce(&mut out, &mut |n, total| {
+                progress(n, total.max(1).saturating_mul(2))
+            })?;
             out.flush()?;
         }
-        let size = tmp.as_file().metadata()?.len();
-        let (copy, _) = plan.backup(backup, |_, _| progress(1, 1))?;
-        if !progress(1, 1) {
-            return Err(io::Error::new(io::ErrorKind::Interrupted, "Export annulé"));
-        }
-        plan.commit(tmp, size, preserve_modified)?;
+        let (copy, _) = plan.backup(backup, |_, _| progress(1, 2))?;
+        plan.commit(staged, preserve_modified, |n, total| {
+            if n == total {
+                progress(1, 1)
+            } else {
+                progress(total.saturating_add(n), total.saturating_mul(2))
+            }
+        })?;
         Ok(copy)
     }
 }

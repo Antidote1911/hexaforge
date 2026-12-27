@@ -73,7 +73,9 @@ impl<T: Send + 'static> Job<T> {
         let wake =
             info.and_then(|(label, block, cancel)| activity::record(&state, label, block, cancel));
         let signal = state.clone();
+        let language = crate::interface::Language::current();
         let worker = thread::spawn(move || {
+            let _scope = language.enter();
             let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 run(&mut |n, total| {
                     signal.percent.store(
@@ -111,6 +113,9 @@ impl<T: Send + 'static> Job<T> {
     pub fn percent(&self) -> u32 {
         self.state.percent.load(Ordering::Relaxed)
     }
+    pub fn cancel_requested(&self) -> bool {
+        self.state.stop.load(Ordering::Relaxed)
+    }
     pub fn cancel(&self) {
         self.state.stop.store(true, Ordering::Relaxed);
     }
@@ -135,4 +140,15 @@ impl<T> Drop for Job<T> {
     fn drop(&mut self) {
         self.state.stop.store(true, Ordering::Relaxed);
     }
+}
+
+#[test]
+fn background_diagnostics_use_the_callers_language() {
+    use crate::interface::{Language, tr};
+    let task = {
+        let _english = Language::En.enter();
+        Job::spawn(|_| Ok(tr("Image encodée")))
+    };
+    assert_eq!(task.join().unwrap(), "Encoded image");
+    assert_eq!(Language::current(), Language::Fr);
 }

@@ -136,8 +136,9 @@ impl ThemeFile {
 }
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
-struct Settings {
+pub(crate) struct Settings {
     theme: ThemeFile,
+    editor: crate::editing::Settings,
     fonts: [Option<PathBuf>; 4],
     zoom: u16,
     fullscreen: bool,
@@ -152,6 +153,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             theme: ThemeFile::default(),
+            editor: Default::default(),
             fonts: Default::default(),
             zoom: 100,
             fullscreen: false,
@@ -169,6 +171,7 @@ impl Default for Settings {
 struct Metrics {
     colors: Colors,
     sizes: [f32; 4],
+    spacing: [u8; 2],
     custom: [bool; 2],
     advance: [f32; 2],
     pub(super) corners: u8,
@@ -179,6 +182,7 @@ impl Default for Metrics {
         Self {
             colors: THEMES[0].1.into(),
             sizes: [14., 14., 15., 16.],
+            spacing: crate::editing::Settings::default().spacing,
             custom: [false; 2],
             advance: [1.; 2],
             corners: 4,
@@ -203,6 +207,12 @@ pub fn ui_size() -> f32 {
 }
 pub fn value_size() -> f32 {
     CURRENT.get().sizes[1]
+}
+pub fn grid_spacing() -> f32 {
+    f32::from(CURRENT.get().spacing[0])
+}
+pub fn text_spacing() -> f32 {
+    f32::from(CURRENT.get().spacing[1])
 }
 pub fn grid_scale() -> f32 {
     CURRENT.get().sizes[2] / 15.
@@ -272,8 +282,15 @@ fn read_font(path: &Path, mono: bool) -> io::Result<(FontData, f32)> {
 }
 
 impl Settings {
+    pub(crate) fn zoom_factor(&self) -> f32 {
+        f32::from(self.zoom.clamp(75, 200)) / 100.
+    }
+    pub(crate) fn validate(&self) -> io::Result<()> {
+        self.prepare().map(|_| ())
+    }
     fn prepare(&self) -> io::Result<(Metrics, FontDefinitions)> {
         self.theme.validate()?;
+        self.editor.validate()?;
         if self.max_fps != 0 && !(30..=240).contains(&self.max_fps) {
             return Err(io::Error::other("Fréquence hors limites"));
         }
@@ -285,6 +302,7 @@ impl Settings {
             corners: self.theme.corners,
             compact: self.theme.compact,
             sizes: self.theme.sizes.map(f32::from),
+            spacing: self.editor.spacing,
             ..Default::default()
         };
         let mut fonts = FontDefinitions::default();
@@ -354,6 +372,24 @@ pub struct Appearance {
     error: String,
 }
 impl Appearance {
+    #[cfg(test)]
+    pub(crate) fn set_editor(
+        &mut self,
+        ctx: &Context,
+        editor: crate::editing::Settings,
+    ) -> io::Result<()> {
+        self.apply(
+            ctx,
+            Settings {
+                editor,
+                ..self.current.clone()
+            },
+            false,
+        )
+    }
+    pub fn editor(&self) -> crate::editing::Settings {
+        self.current.editor
+    }
     #[cfg(target_os = "linux")]
     pub fn desktop_menu(&self) -> bool {
         self.current.desktop_menu
@@ -474,7 +510,7 @@ impl Appearance {
         self.metrics = metrics;
         self.bind();
         super::style(ctx);
-        ctx.set_zoom_factor(f32::from(self.current.zoom) / 100.);
+        ctx.set_zoom_factor(self.current.zoom_factor());
         ctx.request_repaint();
         Ok(())
     }

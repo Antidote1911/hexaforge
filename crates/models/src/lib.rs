@@ -1,5 +1,7 @@
 //! Shared field tree for binary models. All spans address the original document
 //! and are half-open, even when the model is applied to a subrange.
+mod controls;
+pub use controls::{Change, Control};
 mod formats;
 pub mod language;
 use hexaforge_core::{Document, Snapshot};
@@ -50,7 +52,23 @@ impl Model {
     }
 }
 
-#[derive(Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Open {
+    Expanded,
+    Collapsed,
+    Suppress,
+}
+
+#[derive(Default, Debug, Clone)]
+pub struct Presentation {
+    pub label: Option<String>,
+    pub foreground: Option<[u8; 3]>,
+    pub background: Option<[u8; 3]>,
+    pub open: Option<Open>,
+    pub writer: Option<std::sync::Arc<language::Writer>>,
+}
+
+#[derive(Debug, Clone)]
 pub struct Field {
     pub path: String,
     pub name: String,
@@ -58,6 +76,15 @@ pub struct Field {
     pub type_name: String,
     pub value: String,
     pub kind: Option<Kind>,
+    pub control: Option<Control>,
+    pub presentation: Option<Box<Presentation>>,
+    pub scattered: bool,
+    /// Offset in the current data source or computed section, when this field is an address.
+    pub pointer_target: Option<u64>,
+    pub page: Option<Box<language::Page>>,
+    pub read_only: bool,
+    hidden: bool,
+    pub integer: Option<i128>,
     pub big: bool,
     pub bit_range: Option<Range<u128>>,
     pub line: Option<usize>,
@@ -80,6 +107,14 @@ impl Field {
             type_name: type_name.into(),
             value: value.into(),
             kind: None,
+            control: None,
+            presentation: None,
+            scattered: false,
+            pointer_target: None,
+            page: None,
+            read_only: false,
+            hidden: false,
+            integer: None,
             big: false,
             bit_range: None,
             line: None,
@@ -94,8 +129,24 @@ impl Field {
             .clone()
             .unwrap_or_else(|| u128::from(self.range.start) * 8..u128::from(self.range.end) * 8)
     }
+    pub fn writer(&self) -> Option<&std::sync::Arc<language::Writer>> {
+        self.presentation
+            .as_deref()
+            .and_then(|p| p.writer.as_ref())
+            .filter(|_| !self.read_only)
+    }
+    pub fn label(&self) -> &str {
+        self.presentation
+            .as_ref()
+            .and_then(|p| p.label.as_deref())
+            .unwrap_or(&self.name)
+    }
+    pub fn covers(&self, offset: u64) -> bool {
+        self.range.contains(&offset)
+            || self.scattered && self.children.iter().any(|f| f.covers(offset))
+    }
     pub fn at(&self, offset: u64) -> Option<&Self> {
-        if !self.range.contains(&offset) {
+        if !self.covers(offset) {
             return None;
         }
         self.children
@@ -103,6 +154,22 @@ impl Field {
             .find_map(|f| f.at(offset))
             .or(Some(self))
     }
+    /// Only walk the branch that can contain the qualified member.
+    pub fn by_path<'a>(fields: &'a [Field], path: &str) -> Option<&'a Field> {
+        for f in fields {
+            if path == f.path {
+                return Some(f);
+            }
+            if path
+                .strip_prefix(&f.path)
+                .is_some_and(|tail| tail.starts_with(['.', '[']))
+            {
+                return Self::by_path(&f.children, path);
+            }
+        }
+        None
+    }
+
     fn paths(&mut self, parent: &str) {
         self.path = if parent.is_empty() {
             self.name.clone()
@@ -131,6 +198,7 @@ impl Field {
 
 #[derive(Debug)]
 pub struct Report {
+    pub variables: Box<language::Variables>,
     pub model: Model,
     pub revision: u64,
     pub root: Field,
@@ -163,6 +231,7 @@ impl Report {
         }
         root.paths("");
         Ok(Self {
+            variables: Default::default(),
             model,
             root,
             revision: doc.revision(),
@@ -218,6 +287,14 @@ impl Reader<'_> {
             );
             field.comment = comment.into();
             field.kind = kind;
+            field.integer = match kind {
+                Some(Kind::Uint(_) | Kind::Int(_)) => field.value.parse().ok(),
+                Some(Kind::Hex) => field
+                    .value
+                    .strip_prefix("0x")
+                    .and_then(|hex| i128::from_str_radix(hex, 16).ok()),
+                _ => None,
+            };
             parent.children.push(field);
             at = end;
         }

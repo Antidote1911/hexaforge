@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/core", "crates/editor", "crates/search", "crates/models", "crates/app"]
+members = ["crates/core", "crates/editor", "crates/search", "crates/models", "crates/extensions", "crates/app"]
 resolver = "3"
 
 [workspace.package]
@@ -11,11 +11,13 @@ publish = false
 [workspace.dependencies]
 hexaforge-core = { path = "crates/core" }
 hexaforge-editor = { path = "crates/editor" }
+hexaforge-extensions = { path = "crates/extensions" }
 hexaforge-search = { path = "crates/search" }
 hexaforge-models = { path = "crates/models" }
 tempfile = "3.27"
 memchr = "2.8"
 half = "2.7"
+chrono = { version = "0.4", default-features = false, features = ["std"] }
 
 [profile.dev]
 debug = 1

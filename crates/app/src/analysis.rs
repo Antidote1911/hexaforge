@@ -248,7 +248,7 @@ fn histogram(
     }
 }
 
-fn curve(
+pub(crate) fn curve(
     ui: &mut Ui,
     s: &Statistics,
     h: f32,

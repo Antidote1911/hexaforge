@@ -1,0 +1,8 @@
+{
+    "capteur": "Étage",
+    "etat": { "id": 7 },
+    "gain": 1.5,
+    "mesures": [-50, 17, 550],
+    "ok": true,
+    "vide": null
+}

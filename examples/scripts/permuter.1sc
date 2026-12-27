@@ -1,0 +1,7 @@
+// Modèle à choisir dans la fenêtre Scripts 010 : paire.bt
+RunTemplate("paire.bt");
+int ancienne = paire.gauche;
+paire.gauche = paire.droite;
+paire.droite = ancienne;
+Printf("%s : gauche = %d, droite = %d\n", GetArg(0), paire.gauche, paire.droite);
+return paire.gauche;

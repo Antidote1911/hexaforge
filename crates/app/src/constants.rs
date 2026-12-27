@@ -304,7 +304,8 @@ pub fn show(ui: &mut Ui, t: &mut Tab, visible: &mut bool) {
             .add_enabled(state.job.is_none(), Button::new("Catalogues…"))
             .on_hover_text("Choisir un ou plusieurs fichiers JSON")
             .clicked()
-            && let Some(files) = rfd::FileDialog::new()
+            && let Some(files) = crate::locations::Constants
+                .dialog()
                 .add_filter("Catalogue JSON", &["json"])
                 .pick_files()
         {

@@ -1,3 +1,4 @@
+use crate::interface::tr;
 mod diagnostic;
 mod store;
 mod window;
@@ -197,22 +198,22 @@ impl Tab {
         }
         let (name, color, hint) = match options {
             None => (
-                "Journal indisponible",
+                tr("Journal indisponible"),
                 colors().warning,
                 "Aucun dossier de récupération accessible",
             ),
             Some(o) if !o.enabled => (
-                "Journal désactivé",
+                tr("Journal désactivé"),
                 colors().muted,
-                "La récupération automatique est désactivée",
+                tr("La récupération automatique est désactivée"),
             ),
             _ if !self.doc.dirty() => (
-                "Journal",
+                tr("Journal"),
                 colors().muted,
-                "Récupération automatique activée",
+                tr("Récupération automatique activée"),
             ),
             _ if state.protected == Some(key) => (
-                "Protégé",
+                tr("Protégé"),
                 colors().value,
                 "Modifications inscrites dans le journal local",
             ),
@@ -251,6 +252,9 @@ struct List {
     confirm: bool,
 }
 fn folder() -> Option<PathBuf> {
+    if let Some(data) = crate::config::portable::data() {
+        return Some(data.join("recovery"));
+    }
     dirs::data_local_dir().map(|dir| dir.join("hexaforge/recovery"))
 }
 pub fn install_diagnostics() {

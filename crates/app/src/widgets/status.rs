@@ -1,4 +1,5 @@
 use super::*;
+use crate::interface::tr;
 
 pub(super) struct Bar<'a> {
     pub tasks: &'a mut job::Activity,
@@ -57,7 +58,7 @@ impl Bar<'_> {
                 if ui
                     .add_enabled(
                         t.doc.can_lock() && t.save.is_none(),
-                        Button::new(RichText::new("Lecture seule").color(colors().warning))
+                        Button::new(RichText::new(tr("Lecture seule")).color(colors().warning))
                             .frame(false),
                     )
                     .on_hover_text(self.keys.hint(Lock))
@@ -67,7 +68,7 @@ impl Bar<'_> {
                 }
             } else if field(
                 ui,
-                if t.cursor.insert { "INS" } else { "ÉCR" },
+                if t.cursor.insert { "INS" } else { tr("ÉCR") },
                 colors().accent,
                 self.keys.hint(Insert),
             )
@@ -96,7 +97,7 @@ impl Bar<'_> {
                     ui,
                     t.grid.format.label().to_uppercase(),
                     colors().muted,
-                    "Configurer la grille",
+                    tr("Configurer la grille"),
                 );
                 Popup::menu(&button)
                     .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
@@ -196,7 +197,7 @@ impl Bar<'_> {
                     colors().text,
                 );
             } else {
-                self.count(ui, format!("{len} o"), len, colors().text);
+                self.count(ui, format!("{len} {}", tr("o")), len, colors().text);
             }
             ui.separator();
             if field(
@@ -237,7 +238,10 @@ impl Bar<'_> {
             }
             if t.doc.dirty()
                 && ui
-                    .add(Button::new(RichText::new("Modifié").color(colors().warning)).frame(false))
+                    .add(
+                        Button::new(RichText::new(tr("Modifié")).color(colors().warning))
+                            .frame(false),
+                    )
                     .on_hover_text(self.keys.hint(History))
                     .clicked()
             {

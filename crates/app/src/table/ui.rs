@@ -34,7 +34,8 @@ impl Table {
         ui.separator();
         if ui.button("Exporter en CSV…").clicked() {
             self.message.clear();
-            if let Some(path) = rfd::FileDialog::new()
+            if let Some(path) = crate::locations::Table
+                .dialog()
                 .add_filter("Tableau CSV", &["csv"])
                 .set_file_name("tableau.csv")
                 .save_file()

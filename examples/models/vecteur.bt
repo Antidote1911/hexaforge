@@ -1,0 +1,10 @@
+// File Mask: *.hfv
+// Purpose: Calculer une longueur à partir de deux mesures
+LittleEndian();
+float x;
+float y;
+double Norme(double a, double b) {
+    return Sqrt(Pow(a, 2) + Pow(b, 2));
+}
+local double longueur = Norme(x, y);
+Printf("Longueur %.3f mm\n", longueur);

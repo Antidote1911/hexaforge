@@ -77,6 +77,10 @@ Les noms de classes proviennent de `Views::add` et `Provider::add` dans `plugins
 - `CommandProvider` · `ProcessMemoryProvider` · `IntelHexProvider` · `MotorolaSRECProvider` · `Base64Provider`
 - `ViewProvider` · `SSHProvider`
 
+Dans HexaForge, [GDB Server](../README.md#gdb-server) se limite au motif d’arrêt et aux registres d’une cible locale en lecture seule. La vue en direct et l’onglet figé sont indépendants. Les [captures de mémoire de test](../README.md#mémoire-de-test) passent par une publication distincte du programme de démonstration ou par un fichier `.hfproc`.
+
+Dans `plugins/builtin/source/content/providers/command_provider.cpp`, le fournisseur par commandes d’ImHex utilise `{address}` et `{size}` pour les plages de lecture et d’écriture. Les octets passent par les flux standards du programme. Une taille non définie peut y prendre une valeur de repli, et une lecture courte peut être complétée par des zéros. La [source par commandes d’HexaForge](../README.md#source-par-commandes) exige une longueur explicite et des lectures exactes. Elle conserve une copie locale, demande confirmation pour écrire, puis relit la source. Une commande de redimensionnement active les insertions et suppressions dans cette copie.
+
 **Outils enregistrés** (16)
 
 - `LLVM Demangler` · `ASCII table` · `Regex replacer` · `Color picker` · `Calculator`
@@ -451,9 +455,13 @@ Sources principales dans `plugins/builtin/source/content/` avec `data_visualizer
 
 Le type `Instruction` et le rendu `disassembler` dépendent de `disassembler`. Les rendus `hex_viewer` et `chunk_entropy` viennent de `builtin`. Le reste vient de `visualizers`. Le mode dédié aux sauvegardes lit aussi `name`, `author` et `description`.
 
+<a id="api-c-v1"></a>
+
 ### Interface C v1 du module de scripts
 
-Points d’entrée sous `plugins/script_loader/support/c/source/script_api/v1/`. Cette interface comprend des éléments propres à ImGui. Leur équivalent sous egui nécessitera une interface adaptée.
+Le [relevé des 21 symboles](imhex-c-v1.tsv) indique les types d’entrée et de retour, les 19 imports du modèle C# et la dépendance graphique de chaque fonction. Dans `plugins/script_loader/support/c/include/script_api.hpp`, la macro `SCRIPT_API` donne aux fonctions une liaison C et ajoute le suffixe `V1`. Les listes ci-dessous reprennent les noms avant expansion. Le module est absent de la compilation locale étudiée. Le contrôle porte sur les déclarations et leurs implémentations dans les sources.
+
+Depuis la racine d’HexaForge, `python3 tools/api_imhex.py ../ImHex --check` vérifie les quatre fichiers sous `plugins/script_loader/support/c/source/script_api/v1/`, les trois signatures de rappel du fournisseur et les imports sous `templates/CSharp/ImHexLibrary/`. Sans `--check`, la commande imprime le tableau pour examiner une autre révision. Elle ne compile ni ne charge de module.
 
 **bookmarks** (1)
 
@@ -472,6 +480,20 @@ Points d’entrée sous `plugins/script_loader/support/c/source/script_api/v1/`.
 
 - `showMessageBox` · `showInputTextBox` · `showYesNoQuestionBox` · `showToast` · `getImGuiContext` · `registerView`
 - `addMenuItem`
+
+#### Conséquences pour HexaForge
+
+| Groupe | Comportement observé | Adaptation envisageable |
+|---|---|---|
+| Signet | Adresse et taille sur 64 bits, couleur sur 32 bits, nom et description. | Vérifier la plage dans le document d’origine. Copier les textes avant de proposer le signet. |
+| Journal | Les sept appels transmettent un message au journal d’ImHex. Les deux premiers distinguent le saut de ligne. | Conserver la sévérité et l’identité du module. Traiter le texte comme une donnée et réserver la décision de fermeture à l’hôte. |
+| Données | Lecture et écriture portent sur le fournisseur actif. Les appels sans résultat ne précisent pas la quantité transférée. Les fonctions de base et de taille existent côté C et sont absentes du modèle C# examiné. | Lier la requête à une révision et travailler sur une plage explicite. Exiger une lecture complète ou une erreur. Faire confirmer une proposition d’édition avant application. |
+| Sélection | `getSelectionV1` fournit deux adresses et un booléen de validité. La fin de `Region` est inclusive pour une région non vide. | Tester la validité, soustraire la base du fournisseur puis convertir la fin en borne exclusive avec contrôle de dépassement. |
+| Fournisseur | `registerProviderV1` conserve un nom et trois rappels de lecture, d’écriture et de taille. Le contrat ne fournit pas de rappel de redimensionnement ou de sauvegarde. | Le [contrat Rust](../crates/extensions/src/v1.rs) peut ouvrir une source en lecture seule. Déclarer séparément les opérations d’édition réalisables et conserver le propriétaire des rappels tant que la source est ouverte. |
+| Dialogues | Les fenêtres de saisie et de confirmation dessinent directement des contrôles ImGui. Le code appelant attend la réponse. Le message et les trois niveaux de notification passent par les composants de l’hôte. | Utiliser les fenêtres secondaires d’HexaForge et une réponse associée à chaque demande, avec annulation explicite à la fermeture. Ne pas bloquer le fil graphique. |
+| Menu et vue | Le menu appelle une action sans argument. La vue appelle une fonction de dessin pendant chaque rendu. `getImGuiContextV1` renvoie le contexte ImGui courant. | Une action peut devenir une commande Rust. Les vues Rust renvoient des tableaux ou des images. Le dessin ImGui et son contexte exigent une réécriture spécifique. |
+
+Une liaison C commune ne garantit pas la compatibilité des types. La taille des transferts est un `size_t` côté C++ et un `UInt64` dans le modèle C#. Le résultat de sélection est un `bool` côté C++ et un `int` dans ce modèle. Il faut vérifier ces représentations pour la cible choisie, ainsi que l’encodage, la terminaison et la durée de vie des chaînes et des pointeurs de fonction. HexaForge ne publie pas ces symboles et n’exécute aucun rappel ImGui.
 
 <a id="analyse"></a>
 
@@ -599,14 +621,38 @@ Dans `plugins/builtin/source/plugin_builtin.cpp`, les commandes suivantes sont d
 - `=` · `@` · `/web` · `$` · `>` · `.`
 - `%` · `+` · `/tool`
 
-**Outils MCP** (7)
+### Outils MCP
 
-- `open_file` · `list_open_data_sources` · `select_data_source` · `read_data` · `execute_pattern_code` · `get_pattern_console_content`
-- `get_patterns`
+L’inventaire d’ImHex croise les déclarations de `plugins/builtin/romfs/mcp/tools/`, leurs traitements dans `plugins/builtin/source/content/mcp_tools.cpp` et l’initialisation dans `lib/libimhex/source/mcp/server.cpp`. La dernière colonne décrit les choix d’HexaForge.
 
-**Interface réseau** (2)
+| Outil | Arguments | Fonction et limites dans HexaForge |
+|---|---|---|
+| `list_open_data_sources` | Aucun | Noms, identifiants à partir de 1, tailles et droits des sources explicitement partagées. |
+| `open_file` | `file_path` | Active la source déjà ouverte sous ce nom exact au lancement. Le client ne peut pas ouvrir d’autre chemin. |
+| `select_data_source` | `handle` | Change la source active sans effacer les résultats des autres sources. |
+| `read_data` | `address`, `size` | Adresse en octets à partir de zéro, 64 Kio au maximum. Renvoie les octets disponibles en Base64 et leur nombre réel. |
+| `execute_pattern_code` | `source_code` | Exige `--allow-patterns` pour la source active. Langage Pattern autonome, 1 Mio de source et 4 096 champs au maximum. Le code de résultat vaut 0 en cas de succès et 1 pour une erreur du modèle. |
+| `get_pattern_console_content` | Aucun | Affiche la console de la dernière évaluation de cette source, diagnostic compris en cas d’erreur. Le texte est limité à 128 Kio avec indication de coupure. |
+| `get_patterns` | Aucun | Renvoie les champs en JSON jusqu’à 1 Mio. Les résultats différés sont refusés. Une erreur d’exécution invalide les champs précédents. |
 
-- `pattern_editor/set_code` · `imhex/capabilities`
+Le [serveur en ligne de commande](../README.md#serveur-mcp-en-ligne-de-commande) accepte les versions `2025-06-18` et `2025-11-25` du protocole. Après `initialize`, le client confirme par `notifications/initialized`, puis utilise `tools/list` et `tools/call`. Une requête occupe une ligne JSON de 2 Mio au maximum. Les réponses aux appels réussis comprennent du texte et `structuredContent`. Seuls les messages du protocole passent par la sortie standard. Le client annoncé et la version négociée s’affichent sur la sortie d’erreur.
+
+Références de mise en œuvre du protocole MCP · [initialisation](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle), [transport standard](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports), [outils](https://modelcontextprotocol.io/specification/2025-11-25/server/tools) et [JSON-RPC 2.0](https://www.jsonrpc.org/specification).
+
+### Interface réseau
+
+Dans `plugins/builtin/source/content/background_services.cpp`, ImHex reçoit sur le port 31337 des objets JSON contenant `endpoint` et `data`. Dans `communication_interface.cpp`, `imhex/capabilities` décrit la version, la révision, la branche et les commandes disponibles. `pattern_editor/set_code` transmet `data.code` à l’éditeur de modèles.
+
+HexaForge réutilise ces deux noms dans une [fenêtre de réception locale](../README.md#réception-locale-de-modèles). Chaque activation ouvre un port temporaire sur `127.0.0.1`. Une connexion transporte une seule ligne JSON UTF-8 de 2 Mio au maximum, avec le champ supplémentaire `token` fourni par la fenêtre. La réponse contient `status` (`success` ou `error`) et `data`. Le [client Python](../tools/envoyer-modele.py) montre les deux échanges.
+
+- `imhex/capabilities` accepte un objet vide et fournit le nom, la version, les commandes, `maximum_code_bytes` et `manual_review`.
+- `pattern_editor/set_code` accepte uniquement du texte UTF-8 dans `data.code`, jusqu’à 1 Mio. Une seule proposition peut attendre une décision. L’accusé de réception indique `pending: true` et `executed: false`. Cette interface ne peut ni consulter les onglets ni exécuter un modèle.
+
+### Modules et scripts .NET
+
+Le module optionnel `plugins/script_loader` d’ImHex recherche des sous-dossiers contenant `Main.dll`. Dans `source/loaders/dotnet/dotnet_loader.cpp`, une seule entrée parmi `Main` et `OnLoad` est admise. La première correspond à un lancement depuis le menu des scripts. La seconde est chargée en arrière-plan et reste active. Les fonctionnalités du module sont assemblées dans `source/plugin_script_loader.cpp`.
+
+Le [gestionnaire d’HexaForge](../README.md#gestion-des-extensions-et-scripts-net) distingue l’activation du chargeur au démarrage et le lancement manuel d’une application console. Il utilise un processus `dotnet exec` avec une entrée interactive ou un argument `--background`. Les programmes doivent respecter cette convention. La bibliothèque de scripts d’ImHex et ses appels directs à l’interface C ne sont pas chargés dans l’éditeur.
 
 ### Points d’extension du registre
 

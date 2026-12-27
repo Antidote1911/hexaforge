@@ -46,7 +46,8 @@ impl Migration {
 
     fn start(&mut self) {
         if let Some(plan) = self.plan.clone()
-            && let Some(dest) = rfd::FileDialog::new()
+            && let Some(dest) = crate::locations::Migration
+                .dialog()
                 .set_title("Choisir un dossier vide pour le projet migré")
                 .pick_folder()
         {
@@ -99,7 +100,7 @@ fn preview(ui: &mut Ui, plan: &mut Plan) {
                     }
                     if source.issue.is_none()
                         && ui.small_button("Relocaliser…").clicked()
-                        && let Some(path) = rfd::FileDialog::new().pick_file()
+                        && let Some(path) = crate::locations::Locate.dialog().pick_file()
                     {
                         source.path = Some(path);
                         source.selected = true;
@@ -164,43 +165,48 @@ impl App {
         let mut open = false;
         let mut choose = false;
         let mut close = false;
-        let modal = Modal::new(Id::unique("legacy-migration")).show(ctx, |ui| {
-            ui.set_width((ctx.content_rect().width() - 72.).clamp(280., 700.));
-            ui.heading(if m.report.is_some() {
-                "Migration terminée"
-            } else {
-                "Migrer un projet ImHex"
-            });
-            let path = m.archive.display().to_string();
-            ui.add(Label::new(small(&path)).truncate())
-                .on_hover_text(path);
-            ui.separator();
-            if let Some(job) = &m.scan {
-                ui.horizontal(|ui| widgets::progress(ui, "Lecture de l’archive", job));
-            } else if let Some(job) = &m.copy {
-                ui.horizontal(|ui| widgets::progress(ui, "Copie et correctifs", job));
-            } else if let Some(plan) = &mut m.plan {
-                preview(ui, plan);
-            } else if let Some(report) = &m.report {
-                summary(ui, report);
-            }
-            if !m.error.is_empty() {
-                ui.colored_label(colors().warning, &m.error);
-            }
-            if m.scan.is_some() || m.copy.is_some() {
-                ctx.request_repaint_after(Duration::from_millis(40));
-            } else {
-                ui.separator();
-                ui.horizontal_wrapped(|ui| {
-                    close = ui.button("Fermer").clicked();
-                    if m.plan.is_some() {
-                        choose = ui.button("Choisir un dossier vide…").clicked();
-                    } else if m.report.is_some() {
-                        open = ui.button("Ouvrir le projet migré").clicked();
-                    }
+        let modal = crate::secondary::modal(
+            ctx,
+            Id::unique("legacy-migration"),
+            "Migration du projet",
+            |ui| {
+                ui.set_width((ctx.content_rect().width() - 72.).clamp(280., 700.));
+                ui.heading(if m.report.is_some() {
+                    "Migration terminée"
+                } else {
+                    "Migrer un projet ImHex"
                 });
-            }
-        });
+                let path = m.archive.display().to_string();
+                ui.add(Label::new(small(&path)).truncate())
+                    .on_hover_text(path);
+                ui.separator();
+                if let Some(job) = &m.scan {
+                    ui.horizontal(|ui| widgets::progress(ui, "Lecture de l’archive", job));
+                } else if let Some(job) = &m.copy {
+                    ui.horizontal(|ui| widgets::progress(ui, "Copie et correctifs", job));
+                } else if let Some(plan) = &mut m.plan {
+                    preview(ui, plan);
+                } else if let Some(report) = &m.report {
+                    summary(ui, report);
+                }
+                if !m.error.is_empty() {
+                    ui.colored_label(colors().warning, &m.error);
+                }
+                if m.scan.is_some() || m.copy.is_some() {
+                    ctx.request_repaint_after(Duration::from_millis(40));
+                } else {
+                    ui.separator();
+                    ui.horizontal_wrapped(|ui| {
+                        close = ui.button("Fermer").clicked();
+                        if m.plan.is_some() {
+                            choose = ui.button("Choisir un dossier vide…").clicked();
+                        } else if m.report.is_some() {
+                            open = ui.button("Ouvrir le projet migré").clicked();
+                        }
+                    });
+                }
+            },
+        );
         if close || modal.should_close() {
             if let Some(job) = &m.copy {
                 job.cancel();

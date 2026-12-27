@@ -193,7 +193,8 @@ impl Form {
                 .button("Importer…")
                 .on_hover_text("Profils JSON ou options Artistic Style pour le langage courant")
                 .clicked()
-                && let Some(path) = rfd::FileDialog::new()
+                && let Some(path) = crate::locations::StyleIn
+                    .dialog()
                     .set_title("Importer des profils de formatage")
                     .pick_file()
             {
@@ -206,7 +207,8 @@ impl Form {
                 .button("Exporter…")
                 .on_hover_text("Tous les profils de formatage")
                 .clicked()
-                && let Some(path) = rfd::FileDialog::new()
+                && let Some(path) = crate::locations::StyleOut
+                    .dialog()
                     .set_file_name("formatage.json")
                     .save_file()
             {
@@ -233,7 +235,13 @@ impl Form {
     }
     pub fn show(&mut self, ui: &mut Ui, t: &Tab) -> bool {
         let available = ui.ctx().content_rect().size();
-        ui.set_width((available.x - 72.).clamp(380., 722.));
+        let detached = ui.ctx().viewport_id() != ViewportId::ROOT;
+        let width = if detached {
+            ui.available_width().max(380.)
+        } else {
+            (available.x - 72.).clamp(380., 722.)
+        };
+        ui.set_width(width);
         ui.horizontal_wrapped(|ui| {
             ui.heading("Formater le texte");
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -284,7 +292,11 @@ impl Form {
                 }
             }
         });
-        let height = (available.y - 390.).clamp(90., 310.);
+        let height = if detached {
+            (ui.available_height() - ui.spacing().interact_size.y - 44.).max(90.)
+        } else {
+            (available.y - 390.).clamp(90., 310.)
+        };
         Frame::new()
             .fill(colors().background)
             .inner_margin(8.)

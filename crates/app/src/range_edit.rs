@@ -26,6 +26,7 @@ pub struct Settings {
     percent: bool,
     mib: u64,
     share: u64,
+    #[serde(with = "crate::config::portable")]
     pub directory: Option<PathBuf>,
 }
 impl Default for Settings {
@@ -82,7 +83,7 @@ impl Settings {
         ui.label("Au-delà du budget, utiliser un fichier temporaire");
         ui.horizontal(|ui| {
             if ui.button("Choisir un dossier…").clicked()
-                && let Some(path) = rfd::FileDialog::new().pick_folder()
+                && let Some(path) = crate::locations::Cache.dialog().pick_folder()
             {
                 self.directory = Some(path);
             }
@@ -397,7 +398,7 @@ impl Form {
                 }
                 Content::File => {
                     if ui.button("Choisir un fichier…").clicked()
-                        && let Some(path) = rfd::FileDialog::new().pick_file()
+                        && let Some(path) = crate::locations::Insert.dialog().pick_file()
                     {
                         self.file = path
                             .metadata()

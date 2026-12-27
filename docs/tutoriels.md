@@ -2,6 +2,13 @@
 
 Ces exercices utilisent un document temporaire. Les raccourcis indiqués sont ceux de la configuration initiale. La palette de commandes permet de retrouver une action après personnalisation.
 
+## Lire le même fichier en texte et en hexadécimal
+
+1. Dans **Aide → Prise en main…**, gardez *Exemple capteurs.cpp · lecture seule* et choisissez **Lire du code C++**.
+2. Appuyez sur **Ctrl+E**. La première ligne commence par `#include` et la barre d’état indique **C / C++**.
+3. Appuyez sur **Ctrl+A**, puis sur **Ctrl+E**. La sélection couvre les mêmes 268 octets. Les quatre premiers sont `23 69 6E 63`, soit `#inc`.
+4. Pour lire le texte à côté de la grille, ouvrez **Toutes les visites → Utiliser plusieurs écrans**. Utilisez **Ctrl+Maj+T** puis déplacez *Sélection décodée* par sa barre de titre. Une fois la visite terminée, sélectionnez les quatre premiers octets et vérifiez que la fenêtre affiche `#inc`.
+
 ## Modifier deux octets
 
 1. Créez un document avec **Ctrl+N** et entrez `48 65 78 61` dans la grille, sans les espaces. La colonne de droite indique **Hexa**.

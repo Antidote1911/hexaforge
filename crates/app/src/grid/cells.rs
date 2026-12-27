@@ -268,7 +268,7 @@ pub(super) fn draw_row(
     bytes: &[Option<u8>],
     offset: u64,
     t: &Tab,
-    lower: bool,
+    (lower, show_cursor): (bool, bool),
 ) {
     let width = cell.width();
     let selection = t.cursor.selection(t.doc.len());
@@ -278,7 +278,7 @@ pub(super) fn draw_row(
         let selected = selection
             .as_ref()
             .is_some_and(|s| s.start < end && start < s.end);
-        let cursor = (start..end).contains(&t.cursor.pos);
+        let cursor = show_cursor && (start..end).contains(&t.cursor.pos);
         let center = left + vec2((index as f32 + 0.5) * width, 0.);
         let rect = Rect::from_center_size(center, vec2(width - 2., super::row_height() - 2.));
         if selected || cursor {

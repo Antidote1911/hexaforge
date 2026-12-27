@@ -1,0 +1,16 @@
+// Plage de 13 octets — 02 41 42 0D 0A 00 00 43 00 00 90 C3 7F
+ubyte taille;
+local string titre = ReadLine(FTell(), -1, false);
+local int longueur = ReadStringLength(FTell());
+char texte[longueur];
+BigEndian();
+local wstring apercu = ReadWString(FTell());
+local int unites = ReadWStringLength(FTell());
+wchar_t etiquette[unites];
+LittleEndian();
+DisasmSetMode(DISASM_X86_64);
+local string instruction = DisasmOpStringFromFile(FTell());
+local int octets = DisasmOpSizeFromFile(FTell());
+FSkip(octets);
+Opcode suivante;
+ubyte fin;

@@ -1,0 +1,11 @@
+// 36 octets — voir le guide des modèles pour les données d’exemple
+string nom;
+wstring ville;
+DOSDATE jour;
+hfloat mesure;
+GUID id;
+Opcode instructions[3] <disasm=DISASM_X86_64>;
+local wstring titre = nom + L" / " + ville;
+local int longueur = WStrlen(titre);
+local int nombre = DisasmNumOps(instructions);
+local string derniere = DisasmOpString(instructions[nombre - 1]);

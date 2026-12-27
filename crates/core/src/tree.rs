@@ -2,9 +2,11 @@
 //! subtrees, including the backing files, are shared with searches and history.
 use crate::{Cell, Unavailable, storage::Disk};
 use std::{io, ops::Range, sync::Arc};
+mod block;
 
 #[derive(Clone)]
 enum Source {
+    Block(Arc<block::Reader>),
     Absent(Unavailable),
     File(Arc<Disk>),
     Bytes(Arc<[u8]>),
@@ -30,6 +32,12 @@ enum Kind {
 pub struct Snapshot(Option<Arc<Node>>);
 
 impl Snapshot {
+    pub(crate) fn is_block(&self) -> bool {
+        self.0
+            .as_ref()
+            .is_some_and(|node| matches!(node.kind, Kind::Slice(Source::Block(_), _)))
+    }
+
     /// Identité de l’arbre partagé, y compris après un rechargement à révision égale.
     pub fn same_root(&self, other: &Self) -> bool {
         match (&self.0, &other.0) {
@@ -179,7 +187,9 @@ impl Snapshot {
         }
     }
 
-    pub(crate) fn replace(&self, range: Range<u64>, insert: Self) -> io::Result<Self> {
+    /// Return a new snapshot that shares the unmodified pieces. This operation
+    /// leaves the original and the document's history untouched.
+    pub fn replace(&self, range: Range<u64>, insert: Self) -> io::Result<Self> {
         if range.start > range.end
             || range.end > self.len()
             || (self.len() - (range.end - range.start))
@@ -250,6 +260,7 @@ impl Snapshot {
             Kind::Slice(src, start) => {
                 let pos = start + offset;
                 match src {
+                    Source::Block(reader) => reader.read(pos, buf)?,
                     Source::Absent(reason) => return Err(reason.error()),
                     Source::Bytes(data) => buf.copy_from_slice(&data[pos as usize..][..buf.len()]),
                     Source::File(disk) if sample => disk.read_sample(pos, buf)?,
@@ -380,6 +391,8 @@ impl Snapshot {
                         Err(_) => {
                             if let Source::File(disk) = src {
                                 disk.inspect(start + at, &mut buf[..n], out);
+                            } else if let Source::Block(reader) = src {
+                                reader.inspect(start + at, &mut buf[..n], out);
                             } else {
                                 out.resize(
                                     out.len() + n,

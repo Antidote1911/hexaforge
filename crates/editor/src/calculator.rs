@@ -1,7 +1,9 @@
 //! Checked integer expressions for offsets, byte counts and base conversions.
 use std::io;
+mod formula;
+pub use formula::{Formula, Number};
 
-#[derive(Default, Clone, Copy)]
+#[derive(Default, Clone, Copy, PartialEq, Eq)]
 pub struct Variables {
     pub offset: u64,
     pub address: u64,
@@ -45,6 +47,32 @@ pub fn representations(value: i128, width: u32) -> io::Result<[String; 4]> {
 }
 fn overflow() -> io::Error {
     io::Error::other("Dépassement numérique")
+}
+fn integer(op: &str, a: i128, b: i128) -> io::Result<i128> {
+    match op {
+        "+" => a.checked_add(b),
+        "-" => a.checked_sub(b),
+        "*" => a.checked_mul(b),
+        "/" | "%" if b == 0 => return Err(io::Error::other("Division par zéro")),
+        "/" => a.checked_div(b),
+        "%" => a.checked_rem(b),
+        "&" => Some(a & b),
+        "|" => Some(a | b),
+        "^" => Some(a ^ b),
+        "<<" | ">>" => {
+            let shift = u32::try_from(b)
+                .ok()
+                .filter(|v| *v < 128)
+                .ok_or_else(|| io::Error::other("Décalage attendu entre 0 et 127"))?;
+            if op == "<<" {
+                a.checked_shl(shift).filter(|v| *v >> shift == a)
+            } else {
+                a.checked_shr(shift)
+            }
+        }
+        _ => unreachable!(),
+    }
+    .ok_or_else(overflow)
 }
 struct Parser<'a> {
     rest: &'a str,
@@ -112,30 +140,7 @@ impl<'a> Parser<'a> {
             };
             self.rest = &self.rest[op.len()..];
             let b = self.expr(priority + 1, depth + 1)?;
-            a = match op {
-                "+" => a.checked_add(b),
-                "-" => a.checked_sub(b),
-                "*" => a.checked_mul(b),
-                "/" | "%" if b == 0 => return Err(io::Error::other("Division par zéro")),
-                "/" => a.checked_div(b),
-                "%" => a.checked_rem(b),
-                "&" => Some(a & b),
-                "|" => Some(a | b),
-                "^" => Some(a ^ b),
-                "<<" | ">>" => {
-                    let shift = u32::try_from(b)
-                        .ok()
-                        .filter(|v| *v < 128)
-                        .ok_or_else(|| io::Error::other("Décalage attendu entre 0 et 127"))?;
-                    if op == "<<" {
-                        a.checked_shl(shift).filter(|v| *v >> shift == a)
-                    } else {
-                        a.checked_shr(shift)
-                    }
-                }
-                _ => unreachable!(),
-            }
-            .ok_or_else(overflow)?;
+            a = integer(op, a, b)?;
         }
         Ok(a)
     }

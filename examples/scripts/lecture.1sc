@@ -1,0 +1,8 @@
+// Affiche le premier octet de la cible sans le modifier.
+int premier = -1;
+if (FileSize() > 0) {
+    premier = ReadUByte(0);
+    Printf("Premier octet = %d\n", premier);
+}
+Printf("Arguments = %d\n", GetNumArgs());
+return premier;

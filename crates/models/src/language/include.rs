@@ -1,5 +1,8 @@
 //! Expand only the supplied UTF-8 sources. Resolution never touches the filesystem.
-use super::{Error, MAX_SOURCE};
+mod imports;
+mod preprocessor;
+use super::{Error, Language, MAX_SOURCE};
+use preprocessor::{Context, Output, Processor};
 use std::{
     collections::BTreeMap,
     path::{Component, Path, PathBuf},
@@ -18,7 +21,7 @@ pub enum Issue {
     Include(Missing),
     Invalid(Error),
 }
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 struct Marker {
     output: usize,
     file: PathBuf,
@@ -28,10 +31,48 @@ struct Marker {
 #[derive(Default, Debug)]
 pub struct Expanded {
     pub code: String,
+    pub warnings: Vec<String>,
+    first_warning: Option<Box<Error>>,
     markers: Vec<Marker>,
     lines: usize,
 }
+/// Compact mapping from expanded source lines to approved input files.
+#[derive(Default, Debug, Clone)]
+pub struct LineMap(Vec<Marker>);
+impl LineMap {
+    pub fn location(&self, line: usize) -> (Option<&Path>, usize) {
+        let index = self.0.partition_point(|m| m.output <= line);
+        let Some(m) = index.checked_sub(1).map(|i| &self.0[i]) else {
+            return (None, line);
+        };
+        (
+            (!m.file.as_os_str().is_empty()).then_some(m.file.as_path()),
+            m.line + (line - m.output),
+        )
+    }
+}
 impl Expanded {
+    /// Promote a preprocessor warning before evaluating any template code.
+    /// The error retains the original include and the root include line.
+    pub fn deny_warnings(&self) -> Result<(), Error> {
+        if let Some(first) = &self.first_warning {
+            return Err(Error {
+                recoverable: false,
+                line: first.line,
+                included: first.included.clone(),
+                message: first.message.clone(),
+                output: None,
+            });
+        }
+        Ok(())
+    }
+
+    pub(super) fn line_map(&self) -> LineMap {
+        LineMap(self.markers.clone())
+    }
+    pub fn into_line_map(self) -> LineMap {
+        LineMap(self.markers)
+    }
     pub fn root_line(&self, line: usize) -> usize {
         let i = self.markers.partition_point(|m| m.output <= line);
         if i == 0 {
@@ -120,6 +161,10 @@ fn include_path(line: &str) -> Result<Option<PathBuf>, &'static str> {
     if !tail.is_empty() && !tail.starts_with("//") {
         return Err("Fin de directive d’inclusion inattendue");
     }
+    normalized(name).map(Some)
+}
+
+fn normalized(name: &str) -> Result<PathBuf, &'static str> {
     if name.is_empty()
         || name.len() > 512
         || name.contains(':')
@@ -137,25 +182,27 @@ fn include_path(line: &str) -> Result<Option<PathBuf>, &'static str> {
     {
         return Err("L’inclusion doit rester dans le dossier du modèle");
     }
-    Ok(Some(
-        path.components()
-            .filter_map(|c| {
-                if let Component::Normal(n) = c {
-                    Some(n)
-                } else {
-                    None
-                }
-            })
-            .collect(),
-    ))
+    Ok(path
+        .components()
+        .filter_map(|c| {
+            if let Component::Normal(n) = c {
+                Some(n)
+            } else {
+                None
+            }
+        })
+        .collect())
 }
 
 struct Builder<'a> {
+    modules: std::collections::BTreeSet<(PathBuf, String)>,
+    scope: String,
     files: &'a Sources,
     out: Expanded,
     stack: Vec<PathBuf>,
     count: usize,
     bytes: usize,
+    processor: Option<Processor>,
 }
 impl Builder<'_> {
     fn append(&mut self, file: &Path, code: &str, root_line: usize) -> Result<(), Issue> {
@@ -167,13 +214,13 @@ impl Builder<'_> {
             )));
         }
         self.out.mark(file, 1, root_line);
-        let mut block = false;
-        for (i, line) in code
+        let mut context = Context::default();
+        let mut lines = code
             .strip_prefix('\u{feff}')
             .unwrap_or(code)
             .split_inclusive('\n')
-            .enumerate()
-        {
+            .enumerate();
+        while let Some((i, original)) = lines.next() {
             let at = i + 1;
             let source_line = if root_line == 0 { at } else { root_line };
             let invalid = |msg: &str| {
@@ -190,7 +237,78 @@ impl Builder<'_> {
                 }
                 Issue::Invalid(error)
             };
-            if !block && let Some(path) = include_path(line).map_err(invalid)? {
+            let mut last = at;
+            let mut line = std::borrow::Cow::Borrowed(original);
+            let mut path = None;
+            let mut alias = None;
+            if let Some(processor) = &mut self.processor {
+                let mut logical =
+                    std::borrow::Cow::Borrowed(original.trim_end_matches(['\n', '\r']));
+                if !context.comment
+                    && logical
+                        .trim_start()
+                        .strip_prefix('#')
+                        .is_some_and(|s| s.trim_start().starts_with("define"))
+                {
+                    while logical.ends_with('\\') {
+                        let Some((j, continuation)) = lines.next() else {
+                            return Err(invalid("Définition multiligne inachevée"));
+                        };
+                        last = j + 1;
+                        logical.to_mut().pop();
+                        logical
+                            .to_mut()
+                            .push_str(continuation.trim_end_matches(['\n', '\r']));
+                    }
+                }
+                let output = processor
+                    .process(&logical, at, &mut context)
+                    .map_err(|why| invalid(&why))?;
+                let mut generated = match output {
+                    Output::Code(text) => text,
+                    Output::Include(text) => {
+                        path = include_path(&text).map_err(invalid)?;
+                        String::new()
+                    }
+                    Output::Warning(message) => {
+                        if self.out.first_warning.is_none()
+                            && let Issue::Invalid(error) =
+                                invalid(&format!("Avertissement traité comme erreur · {message}"))
+                        {
+                            self.out.first_warning = Some(Box::new(error));
+                        }
+                        if self.out.warnings.len() >= 40 {
+                            return Err(invalid("Plus de 40 avertissements du préprocesseur"));
+                        }
+                        let origin = if root_line == 0 {
+                            String::new()
+                        } else {
+                            format!("{} · ", file.display())
+                        };
+                        self.out
+                            .warnings
+                            .push(format!("{origin}Ligne {at} · {message}"));
+                        String::new()
+                    }
+                    Output::Blank => String::new(),
+                };
+                generated.extend(std::iter::repeat_n('\n', last - at + 1));
+                line = std::borrow::Cow::Owned(generated);
+            } else {
+                if !context.comment {
+                    if let Some((module, name)) = imports::module(&line).map_err(invalid)? {
+                        path = Some(module);
+                        alias = Some(name);
+                    } else if line.split("//").next().unwrap().trim() == "#pragma once" {
+                        self.modules.insert((file.to_owned(), self.scope.clone()));
+                        line = std::borrow::Cow::Borrowed("\n");
+                    } else {
+                        path = include_path(&line).map_err(invalid)?;
+                    }
+                }
+                context.comment = comment_state(&line, context.comment);
+            }
+            if let Some(path) = path {
                 self.count += 1;
                 if self.count > 32 || self.stack.len() >= 12 {
                     return Err(invalid("Limite de 32 inclusions ou de 12 niveaux atteinte"));
@@ -199,8 +317,14 @@ impl Builder<'_> {
                 if child.as_os_str().len() > 1024 {
                     return Err(invalid("Chemin d’inclusion trop long"));
                 }
-                if self.stack.contains(&child) {
+                if self.processor.is_none() && self.stack.contains(&child) {
                     return Err(invalid("Cycle entre les fichiers inclus"));
+                }
+                let outer = self.scope.len();
+                let namespace = alias.as_deref().unwrap_or_default();
+                if !namespace.is_empty() {
+                    self.scope.push_str("::");
+                    self.scope.push_str(namespace);
                 }
                 let Some(content) = self.files.get(&child) else {
                     return Err(Issue::Include(Missing {
@@ -210,20 +334,52 @@ impl Builder<'_> {
                         root_line: source_line,
                     }));
                 };
+                let key = (child.clone(), self.scope.clone());
+                if self.processor.is_none() && self.modules.contains(&key) {
+                    self.scope.truncate(outer);
+                    self.out.mark(file, last + 1, root_line);
+                    continue;
+                }
+                if alias.is_some() {
+                    self.modules.insert(key);
+                }
+                if !namespace.is_empty() {
+                    self.out
+                        .code
+                        .push_str(&format!("namespace {namespace} {{\n"));
+                    self.out.lines += 1;
+                }
                 self.stack.push(child.clone());
                 self.append(&child, content, source_line)?;
                 self.stack.pop();
-                self.out.mark(file, at + 1, root_line);
+                self.scope.truncate(outer);
+                if !namespace.is_empty() {
+                    self.out.mark(file, at, root_line);
+                    self.out.code.push_str("}\n");
+                    self.out.lines += 1;
+                }
+                self.out.mark(file, last + 1, root_line);
             } else {
-                block = comment_state(line, block);
-                self.out.code.push_str(line);
+                self.out.code.push_str(&line);
                 if !line.ends_with('\n') && !file.as_os_str().is_empty() {
                     self.out.code.push('\n');
                 }
-                self.out.lines += 1;
+                if self.out.code.len() > MAX_SOURCE {
+                    return Err(invalid("Source développée limitée à 1 Mio"));
+                }
+                self.out.lines += last - at + 1;
             }
         }
-        if block {
+        if let Some(line) = context.unclosed() {
+            let mut e = Error::new(line, "Condition sans #endif");
+            if root_line != 0 {
+                e.included = Some((file.to_owned(), line));
+                e.line = root_line;
+                e.message = format!("{} · ligne {line} — {}", file.display(), e.message);
+            }
+            return Err(Issue::Invalid(e));
+        }
+        if context.comment {
             return Err(Issue::Invalid(Error::new(
                 if root_line == 0 {
                     code.lines().count().max(1)
@@ -237,8 +393,28 @@ impl Builder<'_> {
     }
 }
 pub fn expand(code: &str, files: &Sources) -> Result<Expanded, Issue> {
-    let mut b = Builder {
+    build(code, files, None)
+}
+
+/// Only the active branches of a Binary Template can request an inclusion.
+pub fn prepare(code: &str, files: &Sources, language: Language) -> Result<Expanded, Issue> {
+    build(
+        code,
         files,
+        (language == Language::Template).then(|| Processor::new(false)),
+    )
+}
+
+/// Prepare a 010 script with the same directives and the script environment flag.
+pub fn prepare_script(code: &str, files: &Sources) -> Result<Expanded, Issue> {
+    build(code, files, Some(Processor::new(true)))
+}
+fn build(code: &str, files: &Sources, processor: Option<Processor>) -> Result<Expanded, Issue> {
+    let mut b = Builder {
+        modules: Default::default(),
+        scope: String::new(),
+        files,
+        processor,
         out: Expanded::default(),
         stack: vec![],
         count: 0,

@@ -1,6 +1,11 @@
+use crate::interface::tr;
+mod exchange;
+pub(crate) use exchange::reset_files;
+mod manager;
 use crate::{config, theme::*};
 use eframe::egui::*;
 use hexaforge_core::backup::{Backup, Naming};
+pub(crate) use manager::Manager;
 use serde::{Deserialize, Serialize};
 use std::{
     io,
@@ -19,12 +24,14 @@ enum Mode {
 #[serde(default)]
 pub struct Options {
     pub code: crate::text_view::CodeOptions,
+    pub execution: crate::models::Execution,
     pub records: crate::transfer::image::Settings,
     pub opening: crate::opening::Opening,
     pub cache: crate::range_edit::Settings,
     pub recovery: crate::recovery::Options,
     backup: bool,
     max_mib: u64,
+    #[serde(with = "crate::config::portable")]
     directory: Option<PathBuf>,
     mode: Mode,
     extension: String,
@@ -35,6 +42,7 @@ impl Default for Options {
     fn default() -> Self {
         Self {
             code: Default::default(),
+            execution: Default::default(),
             opening: Default::default(),
             records: Default::default(),
             recovery: Default::default(),
@@ -50,6 +58,13 @@ impl Default for Options {
     }
 }
 impl Options {
+    fn validate(&self) -> io::Result<()> {
+        self.cache.validate()?;
+        if let Some(backup) = self.backup() {
+            backup.validate()?;
+        }
+        Ok(())
+    }
     fn saving(&mut self, ui: &mut Ui) {
         ui.add_space(8.);
         ui.checkbox(
@@ -65,7 +80,7 @@ impl Options {
         ui.add_space(6.);
         ui.checkbox(
             &mut self.backup,
-            "Créer une copie de sécurité avant le remplacement",
+            tr("Créer une copie de sécurité avant le remplacement"),
         );
         ui.add_enabled_ui(self.backup, |ui| {
             ui.horizontal(|ui| {
@@ -79,11 +94,11 @@ impl Options {
             });
             ui.horizontal(|ui| {
                 if ui.button("Choisir un dossier…").clicked()
-                    && let Some(dir) = rfd::FileDialog::new().pick_folder()
+                    && let Some(dir) = crate::locations::Backup.dialog().pick_folder()
                 {
                     self.directory = Some(dir);
                 }
-                if ui.button("À côté du fichier").clicked() {
+                if ui.button(tr("À côté du fichier")).clicked() {
                     self.directory = None;
                 }
             });
@@ -96,8 +111,8 @@ impl Options {
             ui.horizontal(|ui| {
                 ui.label("Extension");
                 for (mode, label) in [
-                    (Mode::Append, "Ajouter"),
-                    (Mode::Replace, "Remplacer"),
+                    (Mode::Append, tr("Ajouter")),
+                    (Mode::Replace, tr("Remplacer")),
                     (Mode::Keep, "Conserver"),
                 ] {
                     ui.selectable_value(&mut self.mode, mode, label);
@@ -139,6 +154,7 @@ impl Options {
 }
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Recent {
+    #[serde(with = "crate::config::portable")]
     pub path: PathBuf,
     pub mapped: bool,
 }
@@ -147,6 +163,8 @@ pub struct Recent {
 struct Stored {
     options: Options,
     recent: Vec<Recent>,
+    #[serde(with = "crate::config::portable")]
+    last_model: Option<PathBuf>,
 }
 #[derive(Default)]
 pub struct Files {
@@ -157,13 +175,31 @@ pub struct Files {
     error: String,
 }
 
+impl Stored {
+    fn forget_history(&mut self) {
+        self.recent.clear();
+        self.last_model = None;
+    }
+}
+
 impl Files {
+    pub(crate) fn last_model(&self) -> Option<&Path> {
+        self.data.last_model.as_deref()
+    }
+    pub(crate) fn select_model(&mut self, path: Option<&Path>) -> io::Result<()> {
+        if !self.data.options.remember || path == self.last_model() {
+            return Ok(());
+        }
+        self.data.last_model = path.filter(|p| p.to_str().is_some()).map(Path::to_owned);
+        self.persist()
+    }
+
     pub fn load(&mut self) -> io::Result<()> {
         let path = config::path("files.json")?;
         self.data = config::load(&path)?;
         self.path = Some(path);
         if !self.data.options.remember {
-            self.data.recent.clear();
+            self.data.forget_history();
         }
         self.data.recent.truncate(12);
         Ok(())
@@ -186,7 +222,11 @@ impl Files {
         } else {
             self.data.recent.retain(|entry| entry.path != old);
         }
-        if previous != self.data.recent {
+        let moved = self.last_model() == Some(old);
+        if moved {
+            self.data.last_model = next.map(Path::to_owned);
+        }
+        if moved || previous != self.data.recent {
             self.persist()?;
         }
         Ok(())
@@ -217,10 +257,10 @@ impl Files {
     }
     pub fn menu(&mut self, ui: &mut Ui, message: &mut String) -> Option<Recent> {
         let mut open = None;
-        ui.menu_button("Fichiers récents", |ui| {
+        ui.menu_button(tr("Fichiers récents"), |ui| {
             let mut remove = None;
             if self.data.recent.is_empty() {
-                ui.label(small("Aucun fichier récent"));
+                ui.label(small(tr("Aucun fichier récent")));
             }
             for (i, file) in self.data.recent.iter().enumerate() {
                 ui.horizontal(|ui| {
@@ -250,22 +290,31 @@ impl Files {
             ui.separator();
             let mut changed = false;
             if let Some(index) = remove {
-                self.data.recent.remove(index);
+                let removed = self.data.recent.remove(index);
+                if self.last_model() == Some(&removed.path) {
+                    self.data.last_model = None;
+                }
                 changed = true;
             }
             if ui
-                .add_enabled(!self.data.recent.is_empty(), Button::new("Vider la liste"))
+                .add_enabled(
+                    !self.data.recent.is_empty() || self.data.last_model.is_some(),
+                    Button::new(tr("Vider la liste")),
+                )
                 .clicked()
             {
-                self.data.recent.clear();
+                self.data.forget_history();
                 changed = true;
             }
             if ui
-                .checkbox(&mut self.data.options.remember, "Mémoriser les fichiers")
+                .checkbox(
+                    &mut self.data.options.remember,
+                    tr("Mémoriser les fichiers"),
+                )
                 .changed()
             {
                 if !self.data.options.remember {
-                    self.data.recent.clear();
+                    self.data.forget_history();
                 }
                 changed = true;
             }
@@ -278,6 +327,10 @@ impl Files {
     pub fn editing(&self) -> bool {
         self.draft.is_some()
     }
+    pub(crate) fn edit_execution(&mut self) {
+        self.section = 6;
+        self.edit();
+    }
     pub fn edit_recovery(&mut self) {
         self.section = 1;
         self.edit();
@@ -287,16 +340,18 @@ impl Files {
         self.error.clear();
     }
     fn apply(&mut self, new: Options) -> io::Result<()> {
-        new.cache.validate()?;
-        if let Some(backup) = new.backup() {
-            backup.validate()?;
-        }
+        new.validate()?;
         let recent = if new.remember {
             self.data.recent.clone()
         } else {
             vec![]
         };
         let updated = Stored {
+            last_model: if new.remember {
+                self.data.last_model.clone()
+            } else {
+                None
+            },
             options: new,
             recent,
         };
@@ -312,46 +367,57 @@ impl Files {
         };
         let mut cancel = false;
         let mut save = false;
-        let modal = Modal::new(Id::unique("file-options")).show(ctx, |ui| {
-            ui.set_width((ctx.content_rect().width() - 64.).clamp(345., 655.));
-            ui.heading("Préférences de fichiers");
-            ui.horizontal_wrapped(|ui| {
-                ui.selectable_value(&mut self.section, 3, "Ouverture");
-                ui.selectable_value(&mut self.section, 0, "Enregistrement");
-                ui.selectable_value(&mut self.section, 1, "Récupération");
-                ui.selectable_value(&mut self.section, 2, "Cache");
-                ui.selectable_value(&mut self.section, 4, "Intel / Motorola");
-                ui.selectable_value(&mut self.section, 5, "Modèles");
-            });
-            ui.separator();
-            if self.section == 5 {
-                eframe::egui::ScrollArea::vertical()
-                    .max_height((ctx.content_rect().height() - 187.).max(140.))
-                    .show(ui, |ui| prefs.code.show(ui));
-            } else if self.section == 4 {
-                prefs.records.show(ui);
-            } else if self.section == 3 {
-                eframe::egui::ScrollArea::vertical()
-                    .max_height((ctx.content_rect().height() - 187.).max(140.))
-                    .show(ui, |ui| prefs.opening.show(ui));
-            } else if self.section == 2 {
-                prefs.cache.show(ui);
-            } else if self.section == 1 {
-                prefs.recovery.show(ui);
-            } else {
-                prefs.saving(ui);
-            }
-            if !self.error.is_empty() {
-                ui.colored_label(colors().warning, &self.error);
-            }
-            ui.add_space(10.);
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                save = ui
-                    .add(Button::new("Appliquer").fill(colors().selection))
-                    .clicked();
-                cancel = ui.button("Annuler").clicked();
-            });
-        });
+        let modal = crate::secondary::modal(
+            ctx,
+            Id::unique("file-options"),
+            "Préférences de fichiers",
+            |ui| {
+                ui.set_width((ctx.content_rect().width() - 64.).clamp(345., 655.));
+                ui.heading(tr("Préférences de fichiers"));
+                ui.horizontal_wrapped(|ui| {
+                    ui.selectable_value(&mut self.section, 3, tr("Ouverture"));
+                    ui.selectable_value(&mut self.section, 0, "Enregistrement");
+                    ui.selectable_value(&mut self.section, 1, "Récupération");
+                    ui.selectable_value(&mut self.section, 2, "Cache");
+                    ui.selectable_value(&mut self.section, 4, "Intel / Motorola");
+                    ui.selectable_value(&mut self.section, 5, "Modèles");
+                    ui.selectable_value(&mut self.section, 6, "Exécution");
+                });
+                ui.separator();
+                if self.section == 6 {
+                    ScrollArea::vertical()
+                        .id_salt("execution-options")
+                        .max_height((ctx.content_rect().height() - 187.).max(140.))
+                        .show(ui, |ui| prefs.execution.show(ui));
+                } else if self.section == 5 {
+                    eframe::egui::ScrollArea::vertical()
+                        .max_height((ctx.content_rect().height() - 187.).max(140.))
+                        .show(ui, |ui| prefs.code.show(ui));
+                } else if self.section == 4 {
+                    prefs.records.show(ui);
+                } else if self.section == 3 {
+                    eframe::egui::ScrollArea::vertical()
+                        .max_height((ctx.content_rect().height() - 187.).max(140.))
+                        .show(ui, |ui| prefs.opening.show(ui));
+                } else if self.section == 2 {
+                    prefs.cache.show(ui);
+                } else if self.section == 1 {
+                    prefs.recovery.show(ui);
+                } else {
+                    prefs.saving(ui);
+                }
+                if !self.error.is_empty() {
+                    ui.colored_label(colors().warning, &self.error);
+                }
+                ui.add_space(10.);
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    save = ui
+                        .add(Button::new(tr("Appliquer")).fill(colors().selection))
+                        .clicked();
+                    cancel = ui.button(tr("Annuler")).clicked();
+                });
+            },
+        );
         if cancel || modal.should_close() {
             return;
         }
@@ -378,6 +444,33 @@ impl Files {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn last_model_follows_file_history_privacy_and_moves() -> io::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("prefs.json");
+        let mut files = Files {
+            path: Some(path.clone()),
+            ..Default::default()
+        };
+        let a = dir.path().join("a.bt");
+        let b = dir.path().join("b.bt");
+        files.select_model(Some(&a))?;
+        let stored: Stored = config::load(&path)?;
+        assert_eq!(stored.last_model.as_ref(), Some(&a));
+        files.move_path(&a, Some(&b))?;
+        assert_eq!(files.last_model(), Some(b.as_path()));
+        files.move_path(&b, None)?;
+        assert!(files.last_model().is_none());
+        files.select_model(Some(&b))?;
+        files.apply(Options {
+            remember: false,
+            ..Default::default()
+        })?;
+        files.select_model(Some(&a))?;
+        let stored: Stored = config::load(&path)?;
+        assert!(stored.last_model.is_none() && files.last_model().is_none());
+        Ok(())
+    }
     #[test]
     fn recent_paths_are_bounded_and_can_be_forgotten() -> io::Result<()> {
         let dir = tempfile::tempdir()?;

@@ -241,7 +241,8 @@ impl App {
         let t = &self.tabs[self.active];
         let variant = f.settings.variant;
         let ext = variant.extension();
-        let Some(path) = rfd::FileDialog::new()
+        let Some(path) = crate::locations::ExportImage
+            .dialog()
             .add_filter(variant.name(), &[ext])
             .set_file_name(format!("image.{ext}"))
             .save_file()

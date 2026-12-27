@@ -191,39 +191,72 @@ pub fn show(ctx: &Context, enabled: bool, t: &mut Tab, profiles: &mut Profiles) 
     let mut apply = false;
     let has_file = t.source_path().is_some();
     let mut cancel = false;
-    Window::new("Règles de couleur")
-        .id(Id::unique(("color-rules",t.id)))
-        .default_pos(ctx.content_rect().center()-vec2(357.,185.))
-        .default_width(714.).min_width(460.).open(&mut open).enabled(enabled).show(ctx,|ui|{
-            ui.horizontal_wrapped(|ui|{
+    crate::secondary::tool(
+        ctx,
+        Id::unique(("color-rules", t.id)),
+        "Règles de couleur",
+        &mut open,
+        enabled,
+        |window| {
+            window
+                .default_pos(ctx.content_rect().center() - vec2(357., 185.))
+                .default_width(714.)
+                .min_width(460.)
+        },
+        |ui| {
+            ui.horizontal_wrapped(|ui| {
                 ui.label(small("APPLIQUER À"));
-                ui.selectable_value(&mut form.origin,Origin::Session,"Cet onglet");
-                ui.add_enabled_ui(has_file,|ui|{
-                    ui.selectable_value(&mut form.origin,Origin::File,"Ce fichier");
+                ui.selectable_value(&mut form.origin, Origin::Session, "Cet onglet");
+                ui.add_enabled_ui(has_file, |ui| {
+                    ui.selectable_value(&mut form.origin, Origin::File, "Ce fichier");
                 });
-                ui.selectable_value(&mut form.origin,Origin::Profile,"Hériter du profil");
+                ui.selectable_value(&mut form.origin, Origin::Profile, "Hériter du profil");
             });
             match form.origin {
-                Origin::File=>{ui.label(small("Les motifs et le chemin de ce fichier seront conservés dans les préférences."));}
-                Origin::Profile=>{ui.label(small("Rétablir les règles du profil et retirer les réglages propres au fichier."));}
-                Origin::Session=>{ui.label(small("Les motifs de cet onglet sont temporaires. Les réglages enregistrés restent disponibles à la réouverture."));}
+                Origin::File => {
+                    ui.label(small("Les motifs et le chemin de ce fichier seront conservés dans les préférences."));
+                }
+                Origin::Profile => {
+                    ui.label(small(
+                        "Rétablir les règles du profil et retirer les réglages propres au fichier.",
+                    ));
+                }
+                Origin::Session => {
+                    ui.label(small("Les motifs de cet onglet sont temporaires. Les réglages enregistrés restent disponibles à la réouverture."));
+                }
             }
             ui.separator();
-            ScrollArea::vertical().max_height((ctx.content_rect().height()-272.).max(156.)).show(ui,|ui|{
-                if form.origin==Origin::Profile {
-                    for r in &t.colors.inherited.0{ui.label(&r.name);}
-                    ui.label("Modifier les règles héritées dans les profils de documents.");
-                }else{form.set.edit(ui);}
-            });
+            ScrollArea::vertical()
+                .max_height((ctx.content_rect().height() - 272.).max(156.))
+                .show(ui, |ui| {
+                    if form.origin == Origin::Profile {
+                        for r in &t.colors.inherited.0 {
+                            ui.label(&r.name);
+                        }
+                        ui.label("Modifier les règles héritées dans les profils de documents.");
+                    } else {
+                        form.set.edit(ui);
+                    }
+                });
             ui.separator();
-            for warning in t.colors.applied.scans.diagnostics(){ui.colored_label(colors().warning,warning);}
-            if !form.error.is_empty(){ui.colored_label(colors().warning,&form.error);}
-            ui.horizontal(|ui|{
-                apply=ui.add(Button::new("Appliquer").fill(colors().selection)).clicked();
-                cancel=ui.button("Annuler").clicked();
-                if t.colors.busy(){ui.spinner();ui.label(small("Analyse en cours"));}
+            for warning in t.colors.applied.scans.diagnostics() {
+                ui.colored_label(colors().warning, warning);
+            }
+            if !form.error.is_empty() {
+                ui.colored_label(colors().warning, &form.error);
+            }
+            ui.horizontal(|ui| {
+                apply = ui
+                    .add(Button::new("Appliquer").fill(colors().selection))
+                    .clicked();
+                cancel = ui.button("Annuler").clicked();
+                if t.colors.busy() {
+                    ui.spinner();
+                    ui.label(small("Analyse en cours"));
+                }
             });
-        });
+        },
+    );
     if apply {
         let result = (|| -> io::Result<()> {
             if form.origin == Origin::Profile {

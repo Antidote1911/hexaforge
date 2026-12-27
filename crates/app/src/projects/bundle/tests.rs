@@ -176,3 +176,21 @@ fn unexpected_file_appearing_during_export_is_preserved() -> io::Result<()> {
     assert_eq!(fs::read_dir(&s.dest)?.count(), 1);
     Ok(())
 }
+
+#[test]
+fn export_checks_only_active_template_includes() -> io::Result<()> {
+    let dir = tempfile::tempdir()?;
+    let model = dir.path().join("device.bt");
+    fs::write(
+        &model,
+        "#ifdef OLD\n#include <legacy.bt>\n#else\nubyte v;\n#endif",
+    )?;
+    includes(&model, &BTreeSet::new())?;
+    fs::write(
+        &model,
+        "#define OLD\n#ifdef OLD\n#include <legacy.bt>\n#endif",
+    )?;
+    let error = includes(&model, &BTreeSet::new()).unwrap_err().to_string();
+    assert!(error.contains("legacy.bt"));
+    Ok(())
+}

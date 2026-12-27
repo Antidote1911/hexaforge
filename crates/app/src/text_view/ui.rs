@@ -1,6 +1,6 @@
 use super::syntax::{Lexer, Syntax};
 use super::*;
-use crate::{theme::*, widgets};
+use crate::{interface::tr, theme::*, widgets};
 use eframe::egui::*;
 
 fn hit(row: &Row, col: f32) -> u64 {
@@ -9,6 +9,28 @@ fn hit(row: &Row, col: f32) -> u64 {
         .cells
         .partition_point(|g| g.col as f32 + g.width as f32 / 2. <= col);
     row.cells.get(i).map_or(row.content_end, |g| g.begin)
+}
+fn debug_name(row: &Row, column: u64) -> Option<String> {
+    let cells = &row.cells;
+    let index = cells.partition_point(|g| g.col + g.width <= column);
+    let ident = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    if !ident(cells.get(index)?.c) {
+        return None;
+    }
+    let mut start = index;
+    let mut end = index + 1;
+    while start > 0 && (ident(cells[start - 1].c) || cells[start - 1].c == '.') {
+        start -= 1;
+    }
+    while end < cells.len() && ident(cells[end].c) {
+        end += 1;
+    }
+    if end - start > hexaforge_models::language::debug::MAX_EXPRESSION
+        || cells[start].c.is_ascii_digit()
+    {
+        return None;
+    }
+    Some(cells[start..end].iter().map(|g| g.c).collect())
 }
 pub(super) fn word(row: &Row, offset: u64) -> Range<u64> {
     let i = row.cells.partition_point(|g| g.end <= offset);
@@ -58,32 +80,32 @@ impl Tab {
         strip(colors().panel).show(ui, |ui| {
             ui.set_min_width(ui.available_width());
             ui.horizontal_wrapped(|ui| {
-                ui.label(RichText::new("Texte").color(colors().accent).strong());
+                ui.label(RichText::new(tr("Texte")).color(colors().accent).strong());
                 crate::encodings::select(ui, "text-encoding", 144., &mut v.encoding);
-                ui.checkbox(&mut v.wrap, "Retour visuel");
-                ui.checkbox(&mut v.whitespace, "Espaces");
-                ui.menu_button("Affichage", |ui| {
-                    ui.checkbox(&mut v.numbers, "Numéros de ligne");
-                    ui.checkbox(&mut v.ruler, "Règle");
+                ui.checkbox(&mut v.wrap, tr("Retour visuel"));
+                ui.checkbox(&mut v.whitespace, tr("Espaces"));
+                ui.menu_button(tr("Affichage"), |ui| {
+                    ui.checkbox(&mut v.numbers, tr("Numéros de ligne"));
+                    ui.checkbox(&mut v.ruler, tr("Règle"));
                     ui.separator();
                     ui.checkbox(
                         &mut v.highlight.enabled,
-                        "Surligner les occurrences de la sélection",
+                        tr("Surligner les occurrences de la sélection"),
                     )
-                    .on_hover_text("Sélection continue sur une ligne, jusqu’à 1 024 octets");
+                    .on_hover_text(tr("Sélection continue sur une ligne, jusqu’à 1 024 octets"));
                     ui.add_enabled_ui(v.highlight.enabled, |ui| {
                         ui.horizontal(|ui| {
-                            ui.checkbox(&mut v.highlight.case, "Respecter la casse");
-                            ui.checkbox(&mut v.highlight.word, "Mot entier");
+                            ui.checkbox(&mut v.highlight.case, tr("Respecter la casse"));
+                            ui.checkbox(&mut v.highlight.word, tr("Mot entier"));
                         });
                     });
                     ui.separator();
                     ui.horizontal(|ui| {
-                        ui.label("Tabulation");
+                        ui.label(tr("Tabulation"));
                         ui.add(DragValue::new(&mut v.tab).range(1..=16).suffix(" col."));
                     });
                     ui.horizontal(|ui| {
-                        ui.label("Longueur maximale");
+                        ui.label(tr("Longueur maximale"));
                         ui.add(
                             DragValue::new(&mut v.maximum)
                                 .range(8..=65536)
@@ -91,8 +113,8 @@ impl Tab {
                         );
                     });
                 });
-                ui.toggle_value(&mut v.tree.open, "Arbre")
-                    .on_hover_text("Grammaires et arbre syntaxique");
+                ui.toggle_value(&mut v.tree.open, tr("Arbre"))
+                    .on_hover_text(tr("Grammaires et arbre syntaxique"));
                 if model {
                     ui.menu_button("Code", |ui| {
                         for (_, label, _, a) in crate::toolbar::commands() {
@@ -100,7 +122,9 @@ impl Tab {
                                 && ui
                                     .add_enabled(
                                         v.code.ready(),
-                                        Button::new(label).shortcut_text(keys.label(a)),
+                                        Button::new(tr(label)).shortcut_text(
+                                            crate::interface::shortcut(&keys.label(a)),
+                                        ),
                                     )
                                     .clicked()
                             {
@@ -109,9 +133,9 @@ impl Tab {
                             }
                         }
                         ui.separator();
-                        ui.label(small(
+                        ui.label(small(tr(
                             "Maj + clic dans la marge agit sur les blocs imbriqués.",
-                        ));
+                        )));
                         if !v.code.error.is_empty() {
                             ui.colored_label(colors().warning, &v.code.error);
                         }
@@ -125,9 +149,9 @@ impl Tab {
                 }
                 if let Some(idx) = v.index.as_ref() {
                     ui.separator();
-                    ui.label(small(format!("{} lignes", idx.lines)));
+                    ui.label(small(format!("{} {}", idx.lines, tr("lignes"))));
                     let label = if idx.breaks.iter().filter(|&&n| n > 0).count() > 1 {
-                        "Mixtes"
+                        tr("Mixtes")
                     } else {
                         end_label(idx.preferred())
                     };
@@ -140,7 +164,7 @@ impl Tab {
                     }
                     let input = ui.add(
                         TextEdit::singleline(&mut v.location)
-                            .hint_text("Ligne")
+                            .hint_text(tr("Ligne"))
                             .desired_width(68.)
                             .char_limit(20),
                     );
@@ -167,7 +191,7 @@ impl Tab {
     pub fn show_text(
         &mut self,
         ui: &mut Ui,
-        surface: &mut Option<Response>,
+        surface: &mut crate::editing::Surface,
         keys: &crate::shortcuts::Keys,
         scrolling: crate::grid::Scrolling,
         runner: &crate::models::Runner,
@@ -175,7 +199,7 @@ impl Tab {
     ) -> io::Result<()> {
         self.text_toolbar(ui, keys, runner, command)?;
         let stopped = runner.debug_location(self.id);
-        let line_height = 16. * text_scale() + 7.;
+        let line_height = 16. * text_scale() + 3. + text_spacing();
         let cell_width = 9.6 * text_width();
         let syntax = self.text.syntax.unwrap_or_else(|| self.detected_syntax());
         let len = self.doc.len();
@@ -208,11 +232,11 @@ impl Tab {
             }
             return Ok(());
         };
+        if v.resolve_line(&idx, &mut self.cursor)? {
+            self.reason = Some("Ligne de commande");
+        }
         v.tree.sync(ui.ctx(), &idx, syntax, &mut v.code);
-        if let Some(range) = v
-            .tree
-            .panel(ui.ctx(), syntax, self.cursor.selected_or_byte(len))
-        {
+        if let Some(range) = v.tree.panel(ui, syntax, self.cursor.selected_or_byte(len)) {
             self.columns = Default::default();
             self.cursor.select(range);
             v.selection = None;
@@ -221,13 +245,16 @@ impl Tab {
         let active = idx.locate(v.caret(&self.cursor, len))?;
         let horizontal = idx.max_width > width;
         let height = (rect.height() - if horizontal { 16. } else { 0. }).max(1.);
+        let previous_rows = v.rows;
         v.rows = ((height - head) / line_height).floor().max(1.) as u64;
         let reveal = std::mem::take(&mut self.cursor.reveal);
         if reveal {
             v.code.unfold_to(active.index);
         }
         let current_row = v.code.visual(active.index);
-        if reveal && !(v.top..v.top + v.rows).contains(&current_row) {
+        let resized =
+            previous_rows != v.rows && (v.top..v.top + previous_rows).contains(&current_row);
+        if (reveal || resized) && !(v.top..v.top + v.rows).contains(&current_row) {
             v.top = current_row.saturating_sub(v.rows / 2);
         }
         if let Some(at) = v.aligned.take() {
@@ -268,13 +295,23 @@ impl Tab {
                         ui.scope_id().with("text-editor-body"),
                         Sense::click_and_drag(),
                     );
-                    *surface = Some(response.clone());
+                    surface.response = Some(response.clone());
                     let x0 = r.left() + gutter;
                     let top = r.top() + head;
                     let painter = ui.painter_at(r);
                     let clip = painter.clip_rect();
                     if response.hovered() {
                         ui.ctx().set_cursor_icon(CursorIcon::Text);
+                        if stopped.is_some()
+                            && let Some(pos) = response.hover_pos()
+                            && pos.x >= x0
+                            && pos.y >= top
+                            && let Some(row) = page.get(((pos.y - top) / line_height) as usize)
+                            && let Some(name) = debug_name(row, ((pos.x - x0) / cell_width) as u64)
+                            && let Some(text) = runner.debug_hover(self.id, &name)
+                        {
+                            response.clone().on_hover_text_at_pointer(text);
+                        }
                     }
                     let pressed = response.is_pointer_button_down_on()
                         && ui.input(|i| i.pointer.primary_pressed());
@@ -433,6 +470,7 @@ impl Tab {
                     for (i, row) in page.iter().enumerate() {
                         let y = top + i as f32 * line_height;
                         let current = row.index == active.index;
+                        let at = current.then(|| row.floor(caret));
                         if current {
                             painter.rect_filled(
                                 Rect::from_min_size(
@@ -568,6 +606,7 @@ impl Tab {
                             let group = self
                                 .rules
                                 .highlight(g.begin..g.end)
+                                .or_else(|| self.detection.classification.highlight(g.begin..g.end))
                                 .or_else(|| self.search.groups.highlight(g.begin));
                             let (foreground, background) = v.tree.template_colors(g.begin);
                             if selected || found || group.is_some() || background.is_some() {
@@ -595,13 +634,13 @@ impl Tab {
                                     StrokeKind::Inside,
                                 );
                             }
-                            if self.columns.caret(g.begin) {
-                                painter.vline(
-                                    x,
-                                    y + 2. ..=y + line_height - 2.,
-                                    (1.7, colors().accent),
+                            let primary = at == Some(g.begin);
+                            let inverted = (primary || self.columns.caret(g.begin))
+                                && surface.paint(
+                                    &painter,
+                                    Rect::from_min_size(pos2(x, y), size),
+                                    primary,
                                 );
-                            }
                             let (c, tint) = match g.c {
                                 ' ' | '\t' if !v.whitespace => continue,
                                 ' ' => ('·', colors().muted),
@@ -622,7 +661,9 @@ impl Tab {
                                     },
                                 ),
                             };
-                            let tint = if selected {
+                            let tint = if inverted {
+                                colors().background
+                            } else if selected {
                                 tint
                             } else {
                                 let value = values
@@ -639,11 +680,13 @@ impl Tab {
                                 tint,
                             );
                         }
-                        if self.columns.caret(row.content_end) {
-                            painter.vline(
-                                x0 + row.width as f32 * cell_width,
-                                y + 2. ..=y + line_height - 2.,
-                                (1.7, colors().accent),
+                        let at_end = at == Some(row.content_end);
+                        if at_end || self.columns.caret(row.content_end) {
+                            let end = pos2(x0 + row.width as f32 * cell_width, y);
+                            surface.paint(
+                                &painter,
+                                Rect::from_min_size(end, vec2(cell_width, line_height)),
+                                at_end,
                             );
                         }
                         if v.whitespace && row.ending != Ending::Keep {
@@ -658,18 +701,12 @@ impl Tab {
                                 colors().muted,
                             );
                         }
-                        if current {
+                        if current && reveal && horizontal {
                             let x = x0 + row.column_at(caret) as f32 * cell_width;
-                            painter.line_segment(
-                                [pos2(x, y + 2.), pos2(x, y + line_height - 2.)],
-                                (1.7, colors().accent),
+                            ui.scroll_to_rect(
+                                Rect::from_min_size(pos2(x, y), vec2(cell_width, line_height)),
+                                None,
                             );
-                            if reveal && horizontal {
-                                ui.scroll_to_rect(
-                                    Rect::from_min_size(pos2(x, y), vec2(cell_width, line_height)),
-                                    None,
-                                );
-                            }
                         }
                     }
                     motion.marker(ui, area);

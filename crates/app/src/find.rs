@@ -1,3 +1,4 @@
+use crate::interface::tr;
 pub(crate) mod actions;
 pub(crate) mod files;
 pub(crate) mod groups;
@@ -64,15 +65,15 @@ pub fn controls(
     let old = (s.settings, s.within, t.big, s.options);
     let mut edited = false;
     ui.horizontal_wrapped(|ui|{
-        if ui.button("×").on_hover_text("Fermer la recherche").clicked(){*visible=false;}
+        if ui.button("×").on_hover_text(tr("Fermer la recherche")).clicked(){*visible=false;}
         ui.selectable_value(&mut s.settings.mode,Mode::Hex,"Hex");
-        ui.selectable_value(&mut s.settings.mode,Mode::Text,"Texte");
-        ui.selectable_value(&mut s.settings.mode,Mode::Number,"Nombre");
+        ui.selectable_value(&mut s.settings.mode,Mode::Text,tr("Texte"));
+        ui.selectable_value(&mut s.settings.mode,Mode::Number,tr("Nombre"));
         if ui.button(".*").on_hover_text(keys.hint(Expressions)).clicked(){action=Some(Expressions);}
         let hint=match s.settings.mode {
             Mode::Hex=>"DE AD ?? ?F 3?",
-            Mode::Text=>"Chaîne de caractères",
-            Mode::Number=>"42 ou 10..42"
+            Mode::Text=>tr("Chaîne de caractères"),
+            Mode::Number=>tr("42 ou 10..42")
         };
         let query=ui.add(TextEdit::singleline(&mut s.query).font(TextStyle::Monospace).desired_width(228.).hint_text(hint));
         if std::mem::take(focus){query.request_focus();}
@@ -87,63 +88,63 @@ pub fn controls(
                 ComboBox::from_id_salt("order").width(58.).selected_text(if t.big{"BE"}else{"LE"}).show_ui(ui,|ui|{
                     ui.selectable_value(&mut t.big,false,"Little endian");
                     ui.selectable_value(&mut t.big,true,"Big endian");
-                }).response.on_hover_text("Ordre des octets du document");
+                }).response.on_hover_text(tr("Ordre des octets du document"));
             }
             Mode::Text=>{
                 crate::encodings::search(ui,"encoding",115.,&mut s.settings.encoding);
             }
             Mode::Hex=>{query.on_hover_text("Jokers par demi-octet, chaînes UTF-8 entre guillemets et valeurs typées\nExemple — 50 4B ?? ?F \"exemple\" u16be(42)");}
         }
-        run=ui.add(Button::new("Rechercher").fill(colors().selection)).clicked() || enter;
-        ui.toggle_value(&mut s.replace,"Remplacer").on_hover_text(keys.hint(Replace));
+        run=ui.add(Button::new(tr("Rechercher")).fill(colors().selection)).clicked() || enter;
+        ui.toggle_value(&mut s.replace,tr("Remplacer")).on_hover_text(keys.hint(Replace));
         containers::menu::MenuButton::new("Options").config(containers::menu::MenuConfig::default().close_behavior(PopupCloseBehavior::CloseOnClickOutside)).ui(ui,|ui|{
-            if ui.checkbox(&mut s.within,"Dans la sélection d’origine").changed(){
+            if ui.checkbox(&mut s.within,tr("Dans la sélection d’origine")).changed(){
                 s.scope=if s.within{t.cursor.selection(t.doc.len())}else{None};
             }
             if let Some(r)=&s.scope{ui.label(mono(format!("0x{:X} → 0x{:X}",t.base.display(r.start),t.base.display(r.end-1)),colors().accent));}
-            use_selection=ui.button("Rechercher les octets sélectionnés").clicked();
+            use_selection=ui.button(tr("Rechercher les octets sélectionnés")).clicked();
             if use_selection{ui.close();}
-            if ui.button("Jokers de longueur variable…").clicked(){action=Some(Wildcards);ui.close();}
+            if ui.button(tr("Jokers de longueur variable…")).clicked(){action=Some(Wildcards);ui.close();}
             ui.horizontal(|ui|{
-                ui.label("Alignement");
+                ui.label(tr("Alignement"));
                 ui.add(DragValue::new(&mut s.settings.alignment).range(1..=1<<30).suffix(" o"));
             });
-            if ui.button("Règles de surlignage…").clicked(){t.rules.open=true;ui.close();}
-            ui.checkbox(&mut s.settings.suffixes,"Suffixes de type 010 Editor").on_hover_text("Exemples — 453F,h   42,ui16   2.5,lf   Texte,e");
+            if ui.button(tr("Règles de surlignage…")).clicked(){t.rules.open=true;ui.close();}
+            ui.checkbox(&mut s.settings.suffixes,tr("Suffixes de type 010 Editor")).on_hover_text("Exemples — 453F,h   42,ui16   2.5,lf   Texte,e");
             let (resolved,_)=s.settings.resolve(&s.query,t.big);
             if resolved.mode==Mode::Number && matches!(resolved.kind,hexaforge_editor::inspector::Kind::Float(_)){
                 ui.horizontal(|ui|{
-                    ui.label("Tolérance ±");
+                    ui.label(tr("Tolérance ±"));
                     ui.add(DragValue::new(&mut s.settings.tolerance).speed(0.0001).range(0.0..=f64::MAX).max_decimals(14));
                 });
             }
             if resolved.mode==Mode::Text{
-                ui.checkbox(&mut s.settings.ignore_case,"Ignorer la casse ASCII");
-                ui.checkbox(&mut s.options.whole_word,"Mots entiers").on_hover_text("Lettres et chiffres Unicode, tiret bas");
+                ui.checkbox(&mut s.settings.ignore_case,tr("Ignorer la casse ASCII"));
+                ui.checkbox(&mut s.options.whole_word,tr("Mots entiers")).on_hover_text(tr("Lettres et chiffres Unicode, tiret bas"));
             }
             ui.separator();
-            ui.checkbox(&mut s.options.live,"Au fil de la frappe");
-            ui.checkbox(&mut s.options.from_cursor,"Depuis le curseur");
+            ui.checkbox(&mut s.options.live,tr("Au fil de la frappe"));
+            ui.checkbox(&mut s.options.from_cursor,tr("Depuis le curseur"));
             ui.horizontal(|ui|{
-                ui.label("Sens");
-                ui.selectable_value(&mut s.options.upwards,false,"Vers le bas");
-                ui.selectable_value(&mut s.options.upwards,true,"Vers le haut");
+                ui.label(tr("Sens"));
+                ui.selectable_value(&mut s.options.upwards,false,tr("Vers le bas"));
+                ui.selectable_value(&mut s.options.upwards,true,tr("Vers le haut"));
             });
-            ui.checkbox(&mut s.options.wrap,"Reprendre à l’autre extrémité");
+            ui.checkbox(&mut s.options.wrap,tr("Reprendre à l’autre extrémité"));
             ui.separator();
-            ui.checkbox(&mut s.options.count,"Compter seulement");
+            ui.checkbox(&mut s.options.count,tr("Compter seulement"));
             ui.add_enabled_ui(!s.options.count,|ui|{
                 ui.horizontal(|ui|{
-                    ui.checkbox(&mut s.options.limited,"Limiter la liste à");
-                    ui.add_enabled(s.options.limited,DragValue::new(&mut s.options.max_rows).range(1..=1_000_000_000).suffix(" lignes"));
+                    ui.checkbox(&mut s.options.limited,tr("Limiter la liste à"));
+                    ui.add_enabled(s.options.limited,DragValue::new(&mut s.options.max_rows).range(1..=1_000_000_000).suffix(tr(" lignes")));
                 });
             });
         });
         recall=s.group_buttons(ui,t.base);
-        if s.within{ui.label(small("Sélection"));}
+        if s.within{ui.label(small(tr("Sélection")));}
         if s.settings.alignment>1{ui.label(small(format!("Aligné sur {}",s.settings.alignment)));}
-        if s.options.live{ui.label(small("Direct"));}
-        if s.options.upwards{ui.label(small("Vers le haut"));}
+        if s.options.live{ui.label(small(tr("Direct")));}
+        if s.options.upwards{ui.label(small(tr("Vers le haut")));}
         if edited || old!=(s.settings,s.within,t.big,s.options){
             let mut retained=old.3;
             retained.wrap=s.options.wrap;
@@ -164,7 +165,7 @@ pub fn controls(
             let n=s.hits.len();
             ui.separator();
             let total=s.hits.total();
-            if total==0{ui.label(small("Aucun résultat"));}
+            if total==0{ui.label(small(tr("Aucun résultat")));}
             else if n==0{ui.label(mono(format!("{total} occurrences · comptage seul"),colors().value));}
             else{
                 if total>n{ui.colored_label(colors().warning,format!("Liste limitée à {n} sur {total}"));}
@@ -175,7 +176,7 @@ pub fn controls(
                 }
             }
             if let Some(note)=s.notice{ui.label(small(note));}
-            if ui.button("Effacer").clicked(){action=Some(Clear);}
+            if ui.button(tr("Effacer")).clicked(){action=Some(Clear);}
         }
     });
     if !s.query.is_empty() && s.query.len() <= 4096 {
@@ -196,12 +197,12 @@ pub fn controls(
     }
     if s.replace {
         ui.horizontal_wrapped(|ui| {
-            ui.label("Remplacer par");
+            ui.label(tr("Remplacer par"));
             let input = ui.add(
                 TextEdit::singleline(&mut s.replacement)
                     .font(TextStyle::Monospace)
                     .desired_width(228.)
-                    .hint_text("Vide pour supprimer"),
+                    .hint_text(tr("Vide pour supprimer")),
             );
             let can = t.doc.capabilities().editable() && s.index.is_some_and(|i|s.included.contains(i)) && t.save.is_none();
             substitute = ui
@@ -215,15 +216,15 @@ pub fn controls(
                 )
                 .clicked()
                 || can && input.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
-            if ui.add_enabled(can,Button::new("Puis précédent")).on_hover_text("Remplacer et rechercher vers le début").clicked(){follow=Some(true);}
-            if ui.add_enabled(can,Button::new("Puis suivant")).on_hover_text("Remplacer et rechercher vers la fin").clicked(){follow=Some(false);}
+            if ui.add_enabled(can,Button::new(tr("Puis précédent"))).on_hover_text(tr("Remplacer et rechercher vers le début")).clicked(){follow=Some(true);}
+            if ui.add_enabled(can,Button::new(tr("Puis suivant"))).on_hover_text(tr("Remplacer et rechercher vers la fin")).clicked(){follow=Some(false);}
             let n=s.included.count(s.hits.len());
             let complete=n>0 && s.hits.len()==s.hits.total();
-            if ui.add_enabled(complete && t.save.is_none() && t.doc.capabilities().editable(),Button::new(if n==s.hits.len(){"Tout remplacer"}else{"Remplacer la sélection cochée"}).fill(colors().selection)).on_hover_text("Toutes les occurrences sans chevauchement, dans le sens choisi dans Options. Une seule annulation.").on_disabled_hover_text("Lancez une recherche complète, sans limite de lignes, dans un document modifiable").clicked(){action=Some(ReplaceAll);}
+            if ui.add_enabled(complete && t.save.is_none() && t.doc.capabilities().editable(),Button::new(if n==s.hits.len(){tr("Tout remplacer")}else{tr("Remplacer la sélection cochée")}).fill(colors().selection)).on_hover_text("Toutes les occurrences sans chevauchement, dans le sens choisi dans Options. Une seule annulation.").on_disabled_hover_text("Lancez une recherche complète, sans limite de lignes, dans un document modifiable").clicked(){action=Some(ReplaceAll);}
             ui.checkbox(&mut s.pad,"Compléter par des zéros").on_hover_text("Conserver la taille du motif, sans tronquer les valeurs trop longues");
         });
     }
-    groups::show(ui.ctx(), t);
+    groups::show(ui, t);
     let result = if let Some(i) = recall {
         groups::recall(t, i)
     } else if let Some(backwards) = follow {

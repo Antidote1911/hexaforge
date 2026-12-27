@@ -1,0 +1,7 @@
+// Ouvrir medias.bin puis choisir un champ dans Structure.
+// Le dernier tableau contient une seconde de silence PCM mono à 44 100 Hz.
+LittleEndian();
+int64 date_ms;
+ubyte logo_png[816] <optimize=true>;
+ubyte palette_rgb[768] <optimize=true>;
+int16 silence[44100] <optimize=true>;

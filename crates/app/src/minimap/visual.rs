@@ -13,7 +13,8 @@ struct Tile {
 }
 pub struct Visual {
     visible: bool,
-    detached: bool,
+    detached: Option<crate::secondary::Placement>,
+    opening: bool,
     settings: Settings,
     source: Option<(TabId, Snapshot, bool, Settings)>,
     tiles: Vec<Tile>,
@@ -29,7 +30,8 @@ impl Default for Visual {
     fn default() -> Self {
         Self {
             visible: false,
-            detached: false,
+            detached: None,
+            opening: true,
             settings: Settings {
                 columns: 96,
                 ..Default::default()
@@ -59,6 +61,7 @@ impl Visual {
         }
     }
     fn stop(&mut self) {
+        self.opening = true;
         self.play = false;
         self.source = None;
         self.tiles.clear();
@@ -68,18 +71,21 @@ impl Visual {
         if !self.visible {
             return;
         }
+        if std::mem::take(&mut self.opening) {
+            self.detached = crate::secondary::initial_tool(ctx, vec2(570., 590.));
+        }
         let mut open = true;
-        if self.detached {
+        if let Some(placement) = self.detached.filter(|_| !ctx.embed_viewports()) {
             let builder = ViewportBuilder::default()
                 .with_title(format!("Visualisation — {}", t.title()))
                 .with_inner_size([570., 590.])
                 .with_min_inner_size([330., 250.]);
             ctx.show_viewport_immediate(
                 ViewportId::from_hash_of("visualize-view"),
-                builder,
+                placement.apply(builder),
                 |root, _| {
                     if root.input(|i| i.viewport().close_requested()) {
-                        self.detached = false;
+                        self.detached = None;
                         return;
                     }
                     if !enabled {
@@ -91,14 +97,15 @@ impl Visual {
                 },
             );
         } else {
-            Window::new("Visualisation des octets")
+            let window = Window::new("Visualisation des octets")
                 .id(Id::unique("visualize-window"))
                 .default_pos(ctx.content_rect().center() - vec2(260., 242.))
                 .default_size(vec2(520., 486.))
                 .min_size(vec2(320., 220.))
                 .open(&mut open)
-                .enabled(enabled)
-                .show(ctx, |ui| self.draw(ui, t));
+                .enabled(enabled);
+            let (_, request) = crate::secondary::embedded(ctx, window, |ui| self.draw(ui, t));
+            self.detached = request.map(|r| crate::secondary::Placement::new(ctx, r));
         }
         self.visible = open;
         if !open {
@@ -135,15 +142,8 @@ impl Visual {
             if ui.checkbox(&mut self.follow, "Suivre le curseur").changed() {
                 self.last_position = None;
             }
-            if ui
-                .button(if self.detached {
-                    "Rattacher"
-                } else {
-                    "Détacher"
-                })
-                .clicked()
-            {
-                self.detached = !self.detached;
+            if self.detached.is_some() && ui.button(crate::interface::tr("Rattacher")).clicked() {
+                self.detached = None;
                 ui.ctx().request_repaint_of(ViewportId::ROOT);
             }
         });

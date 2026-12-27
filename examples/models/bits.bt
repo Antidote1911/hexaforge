@@ -1,0 +1,20 @@
+// Exemple sur trois octets — D5 79 07
+LittleEndian();
+BitfieldDisablePadding();
+BitfieldLeftToRight();
+enum <ubyte> Mode { Repos=0, Mesure=1, Alerte=3 } mode : 2;
+ubyte valide : 1;
+ubyte : 2;
+typedef enum <ubyte> {
+    Local=1, Distant=2, Journal=4, Prioritaire=8
+} Options <edit=flags>;
+Options options : 4;
+ubyte compteur : 7;
+
+BitfieldEnablePadding();
+BitfieldRightToLeft();
+BitfieldSetAutoCheckBox(false);
+ubyte brut : 1;
+BitfieldSetAutoCheckBox(true);
+ubyte actif : 1;
+ubyte secours : 1;

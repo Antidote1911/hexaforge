@@ -1,0 +1,18 @@
+RunTemplate();
+WriteByte(0,-1); WriteUByte(0,1); WriteShort(0,-2); WriteUShort(0,2);
+WriteInt(0,-3); WriteUInt(0,3); WriteInt64(0,-4); WriteUInt64(0,4);
+WriteQuad(0,-5); WriteUQuad(0,5);
+WriteHFloat(0,1.5); WriteFloat(0,2.5); WriteDouble(0,3.5);
+Assert(ReadDouble()==3.5 && IsModified());
+WriteWString(0,L"QR"); WriteString(0,"ab"); uchar raw[2]="CD"; WriteBytes(raw,2,2);
+InsertBytes(4,2); DeleteBytes(4,2);
+SetSelection(0,2); CutToClipboard(); PasteFromClipboard();
+Assert(ReadString(0,4)=="abCD");
+Assert(ReplaceAll("CD","cd")==1);
+Assert(HexOperation(HEXOP_ADD,0,4,(uchar)1)==4);
+SortRecords(1,"ubyte",0,0,0,4,false); Assert(ReadString(0,4)=="edcb");
+OverwriteBytes(0,FileSize(),32); WriteString(0,"b\na\n");
+SetFileInterface("Text");
+TextWriteLine("d",0,false); TextWriteLineW(L"c",1,false);
+SortLines(0,4); Assert(ReadString(0,4)=="c\nd\n");
+Exit(7);

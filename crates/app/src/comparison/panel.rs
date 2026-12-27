@@ -340,7 +340,7 @@ impl Comparison {
             return;
         };
         if self.visual.open {
-            self.visual_panel(ui.ctx(), tabs, pair, active, &report);
+            self.visual_panel(ui, tabs, pair, active, &report);
         }
         let n = report.differences.len();
         let mut merge = None;

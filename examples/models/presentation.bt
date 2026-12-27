@@ -1,0 +1,14 @@
+// Fichier associé : examples/catalogue/thermo.hfm.
+LittleEndian();
+SetStyle(sHeading1);
+DisplayFormatHex();
+ubyte signature1;
+ubyte signature2;
+SetStyle(sSection2);
+DisplayFormatDecimal();
+ubyte version;
+ThemeAutoScaleColors(ThemeIsDark(), 0.6);
+SetColor(cWhite, 0xA26632);
+DisplayFormatDecimalHex();
+short mesure <comment="Dixièmes de degré Celsius">;
+Printf("Version %d · %.1f °C\n",version,mesure/10.0);

@@ -1,0 +1,8 @@
+// Ouvrir examples/formatting/capteurs.cpp en vue texte.
+// Modifier la déclaration en conservant la fin de ligne du fichier.
+Assert(TextGetNumLines() >= 3, "Ouvrez capteurs.cpp en vue texte.");
+char initial[96];
+int n = TextReadLine(initial, 2, 95, false);
+Assert(initial == "struct Capteur{uint32_t id;float valeur;bool actif;};", "Déclaration inattendue.");
+TextWriteLine("struct Capteur { uint32_t id; float valeur; bool actif; };", 2, false);
+Printf("Ligne 3 · %d → %d octets, fin de ligne conservée\n", n, TextGetLineSize(2, false));

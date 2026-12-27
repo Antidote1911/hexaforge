@@ -1,0 +1,12 @@
+// Ouvrir examples/formatting/capteurs.cpp en vue texte.
+// Les lignes et les colonnes de l’API 010 commencent à zéro.
+local int64 lignes = TextGetNumLines();
+Assert(lignes >= 3, "Ouvrez capteurs.cpp en vue texte.");
+local int64 debut = TextLineToAddress(2);
+local int64 nom = TextColumnToAddress(2, 7);
+local char extrait[96];
+local int lus = TextReadLine(extrait, 2, 95, false);
+Printf("Ligne %d sur %d, %d octets sans la fin de ligne\n", TextAddressToLine(nom) + 1, lignes, lus);
+Printf("%s\nColonne %d, octet 0x%X", extrait, TextAddressToColumn(nom) + 1, nom);
+FSeek(nom);
+char identifiant[7];

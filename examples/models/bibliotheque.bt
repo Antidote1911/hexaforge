@@ -1,0 +1,9 @@
+// Deux fonctions de la bibliothèque Zstandard déjà liée à HexaForge (64 bits).
+#link "zstd"
+uint ZSTD_versionNumber(void);
+uint64 ZSTD_compressBound(uint64 taille);
+#endlink
+
+local uint version = ZSTD_versionNumber();
+local uint64 borne = ZSTD_compressBound(FileSize());
+Printf("Zstandard %u · %u octets · borne %u octets\n", version, FileSize(), borne);

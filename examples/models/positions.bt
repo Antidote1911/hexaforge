@@ -1,0 +1,17 @@
+// Exemple sur quatre octets — 42 07 34 12
+int lireCode(struct Entete &source) {
+    return source.code;
+}
+struct Entete {
+    ubyte code;
+    struct Detail {
+        ubyte version;
+        ushort valeur;
+        local int copie = lireCode(parentof(this));
+    } detail;
+    local int identifiant = lireCode(this);
+} entete;
+local uint position = startof(entete.detail.valeur);
+local uint taille = sizeof(entete);
+local int present = exists(entete.detail.version);
+local int disponible = function_exists(lireCode);

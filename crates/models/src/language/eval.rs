@@ -1,15 +1,53 @@
+mod bits;
+mod controls;
+mod conversion;
+mod decode;
+mod display;
+mod files;
 mod flow;
+mod formats;
+mod inspect;
+mod opcode;
+mod pages;
+mod pattern;
+mod pointer;
+mod presentation;
+mod reflection;
+pub mod script;
+mod sections;
+mod text;
+mod writer;
 use super::{Budget, Error, Field, Language, Request, Result, parse::*};
-use flow::{Exit, Frame, Local};
+use flow::{Exit, Frame, Locals};
+use formats::Format;
 use hexaforge_core::Snapshot;
 use hexaforge_editor::inspector::Kind;
 use std::collections::BTreeMap;
+use std::sync::Arc;
+pub use writer::Writer;
+
+pub(super) fn builtin_constant(name: &str) -> Option<i128> {
+    opcode::constant(name)
+        .or_else(|| (name == "NULL").then_some(0))
+        .or_else(|| presentation::named_color(name))
+        .or_else(|| display::constant(name))
+        .or_else(|| flow::environment::constant(name))
+        .or_else(|| flow::charset::constant(name))
+        .or_else(|| flow::checksums::constant(name))
+        .or_else(|| flow::operations::constant(name))
+        .or_else(|| flow::search::constant(name))
+}
 
 #[derive(Clone, Copy)]
 enum Scalar {
     Num(Kind),
+    Wide(usize, bool),
     Char,
+    WideChar,
     String,
+    WideString,
+    Format(Format),
+    Opcode,
     Padding,
 }
 fn scalar(name: &str, language: Language) -> Option<Scalar> {
@@ -25,12 +63,16 @@ fn scalar(name: &str, language: Language) -> Option<Scalar> {
             "u32" => Uint(4),
             "u48" => Uint(6),
             "u64" => Uint(8),
+            "u96" => return Some(Scalar::Wide(12, false)),
+            "u128" => return Some(Scalar::Wide(16, false)),
             "s8" => Int(1),
             "s16" => Int(2),
             "s24" => Int(3),
             "s32" => Int(4),
             "s48" => Int(6),
             "s64" => Int(8),
+            "s96" => return Some(Scalar::Wide(12, true)),
+            "s128" => return Some(Scalar::Wide(16, true)),
             "float" => Float(4),
             "double" => Float(8),
             "float16" => Float(2),
@@ -49,6 +91,16 @@ fn scalar(name: &str, language: Language) -> Option<Scalar> {
             "float" => Float(4),
             "double" => Float(8),
             "hfloat" => Float(2),
+            "dosdate" => return Some(Scalar::Format(Format::Date)),
+            "dostime" => return Some(Scalar::Format(Format::Time)),
+            "time_t" => return Some(Scalar::Format(Format::Unix)),
+            "time64_t" => return Some(Scalar::Format(Format::Unix64)),
+            "filetime" => return Some(Scalar::Format(Format::File)),
+            "oletime" => return Some(Scalar::Format(Format::Ole)),
+            "guid" => return Some(Scalar::Format(Format::Guid)),
+            "opcode" => return Some(Scalar::Opcode),
+            "wchar_t" => return Some(Scalar::WideChar),
+            "wstring" => return Some(Scalar::WideString),
             "string" => return Some(Scalar::String),
             _ => return None,
         },
@@ -58,12 +110,17 @@ fn scalar(name: &str, language: Language) -> Option<Scalar> {
 
 #[derive(Clone, Copy)]
 struct Place {
+    section: u64,
+    lower: u64,
+    upper: u64,
     pos: u64,
     big: bool,
     depth: usize,
     line: usize,
 }
+#[derive(Clone)]
 struct Unit {
+    generation: usize,
     start: u64,
     width: usize,
     used: usize,
@@ -71,24 +128,58 @@ struct Unit {
 }
 
 struct Engine<'a, 'b> {
-    program: &'a Program,
-    source: &'a Snapshot,
-    request: &'a Request,
+    program: &'a Arc<Program>,
+    writing: bool,
+    output: super::Output,
+    memory: sections::Memory,
+    directory: Option<Box<flow::directories::Directory>>,
+    launch: &'a super::EditorState,
+    clipboard: Option<Box<flow::clipboard::Clipboard>>,
+    search: Option<Box<flow::search::Cursor>>,
+    display: display::Display,
+    random: Option<rand::rngs::SmallRng>,
+    objects: BTreeMap<String, inspect::Object>,
+    links: Vec<BTreeMap<String, String>>,
+    bits: bits::Settings,
+    formats: opcode::State,
+    text_index: Option<(Snapshot, Arc<hexaforge_editor::lines::Index>)>,
+    source: Snapshot,
+    script: Option<Box<script::State<'a>>>,
+    request: Request,
     budget: &'a mut Budget<'b>,
     values: BTreeMap<String, i128>,
-    locals: Vec<BTreeMap<String, Local>>,
+    strings: BTreeMap<String, super::string::Units>,
+    aliases: BTreeMap<String, String>,
+    windows: &'a super::pages::Windows,
+    pending: BTreeMap<String, pages::Pending>,
+    loaded: std::collections::BTreeSet<String>,
+    locals: Vec<Locals>,
+    recorded: Vec<super::LocalValue>,
+    slots: BTreeMap<(usize, String, usize), usize>,
     frame_base: usize,
+    protected_scopes: usize,
     calls: Vec<(String, usize)>,
     steps: usize,
     nesting: usize,
+    checkpoints: usize,
 }
 impl Engine<'_, '_> {
+    // A nested script function may have resized its target since an enclosing
+    // frame was created. Never read a byte of the original unselected suffix.
+    fn current_place(&self, mut at: Place) -> Place {
+        if self.script.is_some() {
+            at.upper = self.request.range.end;
+            at.pos = at.pos.min(at.upper);
+        }
+        at
+    }
+
     fn checked(&self, at: Place, n: u64) -> Result<u64> {
         at.pos
             .checked_add(n)
-            .filter(|&end| end <= self.request.range.end && at.pos >= self.request.range.start)
+            .filter(|&end| end <= self.current_place(at).upper && at.pos >= at.lower)
             .ok_or_else(|| {
-                Error::new(
+                Error::data(
                     at.line,
                     format!("Lecture tronquée à 0x{:X} · {n} octets demandés", at.pos),
                 )
@@ -96,23 +187,24 @@ impl Engine<'_, '_> {
     }
     fn address(&mut self, value: &Value, at: Place) -> Result<u64> {
         let offset = self.value(value, "", at)?;
-        self.request
-            .range
-            .start
+        at.lower
             .checked_add(offset)
-            .filter(|&p| p <= self.request.range.end)
+            .filter(|&p| p >= at.lower && p <= at.upper)
             .ok_or_else(|| {
-                Error::new(
+                Error::data(
                     at.line,
                     format!(
                         "Position 0x{offset:X} hors de la plage de {} octets",
-                        self.request.range.end - self.request.range.start
+                        at.upper - at.lower
                     ),
                 )
             })
     }
     fn bytes(&self, at: Place, n: u64) -> Result<Vec<u8>> {
         let end = self.checked(at, n)?;
+        if at.section != 0 {
+            return self.memory.slice(at.section, at.pos..end, at.line);
+        }
         self.source
             .slice(at.pos..end)
             .map_err(|e| Error::new(at.line, format!("0x{:X} — {e}", at.pos)))
@@ -138,10 +230,17 @@ impl Engine<'_, '_> {
         } else {
             format!("{parent}.{name}")
         };
-        self.budget
-            .field(at.line, at.depth, &path, at.pos - self.request.range.start)?;
+        self.budget.field(
+            at.line,
+            at.depth,
+            &path,
+            at.pos.saturating_sub(self.request.range.start),
+        )?;
         let mut f = Field::new(name, at.pos..at.pos, ty, "");
         f.path = path;
+        self.memory
+            .reflection
+            .allocate_color(&f.path, self.budget, at.line)?;
         f.big = at.big;
         f.line = Some(at.line);
         Ok(f)
@@ -159,129 +258,46 @@ impl Engine<'_, '_> {
             .ok_or_else(|| Error::new(at.line, "Nombre non représentable"))?;
         if let Kind::Float(_) = kind {
             field.color = [202, 166, 255];
+            let n = flow::decoded_real(kind, &data, at.big, at.line)?;
+            self.memory.reals.insert(field.path.clone(), n);
             return Ok(0);
         }
         let value = field
             .value
             .parse::<i128>()
             .map_err(|_| Error::new(at.line, "Nombre invalide"))?;
+        field.integer = Some(value);
         self.values.insert(field.path.clone(), value);
         Ok(value)
     }
-    fn text(&mut self, f: &mut Field, at: Place, n: Option<u64>) -> Result<()> {
-        let cap = self.budget.limits.value_bytes.min(65536) as u64;
-        let mut data = if let Some(n) = n {
-            if n > cap {
-                return Err(Error::new(at.line, "Chaîne trop longue"));
-            }
-            self.bytes(at, n)?
-        } else {
-            let mut s = Vec::new();
-            for i in 0..=cap {
-                let p = self.checked(at, i)?;
-                let b = self.bytes(Place { pos: p, ..at }, 1)?[0];
-                if b == 0 {
-                    s.push(0);
-                    break;
-                }
-                if i == cap {
-                    return Err(Error::new(
-                        at.line,
-                        "Chaîne sans terminaison dans la limite autorisée",
-                    ));
-                }
-                s.push(b);
-            }
-            s
-        };
-        f.range.end += data.len() as u64;
-        if let Some(i) = data.iter().position(|&b| b == 0) {
-            data.truncate(i);
-        }
-        self.budget.charge(at.line, 4 * data.len() + 2)?;
-        f.value = format!("{:?}", String::from_utf8_lossy(&data));
-        f.color = [186, 214, 138];
-        Ok(())
-    }
-    fn bit(
+    fn wide_number(
         &mut self,
         field: &mut Field,
-        at: Place,
-        first: usize,
         width: usize,
         signed: bool,
-    ) -> Result<()> {
-        let start = first / 8;
-        let end = (first + width).div_ceil(8);
-        let pos = self.checked(at, start as u64)?;
-        let data = self.bytes(Place { pos, ..at }, (end - start) as u64)?;
-        let mut value = 0u64;
-        for i in 0..width {
-            let bit = first % 8 + i;
-            let source = if at.big { 7 - bit % 8 } else { bit % 8 };
-            let dest = if at.big { width - 1 - i } else { i };
-            value |= u64::from((data[bit / 8] >> source) & 1) << dest;
-        }
-        let b = u128::from(at.pos) * 8 + first as u128;
-        field.bit_range = Some(b..b + width as u128);
-        field.range = pos..pos + data.len() as u64;
-        field.value = if signed {
-            let shift = 64 - width;
-            (((value << shift) as i64) >> shift).to_string()
-        } else {
-            value.to_string()
-        };
-        if let Ok(v) = field.value.parse::<i128>() {
-            self.values.insert(field.path.clone(), v);
-        }
-        field.color = [255, 185, 96];
-        Ok(())
-    }
-    fn padded(
-        &mut self,
-        decl: &Declaration,
-        name: &str,
-        parent: &str,
         at: Place,
-        width: usize,
-        packing: &mut Option<Unit>,
-    ) -> Result<(Field, u64)> {
-        let ty = self.resolve(&decl.ty, at.line)?;
-        let (size, signed) = match scalar(ty, self.request.language) {
-            Some(Scalar::Num(Kind::Uint(n))) => (n, false),
-            Some(Scalar::Num(Kind::Int(n))) => (n, true),
-            Some(Scalar::Char) => (1, true),
-            _ => {
-                return Err(Error::new(
-                    at.line,
-                    "Type entier attendu avant le champ de bits",
-                ));
-            }
-        };
-        if width > size * 8 {
-            return Err(Error::new(
-                at.line,
-                "Champ plus large que son type de stockage",
-            ));
+    ) -> Result<()> {
+        let mut data = self.bytes(at, width as u64)?;
+        if at.big {
+            data.reverse();
         }
-        if packing
-            .as_ref()
-            .is_none_or(|u| u.width != size || u.used + width > size * 8 || at.big != u.big)
-        {
-            self.checked(at, size as u64)?;
-            *packing = Some(Unit {
-                start: at.pos,
-                width: size,
-                used: 0,
-                big: at.big,
-            });
+        let negative = signed && data[width - 1] & 0x80 != 0;
+        let mut raw = [if negative { 0xff } else { 0 }; 16];
+        raw[..width].copy_from_slice(&data);
+        field.range.end += width as u64;
+        field.read_only = true;
+        let value = i128::from_le_bytes(raw);
+        if !signed && value < 0 {
+            let n = u128::from_le_bytes(raw);
+            self.budget.charge(at.line, field.path.len() + 64)?;
+            self.memory.wide.insert(field.path.clone(), n);
+            field.value = n.to_string();
+        } else {
+            field.value = value.to_string();
+            field.integer = Some(value);
+            self.values.insert(field.path.clone(), value);
         }
-        let u = packing.as_mut().unwrap();
-        let loc = Place { pos: u.start, ..at };
-        let mut f = self.new_field(name, &format!("{} : {width}", decl.ty), parent, loc)?;
-        self.bit(&mut f, loc, u.used, width, signed)?;
-        u.used += width;
-        Ok((f, u.start + size as u64))
+        Ok(())
     }
     fn declaration(
         &mut self,
@@ -292,28 +308,134 @@ impl Engine<'_, '_> {
         packing: &mut Option<Unit>,
     ) -> Result<(Field, u64)> {
         at.line = d.line;
-        at.big = d.big.unwrap_or(at.big);
         if let Some(expr) = &d.at {
             at.pos = self.address(expr, at)?;
         }
+        if let Some(pointer) = &d.pointer {
+            *packing = None;
+            self.bits.reset_shift();
+            return self.pointer(d, pointer, name, parent, at);
+        }
+        self.contents(d, name, parent, at, packing)
+    }
+
+    fn contents(
+        &mut self,
+        d: &Declaration,
+        name: &str,
+        parent: &str,
+        mut at: Place,
+        packing: &mut Option<Unit>,
+    ) -> Result<(Field, u64)> {
+        at.big = d.big.unwrap_or(at.big);
+        let resolved = self.resolve(&d.ty, at.line)?.to_owned();
+        if d.big.is_none()
+            && matches!(
+                self.program.types.get(&resolved),
+                Some(Definition::Bits { order: None, .. })
+            )
+            && let Some(big) = self.program.pragmas.bit_order
+        {
+            at.big = big;
+        }
+        let style = self.style(d)?;
+        if style.size.is_some() && d.bits.is_some() {
+            return Err(Error::new(
+                at.line,
+                "size incompatible avec les champs de bits",
+            ));
+        }
+        let declared = style.size.is_some();
+        if self.request.language == Language::Pattern
+            && let Some(format) = resolved.strip_prefix("builtin::hex::dec::")
+        {
+            if d.count.is_some() || declared {
+                return Err(Error::new(
+                    at.line,
+                    "Le décodeur utilise la taille du champ source",
+                ));
+            }
+            *packing = None;
+            self.bits.reset_shift();
+            let mut field = self.new_field(name, format, parent, at)?;
+            self.decode(&mut field, &d.args, parent, at)?;
+            self.present(&mut field, &style, at)?;
+            let end = field.range.end;
+            return Ok((field, end));
+        }
+        if !d.args.is_empty()
+            && (!matches!(
+                self.program.types.get(&resolved),
+                Some(Definition::Group { .. })
+            ) || declared)
+        {
+            return Err(Error::new(
+                d.line,
+                "Arguments attendus sur une structure ou union sans taille différée",
+            ));
+        }
         if let Some(width) = d.bits {
-            return self.padded(d, name, parent, at, width, packing);
+            let (mut f, end) = self.template_bits(d, name, parent, at, width, packing)?;
+            self.decorate(&mut f, &resolved, &style, at)?;
+            return Ok((f, end));
         }
         *packing = None;
+        let group = matches!(
+            self.program.types.get(&resolved),
+            Some(Definition::Group { union: false, .. })
+        );
+        if !group || declared {
+            self.bits.reset_shift();
+        }
         let mut f = self.new_field(name, &d.ty, parent, at)?;
-        let resolved = self.resolve(&d.ty, at.line)?.to_owned();
-        if let Some(count) = &d.count {
+        if declared {
+            self.remember(&f)?;
+        }
+        let declared = self.declared_size(&style, &resolved, parent, &f.path, at)?;
+        let opcode = matches!(
+            scalar(&resolved, self.request.language),
+            Some(Scalar::Opcode)
+        );
+        if !opcode && style.disasm.is_some() {
+            return Err(Error::new(
+                at.line,
+                "L’attribut disasm exige un champ Opcode",
+            ));
+        }
+        if opcode {
+            let count = match &d.count {
+                Some(Count::Exact(value)) => Some(self.value(value, parent, at)?),
+                Some(Count::UntilNull) => {
+                    return Err(Error::new(
+                        at.line,
+                        "Longueur en octets attendue pour Opcode",
+                    ));
+                }
+                None => None,
+            };
+            self.instructions(&mut f, at, count, &style, parent)?;
+            self.decorate(&mut f, &resolved, &style, at)?;
+        } else if let Some(count) = &d.count {
+            let color_array = style.edit == Some(Edit::Color)
+                && scalar(&resolved, self.request.language).is_some();
             let n = match count {
                 Count::Exact(value) => Some(self.value(value, parent, at)?),
                 Count::UntilNull => None,
             };
+            if n.is_some_and(|n| n > self.program.pragmas.array) {
+                return Err(Error::new(
+                    at.line,
+                    "Nombre d’éléments supérieur à array_limit",
+                ));
+            }
             f.type_name = format!(
                 "{}[{}]",
                 d.ty,
                 n.map_or_else(String::new, |v| v.to_string())
             );
             match scalar(&resolved, self.request.language) {
-                Some(Scalar::Char) => self.text(&mut f, at, n)?,
+                Some(Scalar::Char) => self.text(&mut f, at, n, false, false)?,
+                Some(Scalar::WideChar) => self.text(&mut f, at, n, true, false)?,
                 Some(Scalar::Padding) => {
                     let n =
                         n.ok_or_else(|| Error::new(at.line, "Taille du remplissage attendue"))?;
@@ -324,6 +446,16 @@ impl Engine<'_, '_> {
                     let n = n.ok_or_else(|| {
                         Error::new(at.line, "Taille explicite attendue pour ce tableau")
                     })?;
+                    if !color_array
+                        && let Some(stride) =
+                            self.page_stride(&resolved, n, &style, declared, d.line)?
+                    {
+                        self.defer(&mut f, &resolved, at, Some(n), stride, &style)?;
+                        self.present(&mut f, &style, at)?;
+                        f.read_only = style.edit == Some(Edit::None);
+                        let end = f.range.end;
+                        return Ok((f, end));
+                    }
                     if n > self
                         .budget
                         .limits
@@ -337,33 +469,86 @@ impl Engine<'_, '_> {
                         ));
                     }
                     f.color = [114, 211, 183];
+                    let previous = self.memory.reflection.index;
                     for i in 0..n {
+                        self.memory.reflection.index = i;
                         let loc = Place {
                             pos: f.range.end,
                             depth: at.depth + 1,
                             ..at
                         };
                         let mut child = self.new_field(&format!("[{i}]"), &d.ty, &f.path, loc)?;
-                        self.one(&mut child, &resolved, loc)?;
+                        if let Some(size) = declared {
+                            self.sized(&mut child, &resolved, loc, size)?;
+                        } else {
+                            self.one(&mut child, &resolved, loc, &d.args, parent)?;
+                        }
+                        if !color_array {
+                            self.decorate(&mut child, &resolved, &style, loc)?;
+                        }
+                        self.remember(&child)?;
                         f.range.end = child.range.end;
                         f.children.push(child);
                     }
+                    self.memory.reflection.index = previous;
+                }
+            }
+            if color_array
+                || matches!(
+                    scalar(&resolved, self.request.language),
+                    Some(Scalar::Char | Scalar::WideChar)
+                )
+            {
+                self.decorate(&mut f, &resolved, &style, at)?;
+            } else {
+                self.present(&mut f, &style, at)?;
+                if style.edit == Some(Edit::None) {
+                    f.read_only = true;
                 }
             }
         } else {
-            self.one(&mut f, &resolved, at)?;
+            if let Some(size) = declared {
+                if style.edit == Some(Edit::Color) {
+                    self.sized(&mut f, &resolved, at, size)?;
+                } else {
+                    self.defer(&mut f, &resolved, at, None, size, &style)?;
+                }
+            } else {
+                self.one(&mut f, &resolved, at, &d.args, parent)?;
+            }
+            self.decorate(&mut f, &resolved, &style, at)?;
+        }
+        if group
+            && self.request.language == Language::Pattern
+            && let Some(first) = f.children.first()
+        {
+            f.range.start = f.range.start.min(first.range.start);
         }
         let end = f.range.end;
         Ok((f, end))
     }
-    fn one(&mut self, f: &mut Field, ty: &str, at: Place) -> Result<()> {
+    fn one(
+        &mut self,
+        f: &mut Field,
+        ty: &str,
+        at: Place,
+        args: &[Value],
+        parent: &str,
+    ) -> Result<()> {
         if let Some(s) = scalar(ty, self.request.language) {
             match s {
                 Scalar::Num(kind) => {
                     self.number(f, kind, at)?;
                 }
-                Scalar::Char => self.text(f, at, Some(1))?,
-                Scalar::String => self.text(f, at, None)?,
+                Scalar::Wide(width, signed) => self.wide_number(f, width, signed, at)?,
+                Scalar::Format(kind) => self.formatted(f, kind, at)?,
+                Scalar::Opcode => {
+                    return Err(Error::new(at.line, "Mode de décodage Opcode manquant"));
+                }
+                Scalar::Char => self.text(f, at, Some(1), false, true)?,
+                Scalar::WideChar => self.text(f, at, Some(1), true, true)?,
+                Scalar::String => self.text(f, at, None, false, false)?,
+                Scalar::WideString => self.text(f, at, None, true, false)?,
                 Scalar::Padding => {
                     return Err(Error::new(
                         at.line,
@@ -383,21 +568,38 @@ impl Engine<'_, '_> {
             Definition::Alias(_) => unreachable!(),
             Definition::Enum { repr, names } => {
                 let ty = self.resolve(repr, at.line)?;
-                let Some(Scalar::Num(kind @ (Kind::Int(_) | Kind::Uint(_)))) =
-                    scalar(ty, self.request.language)
-                else {
-                    return Err(Error::new(
-                        at.line,
-                        "Type entier attendu pour une énumération",
-                    ));
-                };
-                let n = self.number(f, kind, at)?;
-                if let Some(name) = names.get(&n) {
+                match scalar(ty, self.request.language) {
+                    Some(Scalar::Num(kind @ (Kind::Int(_) | Kind::Uint(_)))) => {
+                        self.number(f, kind, at)?;
+                    }
+                    Some(Scalar::Wide(width, signed)) => self.wide_number(f, width, signed, at)?,
+                    _ => {
+                        return Err(Error::new(
+                            at.line,
+                            "Type entier attendu pour une énumération",
+                        ));
+                    }
+                }
+                if let Some(n) = f.integer
+                    && let Some(name) = names.get(&n)
+                {
                     f.value = format!("{name} ({n})");
                 }
                 f.kind = None;
             }
-            Definition::Group { union, fields } => {
+            Definition::Group {
+                union,
+                fields,
+                parameters,
+            } => {
+                if !parameters.is_empty() || !args.is_empty() {
+                    let values = self.arguments(parameters, args, parent, at)?;
+                    self.bind(parameters, values, &f.path, at)?;
+                }
+                self.remember(f)?;
+                if self.program.reflect {
+                    self.memory.reflection.record(f, self.budget, at.line)?;
+                }
                 let mut frame = Frame::new(
                     Place {
                         depth: at.depth + 1,
@@ -407,12 +609,28 @@ impl Engine<'_, '_> {
                     *union,
                 );
                 self.group(fields, &mut frame)?;
+                if !parameters.is_empty() {
+                    self.unbind();
+                }
                 f.range.end = frame.end;
+                if let Some(first) = frame.fields.first()
+                    && (self.request.language == Language::Pattern || first.bit_range.is_some())
+                {
+                    f.range.start = f.range.start.min(first.range.start);
+                }
                 f.children = frame.fields;
+                if *union {
+                    self.bits.reset_shift();
+                }
             }
-            Definition::Bits(bits) => {
+            Definition::Bits { members, order } => {
                 let mut used = 0;
-                for bit in bits {
+                let size = order
+                    .as_ref()
+                    .map_or_else(|| members.iter().map(|b| b.width).sum(), |o| o.size);
+                f.range.end = self.checked(at, size.div_ceil(8) as u64)?;
+                let reverse = order.as_ref().is_some_and(|o| o.most_first != at.big);
+                for bit in members {
                     let loc = Place {
                         line: bit.line,
                         depth: at.depth + 1,
@@ -420,9 +638,13 @@ impl Engine<'_, '_> {
                     };
                     let mut child =
                         self.new_field(&bit.name, &format!("{} bits", bit.width), &f.path, loc)?;
-                    self.bit(&mut child, loc, used, bit.width, bit.signed)?;
+                    let first = if reverse {
+                        size - used - bit.width
+                    } else {
+                        used
+                    };
+                    self.bit(&mut child, loc, first, bit.width, bit.signed)?;
                     used += bit.width;
-                    f.range.end = child.range.end;
                     f.children.push(child);
                 }
             }
@@ -430,27 +652,70 @@ impl Engine<'_, '_> {
         Ok(())
     }
 }
+impl<'a, 'b> Engine<'a, 'b> {
+    fn new(
+        program: &'a Arc<Program>,
+        source: &'a Snapshot,
+        request: &'a Request,
+        budget: &'a mut Budget<'b>,
+        windows: &'a super::pages::Windows,
+    ) -> Self {
+        Engine {
+            writing: false,
+            output: Default::default(),
+            memory: Default::default(),
+            directory: None,
+            launch: &request.editor,
+            clipboard: None,
+            search: None,
+            display: Default::default(),
+            random: None,
+            objects: BTreeMap::new(),
+            links: Vec::new(),
+            bits: Default::default(),
+            formats: Default::default(),
+            text_index: None,
+            program,
+            source: source.clone(),
+            script: None,
+            request: request.clone(),
+            budget,
+            values: BTreeMap::new(),
+            strings: BTreeMap::new(),
+            windows,
+            aliases: BTreeMap::new(),
+            pending: BTreeMap::new(),
+            loaded: Default::default(),
+            locals: vec![Locals::default()],
+            recorded: vec![],
+            slots: BTreeMap::new(),
+            frame_base: 0,
+            protected_scopes: 0,
+            calls: vec![],
+            steps: 0,
+            nesting: 0,
+            checkpoints: 0,
+        }
+    }
+}
+
 pub(super) fn read(
-    program: &Program,
+    program: &Arc<Program>,
     source: &Snapshot,
     request: &Request,
     budget: &mut Budget<'_>,
-) -> Result<Field> {
-    let mut engine = Engine {
-        program,
-        source,
-        request,
-        budget,
-        values: BTreeMap::new(),
-        locals: vec![BTreeMap::new()],
-        frame_base: 0,
-        calls: vec![],
-        steps: 0,
-        nesting: 0,
-    };
+    windows: &super::pages::Windows,
+) -> Result<(Field, Box<super::Variables>)> {
+    let mut engine = Engine::new(program, source, request, budget, windows);
+    if request.language == Language::Pattern {
+        engine.mount_resources()?;
+    }
     let at = Place {
+        section: 0,
+        lower: request.range.start,
+        upper: request.range.end,
         pos: request.range.start,
-        big: request.big,
+        big: program.pragmas.endian.unwrap_or(request.big),
         depth: 1,
         line: 1,
     };
@@ -468,29 +733,49 @@ pub(super) fn read(
             return Err(Error::new(1, "Nom de type invalide"));
         }
         let d = Declaration {
+            pointer: None,
             line: 1,
             ty: place.ty.clone(),
             name: "valeur".into(),
             count: place.count.map(|n| Count::Exact(Value::Number(n))),
             at: None,
+            section: None,
             big: None,
             bits: None,
+            attrs: Attributes::default(),
+            args: vec![],
+            repeated: false,
         };
         let (field, end) = engine.declaration(&d, &d.name, "", at, &mut packing)?;
         root.children.push(field);
         root.range.end = end;
-        return Ok(root);
+        return Ok(engine.visible(root));
     }
     let mut frame = Frame::new(at, String::new(), false);
-    if matches!(
-        engine.sequence(&program.statements, &mut frame)?,
-        Exit::Break | Exit::Continue
-    ) {
+    let exit = engine
+        .sequence(&program.statements, &mut frame)
+        .map_err(|mut error| {
+            if !engine.output.text.is_empty() || !engine.output.warnings.is_empty() {
+                error.output = Some(Box::new(std::mem::take(&mut engine.output)));
+            }
+            error
+        })?;
+    if matches!(exit, Exit::Break | Exit::Continue) {
         return Err(Error::new(frame.at.line, "Instruction hors d’une boucle"));
     }
     root.children = frame.fields;
-    if root.children.is_empty() {
+    if root.children.is_empty()
+        && !engine
+            .recorded
+            .iter()
+            .any(|v| matches!(v.binding, super::Binding::Output { .. }))
+        && engine.memory.output.is_empty()
+        && engine.output.text.is_empty()
+        && engine.output.file.is_none()
+        && engine.output.warnings.is_empty()
+        && engine.output.status.is_none()
+    {
         return Err(Error::new(1, "Aucune variable à lire dans les données"));
     }
-    Ok(root)
+    Ok(engine.visible(root))
 }

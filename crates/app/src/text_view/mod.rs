@@ -71,6 +71,7 @@ pub struct View {
     index: Option<Arc<Index>>,
     job: Option<Job<Index>>,
     pending: Option<(Snapshot, Layout)>,
+    requested_line: Option<RequestedLine>,
     error: String,
     drag: Option<u64>,
 }
@@ -109,6 +110,7 @@ impl Default for View {
             index: None,
             job: None,
             pending: None,
+            requested_line: None,
             error: String::new(),
             drag: None,
         }
@@ -195,6 +197,7 @@ impl View {
         self.job = None;
         self.index = None;
         self.pending = None;
+        self.requested_line = None;
         self.visible = s.visible && !gaps;
         self.highlight = s.highlight;
         self.occurrences = Default::default();
@@ -216,6 +219,9 @@ impl View {
     }
 }
 impl View {
+    pub(crate) fn set_syntax(&mut self, syntax: Syntax) {
+        self.syntax = Some(syntax);
+    }
     pub(crate) fn current_syntax(&self) -> Option<Syntax> {
         self.syntax
     }
@@ -255,6 +261,12 @@ impl View {
                 self.maximum
             },
         }
+    }
+    pub(crate) fn model_layout(&self) -> Option<Layout> {
+        self.visible.then(|| Layout {
+            columns: 4096,
+            ..self.layout()
+        })
     }
     fn sync(&mut self, doc: &hexaforge_core::Document) -> io::Result<()> {
         let source = doc.snapshot();
@@ -300,6 +312,27 @@ impl View {
         }
         Ok(())
     }
+    // Resolve only after the actual view (including its wrapping and encoding)
+    // has an index. Large documents can take several frames to reach this point.
+    fn resolve_line(&mut self, idx: &Index, cursor: &mut Cursor) -> io::Result<bool> {
+        let Some(target) = self.requested_line.take() else {
+            return Ok(false);
+        };
+        if !idx.source.same_root(&target.source) {
+            return Err(io::Error::other(
+                "Document modifié avant le saut à la ligne",
+            ));
+        }
+        let start = idx.address(target.line, target.column)?;
+        let end = start
+            .checked_add(target.bytes)
+            .filter(|&n| n <= idx.source.len())
+            .ok_or_else(|| io::Error::other("Sélection hors du document"))?;
+        self.selection = None;
+        cursor.select(start..end);
+        Ok(true)
+    }
+
     fn selection(&self, c: &Cursor, len: u64) -> Option<(u64, u64)> {
         let r = c.selection(len)?;
         if let Some((a, b)) = self.selection
@@ -367,10 +400,36 @@ fn encoded_line(ending: Ending) -> &'static str {
         _ => "\n",
     }
 }
+struct RequestedLine {
+    source: Snapshot,
+    line: u64,
+    column: u64,
+    bytes: u64,
+}
+
 impl Tab {
+    pub(crate) fn launch_view(
+        &mut self,
+        text: Option<bool>,
+        line: Option<(u64, u64)>,
+        bytes: u64,
+    ) -> io::Result<()> {
+        if text.is_some_and(|show| self.text.visible != show) {
+            self.toggle_text()?;
+        }
+        self.text.requested_line = line.map(|(line, column)| RequestedLine {
+            source: self.doc.snapshot().clone(),
+            line,
+            column,
+            bytes,
+        });
+        Ok(())
+    }
+
     pub fn toggle_text(&mut self) -> io::Result<()> {
         let v = &mut self.text;
         if v.visible {
+            v.requested_line = None;
             v.code = Default::default();
             v.job = None;
             v.pending = None;
@@ -577,6 +636,50 @@ mod tests {
         t.text.sync(&t.doc)?;
         Ok(t)
     }
+    #[test]
+    fn line_requests_use_display_columns_and_byte_lengths() -> io::Result<()> {
+        for codec in [Encoding::Utf8, Encoding::Utf16Le, Encoding::Utf32Be] {
+            let mut t = make("A\r\n\técole\r\n", codec)?;
+            let count = codec.bytes("éco")?.len() as u64;
+            t.launch_view(Some(true), Some((2, 5)), count)?;
+            let index = t.text.ready(&t.doc)?;
+            assert!(t.text.resolve_line(&index, &mut t.cursor)?);
+            assert_eq!(t.payload()?.text, "éco");
+            let previous = t.cursor.pos;
+            for (position, len) in [((2, 16), 0), ((9, 1), 0), ((2, 1), u64::MAX)] {
+                t.launch_view(Some(true), Some(position), len)?;
+                assert!(t.text.resolve_line(&index, &mut t.cursor).is_err());
+                assert_eq!(t.cursor.pos, previous);
+                assert!(!t.text.resolve_line(&index, &mut t.cursor)?);
+            }
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn pending_position_waits_for_async_index_and_expires_on_change() -> io::Result<()> {
+        let mut t = make(&"mesure\n".repeat(45_000), Encoding::Utf8)?;
+        t.launch_view(Some(true), Some((44_001, 3)), 0)?;
+        if let Some(job) = t.text.job.take() {
+            t.text.index = Some(Arc::new(job.join()?));
+        }
+        let index = t.text.ready(&t.doc)?;
+        assert!(t.text.resolve_line(&index, &mut t.cursor)?);
+        assert_eq!(
+            t.cursor.pos,
+            Encoding::Utf8.bom().len() as u64 + 44_000 * 7 + 2
+        );
+        t.launch_view(Some(true), Some((1, 1)), 0)?;
+        t.toggle_text()?;
+        assert!(!t.text.resolve_line(&index, &mut t.cursor)?);
+        let mut t = make("un\ndeux", Encoding::Utf8)?;
+        t.launch_view(Some(true), Some((2, 1)), 0)?;
+        t.doc.replace(4..4, vec![65], "Test")?;
+        let next = t.text.ready(&t.doc)?;
+        assert!(t.text.resolve_line(&next, &mut t.cursor).is_err());
+        Ok(())
+    }
+
     #[test]
     fn new_line_override_preserves_existing_breaks_and_encoding() -> io::Result<()> {
         let mut t = make("A\nB", Encoding::Utf16Le)?;

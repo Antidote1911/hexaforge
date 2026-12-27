@@ -1,0 +1,8 @@
+{"format":"hexaforge-process-1","pid":4102,"name":"Station 01","system":"Linux","architecture":"x86_64","regions":[{"name":"Signature","kind":"module","module":"station","address":4198400,"rights":"r--","state":"data","size":23},{"name":"Configuration","kind":"data","module":"station","address":4202496,"rights":"rw-","state":"data","size":18},{"name":"Mesures","kind":"heap","module":"capteur","address":4294975488,"rights":"rw-","state":"data","size":15},{"name":"Zone réservée","kind":"heap","module":"capteur","address":4294975744,"rights":"---","state":"denied","size":16},{"name":"Mesure indisponible","kind":"data","module":"capteur","address":4294976000,"rights":"r--","state":"error","size":8},{"name":"État courant","kind":"stack","module":"station","address":140733193453056,"rights":"rw-","state":"data","size":3}]}
+HexaForge / Station 01
+REGION=FR
+PORT=01
+21.5
+20.8
+19.4
+OK

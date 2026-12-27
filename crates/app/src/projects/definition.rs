@@ -157,7 +157,8 @@ impl Editor {
     }
 
     fn copy(&mut self) {
-        if let Some(mut path) = rfd::FileDialog::new()
+        if let Some(mut path) = crate::locations::Xml
+            .dialog()
             .set_directory(self.path.parent().unwrap())
             .add_filter("Projet 010 Editor", &["1pj"])
             .set_file_name("Copie.1pj")
@@ -273,10 +274,15 @@ impl App {
                 Err(e) => edit.error = e.to_string(),
             }
         }
-        let modal = Modal::new(Id::unique("project-definition")).show(ctx, |ui| {
-            ui.set_width((ctx.content_rect().width() - 72.).clamp(280., 820.));
-            edit.form(ui, &s.data)
-        });
+        let modal = crate::secondary::modal(
+            ctx,
+            Id::unique("project-definition"),
+            "Définition XML du projet",
+            |ui| {
+                ui.set_width((ctx.content_rect().width() - 72.).clamp(280., 820.));
+                edit.form(ui, &s.data)
+            },
+        );
         let (apply, close) = modal.inner;
         if apply && let Some(checked) = edit.checked {
             s.data = checked.data;

@@ -146,7 +146,8 @@ impl Unit {
 pub struct Navigation {
     pub visible: bool,
     focus: bool,
-    pinned: bool,
+    pub(crate) pinned: bool,
+    pub(crate) timer: crate::editing::BarTimer,
     start: String,
     count: String,
     end_mode: bool,
@@ -162,6 +163,7 @@ pub struct Navigation {
 impl Navigation {
     pub fn open(&mut self) {
         self.visible = true;
+        self.timer = Default::default();
         self.focus = true;
         self.start.clear();
         self.column.clear();

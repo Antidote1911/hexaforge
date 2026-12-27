@@ -1,0 +1,17 @@
+// Lancer sur cafe.bin ou sur une plage non vide de 4 Mio au plus.
+RequiresFile();
+Assert(FileSize() > 0 && FileSize() <= 4194304);
+local int64 effectifs[256];
+local string crc;
+local int64 lus = Histogram(0, FileSize(), effectifs);
+Assert(ChecksumAlgStr(CHECKSUM_CRC32, crc) == 8);
+Printf("Octets %Ld · Zéros %Ld · CRC32 %s\n", lus, effectifs[0], crc);
+local int64 premier = FindFirst((ubyte)0);
+if (premier >= 0) {
+    SetSelection(premier, 1);
+    CopyToClipboard();
+    local uchar copie[1];
+    Assert(GetClipboardBytes(copie, 1) == 1 && copie[0] == 0);
+    Printf("Premier zéro à la position %Ld\n", GetSelStart());
+}
+ubyte debut;

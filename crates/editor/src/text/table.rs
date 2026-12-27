@@ -64,6 +64,9 @@ impl Table {
                 continue;
             };
             let key = parse_bytes(hex).map_err(|_| invalid("Séquence hexadécimale invalide"))?;
+            if key.is_empty() {
+                return Err(invalid("Séquence hexadécimale vide"));
+            }
             if key.len() > MAX_KEY || value.len() > 4096 {
                 return Err(invalid("Entrée de table trop longue"));
             }
@@ -107,6 +110,80 @@ impl Table {
         }
         best
     }
+    /// Decode without preview substitutions. A single unmapped byte is an error.
+    pub fn decode_strict(&self, bytes: &[u8], limit: usize) -> io::Result<String> {
+        let mut result = String::new();
+        let mut pos = 0;
+        while pos < bytes.len() {
+            let (n, text) = self.longest_match(&bytes[pos..]).ok_or_else(|| {
+                io::Error::other(format!("Octet sans correspondance à 0x{pos:X}"))
+            })?;
+            if result.len().saturating_add(text.len()) > limit {
+                return Err(io::Error::other("Texte décodé trop volumineux"));
+            }
+            result.push_str(text);
+            pos += n;
+        }
+        Ok(result)
+    }
+
+    /// The reverse mapping must be prefix-free. Check the completed byte stream
+    /// as well, since adjacent codes may form a longer key in the forward trie.
+    pub fn encode_strict(&self, text: &str, limit: usize) -> io::Result<Vec<u8>> {
+        use std::{
+            collections::BTreeMap,
+            ops::Bound::{Included, Unbounded},
+        };
+        let ambiguous = || io::Error::other("Table ambiguë pour l’encodage");
+        let mut parent = vec![(0, 0); self.edges.len() + 1];
+        for (&edge, &id) in &self.edges {
+            parent[id as usize] = edge;
+        }
+        let mut codes = BTreeMap::new();
+        for (&id, value) in &self.values {
+            if value.is_empty() || codes.insert(value.as_str(), id).is_some() {
+                return Err(ambiguous());
+            }
+        }
+        if codes
+            .keys()
+            .zip(codes.keys().skip(1))
+            .any(|(a, b)| b.starts_with(*a))
+        {
+            return Err(ambiguous());
+        }
+        let mut result = Vec::new();
+        let mut rest = text;
+        while !rest.is_empty() {
+            let Some((&word, &id)) = codes
+                .range::<str, _>((Unbounded, Included(rest)))
+                .next_back()
+                .filter(|(word, _)| rest.starts_with(**word))
+            else {
+                return Err(io::Error::other(format!(
+                    "Texte absent de la table à l’octet {}",
+                    text.len() - rest.len()
+                )));
+            };
+            let start = result.len();
+            let mut node = id;
+            while node != 0 {
+                if result.len() >= limit {
+                    return Err(io::Error::other("Données encodées trop volumineuses"));
+                }
+                let (previous, byte) = parent[node as usize];
+                result.push(byte);
+                node = previous;
+            }
+            result[start..].reverse();
+            rest = &rest[word.len()..];
+        }
+        if self.decode_strict(&result, text.len())? != text {
+            return Err(ambiguous());
+        }
+        Ok(result)
+    }
+
     pub fn page(&self, source: &Snapshot, range: Range<u64>) -> io::Result<Page> {
         if range.end > source.len() || range.start > range.end {
             return Err(io::Error::other("Plage invalide"));
@@ -160,6 +237,20 @@ impl Page {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn strict_round_trip_rejects_unmapped_ambiguous_and_oversize_data() -> io::Result<()> {
+        let t = Table::parse("00=A\n81 02=Ω\nFF=fin")?;
+        assert_eq!(t.encode_strict("ΩAfin", 4)?, [129, 2, 0, 255]);
+        assert_eq!(t.decode_strict(&[129, 2, 0, 255], 6)?, "ΩAfin");
+        assert!(t.encode_strict("ΩAfin", 3).is_err());
+        assert!(t.decode_strict(&[129, 2, 0, 255], 5).is_err());
+        assert!(t.encode_strict("X", 5).is_err());
+        assert!(t.decode_strict(&[129], 9).is_err());
+        for table in ["01=A\n02=A", "01=A\n02=AB", "01=A\n02=B\n0102=C"] {
+            assert!(Table::parse(table)?.encode_strict("AB", 32).is_err());
+        }
+        Ok(())
+    }
     #[test]
     fn longest_key_literal_equal_unicode_and_unknown_fallback() -> io::Result<()> {
         let t = Table::parse(

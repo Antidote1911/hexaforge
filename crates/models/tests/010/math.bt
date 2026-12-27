@@ -1,0 +1,7 @@
+Assert(Abs(-3)==3 && Min(3,5)==3 && Max(3,5)==5);
+Assert(Ceil(1.5)==2 && Floor(1.5)==1 && Pow(2,3)==8 && Sqrt(9)==3);
+Assert(Log(1)==0 && Log10(100)==2 && Exp(0)==1);
+Assert(Sin(90)==1 && Tan(0)==0 && Cos(0)==1);
+Assert(SwapBytes((ushort)0xABCD)==0xCDAB);
+SRand(8); local int n=Random(10); SRand(8); Assert(Random(10)==n);
+ubyte first;

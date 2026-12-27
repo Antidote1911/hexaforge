@@ -1,0 +1,16 @@
+// Une ligne du fichier releve.txt, séparée par des points-virgules.
+typedef enum <ubyte> { Actif=1, Batterie=2, Interieur=4 } Options <edit=flags>;
+char ligne[FileSize()];
+local string station;
+local string date;
+local string heure;
+local double degres;
+local uint bits;
+local int lus=SScanf(ligne, "%[^;];%10[0-9-];%8[0-9:];%lf;%x", station, date, heure, degres, bits);
+Assert(lus==5, "Ligne incomplète");
+local time64_t instant;
+Assert(StringToTime64T(date+" "+heure, instant, "yyyy-MM-dd hh:mm:ss")==0, "Date incorrecte");
+local Options etat=bits;
+Printf("%s · %.1f °C\n", station, degres);
+Printf("Relevé UTC · %s\n",Time64TToString(instant,"dd/MM/yyyy 'à' hh:mm:ss"));
+Printf("Options · %s\n",EnumFlagsToString(etat));

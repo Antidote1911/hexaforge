@@ -1,0 +1,17 @@
+{
+  "name": "Station 8",
+  "includes": [],
+  "tables": { "canal": ["air", "sol", "eau", "abri"] },
+  "opcodes": [
+    { "mask": "0000'0000", "mnemonic": "REPOS", "format": "" },
+    { "mask": "0100'00CC DDDD'DDDD", "mnemonic": "MESURE", "format": "{canal[C]}, {D} dixièmes" },
+    { "mask": "0110'00CC", "mnemonic": "ENVOI", "format": "{canal[C]}" },
+    {
+      "mask": "1000'0000 AAAA'AAAA",
+      "mnemonic": "REPRISE",
+      "format": "0x{A:04X}",
+      "metadata": [{ "type": "jump", "data": { "destination": "A" } }]
+    },
+    { "mask": "1111'1111", "mnemonic": "FIN", "format": "" }
+  ]
+}

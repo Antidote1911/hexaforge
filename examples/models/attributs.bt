@@ -1,0 +1,25 @@
+// Exemple sur huit octets — 02 19 00 03 0A 0B 0C 7F
+typedef ushort Mesure <read=Afficher, write=Enregistrer, style=sData>;
+string Afficher(Mesure &brut) {
+    return Str("%u", brut * 2);
+}
+void Enregistrer(Mesure &brut, string saisie) {
+    brut = Atoi(saisie) / 2;
+}
+
+struct Entete {
+    ubyte version <format=decimalhex, style=sHeading1Accent>;
+    Mesure niveau <name="Niveau", comment="Saisir une valeur paire">;
+    ubyte repere <localpos=7, style=sMarker, format=hex>;
+} entete <name="En-tête", open=true, style=sHeading1,
+          read=Str("Version %u", this.version)>;
+
+struct Bloc {
+    ubyte longueur;
+    ubyte valeurs[longueur];
+} <size=Taille>;
+int Taille(Bloc &b) {
+    return 1 + ReadUByte(startof(b));
+}
+Bloc charge <name="Données", style=sSection1>;
+ubyte fin <name="Fin du bloc", bgcolor=(this==127?cGreen:cRed)>;

@@ -1,10 +1,15 @@
+mod controls;
 mod exchange;
+mod pages;
+mod sections;
+pub mod variables;
 mod view;
+mod visuals;
 use crate::{Tab, dialog::Dialog, theme::*};
 use eframe::egui::*;
 pub use exchange::Format;
 use hexaforge_core::Document;
-use hexaforge_models::{Field, Model, Report};
+use hexaforge_models::{Field, Model, Open, Report};
 use std::ops::Range;
 use std::sync::Arc;
 pub use view::Favorites;
@@ -19,11 +24,15 @@ struct Analysis {
 pub struct Structure {
     pub origin: Option<crate::models::Origin>,
     pub visible: bool,
+    variables_requested: bool,
     view: View,
     pub copy: Option<String>,
     model: Model,
     scope: Option<Range<u64>>,
     analysis: Option<Analysis>,
+    loader: pages::Loader,
+    sections: sections::Viewer,
+    visuals: visuals::Views,
     last_cursor: Option<u64>,
     pub focus: Option<(Range<u64>, Color32)>,
     pub parent: Option<(Range<u64>, Color32)>,
@@ -36,12 +45,16 @@ impl Structure {
         self.reset();
         self.visible = true;
     }
-    pub fn apply(&mut self, report: Report) {
+    pub fn apply(&mut self, report: impl Into<Arc<Report>>) {
+        let report = report.into();
+        self.visuals = Default::default();
+        self.loader.reset(&report);
+        self.sections.reset(&report.variables.sections);
         self.model = report.model;
         self.scope = Some(report.root.range.clone());
         self.analysis = Some(Analysis {
             revision: report.revision,
-            result: Ok(Arc::new(report)),
+            result: Ok(report),
         });
         self.visible = true;
         self.last_cursor = None;
@@ -106,6 +119,7 @@ impl Structure {
         {
             return;
         }
+        self.reset();
         let range = self.scope.clone().unwrap_or(0..doc.len());
         self.analysis = Some(Analysis {
             revision: doc.revision(),
@@ -117,6 +131,9 @@ impl Structure {
         self.focus = None;
     }
     fn reset(&mut self) {
+        self.visuals = Default::default();
+        self.loader = Default::default();
+        self.sections = Default::default();
         self.analysis = None;
         self.focus = None;
     }
@@ -137,7 +154,7 @@ impl Structure {
         let root = &self.report()?.root;
         let mut field = root;
         let mut parent = None;
-        while let Some(child) = field.children.iter().find(|f| f.range.contains(&at)) {
+        while let Some(child) = field.children.iter().find(|f| f.covers(at)) {
             parent = Some(field);
             field = child;
         }
@@ -160,16 +177,25 @@ impl Structure {
         fn visit(f: &Field, window: &Range<u64>, cells: &mut [Option<Color32>]) {
             let start = window.start.max(f.range.start);
             let end = window.end.min(f.range.end);
-            if start >= end {
+            if start >= end && !f.scattered {
                 return;
             }
-            if f.children.is_empty() {
-                cells[(start - window.start) as usize..(end - window.start) as usize]
-                    .fill(Some(color(f).gamma_multiply(0.10)));
-            } else {
-                for child in &f.children {
-                    visit(child, window, cells);
+            let styled = f
+                .presentation
+                .as_ref()
+                .is_some_and(|p| p.background.is_some());
+            if start < end && (styled || f.children.is_empty()) {
+                let rgb = color(f).gamma_multiply(if styled { 0.25 } else { 0.10 });
+                for cell in
+                    &mut cells[(start - window.start) as usize..(end - window.start) as usize]
+                {
+                    if styled || cell.is_none() {
+                        *cell = Some(rgb);
+                    }
                 }
+            }
+            for child in &f.children {
+                visit(child, window, cells);
             }
         }
         visit(&report.root, &window, &mut cells);
@@ -188,6 +214,8 @@ impl Structure {
 
 struct ResponseState<'a, 'v> {
     favorites: &'v mut Favorites,
+    visuals: &'v mut visuals::Views,
+    source: &'v hexaforge_core::Snapshot,
     model: &'static str,
     view: &'v View,
     copy: Option<String>,
@@ -200,6 +228,13 @@ struct ResponseState<'a, 'v> {
     reveal: bool,
     expand: Option<bool>,
     click: Option<&'a Field>,
+    groups: &'v pages::Groups,
+    page: Option<(&'a Field, u64)>,
+    at: u64,
+    loading: bool,
+    can_edit: bool,
+    control_id: Id,
+    change: Option<(&'a Field, hexaforge_models::Change)>,
 }
 fn color(f: &Field) -> Color32 {
     Color32::from_rgb(f.color[0], f.color[1], f.color[2])
@@ -221,6 +256,9 @@ fn details(f: &Field, base: crate::addressing::Base) -> String {
     if let Some(bits) = &f.bit_range {
         s.push_str(&format!("\nBits {} à {} inclus", bits.start, bits.end - 1));
     }
+    if f.read_only {
+        s.push_str("\nLecture seule");
+    }
     if !f.comment.is_empty() {
         s.push('\n');
         s.push_str(&f.comment);
@@ -233,33 +271,55 @@ fn details(f: &Field, base: crate::addressing::Base) -> String {
 }
 fn node<'a>(ui: &mut Ui, f: &'a Field, parent: &'a Field, state: &mut ResponseState<'a, '_>) {
     let selected = state.selected.is_some_and(|s| std::ptr::eq(s, f));
-    let reveal = state.reveal
-        && state
-            .selected
-            .is_some_and(|s| f.range.contains(&s.range.start));
+    let reveal = state.reveal && state.selected.is_some_and(|s| f.covers(s.range.start));
     let marked = state.favorites.contains(state.model, &f.path);
     let display = if state.view.flat() && state.view.mode != Mode::Simple {
         &f.path
     } else {
-        &f.name
+        f.label()
     };
+    let presentation = f.presentation.as_deref();
+    let open = presentation.and_then(|p| p.open);
+    let foreground = presentation
+        .and_then(|p| p.foreground)
+        .map(|[r, g, b]| Color32::from_rgb(r, g, b));
+    let background = presentation
+        .and_then(|p| p.background)
+        .map(|[r, g, b]| Color32::from_rgb(r, g, b).gamma_multiply(0.23));
     let display = if marked {
         format!("* {display}")
     } else {
         display.to_owned()
     };
-    let response = if !f.children.is_empty() && !state.view.flat() {
-        let text = RichText::new(&display)
-            .color(if selected {
-                colors().accent
-            } else {
-                colors().value
-            })
+    let response = if let Some(page) = &f.page {
+        pages::row(ui, f, page, &display, state, reveal)
+    } else if let Some(control) = &f.control {
+        controls::row(ui, f, &display, control, state, selected, reveal)
+    } else if !f.children.is_empty() && !state.view.flat() {
+        let title = if f.value.is_empty() {
+            display.clone()
+        } else {
+            format!("{display}   ·   {}", f.value)
+        };
+        let mut text = RichText::new(title)
+            .color(foreground.unwrap_or_else(|| {
+                if selected {
+                    colors().accent
+                } else {
+                    colors().value
+                }
+            }))
             .strong();
+        if let Some(bg) = background {
+            text = text.background_color(bg);
+        }
+        let expand = state
+            .expand
+            .filter(|&active| !active || open != Some(Open::Suppress));
         CollapsingHeader::new(text)
             .id_salt(&f.path)
-            .open(state.expand.or(reveal.then_some(true)))
-            .default_open(f.range.start == 0)
+            .open(expand.or(reveal.then_some(true)))
+            .default_open(open.map_or(f.range.start == 0, |mode| mode == Open::Expanded))
             .show(ui, |ui| {
                 children(ui, f, state);
             })
@@ -277,6 +337,9 @@ fn node<'a>(ui: &mut Ui, f: &'a Field, parent: &'a Field, state: &mut ResponseSt
             Sense::click(),
         );
         let p = ui.painter_at(r);
+        if let Some(bg) = background {
+            p.rect_filled(r, 3., bg);
+        }
         if response.hovered() || selected {
             p.rect_filled(
                 r,
@@ -290,31 +353,46 @@ fn node<'a>(ui: &mut Ui, f: &'a Field, parent: &'a Field, state: &mut ResponseSt
         }
         let value = if f.diagnostic.is_some() {
             format!("! {}", f.value)
+        } else if f.read_only {
+            format!("Fixe  ·  {}", f.value)
         } else {
             f.value.clone()
         };
-        let width = (r.width() * 0.49).min(145.);
-        let split = r.right() - width;
-        let left = r.with_max_x(split - 3.);
-        let right = r.with_min_x(split);
-        p.with_clip_rect(left.intersect(p.clip_rect())).text(
-            r.left_center() + vec2(4., 0.),
-            Align2::LEFT_CENTER,
-            &display,
+        let text_color = if f.diagnostic.is_some() {
+            colors().warning
+        } else {
+            foreground.unwrap_or_else(|| {
+                if background.is_some() {
+                    colors().text
+                } else {
+                    color(f)
+                }
+            })
+        };
+        // A short name leaves room for a GUID or a long instruction. Keep the
+        // beginning of both columns visible when the panel is narrow.
+        let name = p.layout_no_wrap(
+            display.to_string(),
             FontId::proportional(14.),
-            colors().text,
+            foreground.unwrap_or_else(|| colors().text),
         );
-        p.with_clip_rect(right.intersect(p.clip_rect())).text(
-            r.right_center() - vec2(5., 0.),
-            Align2::RIGHT_CENTER,
+        let room = (r.width() - 14.).max(0.);
+        let reserved = name.size().x.clamp(room * 0.25, room * 0.55);
+        let mut job = eframe::egui::text::LayoutJob::simple_singleline(
             value,
             FontId::monospace(13.),
-            if f.diagnostic.is_some() {
-                colors().warning
-            } else {
-                color(f)
-            },
+            text_color,
         );
+        job.wrap = eframe::egui::text::TextWrapping::truncate_at_width(room - reserved);
+        let galley = p.layout_job(job);
+        let value_pos = r.right_center() - vec2(galley.size().x + 5., galley.size().y * 0.5);
+        let left = r.with_max_x(value_pos.x - 5.);
+        p.with_clip_rect(left.intersect(p.clip_rect())).galley(
+            r.left_center() + vec2(4., -0.5 * name.size().y),
+            name,
+            colors().text,
+        );
+        p.galley(value_pos, galley, text_color);
         response
     };
     if reveal && selected && state.expand.is_none() {
@@ -328,7 +406,10 @@ fn node<'a>(ui: &mut Ui, f: &'a Field, parent: &'a Field, state: &mut ResponseSt
         state.click = Some(f);
         state.edit = response.double_clicked();
     }
+    state.visuals.inline(ui, f, state.source);
     response.context_menu(|ui| {
+        state.visuals.menu(ui, f, state.source);
+        ui.separator();
         if ui
             .button(if marked {
                 "Retirer des favoris"
@@ -358,24 +439,28 @@ fn node<'a>(ui: &mut Ui, f: &'a Field, parent: &'a Field, state: &mut ResponseSt
             }
         }
     });
-    response.on_hover_text(format!(
-        "{}\nParent — {}",
-        details(f, state.base),
-        parent.path
-    ));
+    response.on_hover_ui(|ui| {
+        ui.label(details(f, state.base));
+        if !f.value.is_empty() {
+            ui.add(Label::new(mono(&f.value, color(f))).wrap());
+        }
+        ui.label(format!("Parent — {}", parent.path));
+    });
 }
 
 fn children<'a>(ui: &mut Ui, parent: &'a Field, state: &mut ResponseState<'a, '_>) {
     let reveal = if state.reveal
         && let Some(s) = state.selected
     {
-        parent
-            .children
-            .iter()
-            .position(|f| f.range.contains(&s.range.start))
+        parent.children.iter().position(|f| f.covers(s.range.start))
     } else {
         None
     };
+    if state.view.group
+        && let Some(rows) = state.groups.rows(parent)
+    {
+        return pages::grouped(ui, parent, state, rows, reveal);
+    }
     let range = view::page(ui, parent.children.len(), state.view.size, reveal);
     for f in &parent.children[range] {
         node(ui, f, parent, state);
@@ -412,7 +497,21 @@ pub fn show(
     let selected_range = tab.cursor.selection(len);
     ui.horizontal_wrapped(|ui| {
         if matches!(s.model, Model::Source(_)) {
-            ui.label(small("Résultats du modèle"));
+            if ui
+                .button("Variables…")
+                .on_hover_text("Afficher les champs et les variables locales du modèle")
+                .clicked()
+            {
+                s.variables_requested = true;
+            }
+            if s.report().is_some_and(|r| !r.variables.sections.is_empty())
+                && ui
+                    .button("Sections…")
+                    .on_hover_text("Inspecter les octets et les fichiers virtuels du modèle")
+                    .clicked()
+            {
+                s.sections.open = true;
+            }
         } else {
             if ui.selectable_label(s.scope.is_none(), "Document").clicked() {
                 s.scope = None;
@@ -440,6 +539,7 @@ pub fn show(
         });
     });
     s.refresh(&tab.doc);
+    s.poll_page(ui, tab.doc.revision(), message);
     let at = tab.cursor.selected_or_byte(len).start;
     let reveal = s.last_cursor != Some(at);
     s.last_cursor = Some(at);
@@ -473,13 +573,18 @@ pub fn show(
         ui.colored_label(colors().warning, warning);
     }
     ui.separator();
+    if report.has_pages() {
+        ui.label(small("Recherche et export sur les champs chargés"));
+    }
     let enter = s.view.controls(ui, action);
     if reveal {
         s.view.selected_path = None;
     }
     let searching = !s.view.query.trim().is_empty();
     let mut go = None;
-    let mut selected = report.root.at(at);
+    let mut selected = s
+        .view
+        .selected(&report.root, tab.cursor.selected_or_byte(len));
     let list = s.view.flat().then(|| s.view.rows(report, favorites));
     if searching
         && let Some(rows) = &list
@@ -521,8 +626,11 @@ pub fn show(
             selected = Some(f);
         }
     }
+    let source = tab.doc.snapshot().clone();
     let mut state = ResponseState {
         favorites,
+        visuals: &mut s.visuals,
+        source: &source,
         view: &s.view,
         model: report.model.label(),
         copy: None,
@@ -531,6 +639,13 @@ pub fn show(
         parent: None,
         edit: false,
         click: go,
+        at,
+        groups: &s.loader.groups,
+        page: None,
+        loading: s.loader.busy(),
+        can_edit: tab.doc.capabilities().overwrite && tab.save.is_none(),
+        control_id: ui.make_persistent_id((tab.id, report.revision, "editeurs")),
+        change: None,
         base: tab.base,
         selected,
         reveal: go.is_some() || (reveal && s.view.auto),
@@ -575,8 +690,13 @@ pub fn show(
         if !std::ptr::eq(f, &report.root) {
             s.focus = Some((f.range.clone(), color(f)));
         }
-        ui.add(Label::new(mono(&f.path, colors().accent)).truncate())
-            .on_hover_text(&f.path);
+        ui.horizontal(|ui| {
+            ui.menu_button(crate::interface::tr("Rendu…"), |ui| {
+                state.visuals.menu(ui, f, &source)
+            });
+            ui.add(Label::new(mono(&f.path, colors().accent)).truncate())
+                .on_hover_text(&f.path);
+        });
         ui.label(mono(
             format!(
                 "{}   0x{:08X}   {} o",
@@ -591,7 +711,9 @@ pub fn show(
         } else if !f.comment.is_empty() {
             ui.label(small(&f.comment));
         }
-        if f.kind.is_some() && tab.doc.capabilities().overwrite {
+        if f.read_only {
+            ui.label(small("Lecture seule dans le modèle"));
+        } else if f.kind.is_some() && state.can_edit {
             ui.label(small(if f.big {
                 "Double-clic pour modifier  ·  Big endian"
             } else {
@@ -599,11 +721,27 @@ pub fn show(
             }));
         }
     }
+    if let Some((f, index)) = state.page {
+        s.loader
+            .request(report.clone(), f.path.clone(), index, s.view.size);
+        ui.ctx().request_repaint();
+        return None;
+    }
+    if let Some((f, change)) = state.change {
+        match controls::commit(&mut tab.doc, report.revision, tab.save.is_some(), f, change) {
+            Ok(true) => {
+                tab.cursor.select(f.range.clone());
+                tab.reason = Some("Champ du modèle");
+                *message = format!("{} modifié · F5 pour actualiser le modèle", f.path);
+            }
+            Ok(false) => (),
+            Err(e) => *message = e.to_string(),
+        }
+        return None;
+    }
     if let Some(f) = state.click {
         let edit = state.edit;
-        if searching {
-            s.view.selected_path = Some(f.path.clone());
-        }
+        s.view.selected_path = Some(f.path.clone());
         tab.cursor.select(f.range.clone());
         tab.reason = Some("Champ du modèle");
         s.last_cursor = Some(f.range.start);
@@ -613,12 +751,17 @@ pub fn show(
             && let Some(kind) = f.kind
         {
             return Some(Dialog::Edit {
-                name: f.name.clone(),
+                writer: f.writer().cloned().map(|w| (w, report.revision)),
+                name: f.label().to_owned(),
                 transform: Default::default(),
                 kind,
                 pos: f.range.start,
                 width: (f.range.end - f.range.start) as usize,
-                value: f.value.clone(),
+                value: if f.writer().is_some() {
+                    f.value.clone()
+                } else {
+                    f.integer.map_or_else(|| f.value.clone(), |n| n.to_string())
+                },
                 big: f.big,
             });
         }

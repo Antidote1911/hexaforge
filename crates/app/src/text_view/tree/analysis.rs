@@ -15,7 +15,12 @@ fn cancelled() -> io::Error {
     io::Error::new(io::ErrorKind::Interrupted, "Analyse annulée")
 }
 
-fn parse(dir: &Path, key: &str, text: &str, progress: Progress<'_>) -> io::Result<Report> {
+pub(super) fn parse(
+    dir: &Path,
+    key: &str,
+    text: &str,
+    progress: Progress<'_>,
+) -> io::Result<Report> {
     let mut child = Command::new(std::env::current_exe()?)
         .args([worker::FLAG])
         .arg(dir)

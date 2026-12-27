@@ -1,0 +1,11 @@
+// Ouvrir examples/sources/station.hfproc avec --process, puis lancer ce modèle.
+Assert(IsProcess(), "Une capture de mémoire de test est nécessaire");
+local int n = ProcessGetNumHeaps();
+for (local int i = 0; i < n; i++) {
+    local uint64 position = ProcessGetHeapLocalAddress(i);
+    local uint64 adresse = ProcessGetHeapStartAddress(i);
+    Assert(ProcessHeapToLocalAddress(adresse) == position);
+    Assert(ProcessLocalToHeapAddress(position) == adresse);
+    Printf("%s · 0x%LX → 0x%LX · %Ld octets\n",
+           ProcessGetHeapModule(i), position, adresse, ProcessGetHeapSize(i));
+}

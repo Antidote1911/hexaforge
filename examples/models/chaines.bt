@@ -1,0 +1,11 @@
+// Plage de 13 octets — 69 6D 67 5F 34 32 2E 62 69 6E 00 05 A0
+local uchar copie[11];
+ReadBytes(copie, 0, 11);
+local string fichier = FileNameGetBase(copie, false);
+local int longueur;
+local int debut = RegExSearch(fichier, "[0-9]+", longueur);
+local int numero = Atoi(SubStr(fichier, debut, longueur));
+local char titre[32];
+SPrintf(titre, "Image %02d", numero);
+char chemin[11] <name=titre, comment=FileNameGetExtension(copie)>;
+ushort options <comment=IntToBinaryStr(this, 2)>;

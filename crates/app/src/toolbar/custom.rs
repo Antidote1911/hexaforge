@@ -3,19 +3,19 @@ use crate::{config, shortcuts::Keys};
 use std::collections::BTreeSet;
 
 #[derive(Default, Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
-pub(super) struct Configuration {
+pub(crate) struct Configuration {
     #[serde(flatten)]
-    pub primary: Preferences,
+    pub(super) primary: Preferences,
     #[serde(default)]
-    pub additional: Vec<Preferences>,
+    pub(super) additional: Vec<Preferences>,
     #[serde(default)]
-    pub menus: Menus,
+    pub(super) menus: Menus,
 }
 impl Configuration {
-    pub fn bars(&self) -> impl Iterator<Item = &Preferences> {
+    pub(super) fn bars(&self) -> impl Iterator<Item = &Preferences> {
         std::iter::once(&self.primary).chain(&self.additional)
     }
-    pub fn bars_mut(&mut self) -> impl Iterator<Item = &mut Preferences> {
+    pub(super) fn bars_mut(&mut self) -> impl Iterator<Item = &mut Preferences> {
         std::iter::once(&mut self.primary).chain(&mut self.additional)
     }
     fn at(&mut self, i: usize) -> &mut Preferences {
@@ -27,11 +27,14 @@ impl Configuration {
     }
     pub fn load(path: &Path) -> io::Result<Self> {
         let mut prefs: Self = config::load(path)?;
-        for p in prefs.bars_mut() {
+        prefs.normalize()?;
+        Ok(prefs)
+    }
+    pub(crate) fn normalize(&mut self) -> io::Result<()> {
+        for p in self.bars_mut() {
             p.normalize();
         }
-        prefs.validate()?;
-        Ok(prefs)
+        self.validate()
     }
     fn validate(&self) -> io::Result<()> {
         let mut names = BTreeSet::new();
@@ -183,46 +186,51 @@ impl Toolbar {
         };
         let mut apply = false;
         let mut cancel = false;
-        let result = Modal::new(Id::unique("customize-toolbar")).show(ctx, |ui| {
-            ui.set_width(648f32.min((ctx.content_rect().width() - 48.).max(330.)));
-            ui.horizontal_wrapped(|ui| {
-                ui.heading("Personnaliser");
-                ui.separator();
-                ui.selectable_value(&mut draft.menus, false, "Barres d’outils");
-                ui.selectable_value(&mut draft.menus, true, "Menus et clic droit");
-            });
-            ui.separator();
-            let height = (ctx.content_rect().height() - 347.).clamp(90., 380.);
-            if draft.menus {
-                draft.settings.menus.edit(ui, &mut draft.menu, keys, height);
-            } else {
-                draft.bars(ui, keys, height);
-            }
-            ui.separator();
-            if !self.error.is_empty() {
-                ui.colored_label(colors().warning, &self.error);
-            }
-            ui.horizontal(|ui| {
-                if draft.menus {
-                    if ui.button("Menus par défaut").clicked() {
-                        draft.settings.menus = Default::default();
-                        draft.menu = 0;
-                    }
-                } else if ui.button("Réinitialiser la barre").clicked() {
-                    let p = draft.settings.at(draft.bar);
-                    *p = Preferences {
-                        name: p.name.clone(),
-                        ..Default::default()
-                    };
-                }
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    apply = ui
-                        .add(Button::new("Appliquer").fill(colors().selection))
-                        .clicked();
-                    cancel = ui.button("Annuler").clicked();
+        let result = crate::secondary::modal(
+            ctx,
+            Id::unique("customize-toolbar"),
+            "Personnaliser la barre d’outils",
+            |ui| {
+                ui.set_width(648f32.min((ctx.content_rect().width() - 48.).max(330.)));
+                ui.horizontal_wrapped(|ui| {
+                    ui.heading("Personnaliser");
+                    ui.separator();
+                    ui.selectable_value(&mut draft.menus, false, "Barres d’outils");
+                    ui.selectable_value(&mut draft.menus, true, "Menus et clic droit");
                 });
-            });
-        });
+                ui.separator();
+                let height = (ctx.content_rect().height() - 347.).clamp(90., 380.);
+                if draft.menus {
+                    draft.settings.menus.edit(ui, &mut draft.menu, keys, height);
+                } else {
+                    draft.bars(ui, keys, height);
+                }
+                ui.separator();
+                if !self.error.is_empty() {
+                    ui.colored_label(colors().warning, &self.error);
+                }
+                ui.horizontal(|ui| {
+                    if draft.menus {
+                        if ui.button("Menus par défaut").clicked() {
+                            draft.settings.menus = Default::default();
+                            draft.menu = 0;
+                        }
+                    } else if ui.button("Réinitialiser la barre").clicked() {
+                        let p = draft.settings.at(draft.bar);
+                        *p = Preferences {
+                            name: p.name.clone(),
+                            ..Default::default()
+                        };
+                    }
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        apply = ui
+                            .add(Button::new("Appliquer").fill(colors().selection))
+                            .clicked();
+                        cancel = ui.button("Annuler").clicked();
+                    });
+                });
+            },
+        );
         if cancel || result.should_close() {
             return;
         }

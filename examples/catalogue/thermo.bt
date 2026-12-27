@@ -1,0 +1,10 @@
+// Author: HexaForge
+// Version: 1.0
+// Purpose: Lire la température en dixièmes de degré
+// Category: Mesures
+// File Mask: *.hfm
+// ID Bytes: 48 46 01
+LittleEndian();
+char signature[2];
+ubyte version;
+short temperature;

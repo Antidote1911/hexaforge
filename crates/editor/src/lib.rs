@@ -1,3 +1,4 @@
+pub mod assembly;
 pub mod calculator;
 mod changes;
 pub mod columns;
@@ -6,6 +7,7 @@ pub mod lines;
 pub mod operations;
 pub mod predicate;
 pub mod sort;
+pub mod symbols;
 pub mod text;
 use hexaforge_core::Document;
 use std::{io, ops::Range};

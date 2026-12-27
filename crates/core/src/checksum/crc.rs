@@ -32,6 +32,12 @@ impl Crc {
     pub const ARC: Self = Self::new(16, 0x8005, 0, true, true, 0);
     pub const CCITT: Self = Self::new(16, 0x1021, 0xffff, false, false, 0);
     pub const ISO: Self = Self::new(32, 0x04c11db7, 0xffffffff, true, true, 0xffffffff);
+    /// Compute the numeric remainder using the same parameters as the file tool.
+    pub fn checksum(self, bytes: &[u8]) -> io::Result<u64> {
+        let mut register = Register::new(self)?;
+        register.update(bytes);
+        Ok(register.finish())
+    }
     pub fn validate(self) -> io::Result<()> {
         if !(1..=64).contains(&self.width) {
             return Err(io::Error::other(

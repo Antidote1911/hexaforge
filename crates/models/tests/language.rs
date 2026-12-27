@@ -344,3 +344,163 @@ fn array_and_loop_fields_are_addressable_in_later_expressions() {
             .contains("inconnue")
     );
 }
+
+#[test]
+fn variable_report_tracks_last_assignment_parameters_scopes_and_definitions() {
+    let code = "typedef ushort Word;\nlocal int n = 0;\nint twice(\nuint x) {\nlocal int y = x * 2;\nreturn y;\n}\nconst int limit = 3;\nfor (local int i = 0; i < limit; i++) { n += twice(i); }\nWord result;";
+    let r = run(Template, code, &[5, 0]).unwrap();
+    let local = |name: &str| {
+        r.variables
+            .locals
+            .iter()
+            .find(|var| var.path == name)
+            .unwrap()
+    };
+    assert_eq!(local("n").value, 6);
+    assert_eq!(local("i").value, 3);
+    assert_eq!(local("twice().x").line, 4);
+    assert_eq!(local("twice().x").value, 2);
+    assert_eq!(local("twice().y").value, 4);
+    assert_eq!(r.variables.locals.len(), 5);
+    assert!(local("limit").fixed);
+    assert_eq!(r.variables.definitions["Word"], 1);
+    assert_eq!(r.root.children[0].line, Some(10));
+    assert_eq!(r.root.children[0].integer, Some(5));
+}
+
+#[test]
+fn controls_reorder_channels_preserve_unknown_flags_and_mask_single_bits() {
+    use hexaforge_models::{Change, Control};
+    let data = [1, 5, 128, 56, 154, 255, 0xF1, 99, 24, 66, 137, 192];
+    let report = run(
+        Template,
+        include_str!("../../../examples/models/controles.bt"),
+        &data,
+    )
+    .unwrap();
+    let fields = &report.root.children;
+    assert_eq!(fields.len(), 6);
+    assert!(matches!(fields[0].control, Some(Control::Check(true))));
+    assert_eq!(
+        fields[0]
+            .encode_change(Change::Check(false), &data[..1])
+            .unwrap(),
+        [0]
+    );
+    assert_eq!(fields[1].value, "Lecture | Partage | 0x8000");
+    assert_eq!(
+        fields[1]
+            .encode_change(Change::Flags(2), &data[1..3])
+            .unwrap(),
+        [2, 128]
+    );
+    assert_eq!(fields[2].value, "#FF9A38");
+    assert_eq!(
+        fields[2]
+            .encode_change(Change::Color([10, 20, 30, 40]), &data[3..6])
+            .unwrap(),
+        [30, 20, 10]
+    );
+    assert_eq!(
+        fields[3]
+            .encode_change(Change::Check(false), &data[6..7])
+            .unwrap(),
+        [0xF0]
+    );
+    assert_eq!(fields[4].range, 7..8);
+    assert!(fields[4].read_only && fields[4].kind.is_none());
+    assert_eq!(fields[5].value, "#184289C0");
+    assert_eq!(
+        fields[5]
+            .encode_change(Change::Color([10, 20, 30, 40]), &data[8..])
+            .unwrap(),
+        [10, 20, 30, 40]
+    );
+}
+
+#[test]
+fn controls_respect_big_endian_slices_and_signed_representations() {
+    use hexaforge_models::Change;
+    let code =
+        "BigEndian(); typedef enum <short> { Aucun=0, Haut=0x8000, Bas=1 } Bits <edit=flags>;
+        Bits masque; ubyte autres : 2; ubyte choix : 1; uint entier <edit=check>;";
+    let report = language::evaluate(
+        code,
+        &Snapshot::bytes(vec![0, 0x80, 4, 0x91, 0, 0, 0, 0]),
+        Request::new(Template, 1..8),
+        &mut |_, _| true,
+    )
+    .unwrap();
+    let f = &report.root.children;
+    assert_eq!(f[0].value, "Haut | 0x4");
+    assert_eq!(
+        f[0].encode_change(Change::Flags(1), &[128, 4]).unwrap(),
+        [0, 5]
+    );
+    assert_eq!(
+        f[2].encode_change(Change::Check(true), &[0x91]).unwrap(),
+        [0xB1]
+    );
+    assert_eq!(
+        f[3].encode_change(Change::Check(true), &[0; 4]).unwrap(),
+        [0, 0, 0, 1]
+    );
+    assert!(f[3].encode_change(Change::Check(true), &[0; 2]).is_err());
+    assert!(f[3].encode_change(Change::Flags(1), &[0; 4]).is_err());
+}
+
+#[test]
+fn hidden_values_still_drive_lengths_and_locks_reach_descendants() {
+    use hexaforge_models::Change;
+    let report = run(
+        Template,
+        "typedef ubyte Cache <hidden=true>; typedef Cache Alias;
+         Alias n; Alias explicite <hidden=false>;
+         typedef struct { ushort v; ubyte choix <edit=check>; } Groupe;
+         Groupe liste[n] <edit=none>;",
+        &[1, 33, 12, 0, 1],
+    )
+    .unwrap();
+    let f = &report.root.children;
+    assert_eq!(f.len(), 2);
+    assert_eq!(f[0].path, "explicite");
+    assert_eq!(f[0].range, 1..2);
+    let g = &f[1].children[0].children;
+    assert!(g[0].read_only && g[0].kind.is_none());
+    assert!(g[1].encode_change(Change::Check(false), &[1]).is_err());
+    let private = run(
+        Template,
+        "typedef struct { local uint info = 3; ubyte n; } Bloc; Bloc cache <hidden=true>;",
+        &[1],
+    )
+    .unwrap();
+    assert!(private.root.children.is_empty() && private.variables.locals.is_empty());
+    let report = run(
+        Template,
+        r##"typedef struct { ubyte r; ubyte g; ubyte b; } RGB
+        <edit=color,read=Str("#%02X%02X%02X", r,g,b)>; RGB pixel;"##,
+        &[0, 1, 2],
+    )
+    .unwrap();
+    let color = &report.root.children[0];
+    assert!(color.read_only && color.children.iter().all(|c| c.kind.is_none()));
+    assert!(color.encode_change(Change::Color([0; 4]), &[0; 3]).is_err());
+}
+
+#[test]
+fn invalid_controls_are_reported_without_evaluating_arbitrary_conversions() {
+    for code in [
+        "float mauvais <edit=check>;",
+        "ubyte multi : 3 <edit=check>;",
+        "ubyte mauvais <edit=flags>;",
+        "ubyte inconnu <edit=custom>;",
+        "ubyte deux <hidden=false,hidden=true>;",
+        "ubyte court[2] <edit=color>;",
+        "typedef enum <ubyte> { Trop=256 } E <edit=flags>; E options;",
+        "ubyte mauvais[3] <edit=color,read=MaFonction()>;",
+        r##"typedef struct { ubyte r; ubyte g; ubyte b; } C <edit=color, read=Str("#%02X%02X%02X",r,r,b)>; C c;"##,
+        r##"typedef struct { ubyte r; ubyte g; ubyte b; } C <edit=color, read=Str("#%02X%02X%02X",r,g,b),write=SScanf(value,"#%02X%02X%02X",b,g,r)>; C c;"##,
+    ] {
+        assert_eq!(run(Template, code, &[0; 8]).unwrap_err().line, 1, "{code}");
+    }
+}

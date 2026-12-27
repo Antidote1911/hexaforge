@@ -62,7 +62,8 @@ impl Editor {
         self.confirm_delete = false;
     }
     fn import(&mut self) -> io::Result<()> {
-        let Some(path) = rfd::FileDialog::new()
+        let Some(path) = crate::locations::Charset
+            .dialog()
             .add_filter("Table de caractères", &["csv", "txt"])
             .pick_file()
         else {
@@ -366,13 +367,18 @@ impl Editor {
     pub fn show(&mut self, ctx: &Context, t: &mut Tab, enabled: bool) -> Option<String> {
         let mut export = None;
         let mut open = self.open;
-        Window::new("Tables de caractères")
-            .id(Id::unique("character-sets"))
-            .enabled(enabled)
-            .open(&mut open)
-            .default_pos(ctx.content_rect().center() - vec2(385., 264.))
-            .resizable(false)
-            .show(ctx, |ui| {
+        crate::secondary::tool(
+            ctx,
+            Id::unique("character-sets"),
+            "Tables de caractères",
+            &mut open,
+            enabled,
+            |window| {
+                window
+                    .default_pos(ctx.content_rect().center() - vec2(385., 264.))
+                    .resizable(false)
+            },
+            |ui| {
                 ui.set_width(748.);
                 ui.horizontal_wrapped(|ui| {
                     self.choose(ui);
@@ -428,7 +434,8 @@ impl Editor {
                         });
                     });
                 }
-            });
+            },
+        );
         self.open &= open;
         export
     }

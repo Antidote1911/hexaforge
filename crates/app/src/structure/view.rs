@@ -114,11 +114,13 @@ impl<'a> Filter<'a> {
             }
         };
         if let Some((name, value)) = self.condition {
-            return (compare(&field.name, name, true) || compare(&field.path, name, true))
+            return (compare(&field.name, name, true)
+                || compare(field.label(), name, true)
+                || compare(&field.path, name, true))
                 && compare(&field.value, value, true);
         }
         let matches = |s: &str| compare(s, self.query, false);
-        let names = || matches(&field.path) || matches(&field.name);
+        let names = || matches(&field.path) || matches(&field.name) || matches(field.label());
         match self.target {
             Target::Names => names(),
             Target::Values => matches(&field.value),
@@ -137,6 +139,7 @@ impl<'a> Filter<'a> {
 pub(super) struct View {
     pub mode: Mode,
     pub auto: bool,
+    pub group: bool,
     pub query: String,
     target: Target,
     case: bool,
@@ -149,6 +152,7 @@ impl Default for View {
         Self {
             mode: Mode::Tree,
             auto: true,
+            group: true,
             query: String::new(),
             target: Target::All,
             case: false,
@@ -160,6 +164,16 @@ impl Default for View {
 }
 
 impl View {
+    // Two union members or a promoted field can cover the same bytes. Retain
+    // the clicked row until the selection or the report no longer matches.
+    pub fn selected<'a>(&self, root: &'a Field, range: Range<u64>) -> Option<&'a Field> {
+        self.selected_path
+            .as_deref()
+            .and_then(|path| Field::by_path(&root.children, path))
+            .filter(|f| f.range == range)
+            .or_else(|| root.at(range.start))
+    }
+
     pub fn controls(&mut self, ui: &mut Ui, action: &mut Option<crate::Action>) -> bool {
         let mut enter = false;
         ui.horizontal(|ui| {
@@ -191,6 +205,7 @@ impl View {
                 ui.checkbox(&mut self.favorites, "Favoris uniquement")
                     .on_hover_text("Clic droit sur un champ pour l’ajouter");
                 ui.checkbox(&mut self.auto, "Déplier au déplacement");
+                ui.checkbox(&mut self.group, "Regrouper les déclarations répétées");
                 ui.horizontal(|ui| {
                     ui.label("Par page");
                     for size in [32, 128, 512] {
@@ -199,7 +214,7 @@ impl View {
                 });
             });
             ui.menu_button("Exporter", |ui| {
-                ui.label(small("Tous les champs du résultat"));
+                ui.label(small("Tous les champs chargés du résultat"));
                 for format in Format::ALL {
                     if ui.button(format.label()).clicked() {
                         *action = Some(crate::Action::ExportFields(format));
@@ -322,6 +337,23 @@ mod tests {
     use super::*;
     use hexaforge_core::Snapshot;
     use hexaforge_models::language::{Language, Request, evaluate};
+    #[test]
+    fn overlapping_fields_follow_the_click_until_the_cursor_moves() {
+        let report = evaluate(
+            "struct H { u16 x; u8 y; }; H t @ 0; builtin::std::core::insert_pattern(t.x);",
+            &Snapshot::bytes(vec![0, 255, 1]),
+            Request::new(Language::Pattern, 0..3),
+            &mut |_, _| true,
+        )
+        .unwrap();
+        let view = View {
+            selected_path: Some("x".into()),
+            ..Default::default()
+        };
+        assert_eq!(view.selected(&report.root, 0..2).unwrap().path, "x");
+        assert_eq!(view.selected(&report.root, 0..1).unwrap().path, "t.x");
+        assert_eq!(view.selected(&report.root, 2..3).unwrap().path, "t.y");
+    }
     #[test]
     fn search_targets_names_paths_values_and_comments_independently() {
         let mut report = evaluate(

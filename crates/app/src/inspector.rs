@@ -1,3 +1,4 @@
+use crate::interface::tr;
 mod fraction;
 mod instruction;
 mod text;
@@ -21,12 +22,12 @@ enum Group {
 impl Group {
     fn label(self) -> &'static str {
         match self {
-            Self::Numbers => "Nombres",
+            Self::Numbers => tr("Nombres"),
             Self::Dates => "Dates",
-            Self::Text => "Texte",
+            Self::Text => tr("Texte"),
             Self::Other => "Formats",
             Self::Instruction => "Instruction",
-            Self::Model => "Modèle",
+            Self::Model => tr("Modèle"),
         }
     }
 }
@@ -86,6 +87,8 @@ impl Default for Inspector {
 #[derive(Clone)]
 struct Row {
     field_big: bool,
+    writer: Option<std::sync::Arc<hexaforge_models::language::Writer>>,
+    raw_integer: Option<i128>,
     name: String,
     value: Option<String>,
     width: usize,
@@ -98,6 +101,8 @@ impl Row {
         Self {
             name: name.to_string(),
             field_big: false,
+            writer: None,
+            raw_integer: None,
             value,
             width,
             kind: None,
@@ -161,9 +166,9 @@ fn other(data: &[u8], big: bool, inspector: &Inspector) -> Vec<Row> {
             1,
             data.first().map(|b| {
                 if *b == 0 {
-                    "Faux".into()
+                    tr("Faux").into()
                 } else {
-                    "Vrai".into()
+                    tr("Vrai").into()
                 }
             }),
         ),
@@ -234,7 +239,7 @@ fn fields(t: &mut Tab, at: u64) -> Vec<Row> {
     while let Some(node) = parent
         .children
         .iter()
-        .find(|f| !f.children.is_empty() && f.range.contains(&at))
+        .find(|f| !f.children.is_empty() && f.covers(at))
     {
         parent = node;
     }
@@ -244,12 +249,16 @@ fn fields(t: &mut Tab, at: u64) -> Vec<Row> {
         .filter(|f| f.children.is_empty() && !f.value.is_empty())
         .map(|f| {
             let mut row = Row::new(
-                &f.name,
+                f.label(),
                 (f.range.end - f.range.start) as usize,
                 Some(f.value.clone()),
             );
             row.field = Some(f.range.clone());
             row.kind = f.kind;
+            row.writer = f.writer().cloned();
+            if row.writer.is_none() {
+                row.raw_integer = f.integer;
+            }
             row.field_big = f.big;
             row
         })
@@ -257,23 +266,23 @@ fn fields(t: &mut Tab, at: u64) -> Vec<Row> {
 }
 impl Inspector {
     fn options(&mut self, ui: &mut Ui) {
-        ui.checkbox(&mut self.transform.complement, "Inverser les bits");
+        ui.checkbox(&mut self.transform.complement, tr("Inverser les bits"));
         ui.checkbox(
             &mut self.transform.reverse,
-            "Renverser l’ordre des bits par octet",
+            tr("Renverser l’ordre des bits par octet"),
         );
-        ui.checkbox(&mut self.match_width, "Même taille que la sélection");
+        ui.checkbox(&mut self.match_width, tr("Même taille que la sélection"));
         ui.separator();
         if ui
             .add_enabled(
                 !self.hidden.is_empty(),
-                Button::new("Rétablir les lignes masquées"),
+                Button::new(tr("Rétablir les lignes masquées")),
             )
             .clicked()
         {
             self.hidden.clear();
         }
-        if ui.button("Réinitialiser l’inspecteur").clicked() {
+        if ui.button(tr("Réinitialiser l’inspecteur")).clicked() {
             *self = Default::default();
             ui.close();
         }
@@ -315,7 +324,7 @@ pub fn show(ui: &mut Ui, tab: &mut Tab) -> io::Result<Option<Dialog>> {
     let mut edit = None;
     ui.add_space(7.);
     ui.horizontal(|ui| {
-        ui.label(RichText::new("Inspecteur").size(17.).strong());
+        ui.label(RichText::new(tr("Inspecteur")).size(17.).strong());
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             ui.label(mono(
                 format!("0x{:08X}", tab.base.display(pos)),
@@ -351,7 +360,7 @@ pub fn show(ui: &mut Ui, tab: &mut Tab) -> io::Result<Option<Dialog>> {
             });
         match config.group {
             Group::Numbers => {
-                for (base, label) in [(10, "Déc"), (16, "Hex"), (8, "Oct")] {
+                for (base, label) in [(10, tr("Déc")), (16, "Hex"), (8, "Oct")] {
                     ui.selectable_value(&mut config.radix, base, label);
                 }
             }
@@ -359,7 +368,7 @@ pub fn show(ui: &mut Ui, tab: &mut Tab) -> io::Result<Option<Dialog>> {
                 ui.add(
                     TextEdit::singleline(&mut config.encoding)
                         .desired_width(123.)
-                        .hint_text("Encodage"),
+                        .hint_text(tr("Encodage")),
                 )
                 .on_hover_text(
                     "Nom de l’encodage personnalisé, par exemple windows-1252 ou Shift_JIS",
@@ -406,7 +415,7 @@ pub fn show(ui: &mut Ui, tab: &mut Tab) -> io::Result<Option<Dialog>> {
                 Popup::menu(&b)
                     .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
                     .show(|ui| {
-                        ui.label("Virgule fixe");
+                        ui.label(tr("Virgule fixe"));
                         ui.add(Slider::new(&mut config.total, 1..=64).text("Bits"));
                         config.fractional = config.fractional.min(config.total - 1);
                         ui.add(
@@ -505,7 +514,7 @@ pub fn show(ui: &mut Ui, tab: &mut Tab) -> io::Result<Option<Dialog>> {
             ui.horizontal(|ui| {
                 ui.label(small(if group==Group::Instruction{"ARCHITECTURE"}else{"TYPE"}));
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    ui.label(small(if group==Group::Instruction{"INSTRUCTION"}else{"VALEUR"}));
+                    ui.label(small(if group==Group::Instruction{"INSTRUCTION"}else{tr("VALEUR")}));
                 });
             });
             if rows.is_empty() {
@@ -549,7 +558,7 @@ pub fn show(ui: &mut Ui, tab: &mut Tab) -> io::Result<Option<Dialog>> {
                 p.text(
                     pos2(r.left() + 6., y),
                     Align2::LEFT_CENTER,
-                    &row.name,
+                    if matches!(group, Group::Other | Group::Numbers) { tr(&row.name) } else { &row.name },
                     FontId::proportional(ui_size()),
                     colors().muted,
                 );
@@ -585,18 +594,18 @@ pub fn show(ui: &mut Ui, tab: &mut Tab) -> io::Result<Option<Dialog>> {
                 );
                 response.context_menu(|ui| {
                     if let Some(value) = &row.value
-                        && ui.button("Copier la valeur").clicked()
+                        && ui.button(tr("Copier la valeur")).clicked()
                     {
                         ui.ctx().copy_text(value.clone());
                         ui.close();
                     }
-                    if group==Group::Instruction && row.width>0 && ui.button("Sélectionner l’instruction").clicked(){
+                    if group==Group::Instruction && row.width>0 && ui.button(tr("Sélectionner l’instruction")).clicked(){
                         tab.cursor.select(pos..pos+row.width as u64);
                         tab.reason=Some("Instruction");
                         ui.close();
                     }
                     if let Some(range) = &row.field
-                        && ui.button("Sélectionner le champ").clicked()
+                        && ui.button(tr("Sélectionner le champ")).clicked()
                     {
                         tab.cursor.select(range.clone());
                         tab.reason = Some("Champ du modèle");
@@ -604,9 +613,9 @@ pub fn show(ui: &mut Ui, tab: &mut Tab) -> io::Result<Option<Dialog>> {
                     }
                     if let Some(v) = row.address {
                         for (label, dest) in [
-                            ("Suivre cette adresse", Some(v.wrapping_sub(tab.base.0))),
+                            (tr("Suivre cette adresse"), Some(v.wrapping_sub(tab.base.0))),
                             (
-                                "Aller à ce secteur",
+                                tr("Aller à ce secteur"),
                                 tab.nav.sector_size().ok().and_then(|s| v.checked_mul(s)),
                             ),
                         ] {
@@ -618,13 +627,13 @@ pub fn show(ui: &mut Ui, tab: &mut Tab) -> io::Result<Option<Dialog>> {
                                 .clicked()
                             {
                                 tab.cursor.go(dest.unwrap(), false, tab.doc.len());
-                                tab.reason = Some("Inspecteur");
+                                tab.reason = Some(tr("Inspecteur"));
                                 ui.close();
                             }
                         }
                     }
                     ui.separator();
-                    for (offset, label) in [(-1, "Monter"), (1, "Descendre")] {
+                    for (offset, label) in [(-1, tr("Monter")), (1, tr("Descendre"))] {
                         let other = i.checked_add_signed(offset).and_then(|j| rows.get(j));
                         if ui
                             .add_enabled(other.is_some(), Button::new(label))
@@ -634,7 +643,7 @@ pub fn show(ui: &mut Ui, tab: &mut Tab) -> io::Result<Option<Dialog>> {
                             ui.close();
                         }
                     }
-                    if ui.button("Masquer cette ligne").clicked() {
+                    if ui.button(tr("Masquer cette ligne")).clicked() {
                         tab.inspection.hidden.insert(row.name.clone());
                         ui.close();
                     }
@@ -645,6 +654,7 @@ pub fn show(ui: &mut Ui, tab: &mut Tab) -> io::Result<Option<Dialog>> {
                         && let Some(kind) = row.kind
                     {
                         edit = Some(Dialog::Edit {
+                            writer:row.writer.clone().map(|w|(w,tab.doc.revision())),
                             name: row.name.clone(),
                             big: if group == Group::Model {
                                 row.field_big
@@ -654,7 +664,7 @@ pub fn show(ui: &mut Ui, tab: &mut Tab) -> io::Result<Option<Dialog>> {
                             kind,
                             pos: row.field.as_ref().map_or(pos, |r| r.start),
                             width: row.width,
-                            value: value.clone(),
+                            value: row.raw_integer.map_or_else(||value.clone(),|v| v.to_string()),
                             transform,
                         });
                     } else if response.clicked() {

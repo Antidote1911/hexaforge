@@ -57,7 +57,7 @@ impl Cell {
 }
 impl Document {
     pub fn source_kind(&self) -> SourceKind {
-        if self.live {
+        if self.live || self.snapshot().is_block() {
             SourceKind::Live
         } else if self.snapshot().has_gaps() {
             SourceKind::Discontinuous

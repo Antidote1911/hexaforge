@@ -244,10 +244,16 @@ pub struct Mapping {
 }
 #[derive(Default)]
 pub struct Tab {
+    pub(crate) process_map: Option<std::sync::Arc<crate::process_map::Map>>,
+    pub(crate) device: Option<Box<crate::devices::Device>>,
+    pub(crate) provider: Option<std::sync::Arc<crate::command_source::Plan>>,
     pub breakpoints: std::collections::BTreeSet<usize>,
+    pub model_environment: std::sync::Arc<hexaforge_models::language::Environment>,
+    pub model_inputs: std::sync::Arc<hexaforge_models::language::Environment>,
     pub profile: crate::profiles::Applied,
     pub columns: crate::columns::Columns,
     pub detection: crate::identify::Detection,
+    pub(crate) offer: crate::catalogue::Offer,
     pub language: Option<hexaforge_models::language::Language>,
     #[cfg(target_os = "linux")]
     pub primary: Option<crate::clipboard::PrimaryEvent>,
@@ -268,6 +274,7 @@ pub struct Tab {
     pub protection: crate::recovery::Protection,
     pub mapping: Option<Mapping>,
     pub structure: crate::structure::Structure,
+    pub graph: Box<crate::graph::Editor>,
     pub doc: Document,
     pub cursor: Cursor,
     pub grid: Grid,
@@ -285,6 +292,7 @@ pub struct Tab {
     pub ignored: bool,
     pub disk_change: Option<hexaforge_core::DiskChange>,
     pub untitled: usize,
+    pub explicit_blank: bool,
 }
 impl Tab {
     pub fn from_image(path: PathBuf, image: records::Image) -> Self {
@@ -320,7 +328,7 @@ impl Tab {
             .or(self.suggested_path.as_deref())
             .and_then(Path::file_name)
             .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_else(|| format!("Sans titre {}", self.untitled))
+            .unwrap_or_else(|| format!("{} {}", crate::interface::tr("Sans titre"), self.untitled))
     }
     pub fn invalidate(&mut self) {
         self.insertions.observe(&self.doc);
@@ -330,6 +338,9 @@ impl Tab {
         self.constants.invalidate(self.doc.revision());
         self.rules.invalidate(self.doc.revision());
         self.colors.invalidate(self.doc.revision());
+        self.detection
+            .classification
+            .invalidate(self.doc.snapshot());
         self.expressions.invalidate(self.doc.revision());
         self.invalidate_analysis();
         self.structure.invalidate(self.doc.revision());
@@ -351,6 +362,7 @@ impl Tab {
         self.invalidate();
         self.rules.poll(&self.doc);
         self.colors.poll(&self.doc);
+        self.detection.classification.poll();
         self.poll_analysis()?;
         self.poll_nav()?;
         if let Some(res) = Job::poll(&mut self.search.job) {

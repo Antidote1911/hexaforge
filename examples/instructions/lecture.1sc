@@ -1,0 +1,13 @@
+// Exécuter sur somme.bin. La lecture par fichier et par tampon donne le même résultat.
+DisasmSetMode(DISASM_X86_64);
+char copie[14];
+ReadBytes(copie, 0, 14);
+int64 position = 0;
+while (position < 14) {
+    int taille = DisasmOpSizeFromFile(position);
+    Assert(taille > 0 && taille == DisasmOpSizeFromBuffer(copie, position));
+    string texte = DisasmOpStringFromFile(position);
+    Assert(texte == DisasmOpStringFromBuffer(copie, position));
+    Printf("%02X  %s\n", position, texte);
+    position += taille;
+}

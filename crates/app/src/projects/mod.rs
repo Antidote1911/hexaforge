@@ -5,6 +5,7 @@ pub(crate) use disk::is_trash;
 mod exchange;
 mod explorer;
 mod layout;
+pub(crate) use layout::Layout as ExplorerLayout;
 mod legacy;
 mod stage;
 use exchange::Format;
@@ -362,6 +363,9 @@ impl Projects {
                 .collect(),
         })
     }
+    pub(crate) fn project_dir(&self) -> Option<&Path> {
+        self.current.as_ref()?.path.parent()
+    }
     pub fn active(&self) -> bool {
         self.current.is_some()
     }
@@ -506,7 +510,12 @@ impl App {
         Ok(())
     }
     pub fn project_dialog(&mut self, create: bool, copy: bool) -> io::Result<()> {
-        let dialog = rfd::FileDialog::new();
+        let dialog = (if create {
+            crate::locations::SaveProject
+        } else {
+            crate::locations::ReadProject
+        })
+        .dialog();
         let dialog = if create {
             dialog.add_filter("Projet HexaForge", &["hfproj"])
         } else {
@@ -686,6 +695,7 @@ impl App {
                 && !self.home.editing()
                 && !self.keys.editing()
                 && !self.files.editing()
+                && self.settings_manager.is_none()
                 && !self.appearance.editing()
                 && !self.toolbar.editing()
                 && !self.palette.visible
@@ -718,7 +728,8 @@ impl App {
         };
         data.workspace = format != Format::Project;
         let ext = format.extension();
-        let Some(mut path) = rfd::FileDialog::new()
+        let Some(mut path) = crate::locations::ProjectExport
+            .dialog()
             .add_filter("010 Editor", &[ext])
             .set_file_name(format!("Session.{ext}"))
             .save_file()
@@ -808,7 +819,7 @@ impl App {
                     }
                     AddAll => add_tabs(&mut s.data, &self.tabs)?,
                     _ => {
-                        if let Some(files) = rfd::FileDialog::new().pick_files() {
+                        if let Some(files) = crate::locations::ProjectFiles.dialog().pick_files() {
                             let options = self.files.options().records;
                             for p in files {
                                 let mapped = options.applies(&p).then_some(options.import);
@@ -823,7 +834,7 @@ impl App {
             View(i) | Replace(i) => {
                 let s = self.projects.current_mut()?;
                 if matches!(c, Replace(_)) {
-                    let Some(p) = rfd::FileDialog::new().pick_file() else {
+                    let Some(p) = crate::locations::ReplaceSource.dialog().pick_file() else {
                         return Ok(());
                     };
                     let p = p.canonicalize()?;

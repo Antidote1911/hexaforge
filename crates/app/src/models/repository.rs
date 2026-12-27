@@ -9,7 +9,7 @@ use std::{
 pub struct Repository {
     source: Option<TabId>,
     folder: PathBuf,
-    entries: Vec<PathBuf>,
+    pub(super) entries: Vec<PathBuf>,
     query: String,
     name: String,
     status: String,
@@ -69,7 +69,10 @@ impl Repository {
         }
         self.refresh();
     }
-    fn refresh(&mut self) {
+    pub(crate) fn refresh(&mut self) {
+        if self.folder.as_os_str().is_empty() {
+            return;
+        }
         self.entries.clear();
         self.status.clear();
         match collect(&self.folder) {
@@ -82,17 +85,22 @@ impl Repository {
         let tab = &tabs[index];
         let mut open = true;
         let mut selected = None;
-        Window::new("Dépôt local de modèles")
-            .id(Id::unique("local-model-repository"))
-            .enabled(enabled)
-            .open(&mut open)
-            .collapsible(false)
-            .default_width(510.)
-            .default_pos(pos2((ctx.content_rect().right() - 580.).max(20.), 170.))
-            .show(ctx, |ui| {
+        crate::secondary::tool(
+            ctx,
+            Id::unique("local-model-repository"),
+            "Dépôt local de modèles",
+            &mut open,
+            enabled,
+            |window| {
+                window
+                    .collapsible(false)
+                    .default_width(510.)
+                    .default_pos(pos2((ctx.content_rect().right() - 580.).max(20.), 170.))
+            },
+            |ui| {
                 ui.horizontal(|ui| {
                     if ui.button("Dossier…").clicked()
-                        && let Some(path) = rfd::FileDialog::new().pick_folder()
+                        && let Some(path) = crate::locations::Repository.dialog().pick_folder()
                     {
                         self.folder = path;
                         self.refresh();
@@ -159,7 +167,8 @@ impl Repository {
                         }
                     }
                 });
-            });
+            },
+        );
         if !open || selected.is_some() {
             self.source = None;
         }

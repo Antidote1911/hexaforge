@@ -399,6 +399,7 @@ impl Program {
             return Err(Error::new(1, "Modèle de coloration limité à 64 Kio"));
         }
         let mut budget = Budget {
+            consent: None,
             start: Instant::now(),
             limits: Default::default(),
             total: 0,
@@ -410,6 +411,11 @@ impl Program {
         let language = Language::Template;
         let tokens = tokens(code, language, &mut budget, true)?;
         Parser {
+            names: Default::default(),
+            generics: Default::default(),
+            group_depth: 0,
+            trailing: Vec::new(),
+            inline: Default::default(),
             tokens,
             language,
             i: 0,

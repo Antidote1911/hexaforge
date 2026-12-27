@@ -4,6 +4,7 @@ use std::fs;
 #[derive(Default, Serialize, Deserialize)]
 struct Previous {
     data: Manifest,
+    #[serde(default, with = "config::portable")]
     project: Option<PathBuf>,
 }
 
@@ -19,6 +20,9 @@ impl App {
             .and_then(|(a, b)| Some((index(a)?, index(b)?)))
             .filter(|(a, b)| a != b);
         let project = self.projects.current.as_ref().map(|s| s.path.clone());
+        for member in &mut data.members {
+            config::portable::store(&mut member.path);
+        }
         let previous = Previous { data, project };
         config::save(path, &previous)
     }
@@ -32,6 +36,9 @@ impl Projects {
             return Err(io::Error::other("Session supérieure à 16 Mio"));
         }
         let Previous { mut data, project } = config::load(path)?;
+        for member in &mut data.members {
+            config::portable::restore(&mut member.path)?;
+        }
         data.validate()?;
         if data.members.is_empty() && project.is_none() {
             return Ok(false);

@@ -1,3 +1,4 @@
+mod watches;
 use super::*;
 use language::{
     debug::{Debugger, Frame as State, Location},
@@ -37,6 +38,7 @@ pub(super) struct Session {
     command: Sender<Message>,
     events: Receiver<State>,
     paused: Option<State>,
+    watches: watches::Watches,
     filter: String,
     hex: bool,
 }
@@ -55,6 +57,7 @@ impl Session {
                 command,
                 events,
                 paused: None,
+                watches: Default::default(),
                 filter: String::new(),
                 hex: false,
             },
@@ -96,6 +99,9 @@ pub(super) struct Hook<'a> {
     pub worker: Worker,
 }
 impl Debugger for Hook<'_> {
+    fn break_on_error(&self) -> bool {
+        true
+    }
     fn should_pause(&mut self, loc: Location) -> bool {
         let worker = &mut self.worker;
         while let Ok(command) = worker.commands.try_recv() {
@@ -164,7 +170,16 @@ impl Runner {
                 source.reason = Some("Arrêt du débogueur");
             }
         }
+        session.watches.refresh(&frame);
         session.paused = Some(frame);
+    }
+    pub fn debug_hover(&self, id: TabId, name: &str) -> Option<String> {
+        if self.source != Some(id) {
+            return None;
+        }
+        let frame = self.debug.as_ref()?.paused.as_ref()?;
+        let value = frame.lookup(name)?;
+        Some(format!("{name} = {value}  ·  {value:#X}"))
     }
     pub fn debug_location(&self, id: TabId) -> Option<usize> {
         if self.source != Some(id) {
@@ -177,7 +192,9 @@ impl Runner {
         if let Some(session) = &self.debug
             && self.source == Some(id)
         {
-            if session.paused.is_some() {
+            if session.paused.as_ref().is_some_and(|s| s.error.is_some()) {
+                &[Resume, Stop]
+            } else if session.paused.is_some() {
                 &[Resume, Into, Over, Out, Until, Toggle, Stop]
             } else {
                 &[Pause, Stop]
@@ -193,23 +210,55 @@ impl Runner {
         keys: &crate::shortcuts::Keys,
         tabs: &[Tab],
     ) -> Option<crate::Action> {
-        let session = self.debug.as_mut()?;
         let source = find(tabs, self.source)?;
+        let available = self.tools(tabs[source].id);
+        let session = self.debug.as_mut()?;
         let mut action = None;
         let mut open = true;
-        let width = (ctx.content_rect().width() - 55.).clamp(245., 350.);
-        Window::new("Débogueur de modèle")
-            .id(Id::unique("model-debugger"))
-            .enabled(enabled)
-            .open(&mut open)
-            .collapsible(false)
-            .default_width(width)
-            .default_pos(pos2(
-                (ctx.content_rect().right() - width - 40.).max(0.),
-                168.,
-            ))
-            .show(ctx, |ui| {
+        let width = (ctx.content_rect().width() - 55.).clamp(245., 410.);
+        let height = (ctx.content_rect().height() - 120.).clamp(210., 494.);
+        crate::secondary::tool(
+            ctx,
+            Id::unique("model-debugger"),
+            "Débogueur de modèle",
+            &mut open,
+            enabled,
+            |window| {
+                window
+                    .collapsible(false)
+                    .default_width(width)
+                    .default_pos(pos2(
+                        (ctx.content_rect().right() - width - 40.).max(0.),
+                        168.,
+                    ))
+            },
+            |ui| {
+                if ui.is_enabled() && ui.ctx().viewport_id() != ViewportId::ROOT {
+                    let focused = ui.ctx().egui_wants_keyboard_input();
+                    action = ui.input(|input| {
+                        input.events.iter().find_map(|event| {
+                            let Event::Key {
+                                key,
+                                modifiers,
+                                pressed: true,
+                                repeat: false,
+                                ..
+                            } = event
+                            else {
+                                return None;
+                            };
+                            let cmd = keys.lookup(*key, *modifiers, focused)?;
+                            match cmd {
+                                crate::Action::ModelTool(tool) if available.contains(&tool) => {
+                                    Some(cmd)
+                                }
+                                _ => None,
+                            }
+                        })
+                    });
+                }
                 ui.set_min_width(width);
+                ui.set_min_height(height);
                 ui.horizontal(|ui| {
                     ui.label(small(tabs[source].title()));
                     if let Some(i) = find(tabs, self.target) {
@@ -228,7 +277,12 @@ impl Runner {
                 };
                 ui.separator();
                 ui.horizontal(|ui| {
-                    ui.colored_label(colors().warning, "En pause");
+                    let label = if state.error.is_some() {
+                        "Erreur d’exécution"
+                    } else {
+                        "En pause"
+                    };
+                    ui.colored_label(colors().warning, label);
                     ui.label(mono(
                         format!(
                             "Ligne {}   ·   0x{:08X}",
@@ -237,28 +291,42 @@ impl Runner {
                         colors().accent,
                     ));
                 });
-                ui.horizontal_wrapped(|ui| {
-                    for tool in [
-                        Tool::Resume,
-                        Tool::Into,
-                        Tool::Over,
-                        Tool::Out,
-                        Tool::Until,
-                        Tool::Stop,
-                    ] {
-                        button(ui, keys, tool, &mut action);
-                    }
-                });
+                if let Some(message) = &state.error {
+                    ui.colored_label(colors().warning, message);
+                    ui.horizontal_wrapped(|ui| {
+                        if ui.button("Terminer et afficher le diagnostic").clicked() {
+                            action = Some(crate::Action::ModelTool(Tool::Resume));
+                        }
+                        button(ui, keys, Tool::Stop, &mut action);
+                    });
+                } else {
+                    ui.horizontal_wrapped(|ui| {
+                        for tool in [
+                            Tool::Resume,
+                            Tool::Into,
+                            Tool::Over,
+                            Tool::Out,
+                            Tool::Until,
+                            Tool::Stop,
+                        ] {
+                            button(ui, keys, tool, &mut action);
+                        }
+                    });
+                }
                 if !state.calls.is_empty() {
                     ui.separator();
                     ui.label(small("PILE D’APPELS"));
                     for (function, line) in state.calls.iter().rev() {
-                        ui.label(mono(
-                            format!("{function}()   ·   ligne {line}"),
-                            colors().value,
-                        ));
+                        if ui
+                            .link(format!("{function}()   ·   ligne {line}"))
+                            .on_hover_text("Rejoindre le site d’appel")
+                            .clicked()
+                        {
+                            action = Some(crate::Action::ModelLine(*line));
+                        }
                     }
                 }
+                session.watches.show(ui, state, session.hex);
                 ui.separator();
                 ui.horizontal(|ui| {
                     ui.add(
@@ -272,14 +340,22 @@ impl Runner {
                 let needle = session.filter.to_lowercase();
                 let mut count = 0;
                 ScrollArea::vertical().max_height(280.).show(ui, |ui| {
-                    for (title, items) in [
-                        ("VARIABLES LOCALES", &state.locals),
-                        ("CHAMPS ENTIERS", &state.fields),
-                    ] {
+                    let scopes = state.scopes.iter().enumerate().map(|(index, scope)| {
+                        let label = if index == 0 {
+                            "PORTÉE GLOBALE".to_owned()
+                        } else {
+                            format!("PORTÉE LOCALE {index}")
+                        };
+                        (label, scope)
+                    });
+                    for (title, items) in scopes.chain([
+                        ("CHAMPS ENTIERS".into(), &state.fields),
+                        ("CONSTANTES".into(), &state.constants),
+                    ]) {
                         if items.is_empty() {
                             continue;
                         }
-                        ui.label(small(title));
+                        ui.label(small(&title));
                         Grid::new(title)
                             .striped(true)
                             .min_col_width(110.)
@@ -291,11 +367,7 @@ impl Runner {
                                     count += 1;
                                     ui.add(Label::new(mono(name, colors().text)).truncate())
                                         .on_hover_text(name);
-                                    let n = if session.hex {
-                                        format!("{value:#X}")
-                                    } else {
-                                        value.to_string()
-                                    };
+                                    let n = watches::number(*value, session.hex);
                                     ui.label(mono(n, colors().value));
                                     ui.end_row();
                                 }
@@ -326,7 +398,8 @@ impl Runner {
                         }
                     });
                 }
-            });
+            },
+        );
         if !open {
             action = Some(crate::Action::ModelTool(Tool::Stop));
         }
@@ -446,11 +519,14 @@ mod tests {
     use hexaforge_core::{Access, Document};
     const CODE: &str = "LittleEndian();\nuint taille(uint valeur) {\n  return valeur + 1;\n}\nubyte n;\nlocal uint m = taille(n);\nubyte bloc[m];\nubyte fin;";
     fn launch(ctx: &Context) -> io::Result<App> {
+        launch_code(ctx, CODE, vec![2, 3, 4, 5, 6, 7])
+    }
+    fn launch_code(ctx: &Context, code: &str, data: Vec<u8>) -> io::Result<App> {
         let mut app = App::new(ctx);
-        app.tabs[0].doc = Document::from_bytes(vec![2, 3, 4, 5, 6, 7], Access::Resizable);
+        app.tabs[0].doc = Document::from_bytes(data, Access::Resizable);
         app.model_command(Command::New(Language::Template))?;
         let source = &mut app.tabs[1];
-        source.doc = Document::from_bytes(CODE.as_bytes().to_vec(), Access::Resizable);
+        source.doc = Document::from_bytes(code.as_bytes().to_vec(), Access::Resizable);
         source.text.ready(&source.doc)?;
         app.model_tool(Tool::Debug)?;
         Ok(app)
@@ -471,6 +547,58 @@ mod tests {
     }
     fn state(app: &App) -> &State {
         app.models.debug.as_ref().unwrap().paused.as_ref().unwrap()
+    }
+    const DEFERRED: &str = include_str!("../../../../examples/models/debogage.bt");
+    #[test]
+    fn deferred_read_and_color_function_stop_on_their_own_source_lines() -> io::Result<()> {
+        let ctx = Context::default();
+        let mut app = launch_code(&ctx, DEFERRED, vec![3, 2])?;
+        poll(&mut app, &ctx, Some(15));
+        app.toggle_point(8)?;
+        app.toggle_point(3)?;
+        app.model_tool(Tool::Resume)?;
+        poll(&mut app, &ctx, Some(8));
+        assert_eq!(state(&app).evaluate("this.valeur"), Ok(3));
+        assert!(state(&app).evaluate("paire.facteur").is_err());
+        app.model_tool(Tool::Resume)?;
+        poll(&mut app, &ctx, Some(3));
+        assert_eq!(state(&app).calls, [("teinte".into(), 8)]);
+        assert_eq!(state(&app).evaluate("n == 0 ? cRed : cGreen"), Ok(0x00ff00));
+        assert_eq!(
+            app.models.debug_hover(app.tabs[1].id, "n").as_deref(),
+            Some("n = 2  ·  0x2")
+        );
+        assert_eq!(app.models.debug_hover(app.tabs[0].id, "n"), None);
+        app.model_tool(Tool::Resume)?;
+        poll(&mut app, &ctx, None);
+        assert!(app.tabs[0].structure.report().is_some());
+        Ok(())
+    }
+    #[test]
+    fn runtime_failure_stops_once_inside_the_function_then_preserves_the_error() -> io::Result<()> {
+        let ctx = Context::default();
+        let mut app = launch_code(&ctx, DEFERRED, vec![3, 0])?;
+        poll(&mut app, &ctx, Some(15));
+        app.model_tool(Tool::Resume)?;
+        poll(&mut app, &ctx, Some(12));
+        let frame = state(&app);
+        assert_eq!(frame.calls, [("quotient".into(), 16)]);
+        assert_eq!(frame.error.as_deref(), Some("Division par zéro"));
+        assert_eq!(frame.evaluate("a + b"), Ok(3));
+        assert_eq!(
+            app.models.tools(app.tabs[1].id),
+            &[Tool::Resume, Tool::Stop]
+        );
+        app.model_tool(Tool::Resume)?;
+        poll(&mut app, &ctx, None);
+        assert!(
+            app.models
+                .console
+                .iter()
+                .any(|(s, failed)| *failed && s.contains("Division par zéro"))
+        );
+        assert!(app.tabs[0].structure.report().is_none());
+        Ok(())
     }
     #[test]
     fn actual_breakpoints_step_into_out_scope_and_publish_on_completion() -> io::Result<()> {

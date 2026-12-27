@@ -34,9 +34,9 @@ impl Section {
 
 #[derive(Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
-pub(super) struct Layout {
+pub(crate) struct Layout {
     pub visible: [bool; 7],
-    pub sort: [Sort; 7],
+    pub(super) sort: [Sort; 7],
     pub paths: bool,
     pub headers: bool,
     pub modified: bool,
@@ -122,22 +122,27 @@ impl App {
         };
         let mut apply = false;
         let mut cancel = false;
-        let modal = Modal::new(Id::unique("project-layout")).show(ctx, |ui| {
-            ui.set_width((ctx.content_rect().width() - 72.).clamp(280., 490.));
-            ScrollArea::both()
-                .max_height((ctx.content_rect().height() - 155.).max(95.))
-                .show(ui, |ui| layout.edit(ui));
-            ui.separator();
-            ui.horizontal_wrapped(|ui| {
-                apply = ui
-                    .add_enabled(layout.first().is_some(), Button::new("Appliquer"))
-                    .clicked();
-                cancel = ui.button("Annuler").clicked();
-                if ui.button("Par défaut").clicked() {
-                    layout = Layout::default();
-                }
-            });
-        });
+        let modal = crate::secondary::modal(
+            ctx,
+            Id::unique("project-layout"),
+            "Réglages de l’explorateur",
+            |ui| {
+                ui.set_width((ctx.content_rect().width() - 72.).clamp(280., 490.));
+                ScrollArea::both()
+                    .max_height((ctx.content_rect().height() - 155.).max(95.))
+                    .show(ui, |ui| layout.edit(ui));
+                ui.separator();
+                ui.horizontal_wrapped(|ui| {
+                    apply = ui
+                        .add_enabled(layout.first().is_some(), Button::new("Appliquer"))
+                        .clicked();
+                    cancel = ui.button("Annuler").clicked();
+                    if ui.button("Par défaut").clicked() {
+                        layout = Layout::default();
+                    }
+                });
+            },
+        );
         if apply {
             self.projects.library.layout = layout;
             if !layout.shows(self.projects.explorer.section)

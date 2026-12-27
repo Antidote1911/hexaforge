@@ -1,3 +1,4 @@
+use crate::interface::tr;
 use crate::{
     addressing::Base,
     query::{Mode, Settings},
@@ -66,7 +67,7 @@ impl Request {
         let mode = match self.settings.mode {
             Mode::Hex => "Hex",
             Mode::Text => self.settings.encoding.label(),
-            Mode::Number => "Nombre",
+            Mode::Number => tr("Nombre"),
         };
         let mut label = format!("{mode} · {}", preview(&self.query));
         if let Some((replacement, _)) = &self.replacement {
@@ -241,9 +242,9 @@ impl Search {
     pub(super) fn group_buttons(&mut self, ui: &mut Ui, base: Base) -> Option<usize> {
         let groups = &mut self.groups;
         let mut recall = None;
-        ui.menu_button("Historique", |ui| {
+        ui.menu_button(tr("Historique"), |ui| {
             if groups.history.is_empty() {
-                ui.label(small("Aucune recherche dans cet onglet"));
+                ui.label(small(tr("Aucune recherche dans cet onglet")));
                 return;
             }
             ui.set_width(385.);
@@ -276,13 +277,13 @@ impl Search {
                 groups.history.remove(i);
             }
             ui.separator();
-            if ui.button("Effacer l’historique").clicked() {
+            if ui.button(tr("Effacer l’historique")).clicked() {
                 groups.history.clear();
                 ui.close();
             }
         });
         let n = groups.kept.len();
-        ui.toggle_value(&mut groups.open, format!("Groupes ({n})"));
+        ui.toggle_value(&mut groups.open, format!("{} ({n})", tr("Groupes")));
         recall
     }
 }
@@ -376,20 +377,27 @@ fn map(ui: &mut Ui, g: &Group, len: u64, base: Base) -> Option<u64> {
     clicked.then_some(index)
 }
 
-pub(super) fn show(ctx: &Context, t: &mut Tab) {
+pub(super) fn show(parent: &Ui, t: &mut Tab) {
     let mut open = t.search.groups.open;
     if !open {
         return;
     }
     let mut jump = None;
     let mut remove = None;
-    Window::new("Groupes de recherche")
-        .id(Id::unique(("find-groups", t.id)))
-        .default_pos(ctx.content_rect().center() - vec2(265., 160.))
-        .default_width(530.)
-        .min_width(400.)
-        .open(&mut open)
-        .show(ctx, |ui| {
+    let ctx = parent.ctx();
+    crate::secondary::tool(
+        ctx,
+        Id::unique(("find-groups", t.id)),
+        "Groupes de recherche",
+        &mut open,
+        parent.is_enabled(),
+        |window| {
+            window
+                .default_pos(ctx.content_rect().center() - vec2(265., 160.))
+                .default_width(530.)
+                .min_width(400.)
+        },
+        |ui| {
             ui.label(small(
                 "Cliquez sur la carte pour rejoindre le résultat le plus proche.",
             ));
@@ -450,7 +458,8 @@ pub(super) fn show(ctx: &Context, t: &mut Tab) {
                     ui.separator();
                 }
             });
-        });
+        },
+    );
     t.search.groups.open = open;
     if let Some(i) = remove {
         t.search.groups.kept.remove(i);

@@ -1,4 +1,5 @@
 //! Comparaison incrémentale de deux plages. Les adresses restent propres à chaque source.
+pub mod merge;
 use crate::Snapshot;
 use similar::{Algorithm, DiffTag, capture_diff_slices};
 use std::{io, ops::Range};

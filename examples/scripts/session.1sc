@@ -1,0 +1,4 @@
+// Ce script lit la taille de la cible. Au démarrage et à la fermeture,
+// HexaForge lui fournit un document vide en lecture seule.
+Printf("Taille de la cible = %d octets\n", FileSize());
+return FileSize();

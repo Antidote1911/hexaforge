@@ -1,8 +1,15 @@
 pub mod debugger;
+pub(crate) mod environment;
+mod execution;
+pub(crate) use execution::Execution;
+mod functions;
 mod origin;
+mod picker;
 mod repository;
+pub(crate) mod scripts;
 pub use debugger::Tool;
 pub use origin::Origin;
+mod pattern;
 mod permission;
 use crate::{App, Tab, job::Job, theme::*, timeline::TabId, widgets};
 use eframe::egui::*;
@@ -11,7 +18,9 @@ use hexaforge_models::{
     Report,
     language::{self, Language, Placement, Request},
 };
-use permission::{PendingRead, Step};
+pub(crate) use permission::load_source;
+use permission::policy::Policy;
+use permission::{Destination, PendingRead, PendingWrite, Step};
 use std::{
     collections::VecDeque,
     io,
@@ -23,11 +32,13 @@ fn find(tabs: &[Tab], id: Option<TabId>) -> Option<usize> {
     tabs.iter().position(|t| Some(t.id) == id)
 }
 struct Input {
+    destinations: std::sync::Arc<[Destination]>,
     source: Option<(TabId, Snapshot)>,
     source_path: Option<std::path::PathBuf>,
     target: TabId,
     data: Snapshot,
     request: Request,
+    warnings: execution::Warnings,
 }
 impl Input {
     fn same(&self, other: &Self) -> bool {
@@ -35,8 +46,11 @@ impl Input {
             && self.target == other.target
             && self.data.same_root(&other.data)
             && self.request.revision == other.request.revision
+            && self.warnings == other.warnings
             && self.request.big == other.request.big
             && self.request.language == other.request.language
+            && self.request.environment == other.request.environment
+            && self.request.inputs == other.request.inputs
             && self.request.range == other.request.range
             && self.request.placement == other.request.placement
             && match (&self.source, &other.source) {
@@ -48,7 +62,13 @@ impl Input {
 }
 #[derive(Default)]
 pub struct Runner {
+    picker: picker::Picker,
+    help: Option<functions::Browser>,
+    pub settings: Execution,
+    output_open: bool,
+    diagnostic: Option<TabId>,
     debug: Option<debugger::Session>,
+    environment: Option<pattern::Draft>,
     pub repository: repository::Repository,
     pub visible: bool,
     language: Language,
@@ -61,16 +81,25 @@ pub struct Runner {
     offset: u64,
     array: bool,
     auto: bool,
+    pub manual_only: bool,
+    pub quiet: bool,
     pending: Option<Instant>,
     last: Option<Input>,
     job: Option<Job<Step>>,
     permission: Option<PendingRead>,
+    write: Option<Box<PendingWrite>>,
+    policy: Policy,
+    native: permission::Native,
+    include_roots: std::collections::BTreeMap<std::path::PathBuf, std::path::PathBuf>,
     follow: bool,
     line: Option<usize>,
     console: VecDeque<(String, bool)>,
 }
 pub enum Command {
     InspectorSource(bool),
+    Options,
+    Permissions,
+    Folders,
     Open,
     New(Language),
     Edit,
@@ -123,7 +152,18 @@ impl Runner {
         } else if self.source != Some(current.id) {
             self.select_target(current);
         }
-        if find(tabs, self.source).is_none()
+        let assigned = current.language.is_none()
+            && (current.profile.model_tab.is_some() || current.profile.model_path().is_some());
+        if assigned {
+            self.stop_automation();
+            self.place = false;
+            self.source = None;
+            if let Some(source) = picker::associated(tabs, current) {
+                self.select_source(source);
+            }
+        }
+        if !assigned
+            && find(tabs, self.source).is_none()
             && let Some(src) = tabs
                 .iter()
                 .rev()
@@ -173,6 +213,12 @@ impl Runner {
             self.scope.clone().unwrap_or(0..t.doc.len())
         };
         let mut request = Request::new(self.language, range);
+        if let Some(i) = find(tabs, self.source) {
+            request.environment = tabs[i].model_environment.clone();
+            if self.language == Language::Pattern {
+                request.inputs = tabs[i].model_inputs.clone();
+            }
+        }
         request.revision = t.doc.revision();
         request.big = t.big;
         if self.place {
@@ -186,10 +232,15 @@ impl Runner {
             .map(std::path::absolute)
             .transpose()?;
         Ok(Input {
+            destinations: Default::default(),
             source_path,
             source,
             target: t.id,
             data: t.doc.snapshot().clone(),
+            warnings: match self.settings.warnings {
+                execution::Warnings::Show if self.quiet => execution::Warnings::Hide,
+                policy => policy,
+            },
             request,
         })
     }
@@ -197,17 +248,24 @@ impl Runner {
         self.launch_mode(tabs, follow, false)
     }
     fn launch_mode(&mut self, tabs: &mut [Tab], follow: bool, debug: bool) -> io::Result<()> {
-        let input = self.capture(tabs)?;
+        let mut input = self.capture(tabs)?;
+        input.capture_editor(tabs);
+        if follow && self.visible && self.language == Language::Template && !self.manual_only {
+            input.capture_destinations(tabs);
+        }
         self.debug = None;
         let worker = if debug { self.connect(tabs) } else { None };
         self.pending = None;
         self.follow = follow;
+        self.diagnostic = None;
         self.line = None;
         let t = tabs.iter_mut().find(|t| t.id == input.target).unwrap();
         t.structure.clear_model();
         self.log(format!("Évaluation sur « {} »", t.title()), false);
         self.permission = None;
-        self.job = Some(input.start(None, worker));
+        self.write = None;
+        self.include_roots.clear();
+        self.job = Some(input.start(None, worker, &mut self.native));
         self.last = Some(input);
         Ok(())
     }
@@ -219,6 +277,10 @@ impl Runner {
         inspector: &mut bool,
         ctx: &Context,
     ) {
+        if self.manual_only {
+            self.auto = false;
+            self.pending = None;
+        }
         if self.last.is_none() && !(self.visible && self.auto) {
             return;
         }
@@ -238,6 +300,8 @@ impl Runner {
             }
             self.job = None;
             self.permission = None;
+            self.write = None;
+            self.native = Default::default();
             self.line = None;
             if self.visible && self.auto && current.is_some() {
                 self.pending = Some(Instant::now());
@@ -259,31 +323,77 @@ impl Runner {
             }
         }
         self.stopped_line(tabs, active);
-        if let Some(result) = Job::poll(&mut self.job) {
+        self.poll_native(tabs, ctx);
+        if let Some(result) = self
+            .resolve_write(tabs)
+            .or_else(|| Job::poll(&mut self.job))
+        {
+            self.native = Default::default();
             if !matches!(result, Ok(Step::Permission(_))) {
                 self.debug = None;
             }
             match result {
+                Ok(Step::Write(write)) => {
+                    self.auto = false;
+                    self.policy.refresh();
+                    self.write = Some(write);
+                    ctx.request_repaint();
+                }
                 Ok(Step::Permission(read)) => {
                     self.auto = false;
                     if self.follow && self.visible {
-                        self.permission = Some(read);
+                        self.request_read(tabs, read);
                     } else {
                         self.log("Inclusion externe · mode automatique arrêté. Appliquez manuellement pour vérifier la demande.",true);
                     }
                 }
                 Ok(Step::Evaluate(Ok(report))) => {
                     if let Some(i) = find(tabs, self.target) {
+                        self.show_after_success(&report);
+                        let output = &report.variables.output;
+                        if !output.text.is_empty() {
+                            self.log(output.text.clone(), false);
+                        }
+                        for warning in report.variables.warnings.iter().chain(&output.warnings) {
+                            self.log(format!("Avertissement · {warning}"), true);
+                        }
+                        let external = report.variables.externals.len();
+                        if external > 0 {
+                            let label = if external == 1 {
+                                "prototype externe"
+                            } else {
+                                "prototypes externes"
+                            };
+                            self.log(
+                                format!("{external} {label} · aucun chargement dynamique"),
+                                false,
+                            );
+                        }
                         let n = count_fields(&report.root) - 1;
+                        let fields = match (n, report.has_pages()) {
+                            (1, true) => "champ initial",
+                            (1, false) => "champ",
+                            (_, true) => "champs initiaux",
+                            (_, false) => "champs",
+                        };
+                        let notices = match report.variables.warnings.len() + output.warnings.len()
+                        {
+                            0 => String::new(),
+                            1 => " · 1 avertissement".into(),
+                            n => format!(" · {n} avertissements"),
+                        };
                         self.log(
                             format!(
-                                "{n} champs · {} · {}",
+                                "{n} {fields}{notices} · {} · {}",
                                 self.language.name(),
                                 tabs[i].title()
                             ),
                             false,
                         );
-                        if self.follow && self.visible {
+                        if let Some(status) = &output.status {
+                            self.log(status.clone(), false);
+                        }
+                        if self.follow && self.visible && self.settings.return_target {
                             *active = i;
                             *inspector = true;
                         }
@@ -292,6 +402,14 @@ impl Runner {
                     }
                 }
                 Ok(Step::Evaluate(Err(e))) => {
+                    if let Some(output) = &e.output {
+                        if !output.text.is_empty() {
+                            self.log(output.text.clone(), false);
+                        }
+                        for warning in &output.warnings {
+                            self.log(format!("Avertissement · {warning}"), true);
+                        }
+                    }
                     self.line = Some(e.included.as_ref().map_or(e.line, |(_, line)| *line));
                     let message = if e.included.is_some() {
                         format!("{} · inclusion à la ligne {} du modèle", e.message, e.line)
@@ -310,8 +428,12 @@ impl Runner {
                         }
                     }
                     self.log(message, true);
+                    self.after_error(true);
                 }
-                Err(e) => self.log(e.to_string(), true),
+                Err(e) => {
+                    self.log(e.to_string(), true);
+                    self.after_error(false);
+                }
             }
         }
         if self.job.is_some() {
@@ -319,7 +441,14 @@ impl Runner {
         }
     }
 
-    pub fn show(&mut self, ui: &mut Ui, tabs: &[Tab], shortcut: &str) -> Option<Command> {
+    pub fn show(
+        &mut self,
+        ui: &mut Ui,
+        tabs: &[Tab],
+        files: &crate::preferences::Files,
+        library: &crate::identify::Library,
+        shortcut: &str,
+    ) -> Option<Command> {
         let mut command = None;
         let src = find(tabs, self.source);
         let target = find(tabs, self.target);
@@ -336,25 +465,7 @@ impl Runner {
             if ui.button("Ouvrir…").clicked() {
                 command = Some(Command::Open);
             }
-            ComboBox::from_id_salt("model-source")
-                .width(155.)
-                .selected_text(src.map_or_else(|| "Aucun modèle".into(), |i| tabs[i].title()))
-                .show_ui(ui, |ui| {
-                    if ui
-                        .selectable_label(self.source.is_none(), "Sans modèle")
-                        .clicked()
-                    {
-                        self.source = None;
-                    }
-                    for (i, t) in tabs.iter().enumerate() {
-                        if (t.text.visible || t.language.is_some())
-                            && Some(t.id) != self.target
-                            && ui.selectable_label(Some(i) == src, t.title()).clicked()
-                        {
-                            self.select_source(t);
-                        }
-                    }
-                });
+            self.source_menu(ui, tabs, files, library, target.map(|i| &tabs[i]));
             if ui
                 .add_enabled(src.is_some(), Button::new("Éditer"))
                 .clicked()
@@ -400,7 +511,8 @@ impl Runner {
                 command = Some(Command::Run);
             }
             if ui
-                .checkbox(&mut self.auto, "Auto")
+                .add_enabled(!self.manual_only, Checkbox::new(&mut self.auto, "Auto"))
+                .on_disabled_hover_text("Exécution automatique désactivée en mode de secours")
                 .on_hover_text("Relancer après modification des données ou du modèle")
                 .changed()
                 && self.auto
@@ -408,6 +520,47 @@ impl Runner {
             {
                 self.last = None;
             }
+            if self.language == Language::Template
+                && ui
+                    .button("Fonctions…")
+                    .on_hover_text("F1 sur une fonction dans le modèle")
+                    .clicked()
+            {
+                self.help = Some(functions::Browser::new(src.map(|i| &tabs[i]), false));
+            }
+            if self.language == Language::Pattern
+                && let Some(i) = src
+                && ui
+                    .button("Entrées…")
+                    .on_hover_text("Paramètres déclarés avec in")
+                    .clicked()
+            {
+                self.environment = Some(pattern::Draft::new(&tabs[i], true));
+            }
+            ui.menu_button("Réglages", |ui| {
+                if ui.button("Exécution des modèles…").clicked() {
+                    command = Some(Command::Options);
+                    ui.close();
+                }
+                if ui.button("Dossiers d’inclusion…").clicked() {
+                    command = Some(Command::Folders);
+                    ui.close();
+                }
+                if ui
+                    .add_enabled(
+                        self.job.is_none(),
+                        Button::new(crate::interface::tr("Autorisations des modèles…")),
+                    )
+                    .clicked()
+                {
+                    command = Some(Command::Permissions);
+                    ui.close();
+                }
+                if ui.button("Fenêtre de sortie").clicked() {
+                    self.output_open = true;
+                    ui.close();
+                }
+            });
             if ui
                 .button("×")
                 .on_hover_text("Masquer les modèles")
@@ -485,9 +638,15 @@ impl Runner {
             } else {
                 ui.menu_button("Console", |ui| {
                     ui.set_width(440.);
-                    if ui.button("Effacer").clicked() {
-                        self.console.clear();
-                    }
+                    ui.horizontal(|ui| {
+                        if ui.button("Fenêtre de sortie").clicked() {
+                            self.output_open = true;
+                            ui.close();
+                        }
+                        if ui.button("Effacer").clicked() {
+                            self.console.clear();
+                        }
+                    });
                     ScrollArea::vertical().max_height(280.).show(ui, |ui| {
                         for (msg, error) in self.console.iter().rev() {
                             ui.label(mono(
@@ -501,6 +660,14 @@ impl Runner {
                         }
                     });
                 });
+                if let Some(i) = src
+                    && ui
+                        .button("Environnement…")
+                        .on_hover_text("Variables de cet onglet de modèle")
+                        .clicked()
+                {
+                    self.environment = Some(pattern::Draft::new(&tabs[i], false));
+                }
                 if let Some(line) = self.line
                     && ui.button(format!("Ligne {line}")).clicked()
                 {
@@ -534,6 +701,33 @@ fn count_fields(field: &hexaforge_models::Field) -> usize {
 }
 
 impl App {
+    fn model_source(&mut self, language: Language, code: &str) -> io::Result<()> {
+        self.new_tab();
+        let t = &mut self.tabs[self.active];
+        t.language = Some(language);
+        t.alias = format!("Modele-{}.{}", t.untitled, language.extension());
+        t.doc
+            .replace(0..0, code.as_bytes().to_vec(), "Nouveau modèle")?;
+        if !t.text.visible {
+            t.toggle_text()?;
+        }
+        t.text.encoding = hexaforge_editor::text::Encoding::Utf8;
+        t.text.model_syntax(language);
+        self.models.select_source(t);
+        Ok(())
+    }
+
+    pub(crate) fn receive_pattern(&mut self, code: &str) -> io::Result<()> {
+        self.models.stop_automation();
+        self.models.visible = true;
+        self.models.place = false;
+        let current = &self.tabs[self.active];
+        if current.language.is_none() && !current.is_script() {
+            self.models.select_target(current);
+        }
+        self.model_source(Language::Pattern, code)
+    }
+
     pub fn toggle_models(&mut self) {
         if self.models.visible {
             self.models.visible = false;
@@ -542,11 +736,20 @@ impl App {
         }
     }
     pub fn model_command(&mut self, command: Command) -> io::Result<()> {
+        self.models.settings = self.files.options().execution;
         if !self.models.visible && !matches!(command, Command::InspectorSource(_)) {
             self.models.initialize(&self.tabs, self.active);
         }
         match command {
             Command::InspectorSource(problem) => self.open_origin(self.active, problem)?,
+            Command::Options => self.files.edit_execution(),
+            Command::Permissions => self.models.policy.open(),
+            Command::Folders => {
+                self.settings_manager = Some(crate::preferences::Manager::new(
+                    &self.files,
+                    &self.services,
+                ))
+            }
             Command::Line
                 if let Some(i) = find(&self.tabs, self.models.target)
                     && self.tabs[i].structure.origin.is_some()
@@ -555,7 +758,8 @@ impl App {
                 self.open_origin(i, true)?
             }
             Command::Open => {
-                let Some(path) = rfd::FileDialog::new()
+                let Some(path) = crate::locations::Model
+                    .dialog()
                     .add_filter("Modèles binaires", &["hexpat", "pat", "bt"])
                     .pick_file()
                 else {
@@ -564,22 +768,14 @@ impl App {
                 if !self.open_with(path, self.files.options().opening) {
                     return Ok(());
                 }
-                self.models.select_source(&self.tabs[self.active]);
+                self.bind_model(self.models.target, self.active, false)?;
             }
             Command::New(language) => {
-                self.new_tab();
-                let t = &mut self.tabs[self.active];
-                t.language = Some(language);
-                t.alias = format!("Modele-{}.{}", t.untitled, language.extension());
                 let code = match language {
                     Language::Template => "LittleEndian();\nuint valeur;\n",
                     Language::Pattern => "#pragma endian little\n\nu32 valeur @ 0x00;\n",
                 };
-                t.doc
-                    .replace(0..0, code.as_bytes().to_vec(), "Nouveau modèle")?;
-                t.toggle_text()?;
-                t.text.model_syntax(language);
-                self.models.select_source(t);
+                self.model_source(language, code)?;
             }
             Command::Run => self.models.launch(&mut self.tabs, true)?,
             Command::Edit | Command::Line => {
@@ -616,7 +812,7 @@ impl App {
 mod tests {
     use super::*;
     use hexaforge_core::{Access, Document};
-    fn wait(app: &mut App, ctx: &Context) {
+    pub(super) fn wait(app: &mut App, ctx: &Context) {
         let start = Instant::now();
         loop {
             app.models
@@ -634,6 +830,67 @@ mod tests {
         app.model_command(Command::New(Language::Pattern)).unwrap();
         app
     }
+    #[test]
+    fn receiving_a_pattern_only_creates_an_undoable_source_even_when_auto_was_on() -> io::Result<()>
+    {
+        let ctx = Context::default();
+        let mut app = session(&ctx);
+        app.active = 0;
+        app.models.auto = true;
+        app.models.pending = Some(Instant::now() - Duration::from_secs(2));
+        let before = app.tabs[0].doc.snapshot().clone();
+        let other = app.tabs[1].doc.snapshot().clone();
+        let code = "// été\r\nu8 version @ 0;\n";
+        app.receive_pattern(code)?;
+        assert_eq!(app.tabs.len(), 3);
+        assert_eq!(app.active, 2);
+        assert_eq!(app.models.target, Some(app.tabs[0].id));
+        assert_eq!(app.models.source, Some(app.tabs[2].id));
+        assert!(app.models.visible && !app.models.auto);
+        wait(&mut app, &ctx);
+        assert!(app.models.last.is_none() && app.tabs[0].structure.report().is_none());
+        assert!(before.same_root(app.tabs[0].doc.snapshot()));
+        assert!(other.same_root(app.tabs[1].doc.snapshot()));
+        let t = &mut app.tabs[2];
+        assert!(t.text.visible && t.doc.dirty() && t.source_path().is_none());
+        assert_eq!(t.language, Some(Language::Pattern));
+        assert_eq!(t.doc.snapshot().slice(0..t.doc.len())?, code.as_bytes());
+        t.doc.undo();
+        assert_eq!(t.doc.len(), 0);
+        Ok(())
+    }
+    #[test]
+    fn safe_mode_stops_pending_automation_but_keeps_manual_runs() -> io::Result<()> {
+        let ctx = Context::default();
+        let mut app = session(&ctx);
+        app.models.manual_only = true;
+        app.models.auto = true;
+        app.models.pending = Some(Instant::now() - Duration::from_secs(2));
+        app.models
+            .poll(&mut app.tabs, &mut app.active, &mut app.inspector, &ctx);
+        assert!(!app.models.auto && app.models.pending.is_none() && app.models.job.is_none());
+        app.model_command(Command::Run)?;
+        wait(&mut app, &ctx);
+        assert!(app.tabs[0].structure.report().is_some());
+        Ok(())
+    }
+    #[test]
+    fn quiet_mode_does_not_weaken_warning_errors_or_rewrite_settings() -> io::Result<()> {
+        let mut app = session(&Context::default());
+        app.models.quiet = true;
+        assert_eq!(
+            app.models.capture(&app.tabs)?.warnings,
+            execution::Warnings::Hide
+        );
+        assert_eq!(app.models.settings.warnings, execution::Warnings::Show);
+        app.models.settings.warnings = execution::Warnings::Deny;
+        assert_eq!(
+            app.models.capture(&app.tabs)?.warnings,
+            execution::Warnings::Deny
+        );
+        Ok(())
+    }
+
     #[test]
     fn run_edit_follow_error_and_retry() -> io::Result<()> {
         let ctx = Context::default();
@@ -715,7 +972,7 @@ mod tests {
         assert!(f.big);
         Ok(())
     }
-    fn include_session(ctx: &Context, dir: &std::path::Path) -> io::Result<App> {
+    pub(super) fn include_session(ctx: &Context, dir: &std::path::Path) -> io::Result<App> {
         std::fs::write(dir.join("frame.bin"), [1, 2, 3, 4])?;
         std::fs::write(dir.join("main.bt"), "#include <word.bt>\nWord length;")?;
         let mut app = App::new(ctx);
@@ -724,6 +981,40 @@ mod tests {
         app.model_command(Command::Run)?;
         wait(&mut app, ctx);
         Ok(app)
+    }
+    #[test]
+    fn includes_keep_the_approved_root_for_children_and_diagnostics() -> io::Result<()> {
+        let d = tempfile::tempdir()?;
+        let root = d.path();
+        let ctx = Context::default();
+        let other = root.join("headers");
+        std::fs::create_dir(&other)?;
+        std::fs::write(other.join("word.bt"), "#include <base.bt>")?;
+        std::fs::write(
+            other.join("base.bt"),
+            "uint impossible[200];\ntypedef ushort Word;",
+        )?;
+        let mut app = include_session(&ctx, root)?;
+        let pending = app.models.permission.as_mut().unwrap();
+        pending.choose_root(&Default::default(), std::slice::from_ref(&other));
+        assert_eq!(pending.path(), other.join("word.bt"));
+        // Neither the current approval nor child lookups should switch to these files.
+        std::fs::write(root.join("word.bt"), "typedef uchar Word;")?;
+        std::fs::write(root.join("base.bt"), "typedef uchar Word;")?;
+        app.models.decide_read(&app.tabs, true);
+        wait(&mut app, &ctx);
+        assert_eq!(
+            app.models.permission.as_ref().unwrap().path(),
+            other.join("base.bt")
+        );
+        app.models.decide_read(&app.tabs, true);
+        wait(&mut app, &ctx);
+        app.active = 0;
+        app.model_command(Command::InspectorSource(true))?;
+        let t = &app.tabs[app.active];
+        assert_eq!(t.source_path(), Some(other.join("base.bt").as_path()));
+        assert_eq!(t.payload()?.text, "uint impossible[200];");
+        Ok(())
     }
     #[test]
     fn inspector_reopens_the_saved_source_even_when_runner_is_closed() -> io::Result<()> {
@@ -817,6 +1108,86 @@ mod tests {
         assert!(!app.models.waiting() && app.models.job.is_none() && !app.models.auto);
         Ok(())
     }
+    #[test]
+    fn variables_navigate_to_main_declaration_and_approved_type_definition() -> io::Result<()> {
+        let ctx = Context::default();
+        let d = tempfile::tempdir()?;
+        std::fs::write(
+            d.path().join("word.bt"),
+            "// Type de longueur\ntypedef ushort Word;\n",
+        )?;
+        let mut app = include_session(&ctx, d.path())?;
+        app.models.decide_read(&app.tabs, true);
+        wait(&mut app, &ctx);
+        let report = app.tabs[0].structure.report().unwrap();
+        let decl = report.root.children[0].line.unwrap();
+        let ty = report.variables.definitions["Word"];
+        app.open_variable_line(0, decl)?;
+        assert_eq!(app.active, 1);
+        let selected = |t: &Tab| {
+            t.doc
+                .snapshot()
+                .slice(t.cursor.selection(t.doc.len()).unwrap())
+                .unwrap()
+        };
+        assert_eq!(selected(&app.tabs[1]), b"Word length;");
+        app.open_variable_line(0, ty)?;
+        assert_eq!(app.tabs[app.active].source_name(), "word.bt");
+        assert_eq!(selected(&app.tabs[app.active]), b"typedef ushort Word;");
+        Ok(())
+    }
+    #[test]
+    fn preprocessor_messages_and_inactive_includes_reach_the_correct_model() -> io::Result<()> {
+        let ctx = Context::default();
+        let dir = tempfile::tempdir()?;
+        let source = dir.path().join("main.bt");
+        let target = dir.path().join("frame.bin");
+        std::fs::write(
+            &source,
+            "#ifdef OLD\n#include <missing.bt>\n#endif\n#warning \"Vérifier la date\"\nushort word;",
+        )?;
+        std::fs::write(&target, [0x34, 0x12])?;
+        let mut app = App::new(&ctx);
+        app.open(target);
+        app.open(source);
+        app.model_command(Command::Run)?;
+        wait(&mut app, &ctx);
+        assert!(app.models.permission.is_none());
+        assert!(
+            app.models
+                .console
+                .iter()
+                .any(|(s, w)| *w && s.contains("Ligne 4 · Vérifier la date"))
+        );
+        assert!(
+            app.models
+                .console
+                .back()
+                .unwrap()
+                .0
+                .contains("1 avertissement")
+        );
+        assert_eq!(
+            app.tabs[0].structure.report().unwrap().root.children[0].integer,
+            Some(0x1234)
+        );
+        let doc = &mut app.tabs[1].doc;
+        doc.replace(
+            0..doc.len(),
+            b"#define V 3\n#error \"Pas cette version\"\nubyte v;".to_vec(),
+            "Test",
+        )?;
+        app.model_command(Command::Run)?;
+        wait(&mut app, &ctx);
+        assert_eq!(app.models.line, Some(2));
+        app.model_command(Command::Line)?;
+        assert_eq!(
+            app.tabs[app.active].payload()?.text,
+            "#error \"Pas cette version\""
+        );
+        Ok(())
+    }
+
     #[test]
     fn automatic_runs_never_read_an_include_or_open_an_approval() -> io::Result<()> {
         let ctx = Context::default();

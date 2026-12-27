@@ -368,7 +368,7 @@ impl Rules {
     }
     pub fn show(
         &mut self,
-        ctx: &Context,
+        parent: &Ui,
         tab: crate::timeline::TabId,
         base: crate::addressing::Base,
     ) {
@@ -376,12 +376,19 @@ impl Rules {
             return;
         }
         let mut remove = None;
-        Window::new("Règles de surlignage")
-            .id(Id::unique(("find-rules", tab)))
-            .open(&mut self.open)
-            .default_width(510.)
-            .default_pos(ctx.content_rect().center() - vec2(255., 116.))
-            .show(ctx, |ui| {
+        let ctx = parent.ctx();
+        crate::secondary::tool(
+            ctx,
+            Id::unique(("find-rules", tab)),
+            "Règles de surlignage",
+            &mut self.open,
+            parent.is_enabled(),
+            |window| {
+                window
+                    .default_width(510.)
+                    .default_pos(ctx.content_rect().center() - vec2(255., 116.))
+            },
+            |ui| {
                 ui.label(small(
                     "Ces règles sont réévaluées après chaque modification du document.",
                 ));
@@ -447,7 +454,8 @@ impl Rules {
                         });
                     }
                 });
-            });
+            },
+        );
         if let Some(i) = remove {
             self.rules.remove(i);
         }

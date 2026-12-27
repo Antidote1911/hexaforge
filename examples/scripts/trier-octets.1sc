@@ -1,0 +1,11 @@
+// Trier uniquement la plage choisie et vérifier les 256 effectifs avant application.
+RequiresFile();
+Assert(FileSize() > 0 && FileSize() <= 65536);
+int64 avant[256], apres[256];
+Histogram(0, FileSize(), avant);
+SortRecords(1, "ubyte");
+Histogram(0, FileSize(), apres);
+for (int i = 0; i < 256; i++) {
+    Assert(avant[i] == apres[i]);
+}
+Printf("%Ld octets triés\n", FileSize());

@@ -87,7 +87,7 @@ fn walk<'a>(f: &'a Field, fields: &mut Vec<(&'a Field, &'a str)>) {
     }
 }
 impl Format {
-    fn write(
+    pub(crate) fn write(
         self,
         out: &mut dyn Write,
         report: &Report,

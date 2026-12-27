@@ -1,0 +1,15 @@
+// Exemple sur quatre octets — 02 10 20 7F
+#define VERSION 2
+#define DEUX_OCTETS
+#ifdef DEUX_OCTETS
+    #define CORPS ubyte valeurs[VERSION]; \
+                  ubyte fin;
+#else
+    #include "ancien.bt"
+#endif
+
+#ifndef _010_SCRIPT
+    #warning "Le format court est activé pour cet exemple."
+#endif
+ubyte version;
+CORPS

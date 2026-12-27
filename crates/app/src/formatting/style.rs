@@ -206,7 +206,7 @@ impl Profiles {
     pub fn save(&self) -> io::Result<()> {
         config::save(&config::path("formatting.json")?, self)
     }
-    fn validate(&self) -> io::Result<()> {
+    pub(crate) fn validate(&self) -> io::Result<()> {
         self.options.values().try_for_each(|s| s.validate())
     }
     pub(super) fn get(&self, lang: Language) -> Style {

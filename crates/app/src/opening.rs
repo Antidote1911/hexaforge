@@ -140,9 +140,19 @@ impl Opening {
 impl App {
     pub fn open_with(&mut self, path: PathBuf, opening: Opening) -> bool {
         match self.open_local(&path, opening) {
-            Ok(()) => true,
+            Ok(()) => {
+                let name = path.file_name().unwrap_or_default().to_string_lossy();
+                self.journal.push(
+                    crate::Severity::Info,
+                    "Fichier",
+                    &format!("{} · {name}", crate::interface::tr("Ouvrir")),
+                );
+                true
+            }
             Err(e) => {
                 self.message = format!("{} — {e}", path.display());
+                self.journal
+                    .banner(crate::Severity::Error, "Fichier", &self.message);
                 false
             }
         }
@@ -198,18 +208,20 @@ impl App {
             suggested_path: missing.then_some(resolved),
             ..Default::default()
         };
-        if let Some(language) = hexaforge_models::language::Language::from_path(path) {
-            tab.language = Some(language);
-            if tab.doc.len() <= hexaforge_models::language::MAX_SOURCE as u64
-                && let Err(e) = tab.toggle_text()
-            {
-                self.message = e.to_string();
-            }
+        tab.language = hexaforge_models::language::Language::from_path(path);
+        if (tab.language.is_some() || tab.is_script())
+            && tab.doc.len() <= hexaforge_models::language::MAX_SOURCE as u64
+            && let Err(e) = tab.toggle_text()
+        {
+            self.message = e.to_string();
         }
         if missing {
             self.message = format!("Fichier absent · Brouillon en mémoire — {}", path.display());
         } else if let Err(e) = tab.prepare_open() {
             self.message = e.to_string();
+        }
+        if !missing && self.projects.project_dir().is_none() && !self.models.manual_only {
+            self.launchers.opened(&tab);
         }
         self.add_tab(tab);
         Ok(())

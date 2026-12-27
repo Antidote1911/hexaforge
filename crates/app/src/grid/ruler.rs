@@ -1,3 +1,4 @@
+use crate::interface::tr;
 use crate::{addressing::Base, theme::*};
 use eframe::egui::*;
 use serde::{Deserialize, Serialize};
@@ -55,10 +56,10 @@ impl Ruler {
     }
     pub fn title(self) -> &'static str {
         match self.unit {
-            Unit::Byte => "ADRESSE",
-            Unit::Line => "LIGNE",
-            Unit::Sector => "SECTEUR + OCTET",
-            Unit::Word => "MOT 16",
+            Unit::Byte => tr("ADRESSE"),
+            Unit::Line => tr("LIGNE"),
+            Unit::Sector => tr("SECTEUR + OCTET"),
+            Unit::Word => tr("MOT 16"),
         }
     }
     fn number(self, n: u64, width: usize, lower: bool) -> String {

@@ -1,7 +1,7 @@
 use crate::{Tab, addressing::Base};
 use hexaforge_core::{
     Snapshot,
-    checksum::{Algorithm, Crc, PROFILES, Sum},
+    checksum::{Algorithm, Crc, Extra, PROFILES, Sum},
 };
 use hexaforge_editor::number;
 use serde::{Deserialize, Serialize};
@@ -31,6 +31,43 @@ pub const NAMES: [&str; 21] = [
     "CRC personnalisé",
 ];
 pub const CUSTOM: usize = NAMES.len() - 1;
+pub const COUNT: usize = NAMES.len() + Extra::ALL.len();
+
+// Preserve the original 21 positions (including custom CRC) on disk.
+mod flags {
+    use super::*;
+    pub fn serialize<S: serde::Serializer>(
+        values: &[bool; COUNT],
+        out: S,
+    ) -> Result<S::Ok, S::Error> {
+        values.as_slice().serialize(out)
+    }
+    pub fn deserialize<'de, D: serde::Deserializer<'de>>(
+        input: D,
+    ) -> Result<[bool; COUNT], D::Error> {
+        let values = Vec::<bool>::deserialize(input)?;
+        if values.len() != NAMES.len() && values.len() != COUNT {
+            return Err(serde::de::Error::custom(
+                "Nombre de calculs du profil incorrect",
+            ));
+        }
+        let mut enabled = [false; COUNT];
+        enabled[..values.len()].copy_from_slice(&values);
+        Ok(enabled)
+    }
+}
+
+pub fn extra_at(index: usize) -> Option<Extra> {
+    Extra::ALL.get(index.checked_sub(NAMES.len())?).copied()
+}
+pub fn label(index: usize) -> &'static str {
+    if let Some(extra) = extra_at(index) {
+        extra.name()
+    } else {
+        NAMES[index]
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Scope {
     Document,
@@ -84,7 +121,9 @@ impl CrcForm {
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Profile {
-    pub enabled: [bool; NAMES.len()],
+    #[serde(with = "flags")]
+    pub enabled: [bool; COUNT],
+    pub seed: String,
     pub precision: u8,
     pub start_value: String,
     pub fold: bool,
@@ -96,12 +135,13 @@ pub struct Profile {
 }
 impl Default for Profile {
     fn default() -> Self {
-        let mut enabled = [false; NAMES.len()];
+        let mut enabled = [false; COUNT];
         for i in [0, 9, 10, 13, 16] {
             enabled[i] = true;
         }
         Self {
             enabled,
+            seed: "0".into(),
             precision: 64,
             start_value: "0".into(),
             fold: false,
@@ -123,7 +163,7 @@ impl Profile {
         if index == CUSTOM {
             self.crc.name()
         } else {
-            NAMES[index]
+            label(index)
         }
     }
     pub fn indices(&self) -> impl Iterator<Item = usize> + '_ {
@@ -131,6 +171,16 @@ impl Profile {
             .iter()
             .enumerate()
             .filter_map(|(i, &on)| on.then_some(i))
+    }
+    pub fn uses(&self, kind: fn(Extra) -> bool) -> bool {
+        self.indices().filter_map(extra_at).any(kind)
+    }
+    pub fn seed_value(&self) -> io::Result<u64> {
+        if self.uses(Extra::seeded) {
+            number(&self.seed)
+        } else {
+            Ok(0)
+        }
     }
     pub fn algorithms(&self) -> io::Result<Vec<Algorithm>> {
         self.indices()
@@ -157,7 +207,7 @@ impl Profile {
                     18 => Algorithm::Sha512,
                     19 => Algorithm::Tiger,
                     CUSTOM => Algorithm::Crc(self.crc.parse()?),
-                    _ => unreachable!(),
+                    _ => Algorithm::Extra(extra_at(i).expect("fixed catalogue index")),
                 })
             })
             .collect()
@@ -203,6 +253,15 @@ impl Profile {
 mod tests {
     use super::*;
     #[test]
+    fn original_profiles_keep_their_order_and_never_enable_new_calculations() {
+        let v = serde_json::json!({"enabled":vec![true;21]});
+        let p: Profile = serde_json::from_value(v).unwrap();
+        assert_eq!(p.indices().collect::<Vec<_>>(), (0..21).collect::<Vec<_>>());
+        assert_eq!(p.algorithms().unwrap()[19], Algorithm::Tiger);
+        assert!(!p.uses(Extra::hmac));
+        assert!(serde_json::from_str::<Profile>(r#"{"enabled":[true]}"#).is_err());
+    }
+    #[test]
     fn addresses_are_inclusive_and_support_base_and_raw_offsets() {
         let mut t = Tab::default();
         t.doc.replace(0..0, vec![42; 16], "Exemple").unwrap();
@@ -228,7 +287,7 @@ mod tests {
     #[test]
     fn saved_configuration_recovers_all_algorithms_and_parameters() {
         let p = Profile {
-            enabled: [true; NAMES.len()],
+            enabled: [true; COUNT],
             precision: 32,
             fold: true,
             crc: Crc::ARC.into(),
@@ -237,7 +296,7 @@ mod tests {
         let json = serde_json::to_string(&p).unwrap();
         let q: Profile = serde_json::from_str(&json).unwrap();
         let algos = q.algorithms().unwrap();
-        assert_eq!(algos.len(), 21);
+        assert_eq!(algos.len(), COUNT);
         assert_eq!(
             algos[6],
             Algorithm::Sum(Sum {

@@ -1,5 +1,9 @@
+mod classify;
+pub(crate) mod fullscreen;
+mod magic;
+use magic::magic;
 mod rules;
-pub(crate) use rules::matches_name;
+pub(crate) use rules::{catalogue_reason, matches_name, valid_catalogue_criteria};
 
 use crate::{App, Tab, config, job::Job, theme::*};
 use eframe::egui::*;
@@ -7,32 +11,77 @@ use hexaforge_core::Snapshot;
 use hexaforge_models::Model;
 use rules::Rule;
 use std::{
-    io::{self, Write},
+    io,
     path::PathBuf,
-    process::{Command as Process, Stdio},
     sync::Arc,
     time::{Duration, Instant},
 };
 
 const SAMPLE: u64 = 256 << 10;
 
+pub(crate) fn describe_file(source: Snapshot) -> io::Result<(String, String)> {
+    let input = Input {
+        source,
+        name: String::new(),
+        origin: 0,
+        generation: 0,
+    };
+    let info = input.analyze(&[], &mut |_, _| true)?;
+    let mime = info.mime_or_default().to_owned();
+    Ok((info.description, mime))
+}
+
+impl Info {
+    fn mime_or_default(&self) -> &str {
+        if !self.mime.is_empty() {
+            &self.mime
+        } else if self.sampled == 0 {
+            "application/x-empty"
+        } else {
+            "application/octet-stream"
+        }
+    }
+}
+
 #[derive(Default)]
 pub struct Library {
+    hidden: std::collections::BTreeSet<PathBuf>,
     enabled: bool,
     folder: Option<PathBuf>,
-    job: Option<Job<Vec<Rule>>>,
-    catalog: Arc<Vec<Rule>>,
+    job: Option<Job<rules::Catalog>>,
+    catalog: Arc<rules::Catalog>,
     generation: u64,
 }
 impl Library {
+    pub(crate) fn set_hidden(&mut self, hidden: std::collections::BTreeSet<PathBuf>) {
+        self.hidden = hidden;
+    }
+    pub(crate) fn visible(&self, path: &std::path::Path) -> bool {
+        !self.hidden.contains(path)
+    }
+    pub(crate) fn installed(&self) -> &[PathBuf] {
+        &self.catalog.installed
+    }
+    pub(crate) fn directory(&self) -> io::Result<PathBuf> {
+        self.folder
+            .clone()
+            .map_or_else(|| config::path("models"), Ok)
+    }
     pub fn load(&mut self) -> io::Result<()> {
         self.enabled = true;
         self.folder = config::load(&config::path("model-library.json")?)?;
         self.refresh()
     }
-    fn refresh(&mut self) -> io::Result<()> {
-        let dir = self.folder.clone().unwrap_or(config::path("models")?);
-        self.job = Some(Job::spawn(move |progress| rules::load(&dir, progress)));
+    pub(crate) fn refresh(&mut self) -> io::Result<()> {
+        let dir = self.directory()?;
+        let mut resources = crate::locations::resources();
+        let installed = config::path("models")?;
+        if installed != dir {
+            resources.push(installed);
+        }
+        self.job = Some(Job::spawn(move |progress| {
+            rules::load_all(&dir, &resources, progress)
+        }));
         Ok(())
     }
     fn change(&mut self, path: Option<PathBuf>) -> io::Result<()> {
@@ -48,7 +97,7 @@ impl Library {
             self.generation += 1;
             self.catalog = Arc::new(result.unwrap_or_else(|e| {
                 *message = format!("Lecture du dossier de modèles impossible — {e}");
-                Vec::new()
+                rules::Catalog::default()
             }));
         }
         if self.job.is_some() {
@@ -100,7 +149,7 @@ impl Library {
             let input = detection.input.as_ref().unwrap().clone();
             let catalog = self.catalog.clone();
             detection.job = Some(Job::spawn(move |progress| {
-                input.analyze(&catalog, progress)
+                input.analyze(&catalog.rules, progress)
             }));
         }
         ctx.request_repaint_after(Duration::from_millis(40));
@@ -116,6 +165,7 @@ struct Input {
 }
 #[derive(Default)]
 pub struct Detection {
+    pub classification: classify::Classification,
     pub visible: bool,
     delay: Option<Instant>,
     input: Option<Input>,
@@ -132,6 +182,7 @@ pub enum Choice {
     Builtin(Model),
     Template(PathBuf),
     Folder,
+    Classify,
     Reset,
     Refresh,
 }
@@ -145,42 +196,6 @@ struct Info {
     sampled: usize,
     fallback: bool,
     suggestions: Vec<Suggestion>,
-}
-
-fn magic(data: &[u8], option: Option<&str>) -> io::Result<String> {
-    // Feed the bounded prefix of the current revision, including unsaved edits.
-    let mut command = Process::new(if cfg!(target_os = "linux") {
-        "/usr/bin/file"
-    } else {
-        "file"
-    });
-    command
-        .arg("--brief")
-        .env("LC_ALL", "C")
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null());
-    if let Some(opt) = option {
-        command.arg(opt);
-    }
-    let mut child = command.arg("-").spawn()?;
-    let written = child.stdin.take().unwrap().write_all(data);
-    let output = child.wait_with_output()?;
-    if let Err(e) = written
-        && e.kind() != io::ErrorKind::BrokenPipe
-    {
-        return Err(e);
-    }
-    if !output.status.success() {
-        return Err(io::Error::other("Base Magic indisponible"));
-    }
-    let value = String::from_utf8_lossy(&output.stdout);
-    let value = value.trim();
-    Ok(if matches!(value, "???" | "UNKNUNKN" | "????????") {
-        String::new()
-    } else {
-        value.chars().take(512).collect()
-    })
 }
 
 struct Known {
@@ -271,7 +286,7 @@ impl Input {
             if !progress(i as u64, total) {
                 return Err(cancel());
             }
-            let Ok(value) = magic(&data, opt) else {
+            let Ok(value) = magic(&data, opt, None) else {
                 info.fallback = true;
                 break;
             };
@@ -284,13 +299,17 @@ impl Input {
         }
         if let Some(k) = known {
             info.label = k.label.into();
-            if info.mime.is_empty() || info.mime == "application/octet-stream" {
+            // Some versions of file report a short binary signature (e.g.
+            // the eight PNG bytes alone) as text. Prefer the actual signature
+            // in that case, but keep specific subtypes such as ZIP documents.
+            let generic_text = info.mime == "text/plain" && !data[0].is_ascii();
+            if info.mime.is_empty() || info.mime == "application/octet-stream" || generic_text {
                 info.mime = k.mime.into();
             }
             if info.extensions.is_empty() {
                 info.extensions = k.ext.into();
             }
-            if info.description.is_empty() || info.description == "data" {
+            if info.description.is_empty() || info.description == "data" || generic_text {
                 info.description = k.label.into();
             }
             info.description
@@ -343,10 +362,19 @@ impl Input {
     }
 }
 impl Detection {
+    pub(crate) fn description(&self, source: &Snapshot) -> Option<(&str, &str)> {
+        if !self.input.as_ref()?.source.same_root(source) {
+            return None;
+        }
+        let info = self.info()?;
+        Some((info.mime_or_default(), &info.description))
+    }
+
     fn info(&self) -> Option<&Info> {
         self.result.as_ref()?.as_ref().ok()
     }
     pub fn properties(&self, rows: &mut Vec<(&'static str, String)>) {
+        self.classification.properties(rows);
         let Some(info) = self.info() else {
             return;
         };
@@ -441,6 +469,13 @@ impl Detection {
             });
         }
         ui.horizontal_wrapped(|ui| {
+            if ui
+                .button("Magic et YARA…")
+                .on_hover_text("Classer avec des bases et des règles locales")
+                .clicked()
+            {
+                choice = Some(Choice::Classify);
+            }
             ui.menu_button("Dossier de modèles", |ui| {
                 ui.set_width(350.);
                 ui.label(small(library.folder.as_ref().map_or_else(
@@ -449,7 +484,7 @@ impl Detection {
                 )));
                 ui.label(format!(
                     "{} modèles avec critères de détection",
-                    library.catalog.len()
+                    library.catalog.rules.len()
                 ));
                 if ui.button("Choisir un dossier…").clicked() {
                     choice = Some(Choice::Folder);
@@ -497,8 +532,9 @@ impl Detection {
 impl App {
     pub fn choose_model(&mut self, choice: Choice) -> io::Result<()> {
         match choice {
+            Choice::Classify => self.tabs[self.active].detection.classification.visible = true,
             Choice::Folder => {
-                if let Some(folder) = rfd::FileDialog::new().pick_folder() {
+                if let Some(folder) = crate::locations::ModelLibrary.dialog().pick_folder() {
                     self.library.change(Some(folder))?;
                 }
             }
@@ -511,10 +547,9 @@ impl App {
                 self.inspector = true;
             }
             Choice::Template(path) => {
-                let target = self.active;
+                let target = self.tabs[self.active].id;
                 if self.open_with(path, self.files.options().opening) {
-                    self.models
-                        .suggest(&self.tabs[target], &self.tabs[self.active]);
+                    self.bind_model(Some(target), self.active, false)?;
                 }
             }
         }
@@ -536,7 +571,7 @@ mod tests {
     #[test]
     fn bitmap_suggestions_follow_the_current_bytes() {
         let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/models");
-        let examples = rules::load(&path, &mut |_, _| true).unwrap();
+        let examples = rules::load_all(&path, &[], &mut |_, _| true).unwrap().rules;
         let mut bmp = vec![0; 54];
         bmp[..2].copy_from_slice(b"BM");
         bmp[14] = 40;

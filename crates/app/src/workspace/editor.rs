@@ -22,7 +22,13 @@ impl Draft {
         self.error.clear();
     }
     fn io(&mut self, save: bool) {
-        let dlg = rfd::FileDialog::new().add_filter("Disposition ImHex et HexaForge", &["hexlyt"]);
+        let dlg = (if save {
+            crate::locations::ExportSpace
+        } else {
+            crate::locations::ImportSpace
+        })
+        .dialog()
+        .add_filter("Disposition ImHex et HexaForge", &["hexlyt"]);
         let result = if save {
             let Some(mut path) = dlg.set_file_name("Espace.hexlyt").save_file() else {
                 return;
@@ -242,40 +248,41 @@ impl Workspaces {
         let rect = ctx.content_rect();
         let mut apply = false;
         let mut cancel = false;
-        let modal = Modal::new(Id::unique("dock-editor")).show(ctx, |ui| {
-            ui.set_width((rect.width() - 72.).clamp(340., 815.));
-            let high = (rect.height() - 142.).clamp(165., 660.);
-            ScrollArea::both()
-                .max_height(high)
-                .auto_shrink([false, true])
-                .show(ui, |ui| {
-                    d.top(ui);
-                    ui.separator();
-                    d.slots(ui);
-                });
-            ui.separator();
-            if !d.error.is_empty() {
-                ui.colored_label(colors().warning, &d.error);
-            }
-            ui.horizontal_wrapped(|ui| {
-                let mut names = std::collections::HashSet::new();
-                let valid = d.data.profiles.iter().all(|w| {
-                    !w.name.trim().is_empty() && names.insert(w.name.trim().to_lowercase())
-                });
-                if !valid {
-                    ui.colored_label(
-                        colors().warning,
-                        "Chaque espace doit porter un nom distinct.",
-                    );
+        let modal =
+            crate::secondary::modal(ctx, Id::unique("dock-editor"), "Espaces de travail", |ui| {
+                ui.set_width((rect.width() - 72.).clamp(340., 815.));
+                let high = (rect.height() - 142.).clamp(165., 660.);
+                ScrollArea::both()
+                    .max_height(high)
+                    .auto_shrink([false, true])
+                    .show(ui, |ui| {
+                        d.top(ui);
+                        ui.separator();
+                        d.slots(ui);
+                    });
+                ui.separator();
+                if !d.error.is_empty() {
+                    ui.colored_label(colors().warning, &d.error);
                 }
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    apply = ui
-                        .add_enabled(valid, Button::new("Appliquer").fill(colors().selection))
-                        .clicked();
-                    cancel = ui.button("Annuler").clicked();
+                ui.horizontal_wrapped(|ui| {
+                    let mut names = std::collections::HashSet::new();
+                    let valid = d.data.profiles.iter().all(|w| {
+                        !w.name.trim().is_empty() && names.insert(w.name.trim().to_lowercase())
+                    });
+                    if !valid {
+                        ui.colored_label(
+                            colors().warning,
+                            "Chaque espace doit porter un nom distinct.",
+                        );
+                    }
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        apply = ui
+                            .add_enabled(valid, Button::new("Appliquer").fill(colors().selection))
+                            .clicked();
+                        cancel = ui.button("Annuler").clicked();
+                    });
                 });
             });
-        });
         if apply {
             d.data.normalize();
             d.data.geometry = self.data.geometry.clone();

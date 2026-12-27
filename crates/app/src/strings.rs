@@ -1,3 +1,4 @@
+use crate::converters::symbols::{self, name as symbol};
 use crate::table::{Column, Data, Format, Table, Value};
 use crate::{Tab, job::Job, theme::*, widgets::progress};
 use eframe::egui::*;
@@ -19,18 +20,6 @@ pub struct Strings {
     list: Option<List>,
     table: Table,
     message: String,
-}
-fn symbol(text: &str) -> Option<String> {
-    if text.len() > 4096 {
-        return None;
-    }
-    if let Ok(s) = rustc_demangle::try_demangle(text) {
-        return Some(format!("{s:#}"));
-    }
-    cpp_demangle::Symbol::new(text.as_bytes())
-        .ok()?
-        .demangle()
-        .ok()
 }
 impl Strings {
     pub fn invalidate(&mut self, revision: u64) {
@@ -263,14 +252,11 @@ pub fn show(ui: &mut Ui, t: &mut Tab, visible: &mut bool, message: &mut String) 
         }
         let symbol = selected.filter(|&i| {
             let row = &list.entries[i];
-            row.chars <= 4096
-                && ["_Z", "__Z", "_R", "__R", "ZN", "R"]
-                    .iter()
-                    .any(|prefix| row.preview.starts_with(prefix))
+            row.chars <= symbols::MAX_INPUT as u64 && symbols::candidate(&row.preview)
         });
         if ui
             .add_enabled(symbol.is_some(), Button::new("Copier le symbole décodé"))
-            .on_hover_text("Nom Rust ou C++ Itanium")
+            .on_hover_text("Nom Rust, C++ Itanium, MSVC ou D")
             .clicked()
         {
             copy = symbol.map(|i| (i, true));
@@ -287,7 +273,7 @@ pub fn show(ui: &mut Ui, t: &mut Tab, visible: &mut bool, message: &mut String) 
             .and_then(|text| {
                 if decode {
                     symbol(&text).ok_or_else(|| {
-                        io::Error::other("Aucun symbole Rust ou C++ Itanium reconnu")
+                        io::Error::other("Aucun symbole Rust, C++ Itanium, MSVC ou D reconnu")
                     })
                 } else {
                     Ok(text)

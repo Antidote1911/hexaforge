@@ -1,9 +1,35 @@
+mod keys;
 mod options;
+mod picker;
 use crate::{Tab, config, job::Job, theme::*, timeline::TabId, widgets::progress};
 use eframe::egui::*;
-use hexaforge_core::checksum::{PROFILES, Report, calculate};
+use hexaforge_core::checksum::{PROFILES, Report, calculate_with};
 use options::*;
 use std::{collections::BTreeMap, io, ops::Range, time::Duration};
+
+/// Command-line operations use fixed, unkeyed profiles and never load user settings.
+pub(crate) fn fixed_algorithms() -> impl Iterator<Item = (usize, &'static str)> {
+    (0..COUNT)
+        .filter(|&i| i != CUSTOM && !extra_at(i).is_some_and(|e| e.hmac() || e.sip()))
+        .map(|i| (i, label(i)))
+}
+
+pub(crate) fn fixed_algorithm(name: &str) -> io::Result<hexaforge_core::checksum::Algorithm> {
+    fn canonical(s: &str) -> String {
+        s.chars()
+            .filter(|c| !matches!(c, '-' | '_' | ' ' | '/' | '[' | ']'))
+            .flat_map(char::to_lowercase)
+            .collect()
+    }
+    let key = canonical(name);
+    let (index, _) = fixed_algorithms()
+        .find(|(_, label)| canonical(label) == key)
+        .ok_or_else(|| io::Error::other("Calcul inconnu. Consultez --hash-list."))?;
+    let mut profile = Profile::default();
+    profile.enabled.fill(false);
+    profile.enabled[index] = true;
+    Ok(profile.algorithms()?[0])
+}
 
 #[derive(PartialEq, Eq)]
 struct DocumentState {
@@ -44,6 +70,8 @@ pub struct Checksums {
     name: String,
     text: String,
     advanced: bool,
+    keys: keys::Keys,
+    filter: String,
     decimal: bool,
     stamp: Option<DocumentState>,
     job: Option<Job<Report>>,
@@ -66,6 +94,7 @@ impl Checksums {
             saved.remove(name);
         } else {
             self.profile.algorithms()?;
+            self.profile.seed_value()?;
             saved.insert(name.into(), self.profile.clone());
         }
         config::save(&config::path("checksums.json")?, &saved)?;
@@ -83,8 +112,12 @@ impl Checksums {
         self.result = None;
         self.message.clear();
     }
-    pub fn toggle(&mut self, t: &Tab) {
+    fn clear(&mut self) {
         self.reset();
+        self.keys = keys::Keys::default();
+    }
+    pub fn toggle(&mut self, t: &Tab) {
+        self.clear();
         self.visible = !self.visible;
         if self.visible {
             let r = t.cursor.selection(t.doc.len());
@@ -102,15 +135,17 @@ impl Checksums {
         self.reset();
         let algorithms = self.profile.algorithms()?;
         let input = self.profile.input(t, &self.text)?;
+        let keys = self.keys.read(&self.profile)?;
         self.stamp = DocumentState::current(t, &self.profile);
         self.job = Some(Job::named(
             format!("Empreintes · {}", t.title()),
             move |progress| {
-                calculate(
+                calculate_with(
                     &input.source,
                     input.range,
                     &input.excluded,
                     &algorithms,
+                    keys.parameters(),
                     progress,
                 )
             },
@@ -119,8 +154,10 @@ impl Checksums {
     }
     fn profiles(&mut self, ui: &mut Ui) {
         ui.horizontal_wrapped(|ui| {
+            let mut selected = false;
             ui.menu_button("Profils", |ui| {
                 if ui.button("Réglages initiaux").clicked() {
+                    selected = true;
                     self.profile = Profile::default();
                     self.name.clear();
                     self.advanced = false;
@@ -132,6 +169,7 @@ impl Checksums {
                 ScrollArea::vertical().max_height(240.).show(ui, |ui| {
                     for (name, p) in &self.saved {
                         if ui.button(name).clicked() {
+                            selected = true;
                             self.name = name.clone();
                             self.profile = p.clone();
                             self.advanced = p.enabled[CUSTOM] || p.fold;
@@ -140,6 +178,9 @@ impl Checksums {
                     }
                 });
             });
+            if selected {
+                self.clear();
+            }
             ui.add(
                 TextEdit::singleline(&mut self.name)
                     .char_limit(64)
@@ -152,7 +193,7 @@ impl Checksums {
                     !self.name.trim().is_empty(),
                     Button::new(if exists { "Actualiser" } else { "Mémoriser" }),
                 )
-                .on_hover_text("Le texte libre est exclu du profil.")
+                .on_hover_text("Le texte libre et les clés sont exclus du profil.")
                 .clicked()
                 && let Err(e) = self.save(false)
             {
@@ -166,33 +207,12 @@ impl Checksums {
             }
             ui.separator();
             ui.toggle_value(&mut self.advanced, "Paramètres");
-            ui.menu_button("Calculs", |ui| {
-                ui.set_min_width(204.);
-                ui.horizontal(|ui| {
-                    if ui.button("Tous").clicked() {
-                        self.profile.enabled.fill(true);
-                    }
-                    if ui.button("Aucun").clicked() {
-                        self.profile.enabled.fill(false);
-                    }
-                    if ui.button("Usuels").clicked() {
-                        self.profile.enabled = Profile::default().enabled;
-                    }
-                });
-                ScrollArea::vertical().max_height(360.).show(ui, |ui| {
-                    for (i, &label) in NAMES.iter().enumerate() {
-                        if [7, 11, 20].contains(&i) {
-                            ui.separator();
-                        }
-                        if ui.checkbox(&mut self.profile.enabled[i], label).changed()
-                            && i == CUSTOM
-                            && self.profile.enabled[i]
-                        {
-                            self.advanced = true;
-                        }
-                    }
-                });
-            });
+            containers::menu::MenuButton::new("Calculs")
+                .config(
+                    containers::menu::MenuConfig::default()
+                        .close_behavior(PopupCloseBehavior::CloseOnClickOutside),
+                )
+                .ui(ui, |ui| self.picker(ui));
             ui.label(small(format!("{} actifs", self.profile.indices().count())));
         });
     }
@@ -331,7 +351,9 @@ impl Checksums {
         if self.advanced {
             self.settings(ui);
         }
+        let key_changed = self.keys.show(ui, &mut self.profile);
         if old != self.profile
+            || key_changed
             || changed
             || self.stamp != DocumentState::current(t, &self.profile)
                 && (self.result.is_some() || self.job.is_some())
@@ -372,8 +394,12 @@ impl Checksums {
                         .join("\n"),
                 );
             }
-            if ui.button("Effacer").clicked() {
-                self.reset();
+            if ui
+                .button("Effacer")
+                .on_hover_text("Effacer les résultats et les clés")
+                .clicked()
+            {
+                self.clear();
             }
         });
         if !self.message.is_empty() {
@@ -458,20 +484,26 @@ impl Checksums {
             830f32.min(rect.width() - 40.),
             598f32.min(rect.height() - 65.),
         );
-        Window::new("Sommes de contrôle et empreintes")
-            .id(Id::unique("checksums"))
-            .open(&mut open)
-            .enabled(enabled)
-            .min_width(460.)
-            .default_size(size)
-            .default_pos(rect.center() - size * 0.5)
-            .vscroll(true)
-            .show(ctx, |ui| copy = self.content(ui, t));
+        crate::secondary::tool(
+            ctx,
+            Id::unique("checksums"),
+            "Sommes de contrôle et empreintes",
+            &mut open,
+            enabled,
+            |window| {
+                window
+                    .min_width(460.)
+                    .default_size(size)
+                    .default_pos(rect.center() - size * 0.5)
+                    .vscroll(true)
+            },
+            |ui| copy = self.content(ui, t),
+        );
         if self.job.is_some() {
             ctx.request_repaint_after(Duration::from_millis(40));
         }
         if !open {
-            self.reset();
+            self.clear();
             self.visible = false;
         }
         copy

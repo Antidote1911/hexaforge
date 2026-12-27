@@ -3,7 +3,7 @@ use eframe::egui::*;
 use std::io;
 
 fn row_height() -> f32 {
-    15. * grid_scale() + 8.
+    15. * grid_scale() + 4. + grid_spacing()
 }
 const HEAD: f32 = 32.;
 fn decoded_step() -> f32 {
@@ -241,10 +241,11 @@ pub fn show(
     tab: &mut Tab,
     options: &LayoutOptions,
     prompt: &mut Option<crate::dialog::Prompt>,
-    surface: &mut Option<Response>,
+    surface: &mut crate::editing::Surface,
 ) -> io::Result<()> {
     let len = tab.doc.len();
     options.sync(tab);
+    tab.graph_banner(ui);
     let mut effective = *options;
     if let Some(sheet) = &tab.charset {
         effective.controls = sheet.size > 16
@@ -326,7 +327,7 @@ pub fn show(
                     ui.scope_id().with("grid-editor-body"),
                     Sense::click_and_drag(),
                 );
-                *surface = Some(response.clone());
+                surface.response = Some(response.clone());
                 if response.hovered() {
                     ui.ctx().set_cursor_icon(CursorIcon::Text);
                 }
@@ -458,6 +459,19 @@ pub fn show(
                 {
                     let at = at + page.start;
                     let mut text = tab.book.tooltip(at, tab.cursor.pos);
+                    if let Some(Some(preview)) = tab.graph_preview(at..at + 1).first() {
+                        if !text.is_empty() {
+                            text.push('\n');
+                        }
+                        let source = tab.doc.snapshot().inspect(at..at + 1)?[0]
+                            .byte()
+                            .map(|b| format!("{b:02X}"))
+                            .unwrap_or_else(|| "??".into());
+                        text.push_str(&format!(
+                            "{}  {source} → {preview:02X}",
+                            crate::interface::tr("Surcouche du graphe")
+                        ));
+                    }
                     if let Some(reason) = tab
                         .doc
                         .snapshot()
@@ -496,7 +510,7 @@ pub fn show(
                         response.on_hover_text_at_pointer(text);
                     }
                 }
-                let wide = draw(ui.painter_at(r), r, &m, tab, page)?;
+                let wide = draw(ui.painter_at(r), r, &m, tab, page, surface)?;
                 motion.marker(ui, body);
                 if tab.grid.wide != wide {
                     tab.grid.wide = wide;
@@ -527,6 +541,7 @@ fn draw(
     m: &Metrics,
     tab: &Tab,
     page: std::ops::Range<u64>,
+    surface: &mut crate::editing::Surface,
 ) -> io::Result<bool> {
     let mut wide = false;
     let grid = &tab.grid;
@@ -553,6 +568,7 @@ fn draw(
         vec![]
     };
     let sel = tab.cursor.selection(len);
+    let preview = tab.graph_preview(start..end);
     let marks = tab.book.highlight(tab.cursor.pos, start..end);
     let fields = tab.structure.highlights(start..end);
     let addr = r.left() + m.addr - 14.;
@@ -679,7 +695,7 @@ fn draw(
                 &bytes[from..to],
                 offset,
                 tab,
-                m.layout.lower,
+                (m.layout.lower, surface.shows_position()),
             );
         }
         for col in 0..m.cols {
@@ -705,6 +721,7 @@ fn draw(
             let group = tab
                 .rules
                 .highlight(pos..pos + 1)
+                .or_else(|| tab.detection.classification.highlight(pos..pos + 1))
                 .or_else(|| tab.search.groups.highlight(pos));
             let tint = value.and_then(|v| tab.colors.color(pos..pos + 1, Some(*v)));
             let bookmark = marks.get(index).copied().flatten();
@@ -749,13 +766,12 @@ fn draw(
                     p.rect_filled(cell, 0., color.gamma_multiply(0.28));
                     p.hline(cell.x_range(), cell.bottom() - 1., (1., *color));
                 }
-                if selected || hit || group.is_some() || (caret && m.layout.cursor) {
+                let mirror = caret && !active_cell && m.layout.cursor && surface.shows_position();
+                if selected || hit || group.is_some() || mirror {
                     p.rect_filled(
                         cell,
                         0.,
-                        if active_cell && m.layout.cursor {
-                            colors().accent
-                        } else if selected || caret {
+                        if selected || mirror {
                             colors().selection
                         } else if let Some(color) = group {
                             color.gamma_multiply(0.26)
@@ -764,7 +780,17 @@ fn draw(
                         },
                     );
                 }
-                if caret && !active_cell && m.layout.cursor {
+                let overlay = if zone == 0 {
+                    preview.get(index).copied().flatten()
+                } else {
+                    None
+                };
+                if overlay.is_some() {
+                    p.rect_filled(cell, 0., colors().value.gamma_multiply(0.25));
+                    p.hline(cell.x_range(), cell.top() + 1., (1.7, colors().value));
+                }
+                let inverted = active_cell && surface.paint(&p, cell, pos == tab.cursor.pos);
+                if mirror {
                     p.rect_stroke(
                         cell.shrink(0.5),
                         1.,
@@ -773,9 +799,14 @@ fn draw(
                     );
                 }
                 if changed || hit || group.is_some() {
+                    let inset = if active_cell && surface.underlined() {
+                        4.
+                    } else {
+                        1.5
+                    };
                     p.hline(
                         cell.shrink(2.).x_range(),
-                        cell.bottom() - 1.5,
+                        cell.bottom() - inset,
                         (
                             1.5,
                             if changed {
@@ -793,18 +824,11 @@ fn draw(
                 if pins[1] == Some(pos) {
                     p.vline(cell.right() - 1., cell.y_range(), (2., colors().warning));
                 }
-                if active_cell && !m.layout.cursor {
-                    p.vline(
-                        cell.left() + 1.,
-                        cell.shrink(2.).y_range(),
-                        (2., colors().accent),
-                    );
-                }
                 let s = if active_cell
                     && let Some(partial) = options::partial(&tab.cursor, format, m.layout.lower)
                 {
                     partial
-                } else if let Some(&v) = value {
+                } else if let Some(v) = overlay.or(value.copied()) {
                     if decoded {
                         let glyph = decode_utf8(&bytes[index..]);
                         if m.layout.wide_chars && !wide && !glyph.is_ascii() {
@@ -820,13 +844,15 @@ fn draw(
                     }
                 } else if pos < len {
                     missing_cell(reason, decoded || format == Format::Chars).into()
-                } else if caret {
+                } else if caret && surface.shows_position() {
                     "_".into()
                 } else {
                     String::new()
                 };
-                let color = if active_cell && m.layout.cursor {
+                let color = if inverted {
                     colors().background
+                } else if overlay.is_some() {
+                    colors().value
                 } else if selected {
                     Color32::WHITE
                 } else if changed

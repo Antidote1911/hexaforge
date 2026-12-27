@@ -1,46 +1,72 @@
 mod addressing;
 mod analysis;
+mod assembly;
 mod bookmarks;
+mod catalogue;
 mod charsets;
 mod checksums;
 mod cli;
 mod clipboard;
 mod color_rules;
 mod columns;
+mod command_source;
 mod comparison;
 mod config;
 mod constants;
 mod conversion;
+mod converters;
 mod decoded;
 #[cfg(target_os = "linux")]
 mod desktop;
+mod devices;
+mod diagnostics;
 mod dialog;
 mod documents;
+mod editing;
 mod encodings;
+mod erase;
 mod export;
 mod expressions;
+mod extensions;
 mod find;
 mod formatting;
+mod gdb;
+mod graph;
 mod grid;
 mod home;
 mod icons;
 mod identify;
 mod inspector;
+mod interface;
 mod job;
+mod learning;
+mod local_api;
+mod locations;
 mod minimap;
 mod models;
 mod navigation;
+mod network;
 mod opening;
 mod operations;
 mod palette;
+mod parts;
 mod patch;
 mod preferences;
+mod printing;
+mod process_map;
 mod profiles;
+mod programs;
 mod projects;
 mod query;
 mod range_edit;
+mod raster;
 mod recovery;
+mod remote;
+mod save_editor;
+mod secondary;
 mod sections;
+mod serial_port;
+mod services;
 mod shortcuts;
 mod sorting;
 mod strings;
@@ -55,10 +81,13 @@ mod theme;
 mod timeline;
 mod toolbar;
 mod transfer;
+mod udp;
 mod views;
 mod widgets;
+mod wiki;
 mod workspace;
 
+use diagnostics::Severity;
 use dialog::{Answer, Dialog, Prompt};
 use documents::{Batch, Completion};
 use eframe::egui::{self, *};
@@ -76,8 +105,7 @@ use theme::*;
 
 fn main() -> eframe::Result {
     text_view::tree::worker::dispatch();
-    recovery::install_diagnostics();
-    let startup = match cli::start() {
+    let mut startup = match cli::start() {
         Ok(Some(startup)) => startup,
         Ok(None) => return Ok(()),
         Err(e) => {
@@ -85,12 +113,21 @@ fn main() -> eframe::Result {
             std::process::exit(2);
         }
     };
+    if let Some(request) = startup.save_editor.take() {
+        return save_editor::run(startup, request);
+    }
+    if let Some((path, source)) = startup.info.take() {
+        return identify::fullscreen::run(startup, path, source);
+    }
+    recovery::install_diagnostics();
     let (spaces, layout_error) = match workspace::Workspaces::load() {
         Ok(w) => (w, None),
         Err(e) => (Default::default(), Some(e)),
     };
     let options = eframe::NativeOptions {
         clipboard_shortcuts: false,
+        #[cfg(target_os = "linux")]
+        event_loop_builder: startup.display_hook(),
         viewport: spaces.viewport(
             ViewportBuilder::default()
                 .with_inner_size([1300., 800.])
@@ -103,8 +140,14 @@ fn main() -> eframe::Result {
         options,
         Box::new(move |cc| {
             let mut app = App::new(&cc.egui_ctx);
+            if let Some(level) = startup.log_level {
+                app.journal.set_minimum(level);
+            }
             #[cfg(target_os = "linux")]
-            app.desktop.init(cc);
+            {
+                let backend = app.desktop.init(cc);
+                app.journal.push(Severity::Info, "Bureau", backend);
+            }
             app.clipboard = clipboard::SystemClipboard::connect();
             if let Err(e) = app.appearance.load(&cc.egui_ctx) {
                 app.message = format!("Apparence — {e}");
@@ -112,8 +155,30 @@ fn main() -> eframe::Result {
             if let Err(e) = app.views.load() {
                 app.message = format!("Fenêtres — {e}");
             }
+            if let Some(language) = startup.language {
+                app.views.set_language(language);
+            }
+            if let Some(scale) = startup.scaling {
+                cc.egui_ctx.set_zoom_factor(scale);
+            }
+            if let Err(e) = app.programs.load() {
+                app.message = format!("Programmes externes indisponibles — {e}");
+            }
             if let Err(e) = app.checksums.load() {
                 app.message = format!("Profils de calcul indisponibles — {e}");
+            }
+            match services::Settings::startup(startup.quiet || startup.safe_profile.is_some()) {
+                Ok((settings, first)) => {
+                    app.services = settings;
+                    app.first_services = first;
+                }
+                Err(e) => app.message = format!("Services en ligne désactivés — {e}"),
+            }
+            if let Err(e) = locations::load() {
+                app.message = format!("Dossiers indisponibles — {e}");
+            }
+            if let Err(e) = app.catalogue.load_settings() {
+                app.message = format!("Catalogue — {e}");
             }
             if let Err(e) = app.library.load() {
                 app.message = format!("Dossier de modèles indisponible — {e}");
@@ -132,6 +197,9 @@ fn main() -> eframe::Result {
             }
             if let Err(e) = app.keys.load() {
                 app.message = format!("Raccourcis indisponibles — {e}");
+            }
+            if let Err(e) = app.learning.load() {
+                app.message = format!("Prise en main — {e}");
             }
             if let Err(e) = app.toolbar.load() {
                 app.message = format!("Réglages de la barre d’outils indisponibles — {e}");
@@ -157,9 +225,29 @@ fn main() -> eframe::Result {
             if let Some(e) = layout_error {
                 app.message = format!("Disposition indisponible — {e}");
             }
+            app.models.manual_only = startup.safe_profile.is_some();
+            if let Err(e) = app.extensions.load(app.models.manual_only) {
+                app.message = format!("Extensions · {e}");
+            }
+            app.models.quiet = startup.quiet;
+            if let Err(e) = app.models.load_permissions() {
+                app.message = format!("Autorisations des modèles indisponibles · {e}");
+            }
+            if let Err(e) = app.launchers.load(app.models.manual_only) {
+                app.message = format!("Lancements automatiques désactivés — {e}");
+            }
+            app.refresh_launchers();
             app.startup = startup;
+            if let Err(e) = app.home.updates.restore() {
+                app.message = format!("Mises à jour — {e}");
+            }
             if let Err(e) = app.load_home() {
                 app.message = format!("Démarrage — {e}");
+            }
+            app.journal
+                .banner(Severity::Warning, "Démarrage", &app.message);
+            if app.startup.quiet {
+                app.message.clear();
             }
             app.dispatch(&cc.egui_ctx);
             app.apply_workspace();
@@ -178,19 +266,33 @@ enum Action {
     ColorRules,
     ProfileSettings,
     Activity,
+    Diagnostics,
     WorkspaceSettings,
     HomeScreen,
+    Learning,
     Help(home::Page),
     Projects,
     NewProject,
     OpenProject,
     Open,
+    GdbServer,
+    ProcessMap,
+    Devices,
+    RemoteFile,
+    Udp,
+    SerialConsole,
+    LocalApi,
+    CommandSource,
     Import,
     Save,
     SaveAs,
     SaveAll,
     SaveCopy,
     SaveSelection,
+    FileParts,
+    EraseFile,
+    Print,
+    Programs,
     Properties,
     RenameTab,
     CopyPath,
@@ -247,6 +349,7 @@ enum Action {
     ConvertText,
     FormatText,
     FormatAgain,
+    InsertFormatted,
     TransformValues,
     Sort,
     Rectangle,
@@ -270,6 +373,15 @@ enum Action {
     Prev,
     Palette,
     Calculate,
+    Wikipedia,
+    Network,
+    DataGraph,
+    Catalogue,
+    Scripts,
+    Launchers,
+    RustModules,
+    ManageExtensions,
+    Converter(converters::Kind),
     KeySettings,
     ToolbarSettings,
     FileSettings,
@@ -279,6 +391,7 @@ enum Action {
     Analyse,
     Identify,
     Checksums,
+    Instructions,
     Inspector,
     Structure,
     Models,
@@ -298,21 +411,46 @@ struct App {
     #[cfg(target_os = "linux")]
     desktop: desktop::Desktop,
     tasks: job::Activity,
+    journal: diagnostics::Journal,
+    header: interface::Header,
     file_search: find::files::WindowState,
     views: views::Views,
     appearance: Appearance,
     checksums: checksums::Checksums,
+    assembly: Box<assembly::Tool>,
     library: identify::Library,
     models: models::Runner,
     favorites: structure::Favorites,
+    variables: structure::variables::Viewer,
     decoded: decoded::Decoded,
+    converters: converters::Tools,
+    parts: parts::Tool,
+    erase: Box<erase::Tool>,
+    gdb: Box<gdb::Tool>,
+    process_map: Box<process_map::Tool>,
+    devices: Box<devices::Tool>,
+    remote: Box<remote::Tool>,
+    udp: Box<udp::Tool>,
+    serial_port: Box<serial_port::Tool>,
+    local_api: Box<local_api::Tool>,
+    command_source: Box<command_source::Tool>,
+    wiki: Box<wiki::Tool>,
+    network: Box<network::Tool>,
+    printing: printing::Tool,
+    catalogue: Box<catalogue::Catalogue>,
+    scripts: Box<models::scripts::Scripts>,
+    launchers: Box<catalogue::launchers::Manager>,
+    extensions: Box<extensions::Panel>,
+    programs: programs::Programs,
     charsets: Option<charsets::Editor>,
     formatting: formatting::Profiles,
     comparison: comparison::Comparison,
     palette: palette::Palette,
+    calculator: palette::Calculator,
     profiles: profiles::Profiles,
     spaces: workspace::Workspaces,
     home: home::Home,
+    learning: learning::Guide,
     projects: projects::Projects,
     startup: cli::Startup,
     tabs: Vec<Tab>,
@@ -326,6 +464,9 @@ struct App {
     toolbar: toolbar::Toolbar,
     keys: shortcuts::Keys,
     files: preferences::Files,
+    settings_manager: Option<preferences::Manager>,
+    services: services::Settings,
+    first_services: bool,
     history: bool,
     text_search: Option<Action>,
     show_marks: bool,
@@ -334,10 +475,12 @@ struct App {
     recovery: recovery::Manager,
     clipboard: clipboard::SystemClipboard,
     transfer: transfer::Transfer,
-    import: Option<Job<(PathBuf, records::Image)>>,
+    import: Option<Job<cli::Imported>>,
     inspector: bool,
     search: bool,
     focus_search: bool,
+    search_timer: editing::BarTimer,
+    composition: editing::Composition,
     prompt: Option<Prompt>,
     message: String,
     quitting: bool,
@@ -360,20 +503,45 @@ impl App {
             #[cfg(target_os = "linux")]
             desktop: Default::default(),
             tasks: job::Activity::new(ctx),
+            journal: Default::default(),
+            header: Default::default(),
             file_search: Default::default(),
             views: Default::default(),
             decoded: Default::default(),
+            converters: Default::default(),
+            parts: Default::default(),
+            erase: Default::default(),
+            gdb: Default::default(),
+            process_map: Default::default(),
+            devices: Default::default(),
+            remote: Default::default(),
+            udp: Default::default(),
+            serial_port: Default::default(),
+            local_api: Default::default(),
+            command_source: Default::default(),
+            wiki: Default::default(),
+            network: Default::default(),
+            printing: Default::default(),
+            catalogue: Default::default(),
+            scripts: Default::default(),
+            launchers: Default::default(),
+            extensions: Default::default(),
+            programs: Default::default(),
             charsets: None,
             models: Default::default(),
             library: Default::default(),
             checksums: Default::default(),
+            assembly: Default::default(),
             appearance: Default::default(),
             favorites: Default::default(),
+            variables: Default::default(),
             comparison: Default::default(),
             palette: Default::default(),
+            calculator: Default::default(),
             profiles: Default::default(),
             spaces: Default::default(),
             home: Default::default(),
+            learning: Default::default(),
             projects: Default::default(),
             startup: Default::default(),
             tabs: vec![Tab {
@@ -390,6 +558,9 @@ impl App {
             toolbar: Default::default(),
             keys: Default::default(),
             files: Default::default(),
+            settings_manager: None,
+            services: Default::default(),
+            first_services: false,
             history: false,
             text_search: None,
             show_marks: false,
@@ -402,6 +573,8 @@ impl App {
             inspector: true,
             search: false,
             focus_search: false,
+            search_timer: Default::default(),
+            composition: Default::default(),
             prompt: None,
             formatting,
             message,
@@ -449,16 +622,19 @@ impl App {
         self.import = Some(Job::named("Import de données", move |progress| {
             let image = records::open_with(&path, options, progress)
                 .map_err(|e| io::Error::new(e.kind(), format!("{} — {e}", path.display())))?;
-            Ok((path, image))
+            Ok(cli::Imported::Image(path, Box::new(image)))
         }));
     }
     fn placeholder(&self) -> bool {
         let first = &self.tabs[0];
         self.tabs.len() == 1
+            && first.doc.is_empty()
+            && !first.explicit_blank
             && !self.views.has_multiple(first.id)
             && first.source_path().is_none()
             && first.suggested_path.is_none()
             && first.section.is_none()
+            && first.provider.is_none()
             && first.book.empty()
             && !first.doc.dirty()
             && first.doc.redo_edit().is_none()
@@ -468,6 +644,9 @@ impl App {
     }
     fn add_tab(&mut self, mut tab: Tab) {
         self.home.hide();
+        if tab.process_map.is_some() {
+            self.process_map.open = true;
+        }
         if tab.language.is_some()
             && let Some(path) = tab.doc.path()
         {
@@ -544,7 +723,7 @@ impl App {
         } else if let Some(i) = self.tabs.iter().position(|t| t.doc.dirty()) {
             self.active = i;
             self.close_dirty();
-        } else {
+        } else if self.launchers.finish(ctx) {
             self.exit = true;
             ctx.send_viewport_cmd(ViewportCommand::Close);
         }
@@ -567,12 +746,15 @@ impl App {
         {
             path.to_owned()
         } else {
-            let name = if t.doc.path().is_none() && t.language.is_some() && !t.alias.is_empty() {
+            let name = if t.doc.path().is_none()
+                && (t.language.is_some() || t.is_script())
+                && !t.alias.is_empty()
+            {
                 t.alias.clone()
             } else {
                 t.source_name()
             };
-            let mut dialog = rfd::FileDialog::new().set_file_name(name);
+            let mut dialog = crate::locations::Save.dialog().set_file_name(name);
             if let Some(dir) = t
                 .doc
                 .path()
@@ -635,6 +817,7 @@ impl App {
             && !self.toolbar.editing()
             && !self.keys.editing()
             && !self.files.editing()
+            && self.settings_manager.is_none()
             && !self.palette.visible
             && !self.transfer.editing()
             && !self.recovery.active()
@@ -642,8 +825,8 @@ impl App {
         {
             let location = self.startup.importing.take();
             match result {
-                Ok((path, image)) => {
-                    let mut tab = Tab::from_image(path, image);
+                Ok(imported) => {
+                    let mut tab = imported.tab();
                     if let Err(e) = self.profiles.attach(&mut tab) {
                         self.message = e.to_string();
                     }
@@ -744,16 +927,34 @@ impl App {
                             closed = Some(i);
                         }
                     }
+                    Ok(Completion::Published { revision, data }) => {
+                        match t.doc.finish_publication(revision, data) {
+                            Ok(()) => {
+                                self.message = format!(
+                                    "{} · {}",
+                                    t.title(),
+                                    crate::interface::tr("Écriture vérifiée par relecture")
+                                )
+                            }
+                            Err(e) => {
+                                self.message = e.to_string();
+                                self.quitting = false;
+                            }
+                        }
+                    }
                     Ok(Completion::Saved(saved)) => {
                         if let Some(path) = &saved.backup {
                             self.message =
                                 format!("Copie de sécurité enregistrée dans {}", path.display());
                         }
                         let old = t.doc.path().map(|p| p.to_owned());
+                        if old.is_none() && t.is_script() {
+                            t.alias.clear();
+                        }
                         t.doc.finish_save(saved);
                         t.suggested_path = None;
                         t.disk_change = None;
-                        if t.section.take().is_some() {
+                        if t.section.take().is_some() || t.provider.take().is_some() {
                             t.alias.clear();
                         }
                         if old.as_deref() != t.doc.path() && !t.book.empty() {
@@ -849,6 +1050,9 @@ impl App {
                 }
             },
             Answer::Confirm => {
+                if let Dialog::InsertFormatted(form) = &prompt.dialog {
+                    self.converters.remember_insertion(form);
+                }
                 if let Dialog::Format(form) = &prompt.dialog {
                     self.formatting = form.applied();
                     if let Err(e) = self.formatting.save() {
@@ -909,21 +1113,34 @@ impl App {
             }
             FindFiles => self.file_search.open(t),
             Activity => self.tasks.visible = !self.tasks.visible,
+            Diagnostics => self.journal.visible = !self.journal.visible,
             WorkspaceSettings => self.spaces.edit(),
             HomeScreen => self.home.show(),
+            Learning => self.learning.open(),
             Help(page) => self.home.open(page),
             Projects => self.projects.visible = !self.projects.visible,
             NewProject => self.project_dialog(true, false)?,
             OpenProject => self.project_dialog(false, false)?,
+            GdbServer => self.gdb.toggle(),
+            ProcessMap => self.process_map.toggle(),
+            Devices => self.devices.toggle(&self.tabs[self.active]),
+            RemoteFile => self.remote.toggle(),
+            Udp => self.udp.toggle(),
+            SerialConsole => self.serial_port.toggle(),
+            LocalApi => self.local_api.toggle(),
+            CommandSource => self.command_source.toggle(),
+            Wikipedia => self.wiki.toggle(),
+            Network => self.network.toggle(),
             Open => {
-                if let Some(files) = rfd::FileDialog::new().pick_files() {
+                if let Some(files) = crate::locations::Open.dialog().pick_files() {
                     for path in files {
                         self.open(path);
                     }
                 }
             }
             Import => {
-                if let Some(path) = rfd::FileDialog::new()
+                if let Some(path) = crate::locations::ImportImage
+                    .dialog()
                     .add_filter(
                         "Intel HEX et Motorola S-Record",
                         &["hex", "ihex", "ihx", "srec", "s19", "s28", "s37", "mot"],
@@ -934,10 +1151,15 @@ impl App {
                     self.import_file(path);
                 }
             }
+            Save if t.provider.is_some() => self.command_source.review_write(t)?,
             Save | SaveAs => {
                 self.save(a == SaveAs)?;
             }
             SaveAll | CloseAll | CloseOthers => self.begin_batch(a)?,
+            FileParts => self.parts.toggle(t),
+            EraseFile => self.erase.open = true,
+            Print => self.printing.toggle(t),
+            Programs => self.programs.toggle(),
             SaveCopy | SaveSelection => self.export(a == SaveSelection)?,
             CopyPath => {
                 let path = t
@@ -1021,6 +1243,13 @@ impl App {
             )?,
             LineCommand(command) => t.edit_lines(command)?,
             DecodeSelection => self.decoded.toggle(t),
+            Converter(kind) => self.converters.toggle(kind),
+            DataGraph => t.graph.toggle(),
+            Catalogue => self.catalogue.toggle(),
+            Scripts => self.scripts.toggle(&self.tabs, self.active),
+            Launchers => self.launchers.toggle(),
+            RustModules => self.extensions.toggle(),
+            ManageExtensions => self.extensions.manage(),
             OpenRange => {
                 let range = t
                     .cursor
@@ -1059,6 +1288,10 @@ impl App {
                 );
             }
             FormatAgain => self.formatting.repeat(t)?,
+            InsertFormatted => {
+                self.prompt =
+                    Some(Dialog::InsertFormatted(Box::new(self.converters.insertion(t)?)).into());
+            }
             ConvertText => {
                 if t.save.is_some() || !t.doc.capabilities().overwrite {
                     return Err(io::Error::other("Document indisponible pour la conversion"));
@@ -1158,6 +1391,7 @@ impl App {
                 if self.text_search == Some(Expressions) {
                     t.expressions.navigate(&mut t.cursor, a == Prev);
                 } else {
+                    self.search_timer = Default::default();
                     t.search.navigate(&mut t.cursor, a == Prev)
                 }
             }
@@ -1166,7 +1400,8 @@ impl App {
                 self.inspector = !self.inspector || t.structure.visible;
                 t.structure.visible = false;
             }
-            Palette | Calculate => self.palette.open(a == Calculate),
+            Palette => self.palette.open(false),
+            Calculate => self.calculator.toggle(),
             KeySettings => self.keys.configure(),
             ToolbarSettings => self.toolbar.configure(),
             FileSettings => self.files.edit(),
@@ -1174,6 +1409,7 @@ impl App {
             AppearanceSettings => self.appearance.edit(),
             Fullscreen => self.appearance.fullscreen(ctx)?,
             Checksums => self.checksums.toggle(t),
+            Instructions => self.assembly.toggle(t),
             Identify => t.detection.visible ^= true,
             Analyse => {
                 if t.analysis.visible {
@@ -1235,8 +1471,17 @@ impl App {
     }
     fn run(&mut self, action: Action, ctx: &Context) {
         self.message.clear();
+        let component = interface::menu_for(action);
+        if action != Action::Diagnostics
+            && let Some((_, label, _)) = self.keys.catalog().find(|row| row.2 == action)
+        {
+            self.journal
+                .push(Severity::Debug, component, interface::command(label));
+        }
         if let Err(e) = self.action(action, ctx) {
             self.message = e.to_string();
+            self.journal
+                .banner(Severity::Error, component, &self.message);
         }
         ctx.request_repaint();
     }
@@ -1357,6 +1602,9 @@ impl App {
         self.home.editing()
             || self.projects.modal_open()
             || self.models.waiting()
+            || self.models.browsing_functions()
+            || self.models.editing_environment()
+            || self.erase.open
             || self.views.editing()
             || self.profiles.editing()
             || self.spaces.editing()
@@ -1364,6 +1612,7 @@ impl App {
             || self.keys.editing()
             || self.appearance.editing()
             || self.files.editing()
+            || self.settings_manager.is_some()
             || self.palette.visible
             || self.transfer.editing()
             || self.recovery.active()
@@ -1373,17 +1622,50 @@ impl App {
             || self.batch.is_some()
     }
     fn input(&mut self, ctx: &Context) {
-        if self.input_blocked() {
+        if self.input_blocked() || self.launchers.capturing() {
+            self.composition.clear(ctx);
             return;
         }
         for f in ctx.input(|i| i.raw.dropped_files.clone()) {
             self.open(f.path().to_path_buf());
         }
         let focused = ctx.egui_wants_keyboard_input() || Popup::is_any_open(ctx);
+        if focused || self.home.visible() || !ctx.input(|i| i.focused) {
+            self.composition.clear(ctx);
+        }
         if !focused {
             ctx.memory_mut(|m| m.move_focus(FocusDirection::None));
         }
         for event in ctx.input(|i| i.events.clone()) {
+            if let Event::Ime(ime) = event {
+                if !focused {
+                    let tab = &self.tabs[self.active];
+                    let key = self.views.active_key(tab.id);
+                    if let Some(text) = self.composition.event(ctx, key, tab, ime)
+                        && let Err(e) = self.event(Event::Text(text), ctx)
+                    {
+                        self.message = e.to_string();
+                    }
+                }
+                continue;
+            }
+            if self.composition.composing(ctx) {
+                match event {
+                    Event::Key {
+                        key: Key::Escape,
+                        pressed: true,
+                        ..
+                    } => {
+                        self.composition.clear(ctx);
+                        return;
+                    }
+                    Event::Key { .. } | Event::Text(_) => continue,
+                    Event::PointerButton { pressed: true, .. } | Event::WindowFocused(false) => {
+                        self.composition.clear(ctx)
+                    }
+                    _ => {}
+                }
+            }
             if let Event::Key {
                 key,
                 pressed: true,
@@ -1397,8 +1679,23 @@ impl App {
                         return;
                     }
                 }
+                if key == Key::Escape
+                    && !focused
+                    && ctx.viewport_id() == ViewportId::ROOT
+                    && self.learning.dismiss()
+                {
+                    ctx.request_repaint();
+                    return;
+                }
                 if key == Key::Escape && self.home.visible() && !focused {
                     self.home.hide();
+                    return;
+                }
+                if key == Key::Escape
+                    && self.tabs[self.active].detection.classification.visible
+                    && !Popup::is_any_open(ctx)
+                {
+                    self.tabs[self.active].detection.classification.visible = false;
                     return;
                 }
                 if key == Key::Escape && self.checksums.visible && !Popup::is_any_open(ctx) {
@@ -1423,7 +1720,27 @@ impl App {
                     self.search = false;
                     return;
                 }
+                if !focused
+                    && ctx.viewport_id() == ViewportId::ROOT
+                    && !self.home.visible()
+                    && self.keys.lookup(key, m, false).is_none()
+                    && !matches!(event, Event::Key { repeat: true, .. })
+                    && self.launchers.shortcut(key, m, self.tabs[self.active].id)
+                {
+                    return;
+                }
                 if let Some(a) = self.keys.lookup(key, m, focused) {
+                    if a == Action::Help(home::Page::Manual)
+                        && !focused
+                        && !self.home.visible()
+                        && self.open_function_context()
+                    {
+                        return;
+                    }
+                    if self.views.shortcut_cues() {
+                        self.header.shortcut(a);
+                        ctx.request_repaint_of(ViewportId::ROOT);
+                    }
                     if ctx.viewport_id() == ViewportId::ROOT {
                         self.run(a, ctx);
                     } else {
@@ -1447,8 +1764,10 @@ impl App {
         }
     }
     fn show(&mut self, ui: &mut egui::Ui) {
+        let _language = self.views.language().enter();
         self.tasks.bind();
         self.appearance.pace(ui.ctx());
+        self.views.configure_secondary(ui.ctx());
         self.appearance.bind();
         let ctx = ui.ctx().clone();
         if ctx.input(|i| i.viewport().close_requested()) && !self.exit {
@@ -1460,8 +1779,17 @@ impl App {
         let from = timeline::Visit::at(&self.tabs[self.active]);
         self.poll(&ctx);
         self.poll_projects(&ctx);
+        self.poll_launchers(&ctx);
         if self.exit {
             return;
+        }
+        if let Some(error) = locations::bind(
+            self.tabs[self.active]
+                .source_path()
+                .and_then(|path| path.parent()),
+            self.projects.project_dir(),
+        ) {
+            self.message = error;
         }
         self.views.base_layout = self.layout;
         let origin = self.begin_profile(&ctx);
@@ -1470,6 +1798,7 @@ impl App {
         self.tabs[self.active].code_options(self.files.options().code);
         #[cfg(target_os = "linux")]
         self.desktop_menu(&ctx);
+        self.models.settings = self.files.options().execution;
         self.input(&ctx);
         self.tabs[self.active].invalidate();
         self.library
@@ -1477,6 +1806,7 @@ impl App {
         if !self.input_blocked() || self.models.waiting() {
             self.models
                 .poll(&mut self.tabs, &mut self.active, &mut self.inspector, &ctx);
+            self.follow_model_error();
         }
         ctx.send_viewport_cmd(ViewportCommand::Title(
             self.views.main_title(&self.tabs, self.active),
@@ -1488,9 +1818,15 @@ impl App {
         if self.input_blocked() {
             ui.disable();
         }
-        self.tasks.update(&ctx);
+        self.tasks.update(&ctx, &mut self.journal);
+        self.home
+            .updates
+            .poll(&ctx, &self.services, &mut self.message);
+        self.journal
+            .banner(Severity::Info, "Interface", &self.message);
         self.panels(ui);
         self.tasks.show(&ctx, ui.is_enabled());
+        self.journal.show(&ctx, ui.is_enabled());
         self.show_file_search(&ctx, ui.is_enabled());
         self.visual
             .show(&ctx, ui.is_enabled(), &mut self.tabs[self.active]);
@@ -1509,6 +1845,48 @@ impl App {
             ctx.request_repaint();
         }
         self.end_profile(&ctx, origin, old_layout);
+        self.show_catalogue(&ctx, ui.is_enabled());
+        self.show_scripts(&ctx, ui.is_enabled());
+        self.show_launchers(&ctx, ui.is_enabled());
+        self.show_extensions(&ctx, ui.is_enabled());
+        self.programs.show(
+            &ctx,
+            &self.tabs[self.active],
+            ui.is_enabled(),
+            &mut self.message,
+        );
+        self.printing.show(
+            &ctx,
+            &self.tabs[self.active],
+            ui.is_enabled(),
+            &mut self.message,
+        );
+        self.show_devices(&ctx, ui.is_enabled());
+        self.show_gdb(&ctx, ui.is_enabled());
+        self.show_process_map(&ctx, ui.is_enabled());
+        self.show_remote(&ctx, ui.is_enabled());
+        self.show_udp(&ctx, ui.is_enabled());
+        self.show_serial(&ctx, ui.is_enabled());
+        self.show_local_api(&ctx, ui.is_enabled());
+        self.show_command_source(&ctx, ui.is_enabled());
+        self.show_wiki(&ctx, ui.is_enabled());
+        self.show_network(&ctx, ui.is_enabled());
+        self.show_assembly(&ctx, ui.is_enabled());
+        self.parts.show(
+            &ctx,
+            &self.tabs[self.active],
+            ui.is_enabled(),
+            &mut self.message,
+        );
+        self.palette.desk(
+            &mut self.calculator,
+            &ctx,
+            &self.tabs[self.active],
+            ui.is_enabled(),
+        );
+        self.tabs[self.active].show_graph(&ctx, ui.is_enabled());
+        self.converters
+            .show(&ctx, &self.tabs[self.active], ui.is_enabled());
         self.decoded
             .show(&ctx, &self.tabs[self.active], ui.is_enabled());
         if let Some(editor) = &mut self.charsets {
@@ -1534,6 +1912,14 @@ impl App {
         {
             self.message = e.to_string();
         }
+        self.tabs[self.active].classification_window(&ctx, ui.is_enabled());
+        self.variable_window(&ctx, ui.is_enabled());
+        self.model_sections(&ctx, ui.is_enabled());
+        self.field_visuals(&ctx, ui.is_enabled());
+        self.model_output(&ctx, ui.is_enabled());
+        self.function_modal(&ctx);
+        self.environment_modal(&ctx);
+        self.erase.show(&ctx, &self.tabs, &mut self.message);
         self.modal(&ctx);
         self.project_export_modal(&ctx);
         self.project_migration_modal(&ctx);
@@ -1550,6 +1936,7 @@ impl App {
         self.toolbar.modal(&ctx, &self.keys);
         self.keys.modal(&ctx);
         self.files.modal(&ctx);
+        self.settings_modal(&ctx);
         self.appearance.modal(&ctx);
         self.views.modal(&ctx);
         self.transfer_modal(&ctx);
@@ -1557,7 +1944,7 @@ impl App {
         self.spaces.modal(&ctx);
         self.profile_modal(&ctx);
         self.switch_workspace(&ctx);
-        self.home.modal(&ctx);
+        self.home.modal(&ctx, &self.library, &self.services);
         self.recovery_window(&ctx);
         if !self.recovery.active() {
             self.home.splash(&ctx);
@@ -1568,25 +1955,30 @@ impl App {
             && !self.recovery.active()
             && self.tabs[self.active].save.is_none()
         {
-            Modal::new(Id::unique("finish-writers")).show(&ctx, |ui| {
-                ui.heading("Finalisation des tâches en cours");
-                ui.horizontal(|ui| {
-                    ui.spinner();
-                    ui.label(format!(
-                        "{} tâche(s) avant fermeture",
-                        self.tasks.blocking()
-                    ));
-                    if ui.button("Rester dans l’éditeur").clicked() {
-                        self.quitting = false;
-                    }
-                });
-            });
+            crate::secondary::modal(
+                &ctx,
+                Id::unique("finish-writers"),
+                "Finalisation des tâches en cours",
+                |ui| {
+                    ui.heading("Finalisation des tâches en cours");
+                    ui.horizontal(|ui| {
+                        ui.spinner();
+                        ui.label(format!(
+                            "{} tâche(s) avant fermeture",
+                            self.tasks.blocking()
+                        ));
+                        if ui.button("Rester dans l’éditeur").clicked() {
+                            self.quitting = false;
+                        }
+                    });
+                },
+            );
         }
         if locked
             && !self.recovery.active()
             && let Some(job) = &self.tabs[self.active].save
         {
-            Modal::new(Id::unique("save-progress")).show(&ctx, |ui| {
+            crate::secondary::modal(&ctx, Id::unique("save-progress"), "Enregistrement", |ui| {
                 ui.heading(self.tabs[self.active].title());
                 ui.horizontal(|ui| widgets::progress(ui, "Enregistrement", job));
             });

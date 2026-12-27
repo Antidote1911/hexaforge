@@ -93,7 +93,8 @@ fn palette(ui: &mut Ui, theme: &mut ThemeFile) -> io::Result<()> {
     ui.add_space(5.);
     ui.horizontal_wrapped(|ui| -> io::Result<()> {
         if ui.button("Importer…").clicked()
-            && let Some(path) = rfd::FileDialog::new()
+            && let Some(path) = crate::locations::ThemeIn
+                .dialog()
                 .add_filter("Thème HexaForge", &["json"])
                 .pick_file()
         {
@@ -106,7 +107,8 @@ fn palette(ui: &mut Ui, theme: &mut ThemeFile) -> io::Result<()> {
             *theme = value;
         }
         if ui.button("Exporter…").clicked()
-            && let Some(path) = rfd::FileDialog::new()
+            && let Some(path) = crate::locations::ThemeOut
+                .dialog()
                 .add_filter("Thème HexaForge", &["json"])
                 .set_file_name("theme.json")
                 .save_file()
@@ -135,7 +137,8 @@ fn typography(ui: &mut Ui, settings: &mut Settings) -> io::Result<()> {
             ui.add_sized([135., 23.], Label::new(label).truncate())
                 .on_hover_text(label);
             if ui.button("Choisir…").clicked()
-                && let Some(file) = rfd::FileDialog::new()
+                && let Some(file) = crate::locations::Font
+                    .dialog()
                     .add_filter("Police", &["ttf", "otf"])
                     .pick_file()
             {
@@ -177,12 +180,12 @@ impl Appearance {
         };
         let mut save = false;
         let mut cancel = false;
-        let modal = Modal::new(Id::unique("appearance")).show(ctx, |ui| {
+        let modal = crate::secondary::modal(ctx, Id::unique("appearance"), "Apparence", |ui| {
             let rect = ctx.content_rect();
             ui.set_width(632f32.min((rect.width() - 50.).max(260.)));
             ui.heading("Apparence");
             ui.horizontal_wrapped(|ui| {
-                for (i, label) in ["Thème et couleurs", "Polices", "Fenêtre"]
+                for (i, label) in ["Thème et couleurs", "Polices", "Éditeur", "Fenêtre"]
                     .iter()
                     .enumerate()
                 {
@@ -192,13 +195,18 @@ impl Appearance {
                 }
             });
             ui.separator();
-            ScrollArea::vertical()
+            ScrollArea::new([self.page == 2, true])
                 .id_salt(self.page)
+                .auto_shrink([false, true])
                 .max_height((rect.height() - 220.).max(102.))
                 .show(ui, |ui| {
                     let result = match self.page {
                         0 => palette(ui, &mut draft.theme),
                         1 => typography(ui, &mut draft),
+                        2 => {
+                            draft.editor.show(ui);
+                            Ok(())
+                        }
                         _ => {
                             ui.label(small("ÉCHELLE DE L’INTERFACE"));
                             ui.horizontal_wrapped(|ui| {
@@ -225,9 +233,7 @@ impl Appearance {
                                     ui.selectable_value(&mut draft.max_fps, fps, fps.to_string());
                                 }
                             });
-                            ui.label(small(
-                                "Au repos, l’éditeur ne demande aucune image supplémentaire.",
-                            ));
+                            ui.label(small("Un curseur animé continue à se rafraîchir au repos."));
                             ui.add_space(10.);
                             ui.label(small("BUREAU"));
                             ui.checkbox(&mut draft.fullscreen, "Plein écran");

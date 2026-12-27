@@ -1,0 +1,6 @@
+// Description: Deux mesures sur quatre octets.
+LittleEndian();
+struct Mesures {
+    ushort gauche;
+    ushort droite;
+} paire;

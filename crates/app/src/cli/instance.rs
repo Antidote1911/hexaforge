@@ -14,19 +14,28 @@ const MAX_PACKET: usize = 64 * 1024;
 pub(super) struct Channel {
     socket: UnixDatagram,
     path: PathBuf,
-    _lock: File,
+    lock: File,
 }
 impl Drop for Channel {
     fn drop(&mut self) {
         let _ = fs::remove_file(&self.path);
+        // A child being spawned on another thread can briefly hold a copy of
+        // the descriptor. Finish the handoff even if that copy is still open.
+        let _ = self.lock.unlock();
     }
 }
 impl Channel {
-    pub(super) fn connect(requests: &VecDeque<Request>) -> io::Result<Option<Self>> {
+    pub(super) fn connect(
+        instance: &str,
+        requests: &VecDeque<Request>,
+    ) -> io::Result<Option<Self>> {
+        if let Some(data) = crate::config::portable::data() {
+            return Self::at(&data.join(instance), requests);
+        }
         let root = dirs::runtime_dir()
             .or_else(dirs::data_local_dir)
             .ok_or_else(|| io::Error::other("Aucun dossier utilisateur pour l’instance"))?;
-        Self::at(&root.join("hexaforge").join("instance"), requests)
+        Self::at(&root.join("hexaforge").join(instance), requests)
     }
     fn at(dir: &Path, requests: &VecDeque<Request>) -> io::Result<Option<Self>> {
         fs::DirBuilder::new()
@@ -44,52 +53,54 @@ impl Channel {
             .read(true)
             .write(true)
             .open(dir.join("window.lock"))?;
-        match lock.try_lock() {
-            Ok(()) => {
-                if let Ok(meta) = path.symlink_metadata() {
-                    if !meta.file_type().is_socket() {
-                        return Err(io::Error::other(
-                            "L’emplacement du canal de communication est occupé",
-                        ));
+        let mut packet = None;
+        for attempt in 0..20 {
+            match lock.try_lock() {
+                Ok(()) => {
+                    if let Ok(meta) = path.symlink_metadata() {
+                        if !meta.file_type().is_socket() {
+                            return Err(io::Error::other(
+                                "L’emplacement du canal de communication est occupé",
+                            ));
+                        }
+                        fs::remove_file(&path)?;
                     }
-                    fs::remove_file(&path)?;
+                    let socket = UnixDatagram::bind(&path)?;
+                    socket.set_nonblocking(true)?;
+                    return Ok(Some(Self { socket, path, lock }));
                 }
-                let socket = UnixDatagram::bind(&path)?;
-                socket.set_nonblocking(true)?;
-                Ok(Some(Self {
-                    socket,
-                    path,
-                    _lock: lock,
-                }))
+                Err(TryLockError::WouldBlock) => {}
+                Err(TryLockError::Error(e)) => return Err(e),
             }
-            Err(TryLockError::WouldBlock) => {
+            if packet.is_none() {
                 let data = serde_json::to_vec(requests)?;
                 if data.len() > MAX_PACKET {
                     return Err(io::Error::other(
-                        "Trop de chemins pour une seule requête, utilisez --new-instance",
+                        "Requête supérieure à 64 Kio, utilisez --new-instance",
                     ));
                 }
                 let sender = UnixDatagram::unbound()?;
                 sender.set_write_timeout(Some(Duration::from_secs(2)))?;
-                for attempt in 0..20 {
-                    match sender.send_to(&data, &path) {
-                        Ok(_) => return Ok(None),
-                        Err(e)
-                            if attempt < 19
-                                && matches!(
-                                    e.kind(),
-                                    io::ErrorKind::NotFound | io::ErrorKind::ConnectionRefused
-                                ) =>
-                        {
-                            std::thread::sleep(Duration::from_millis(25))
-                        }
-                        Err(e) => return Err(e),
-                    }
-                }
-                unreachable!()
+                packet = Some((sender, data));
             }
-            Err(TryLockError::Error(e)) => Err(e),
+            let (sender, data) = packet.as_ref().unwrap();
+            match sender.send_to(data, &path) {
+                Ok(_) => return Ok(None),
+                Err(e)
+                    if attempt < 19
+                        && matches!(
+                            e.kind(),
+                            io::ErrorKind::NotFound | io::ErrorKind::ConnectionRefused
+                        ) =>
+                {
+                    // The owner may be starting or exiting. Try to take over
+                    // before sending again if the previous window has closed.
+                    std::thread::sleep(Duration::from_millis(25));
+                }
+                Err(e) => return Err(e),
+            }
         }
+        unreachable!()
     }
     pub(super) fn receive(&self) -> io::Result<Option<VecDeque<Request>>> {
         let mut buf = [0; MAX_PACKET + 1];
@@ -120,10 +131,27 @@ mod tests {
     use super::*;
     use std::{ffi::OsString, os::unix::ffi::OsStringExt};
     #[test]
+    fn closing_instance_can_hand_off_between_lock_and_send() -> io::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let root = dir.path().join("instance");
+        let requests = VecDeque::new();
+        let first = Channel::at(&root, &requests)?.unwrap();
+        fs::remove_file(&first.path)?;
+        let join = std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(50));
+            drop(first);
+        });
+        let next = Channel::at(&root, &requests)?;
+        join.join().unwrap();
+        assert!(next.is_some());
+        Ok(())
+    }
+
+    #[test]
     fn single_window_preserves_non_utf8_names_and_releases_lock() -> io::Result<()> {
         let dir = tempfile::tempdir()?;
         let root = dir.path().join("instance");
-        let requests = VecDeque::from([Request {
+        let requests = VecDeque::from([Request::File {
             path: OsString::from_vec(b"/tmp/test-\xff.bin".to_vec()).into(),
             location: Default::default(),
             records: false,

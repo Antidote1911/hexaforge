@@ -38,7 +38,8 @@ fn typography(ui: &mut Ui, f: &mut DocumentFont) {
         ui.label("Texte");
         ui.add(DragValue::new(&mut f.text).range(10..=28).suffix(" pt"));
         if ui.button("Police…").clicked()
-            && let Some(path) = rfd::FileDialog::new()
+            && let Some(path) = crate::locations::ProfileFont
+                .dialog()
                 .add_filter("Police monospace", &["ttf", "otf"])
                 .pick_file()
         {
@@ -309,7 +310,7 @@ impl Draft {
                                 .map_or_else(String::new, |p| p.display().to_string()),
                         );
                     if ui.button("Choisir…").clicked() {
-                        let dlg = rfd::FileDialog::new();
+                        let dlg = crate::locations::Association.dialog();
                         let dlg = match key {
                             Link::Project => dlg.add_filter("Projet", &["hfproj", "1pj", "1wk"]),
                             Link::Model => dlg.add_filter("Modèle", &["bt", "pat", "hexpat"]),
@@ -378,6 +379,9 @@ impl App {
         }
         for t in &mut self.tabs {
             let mut choice = if t.id == d.tab {
+                if t.profile.links.model != d.links.model {
+                    t.profile.model_tab = None;
+                }
                 t.profile.links = d.links.clone();
                 d.choice
             } else {
@@ -408,48 +412,53 @@ impl App {
         let mut cancel = false;
         let mut open = None;
         let rect = ctx.content_rect();
-        let result = Modal::new(Id::unique("file-profile")).show(ctx, |ui| {
-            ui.set_width((rect.width() - 66.).clamp(345., 704.));
-            ui.horizontal_wrapped(|ui| {
-                ui.heading("Éditer en tant que");
-                if let Some(t) = self.tabs.iter().find(|t| t.id == d.tab) {
-                    ui.label(mono(t.title(), colors().accent));
-                }
-            });
-            ui.separator();
-            ScrollArea::both()
-                .max_height((rect.height() - 170.).clamp(165., 665.))
-                .auto_shrink([false, true])
-                .show(ui, |ui| {
-                    ui.horizontal_wrapped(|ui| {
-                        ui.label("Ce document");
-                        choose(ui, "current", &mut d.choice, &d.data.profiles);
-                        ui.label("Nouveaux documents");
-                        choose(ui, "new", &mut d.data.new, &d.data.profiles);
-                    });
-                    ui.add_space(6.);
-                    ui.horizontal_wrapped(|ui| {
-                        ui.selectable_value(&mut d.page, 0, "Profils de fichier");
-                        ui.selectable_value(&mut d.page, 1, "Mémoire et associations");
-                    });
-                    ui.separator();
-                    if d.page == 0 {
-                        d.profiles(ui, self.layout);
-                    } else {
-                        open = d.memory(ui);
+        let result = crate::secondary::modal(
+            ctx,
+            Id::unique("file-profile"),
+            "Éditer en tant que",
+            |ui| {
+                ui.set_width((rect.width() - 66.).clamp(345., 704.));
+                ui.horizontal_wrapped(|ui| {
+                    ui.heading("Éditer en tant que");
+                    if let Some(t) = self.tabs.iter().find(|t| t.id == d.tab) {
+                        ui.label(mono(t.title(), colors().accent));
                     }
                 });
-            ui.separator();
-            if !d.error.is_empty() {
-                ui.colored_label(colors().warning, &d.error);
-            }
-            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                accept = ui
-                    .add(Button::new("Appliquer").fill(colors().selection))
-                    .clicked();
-                cancel = ui.button("Annuler").clicked();
-            });
-        });
+                ui.separator();
+                ScrollArea::both()
+                    .max_height((rect.height() - 170.).clamp(165., 665.))
+                    .auto_shrink([false, true])
+                    .show(ui, |ui| {
+                        ui.horizontal_wrapped(|ui| {
+                            ui.label("Ce document");
+                            choose(ui, "current", &mut d.choice, &d.data.profiles);
+                            ui.label("Nouveaux documents");
+                            choose(ui, "new", &mut d.data.new, &d.data.profiles);
+                        });
+                        ui.add_space(6.);
+                        ui.horizontal_wrapped(|ui| {
+                            ui.selectable_value(&mut d.page, 0, "Profils de fichier");
+                            ui.selectable_value(&mut d.page, 1, "Mémoire et associations");
+                        });
+                        ui.separator();
+                        if d.page == 0 {
+                            d.profiles(ui, self.layout);
+                        } else {
+                            open = d.memory(ui);
+                        }
+                    });
+                ui.separator();
+                if !d.error.is_empty() {
+                    ui.colored_label(colors().warning, &d.error);
+                }
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    accept = ui
+                        .add(Button::new("Appliquer").fill(colors().selection))
+                        .clicked();
+                    cancel = ui.button("Annuler").clicked();
+                });
+            },
+        );
         if accept || open.is_some() {
             match self.accept_profiles(&mut d) {
                 Ok(()) => {

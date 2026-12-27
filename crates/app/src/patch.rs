@@ -21,9 +21,12 @@ pub struct Form {
 impl App {
     pub fn import_patch(&mut self, raw: bool) -> io::Result<()> {
         let picker = if raw {
-            rfd::FileDialog::new().set_title("Choisir un fichier modifié de même taille")
+            crate::locations::Modified
+                .dialog()
+                .set_title("Choisir un fichier modifié de même taille")
         } else {
-            rfd::FileDialog::new()
+            crate::locations::Patch
+                .dialog()
                 .set_title("Ouvrir un correctif binaire")
                 .add_filter("Correctifs IPS ou IPS32", &["ips", "ips32"])
                 .add_filter("Tous les fichiers", &["*"])
@@ -81,7 +84,8 @@ impl App {
     pub fn export_patch(&mut self, fmt: Format) -> io::Result<()> {
         let ext = fmt.name().to_ascii_lowercase();
         let name = self.tabs[self.active].title();
-        if let Some(dest) = rfd::FileDialog::new()
+        if let Some(dest) = crate::locations::ExportPatch
+            .dialog()
             .set_file_name(format!("{name}.{ext}"))
             .add_filter(fmt.name(), &[&ext])
             .save_file()

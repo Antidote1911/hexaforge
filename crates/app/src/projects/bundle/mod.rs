@@ -108,7 +108,8 @@ fn includes(root: &Path, files: &BTreeSet<PathBuf>) -> io::Result<()> {
     let text = read_model(root)?;
     let mut known = Sources::new();
     loop {
-        match include::expand(&text, &known) {
+        let language = hexaforge_models::language::Language::from_path(root).unwrap_or_default();
+        match include::prepare(&text, &known, language) {
             Ok(_) => return Ok(()),
             Err(Issue::Invalid(e)) => return Err(problem(root, e)),
             Err(Issue::Include(request)) => {

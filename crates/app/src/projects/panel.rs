@@ -1,5 +1,6 @@
 use super::layout::{Drag, Sort};
 use super::{Command, Folder, Projects, Section, Session, storage};
+use crate::interface::tr;
 use crate::{
     Action, Tab,
     bookmarks::Store,
@@ -24,29 +25,34 @@ fn choice(ui: &mut Ui, out: &mut Option<Command>, label: &str, cmd: Command) {
 }
 pub(super) fn project_menu(ui: &mut Ui, out: &mut Option<Command>, named: bool) {
     if named {
-        choice(ui, out, "Ajouter le fichier courant", Command::AddCurrent);
+        choice(
+            ui,
+            out,
+            tr("Ajouter le fichier courant"),
+            Command::AddCurrent,
+        );
     }
     choice(
         ui,
         out,
-        "Ajouter tous les fichiers ouverts",
+        tr("Ajouter tous les fichiers ouverts"),
         Command::AddAll,
     );
-    choice(ui, out, "Ajouter des fichiers…", Command::AddFiles);
+    choice(ui, out, tr("Ajouter des fichiers…"), Command::AddFiles);
 }
 
 impl Projects {
     pub fn menu(&self, ui: &mut Ui, out: &mut Option<Command>, named: bool) {
         ui.add_enabled_ui(!self.busy(), |ui| {
-            if ui.button("Ouvrir un dossier comme projet…").clicked() {
+            if ui.button(tr("Ouvrir un dossier comme projet…")).clicked() {
                 ui.close();
-                if let Some(p) = rfd::FileDialog::new().pick_folder() {
+                if let Some(p) = crate::locations::FolderProject.dialog().pick_folder() {
                     *out = Some(Command::Folder(p));
                 }
             }
-            ui.menu_button("Projets récents", |ui| {
+            ui.menu_button(tr("Projets récents"), |ui| {
                 if self.recent().is_empty() {
-                    ui.label(small("Aucun projet récent"));
+                    ui.label(small(tr("Aucun projet récent")));
                 } else {
                     for p in self.recent() {
                         if ui
@@ -59,19 +65,20 @@ impl Projects {
                         }
                     }
                     ui.separator();
-                    choice(ui, out, "Effacer l’historique", Command::ClearRecent);
+                    choice(ui, out, tr("Effacer l’historique"), Command::ClearRecent);
                 }
             });
-            if ui.button("Migrer un ancien projet ImHex…").clicked() {
+            if ui.button(tr("Migrer un ancien projet ImHex…")).clicked() {
                 ui.close();
-                if let Some(path) = rfd::FileDialog::new()
+                if let Some(path) = crate::locations::Legacy
+                    .dialog()
                     .add_filter("Ancien projet ImHex", &["hexproj"])
                     .pick_file()
                 {
                     *out = Some(Command::Open(path));
                 }
             }
-            ui.menu_button("Exporter vers 010 Editor", |ui| {
+            ui.menu_button(tr("Exporter vers 010 Editor"), |ui| {
                 use super::Format;
                 choice(
                     ui,
@@ -99,7 +106,7 @@ impl Projects {
             choice(
                 ui,
                 out,
-                "Réglages de l’explorateur…",
+                tr("Réglages de l’explorateur…"),
                 Command::ExplorerOptions,
             );
             if self.active() {
@@ -107,25 +114,25 @@ impl Projects {
                 project_menu(ui, out, named);
                 ui.separator();
                 if !self.current.as_ref().is_some_and(|s| s.imported()) {
-                    choice(ui, out, "Enregistrer le projet", Command::Save);
+                    choice(ui, out, tr("Enregistrer le projet"), Command::Save);
                 }
-                choice(ui, out, "Enregistrer le projet sous…", Command::SaveAs);
+                choice(ui, out, tr("Enregistrer le projet sous…"), Command::SaveAs);
                 choice(
                     ui,
                     out,
-                    "Éditer la définition XML…",
+                    tr("Éditer la définition XML…"),
                     Command::EditDefinition,
                 );
-                choice(ui, out, "Gérer les fichiers…", Command::ManageFiles);
+                choice(ui, out, tr("Gérer les fichiers…"), Command::ManageFiles);
                 if self
                     .current
                     .as_ref()
                     .is_some_and(|s| !s.data.detached.is_empty())
                 {
-                    choice(ui, out, "Analyses détachées…", Command::Detached);
+                    choice(ui, out, tr("Analyses détachées…"), Command::Detached);
                 }
-                choice(ui, out, "Exporter une copie autonome…", Command::Bundle);
-                choice(ui, out, "Fermer le projet", Command::Close(false));
+                choice(ui, out, tr("Exporter une copie autonome…"), Command::Bundle);
+                choice(ui, out, tr("Fermer le projet"), Command::Close(false));
             }
         });
     }
@@ -137,12 +144,12 @@ impl Projects {
         action: &mut Option<Action>,
     ) {
         ui.horizontal(|ui| {
-            ui.add(Label::new(self.library.layout.label("Explorateur")).sense(Sense::click()))
+            ui.add(Label::new(self.library.layout.label(tr("Explorateur"))).sense(Sense::click()))
                 .context_menu(|ui| {
                     choice(
                         ui,
                         cmd,
-                        "Réglages de l’explorateur…",
+                        tr("Réglages de l’explorateur…"),
                         Command::ExplorerOptions,
                     );
                 });
@@ -150,12 +157,12 @@ impl Projects {
                 if ui.small_button("×").on_hover_text("Masquer").clicked() {
                     self.visible = false;
                 }
-                ui.menu_button("Projet", |ui| {
-                    if ui.button("Créer depuis la session…").clicked() {
+                ui.menu_button(tr("Projet"), |ui| {
+                    if ui.button(tr("Créer depuis la session…")).clicked() {
                         *action = Some(Action::NewProject);
                         ui.close();
                     }
-                    if ui.button("Ouvrir…").clicked() {
+                    if ui.button(tr("Ouvrir…")).clicked() {
                         *action = Some(Action::OpenProject);
                         ui.close();
                     }
@@ -167,7 +174,7 @@ impl Projects {
             ui.horizontal(|ui| {
                 ui.spinner();
                 ui.label(format!("Ouverture   {} %", job.percent()));
-                if ui.small_button("Annuler").clicked() {
+                if ui.small_button(tr("Annuler")).clicked() {
                     job.cancel();
                 }
             });
@@ -179,7 +186,7 @@ impl Projects {
                     if ui.button("Créer…").clicked() {
                         *action = Some(Action::NewProject);
                     }
-                    if ui.button("Ouvrir…").clicked() {
+                    if ui.button(tr("Ouvrir…")).clicked() {
                         *action = Some(Action::OpenProject);
                     }
                 });
@@ -228,9 +235,9 @@ impl Projects {
             ui.horizontal_wrapped(|ui| {
                 if ui
                     .button(if s.imported() {
-                        "Enregistrer sous…"
+                        tr("Enregistrer sous…")
                     } else {
-                        "Enregistrer"
+                        tr("Enregistrer")
                     })
                     .clicked()
                 {
@@ -302,7 +309,7 @@ impl Projects {
         };
         if sync.is_none()
             && ui.button("Choisir la racine…").clicked()
-            && let Some(p) = rfd::FileDialog::new().pick_folder()
+            && let Some(p) = crate::locations::Root.dialog().pick_folder()
         {
             self.explorer.root = Some(Folder::new(p));
             self.select_section(Section::Directory);
@@ -373,7 +380,7 @@ impl Projects {
         };
         let mut next = None;
         ui.horizontal_wrapped(|ui| {
-            containers::menu::MenuButton::new("Ajouter")
+            containers::menu::MenuButton::new(tr("Ajouter"))
                 .config(
                     containers::menu::MenuConfig::default()
                         .close_behavior(PopupCloseBehavior::CloseOnClickOutside),
@@ -385,7 +392,7 @@ impl Projects {
                         && ui.button("Dossier synchronisé…").clicked()
                     {
                         ui.close();
-                        if let Some(path) = rfd::FileDialog::new().pick_folder() {
+                        if let Some(path) = crate::locations::Sync.dialog().pick_folder() {
                             let i = s.data.folders.len();
                             s.data.folders.push(Folder::new(path));
                             s.changed();
@@ -417,11 +424,11 @@ impl Projects {
                     }
                 });
             ui.menu_button("Organiser", |ui| {
-                choice(ui, cmd, "Gérer les fichiers…", Command::ManageFiles);
+                choice(ui, cmd, tr("Gérer les fichiers…"), Command::ManageFiles);
                 choice(
                     ui,
                     cmd,
-                    "Éditer la définition XML…",
+                    tr("Éditer la définition XML…"),
                     Command::EditDefinition,
                 );
                 ui.separator();
@@ -542,7 +549,7 @@ impl Projects {
                 if matches!(section, Section::Projects | Section::Recent) {
                     "Accès"
                 } else if section == Section::Project {
-                    "Manuel"
+                    tr("Manuel")
                 } else {
                     "Ordre"
                 },
@@ -631,7 +638,7 @@ impl Projects {
                             ui.colored_label(colors().warning, e);
                             ui.separator();
                         }
-                        choice(ui, &mut cmd, "Ouvrir", r.command.clone());
+                        choice(ui, &mut cmd, tr("Ouvrir"), r.command.clone());
                         let member = if let Command::View(idx) = r.command {
                             Some(idx)
                         } else {
@@ -658,7 +665,8 @@ impl Projects {
                         {
                             member_menu(ui, &mut cmd, s, idx, &mut remove);
                         }
-                        if !r.path.as_os_str().is_empty() && ui.button("Copier le chemin").clicked()
+                        if !r.path.as_os_str().is_empty()
+                            && ui.button(tr("Copier le chemin")).clicked()
                         {
                             ui.ctx().copy_text(r.path.display().to_string());
                             ui.close();

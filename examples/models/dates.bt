@@ -1,0 +1,14 @@
+// Fichier associé : horodatage.bin, secondes Unix sur huit octets.
+LittleEndian();
+time64_t instant;
+local string date = Time64TToString(instant, "yyyy-MM-dd");
+local string heure = Time64TToString(instant, "hh:mm:ss");
+local DOSDATE jour;
+local DOSTIME cadran;
+Assert(StringToDosDate(date, jour, "yyyy-MM-dd") == 0);
+Assert(StringToDosTime(heure, cadran) == 0);
+local FILETIME fichier;
+Assert(StringToFileTime(Time64TToString(instant), fichier) == 0);
+Printf("Relevé UTC   %s à %s\n", date, heure);
+Printf("Format DOS   %s à %s\n", DosDateToString(jour, "dd/MM/yyyy"), DosTimeToString(cadran));
+Printf("FILETIME     %s\n", FileTimeToString(fichier, "dddd d MMMM yyyy hh:mm:ss AP"));

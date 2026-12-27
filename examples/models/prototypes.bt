@@ -1,0 +1,10 @@
+// Bibliothèque fictive. Aucune fonction externe n’est appelée.
+#link "mesures"
+double moyenne(int n, const float valeurs[]);
+int etalonner(double &mesure, double gain = 1.0);
+wstring unite(void);
+void position(int coordonnees[3]);
+#endlink
+
+ubyte version;
+Assert(function_exists(moyenne) == 0);

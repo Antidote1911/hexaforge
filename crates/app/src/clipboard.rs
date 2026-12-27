@@ -1,3 +1,4 @@
+use crate::interface::tr;
 use crate::{
     Tab, config, grid::Format, tab::hex_string, theme::*, timeline::TabId, transfer::Transfer,
 };
@@ -14,10 +15,18 @@ const SPECIAL: usize = 32 * MIB;
 
 #[derive(Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
-struct Settings {
+pub(crate) struct Settings {
     source_mib: usize,
     text_mib: usize,
     primary: bool,
+}
+impl Settings {
+    pub(crate) fn validate(self) -> io::Result<()> {
+        if !(1..=64).contains(&self.source_mib) || !(1..=128).contains(&self.text_mib) {
+            return Err(io::Error::other("Limites de presse-papiers hors plage"));
+        }
+        Ok(())
+    }
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -187,6 +196,10 @@ pub struct SystemClipboard {
     primary: Option<arboard::Clipboard>,
 }
 impl SystemClipboard {
+    pub(crate) fn reload_settings(&mut self) -> io::Result<()> {
+        self.settings = config::load(&config::path("clipboard.json")?)?;
+        Ok(())
+    }
     pub fn middle_paste(&self) -> bool {
         cfg!(target_os = "linux") && self.settings.primary
     }
@@ -364,7 +377,7 @@ impl SystemClipboard {
 
     pub fn status(&mut self, ui: &mut Ui, message: &mut String) {
         let label = if self.active == 0 {
-            "Système".to_string()
+            tr("Système").to_string()
         } else {
             format!("Interne {}", self.active)
         };
@@ -388,7 +401,7 @@ impl SystemClipboard {
     pub fn menu(&mut self, ui: &mut Ui, message: &mut String) {
         ui.set_width(307.);
         ui.label(small("PRESSE-PAPIERS ACTIF"));
-        ui.selectable_value(&mut self.active, 0, "Système");
+        ui.selectable_value(&mut self.active, 0, tr("Système"));
         for (i, slot) in self.slots.iter().enumerate() {
             let n = i + 1;
             let info = match slot {
@@ -446,7 +459,7 @@ impl SystemClipboard {
                     .range(1..=64)
                     .suffix(" Mio"),
             );
-            ui.label("Texte");
+            ui.label(tr("Texte"));
             ui.add(
                 DragValue::new(&mut self.settings.text_mib)
                     .range(1..=128)

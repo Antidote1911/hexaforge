@@ -6,7 +6,7 @@ use std::io;
 
 #[derive(Default, Serialize, Deserialize, Clone)]
 #[serde(default)]
-struct List {
+pub(crate) struct List {
     favorites: Vec<String>,
     recent: Vec<String>,
     #[serde(skip)]
@@ -85,6 +85,10 @@ fn favorite(ui: &mut Ui, active: bool) -> bool {
         })
         .clicked()
 }
+pub(crate) fn invalidate(ctx: &Context) {
+    ctx.data_mut(|data| data.remove::<List>(Id::unique("encoding-list")));
+}
+
 pub fn menu(ui: &mut Ui, selected: Option<Encoding>, choices: &[Encoding]) -> Option<Encoding> {
     let id = Id::unique("encoding-list");
     let filter_id = ui.make_persistent_id("filter");

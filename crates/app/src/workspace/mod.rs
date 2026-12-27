@@ -244,7 +244,7 @@ impl Geometry {
 }
 #[derive(Serialize, Deserialize, Clone)]
 #[serde(default)]
-struct Stored {
+pub(crate) struct Stored {
     active: usize,
     profiles: Vec<Workspace>,
     geometry: Geometry,
@@ -259,7 +259,7 @@ impl Default for Stored {
     }
 }
 impl Stored {
-    fn normalize(&mut self) {
+    pub(crate) fn normalize(&mut self) {
         if self.profiles.is_empty() {
             *self = Self::default();
         }

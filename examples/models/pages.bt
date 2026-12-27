@@ -1,0 +1,18 @@
+// Les huit premiers octets précèdent une série de relevés de quatre octets.
+LittleEndian();
+typedef struct {
+    ushort version;
+    ushort appareil;
+} Entete <size=4>;
+
+typedef struct {
+    ushort mesure;
+    ubyte canal;
+    ubyte qualite;
+} Releve;
+
+Entete infos;
+ubyte code;
+ushort lot;
+ubyte code;
+Releve releves[(FileSize() - 8) / 4] <optimize=true>;

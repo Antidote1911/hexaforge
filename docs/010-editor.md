@@ -71,6 +71,8 @@ Les **218 libellés** ci-dessous sont les entrées en gras des pages `Menu*.htm`
 - `Special > Restart as Administrator` · `Special > Manage Recovery Files` · `Import Hex` · `Export Hex`
 - `Print` · `Print Preview` · `Page Setup` · `Exit`
 
+L’aide locale 17.0.3 (`EditingProcesses`) signale que la vue des processus est indisponible sous Linux dans 010 Editor. La rubrique `CommandLine` décrit la forme `-process:` avec un PID ou un nom. Dans HexaForge, [Mémoire de test](../README.md#mémoire-de-test) lit les régions publiées volontairement sous Linux et les captures enregistrées sur tous les systèmes.
+
 ### Format Menu · [TXT](../TODO.md#txt)
 
 - `Uppercase` · `Lowercase` · `Capitalize` · `Duplicate`
@@ -273,11 +275,47 @@ Le chapitre `CommandLine` décrit également le choix spécifique à Qt `-platfo
 - `-resetdocks` · `-safe` · `-save` · `-saveall` · `-script` · `-select`
 - `-startaddress` · `-template`
 
+<a id="fonctions-natives"></a>
+
+## Fonctions natives de 010 Editor
+
+Les prototypes entre `#link` et `#endlink` sont déclarés par le fichier analysé. Ils se comptent séparément des 392 fonctions intégrées. L’étude s’appuie sur la page locale `ScriptDLL` de la version 17.0.3 et sur le [manuel de SweetScape consacré aux fonctions externes](https://www.sweetscape.com/010editor/manual/ScriptDLL.htm).
+
+### Contrat de plateforme
+
+| Cible de l’éditeur | Suffixe habituel | Convention indiquée pour x86 32 bits | Convention indiquée pour x86-64 |
+|---|---|---|---|
+| Windows | `.dll` | `cdecl` | Microsoft x64 |
+| Linux | `.so` | `cdecl` | System V AMD64 |
+| macOS | `.dylib` | `cdecl` | System V AMD64 |
+
+Cette table décrit les conventions du manuel. La disponibilité d’une distribution 32 bits sur chaque système reste à vérifier. Le module et le processus qui l’héberge doivent avoir une architecture et une largeur de pointeur compatibles. Le prototype seul ne prouve ni la présence du symbole exporté ni la convention employée par le compilateur. En C++, la liaison C évite la décoration C++ du nom. L’export du symbole dépend de la plateforme. Une cible non couverte, par exemple ARM64, donne `null` pour la convention dans le relevé.
+
+### Inspection reproductible dans HexaForge
+
+Exécutez `target/release/hexaforge --inspect-native examples/models/prototypes.bt`. Le résultat contient les quatre déclarations de [prototypes.bt](../examples/models/prototypes.bt), dans l’ordre du fichier, et la cible du binaire HexaForge utilisé. Le préprocesseur applique les conditions actives, dont `_010_SCRIPT` pour les fichiers `.1sc`. La commande accepte une source autonome en UTF-8 de 1 Mio au maximum. Toute inclusion externe non fournie interrompt l’inspection. Le moteur peut aussi analyser des inclusions déjà approuvées et conserver leurs lignes d’origine.
+
+- Les types numériques simples, les références et les tableaux sont distingués. Pour un tableau, la signature indique les crochets et l’éventuel nombre d’éléments. Une liaison devrait également préciser la taille réellement disponible, la durée de vie et le sens des transferts.
+- Une chaîne large exige de vérifier la largeur des unités. 010 emploie des unités de 16 bits pour `wstring`, alors que la largeur native de `wchar_t` dépend du compilateur. Un retour textuel de bibliothèque exige une copie bornée jusqu’au terminateur.
+- Un type de structure ou un type non reconnu produit une note. Un pointeur C explicite, un corps de fonction, un tableau multidimensionnel ou un bloc incomplet provoquent une erreur. La présence d’une valeur par défaut apparaît sous la forme `= …`. L’expression reste sans évaluation.
+- La commande ne résout aucun chemin de bibliothèque et n’appelle aucun symbole. Le champ `execution` vaut toujours `false`. Le nom de bibliothèque et la ligne proviennent de la source. Une extension étrangère provoque un avertissement, sans déduction sur le contenu d’un binaire.
+
+**Décision pour HexaForge.** Le nom fourni par le modèle ne sert jamais à charger une bibliothèque. L’éditeur reconnaît deux signatures de Zstandard déjà liées au programme. Après [autorisation explicite](modeles.md#autorisations-des-modèles), le moteur les appelle au moyen des interfaces typées de `zstd`. Une permission de lecture ne donne aucun droit d’appel. Les autres prototypes restent des métadonnées. Les [tests des autorisations natives](../crates/models/tests/native_consent.rs) couvrent les signatures, les refus et les bornes. Les [tests du préprocesseur](../crates/models/tests/preprocessor.rs) contrôlent les diagnostics, l’origine des déclarations et l’absence d’évaluation. Les [tests du terminal](../crates/app/tests/terminal.rs) vérifient le résultat JSON avec un script qui échouerait s’il était exécuté.
+
 <a id="api"></a>
 
 ## API des modèles et scripts
 
 Pour chaque groupe, les ancres HTML, les noms associés à une ancre homonyme dans l’index et les déclarations de fonctions ont été comparés. Les trois listes concordent sur 392 identifiants distincts. Chaque nom compte une fois, quel que soit le nombre de signatures. Pour consulter une signature, utiliser le chapitre indiqué et l’ancre portant le nom de la fonction. Voir [LNG](../TODO.md#lng) et [AUT](../TODO.md#aut).
+
+Le [bilan des cinq groupes](modeles.md#vérification-des-fonctions-010) distingue 292 appels reconnus dans un modèle, 29 appels supplémentaires réservés aux scripts et 71 noms de référence avec un motif de refus. Le [navigateur de fonctions](modeles.md#aide-des-fonctions-010) affiche ce statut selon la source ouverte. Le test suivant interroge `function_exists` pour chaque nom dans un modèle puis dans un script. Il affiche les comptes par groupe, chaque nom comptant une seule fois s’il est disponible dans au moins un contexte. Les cas de lecture, d’écriture, d’arguments facultatifs et d’erreurs se trouvent dans les [tests du moteur](../crates/models/tests).
+
+```sh
+cargo test --locked -p hexaforge-models --lib all_catalogue_statuses -- --nocapture
+cargo test --locked -p hexaforge-models --test api_catalogue --test api_interface --test api_tools
+```
+
+Le [dossier virtuel](modeles.md#dossier-virtuel-des-modèles-010), les [variables du modèle](modeles.md#environnement-des-modèles-010) et les [formats des champs](modeles.md#présentation-et-placement) sont propres à HexaForge. La disponibilité d’un nom ne garantit pas que son effet s’étende au système ou aux autres onglets.
 
 ### Interface Functions · 175 (`FuncInterface`)
 

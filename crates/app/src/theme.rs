@@ -2,10 +2,12 @@ use eframe::egui::*;
 
 mod appearance;
 pub use appearance::{
-    Appearance, colors, grid_font, grid_scale, grid_width, text_font, text_scale, text_width,
-    ui_size, value_size,
+    Appearance, colors, grid_font, grid_scale, grid_spacing, grid_width, text_font, text_scale,
+    text_spacing, text_width, ui_size, value_size,
 };
-pub(crate) use appearance::{DocumentFont, DocumentLook, THEMES, swatches};
+pub(crate) use appearance::{
+    DocumentFont, DocumentLook, Settings as Preferences, THEMES, swatches,
+};
 
 pub fn setup(ctx: &Context) {
     appearance::install_defaults();

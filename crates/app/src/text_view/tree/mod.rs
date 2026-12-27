@@ -17,13 +17,35 @@ struct Folder {
     path: PathBuf,
     count: usize,
 }
+pub(crate) fn grammar_files(
+    dir: &std::path::Path,
+) -> impl Iterator<Item = (&'static str, &'static str, PathBuf)> + '_ {
+    Syntax::ALL.into_iter().filter_map(move |syntax| {
+        let key = syntax.key()?;
+        let file = worker::library(dir, key);
+        file.is_file().then_some((key, syntax.name(), file))
+    })
+}
+
+pub(crate) fn validate_grammar(
+    dir: &std::path::Path,
+    key: &str,
+) -> std::io::Result<worker::Report> {
+    if !grammar_files(dir).any(|(name, _, _)| name == key) {
+        return Err(std::io::Error::other(format!(
+            "Grammaire absente ou inconnue · {key}"
+        )));
+    }
+    let report = analysis::parse(dir, key, " ", &mut |_, _| true)?;
+    if report.abi == 0 || report.grammars.get(key) != Some(&report.abi) {
+        return Err(std::io::Error::other("Interface de grammaire non reconnue"));
+    }
+    Ok(report)
+}
+
 impl Folder {
     fn new(path: PathBuf) -> Self {
-        let count = Syntax::ALL
-            .into_iter()
-            .filter_map(Syntax::key)
-            .filter(|k| worker::library(&path, k).is_file())
-            .count();
+        let count = grammar_files(&path).count();
         Self { path, count }
     }
 }
@@ -44,6 +66,41 @@ pub(super) struct Tree {
 }
 fn folder_id() -> Id {
     Id::unique("trusted-tree-sitter-folder")
+}
+
+#[derive(Default, Clone)]
+pub(crate) struct Extensions {
+    pub folder: Option<(PathBuf, usize)>,
+    pub used: std::collections::BTreeMap<PathBuf, (&'static str, usize)>,
+}
+
+fn usage_id() -> Id {
+    Id::unique("tree-sitter-session-usage")
+}
+
+pub(crate) fn extensions(ctx: &Context) -> Extensions {
+    ctx.data(|d| Extensions {
+        folder: d.get_temp::<Folder>(folder_id()).map(|f| (f.path, f.count)),
+        used: d
+            .get_temp::<Extensions>(usage_id())
+            .unwrap_or_default()
+            .used,
+    })
+}
+
+fn record_usage(ctx: &Context, folder: &Folder, report: &Report) {
+    ctx.data_mut(|d| {
+        let session = d.get_temp_mut_or_default::<Extensions>(usage_id());
+        for syntax in Syntax::ALL {
+            if let Some(key) = syntax.key()
+                && let Some(&abi) = report.grammars.get(key)
+            {
+                session
+                    .used
+                    .insert(worker::library(&folder.path, key), (syntax.name(), abi));
+            }
+        }
+    });
 }
 fn enclosing(report: &Report, r: &Range<u64>, expand: bool) -> Option<usize> {
     report
@@ -144,6 +201,7 @@ impl Tree {
         if self.due.is_some_and(|d| Instant::now() >= d) {
             self.due = None;
             let index = idx.clone();
+            let folder = folder.clone();
             self.job = Some(Job::named("Analyse syntaxique", move |progress| {
                 let mut report = analysis::analyze(&folder.path, key, &index, progress)?;
                 let code = Code::from_tree(&index, syntax, &report)?;
@@ -157,6 +215,7 @@ impl Tree {
         if let Some(result) = Job::poll(&mut self.job) {
             match result {
                 Ok((report, ready)) => {
+                    record_usage(ctx, &folder, &report);
                     if syntax.model() {
                         code.sync(ctx, idx, syntax);
                     } else {
@@ -202,7 +261,8 @@ impl Tree {
                 .button("Grammaires…")
                 .on_hover_text("Choisir un dossier de bibliothèques Tree-sitter")
                 .clicked()
-                && let Some(path) = rfd::FileDialog::new()
+                && let Some(path) = crate::locations::Grammars
+                    .dialog()
                     .set_title("Dossier des grammaires Tree-sitter")
                     .pick_folder()
             {
@@ -254,7 +314,7 @@ impl Tree {
     }
     pub fn panel(
         &mut self,
-        ctx: &Context,
+        parent: &Ui,
         syntax: Syntax,
         selection: Range<u64>,
     ) -> Option<Range<u64>> {
@@ -263,13 +323,20 @@ impl Tree {
         }
         let mut open = true;
         let mut jump = None;
-        Window::new("Arbre syntaxique")
-            .id(Id::unique("syntax-tree"))
-            .open(&mut open)
-            .default_size(vec2(513., 465.))
-            .min_size(vec2(365., 238.))
-            .default_pos(pos2((ctx.content_rect().width() - 565.).max(20.), 165.))
-            .show(ctx, |ui| {
+        let ctx = parent.ctx();
+        crate::secondary::tool(
+            ctx,
+            Id::unique("syntax-tree"),
+            "Arbre syntaxique",
+            &mut open,
+            parent.is_enabled(),
+            |window| {
+                window
+                    .default_size(vec2(513., 465.))
+                    .min_size(vec2(365., 238.))
+                    .default_pos(pos2((ctx.content_rect().width() - 565.).max(20.), 165.))
+            },
+            |ui| {
                 self.controls(ui, syntax);
                 self.template.controls(ui);
                 if self.result.is_none() {
@@ -382,7 +449,8 @@ impl Tree {
                         }
                     }
                 });
-            });
+            },
+        );
         self.open = open;
         jump.map(|r| u64::from(r.start)..u64::from(r.end))
     }
@@ -433,6 +501,34 @@ mod tests {
         assert!(t.indent(10, 18));
         assert!(!t.indent(33, 50));
     }
+    #[test]
+    fn session_usage_only_reports_accepted_grammars_and_records_injections() {
+        let ctx = Context::default();
+        let folder = Folder {
+            path: "test".into(),
+            count: 4,
+        };
+        ctx.data_mut(|d| d.insert_temp(folder_id(), folder.clone()));
+        assert!(extensions(&ctx).used.is_empty());
+        let mut report = Report::default();
+        report.grammars.insert("cpp".into(), 15);
+        report.grammars.insert("rust".into(), 14);
+        report.grammars.insert("unrecognized".into(), 14);
+        record_usage(&ctx, &folder, &report);
+        record_usage(&ctx, &folder, &report);
+        let session = extensions(&ctx);
+        assert_eq!(session.folder.as_ref().unwrap().1, 4);
+        assert_eq!(session.used.len(), 2);
+        assert_eq!(
+            session.used[&worker::library(&folder.path, "cpp")],
+            ("C / C++", 15)
+        );
+        ctx.data_mut(|d| d.remove::<Folder>(folder_id()));
+        assert!(extensions(&ctx).folder.is_none());
+        assert_eq!(extensions(&ctx).used.len(), 2);
+        assert!(extensions(&Context::default()).used.is_empty());
+    }
+
     #[test]
     fn large_file_never_launches_a_native_analysis() -> std::io::Result<()> {
         use hexaforge_core::Snapshot;
