@@ -1,7 +1,9 @@
 use crate::{App, views};
 use crate::{Tab, documents::Completion, job::Job, theme::*};
+use crate::{interface::tr, text_view::Syntax};
 use eframe::egui::*;
 use hexaforge_core::Document;
+use hexaforge_editor::text::Encoding;
 use serde::{Deserialize, Serialize};
 use std::{
     io,
@@ -42,6 +44,8 @@ pub struct Opening {
     draft_missing: bool,
     shortcut: Shortcut,
     repeat_changes: bool,
+    /// Show text files as text rather than bytes.
+    text: bool,
 }
 impl Default for Opening {
     fn default() -> Self {
@@ -53,6 +57,7 @@ impl Default for Opening {
             draft_missing: false,
             shortcut: Shortcut::Binary,
             repeat_changes: false,
+            text: true,
         }
     }
 }
@@ -104,6 +109,14 @@ impl Opening {
             "Autoriser les modifications à l’ouverture",
         );
         ui.label(small("Les fichiers protégés par le système restent en lecture seule. La commande Lecture seule agit ensuite sur l’onglet actif."));
+        ui.separator();
+        ui.checkbox(
+            &mut self.text,
+            tr("Afficher les fichiers texte en mode texte"),
+        );
+        ui.label(small(tr(
+            "Le contenu décide, pas l’extension. Au-delà de 64 Mio, le fichier s’ouvre en hexadécimal.",
+        )));
         ui.separator();
         ui.strong("Si le fichier est déjà ouvert");
         ui.horizontal_wrapped(|ui| {
@@ -215,6 +228,13 @@ impl App {
         {
             self.message = e.to_string();
         }
+        if opening.text
+            && !missing
+            && !tab.text.visible
+            && let Err(e) = tab.show_if_text()
+        {
+            self.message = e.to_string();
+        }
         if missing {
             self.message = format!("Fichier absent · Brouillon en mémoire — {}", path.display());
         } else if let Err(e) = tab.prepare_open() {
@@ -227,7 +247,48 @@ impl App {
         Ok(())
     }
 }
+/// Encoding of a file that reads as text from its first bytes.
+fn text_encoding(head: &[u8], whole: bool, known: bool) -> Option<Encoding> {
+    if head.is_empty() {
+        return None;
+    }
+    if let Some(encoding) = Encoding::detect(head) {
+        return Some(encoding);
+    }
+    let control = |b: &u8| matches!(b, 0..=8 | 11 | 14..=26 | 28..=31 | 127);
+    if head.iter().any(control) {
+        return None;
+    }
+    match std::str::from_utf8(head) {
+        Ok(_) => Some(Encoding::Utf8),
+        // The sample may cut the last character.
+        Err(e) if !whole && e.error_len().is_none() => Some(Encoding::Utf8),
+        // Older text files: trust the name, but not bytes unused in Latin-1.
+        Err(_) if known && !head.iter().any(|b| (0x80..0xa0).contains(b)) => Some(Encoding::Latin1),
+        Err(_) => None,
+    }
+}
 impl Tab {
+    fn show_if_text(&mut self) -> io::Result<()> {
+        const SAMPLE: u64 = 1 << 16;
+        let len = self.doc.len();
+        if len > 64 << 20 || self.doc.snapshot().has_gaps() {
+            return Ok(());
+        }
+        let head = self.doc.snapshot().preview(0, SAMPLE)?;
+        let path = self.source_path();
+        let known = Syntax::detect(path) != Syntax::Plain
+            || path.and_then(Path::extension).is_some_and(|e| {
+                ["txt", "log", "csv", "ini", "cfg", "conf", "nfo"]
+                    .iter()
+                    .any(|x| e.eq_ignore_ascii_case(x))
+            });
+        if let Some(encoding) = text_encoding(&head, len <= SAMPLE, known) {
+            self.text.open_as(encoding);
+            self.toggle_text()?;
+        }
+        Ok(())
+    }
     fn after_refresh(&mut self) {
         let len = self.doc.len();
         self.clear_columns();
@@ -378,6 +439,41 @@ mod tests {
         assert_eq!(app.tabs.len(), 2);
         assert!(app.tabs[1].doc.locked());
         assert_eq!(app.tabs[1].doc.snapshot().slice(0..7)?, b"example");
+        Ok(())
+    }
+
+    #[test]
+    fn text_files_open_as_text_whatever_their_name() -> io::Result<()> {
+        let dir = tempfile::tempdir()?;
+        let mut app = App::new(&Context::default());
+        let mut long = vec![b'a'; (1 << 16) - 1];
+        long.extend("é fin".as_bytes());
+        for (name, data, expected) in [
+            ("notes.md", "# Été\n".as_bytes(), Some(Encoding::Utf8)),
+            ("sans-extension", b"un\r\ndeux\tfin", Some(Encoding::Utf8)),
+            ("coupe.txt", &long, Some(Encoding::Utf8)),
+            ("large.txt", b"\xff\xfea\0", Some(Encoding::Utf16Le)),
+            ("ancien.txt", b"\xe9t\xe9", Some(Encoding::Latin1)),
+            ("ancien.bin", b"\xe9t\xe9", None),
+            ("faux.txt", b"abc\0def", None),
+            ("vide.txt", b"", None),
+        ] {
+            let path = dir.path().join(name);
+            std::fs::write(&path, data)?;
+            app.open_local(&path, Opening::default())?;
+            let t = &app.tabs[app.active];
+            let shown = t.text.visible.then_some(t.text.encoding);
+            assert!(shown == expected, "{name}");
+            assert!(!t.doc.dirty());
+        }
+        let path = dir.path().join("octets.md");
+        std::fs::write(&path, b"texte")?;
+        let bytes = Opening {
+            text: false,
+            ..Default::default()
+        };
+        app.open_local(&path, bytes)?;
+        assert!(!app.tabs[app.active].text.visible);
         Ok(())
     }
 

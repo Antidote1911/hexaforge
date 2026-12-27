@@ -11,7 +11,7 @@ fn moving_a_directory_preserves_views_models_and_single_byte_selection() -> io::
     let root = dir.path().join("original");
     fs::create_dir(&root)?;
     let path = root.join("sample.bin");
-    fs::write(&path, b"abcdefgh")?;
+    fs::write(&path, b"abcdefg\0")?;
     fs::write(root.join("record.hexpat"), "u8 first @ 0;")?;
     let ctx = Context::default();
     let mut a = App::new(&ctx);

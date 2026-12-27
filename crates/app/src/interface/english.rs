@@ -2682,6 +2682,10 @@ pub(super) fn translate(source: &str) -> &str {
         "Retrouvez HexaForge comme à la première installation. L’ancien profil est archivé, pas effacé." => {
             "Get HexaForge back as first installed. The previous profile is archived, not erased."
         }
+        "Afficher les fichiers texte en mode texte" => "Show text files in text mode",
+        "Le contenu décide, pas l’extension. Au-delà de 64 Mio, le fichier s’ouvre en hexadécimal." => {
+            "Contents decide, not the extension. Above 64 MiB, the file opens in hexadecimal."
+        }
         "Tout réinitialiser…" => "Reset everything…",
         "Profil remis à neuf. L’ancien est conservé dans" => {
             "Profile reset. The previous one is kept in"

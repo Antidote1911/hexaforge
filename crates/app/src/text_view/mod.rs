@@ -42,6 +42,7 @@ pub struct View {
     highlight: Highlight,
     occurrences: hexaforge_editor::text::occurrences::Occurrences,
     detected: std::cell::RefCell<Option<syntax::Detection>>,
+    context: syntax::Context,
     aligned: Option<u64>,
     code: code::Code,
     tree: tree::Tree,
@@ -86,6 +87,7 @@ impl Default for View {
             syntax: None,
             aligned: None,
             detected: Default::default(),
+            context: Default::default(),
             code: Default::default(),
             tree: Default::default(),
             options: None,
@@ -149,6 +151,11 @@ impl View {
         v.previous_limits = self.previous_limits;
         v.encoding_by_revision = self.encoding_by_revision.clone();
         v
+    }
+    /// Encoding for the first display, already known from the content.
+    pub(crate) fn open_as(&mut self, encoding: Encoding) {
+        self.encoding = encoding;
+        self.initialized = true;
     }
     pub fn align_to(&mut self, at: u64) {
         self.aligned = Some(at);

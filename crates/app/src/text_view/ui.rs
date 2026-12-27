@@ -1,4 +1,4 @@
-use super::syntax::{Lexer, Syntax};
+use super::syntax::Syntax;
 use super::*;
 use crate::{interface::tr, theme::*, widgets};
 use eframe::egui::*;
@@ -268,17 +268,12 @@ impl Tab {
         let motion =
             v.scroll
                 .vertical(ui, scrolling, bar, (v.rows, line_height), limit, &mut v.top);
-        let mut lexer = Lexer::default();
-        let lookback = if syntax == Syntax::Plain || v.code.ready() {
-            0
+        let page = v.code.page(&idx, v.top, v.rows + 1)?;
+        let tints = if syntax == Syntax::Plain || v.code.ready() {
+            vec![]
         } else {
-            v.top.min(32).min(65536 / idx.layout.columns.max(1))
+            v.context.lexer(&idx, syntax, v.top)?.rows(syntax, &page)
         };
-        let page = v.code.page(&idx, v.top - lookback, v.rows + 1 + lookback)?;
-        let (prefix, page) = page.split_at(lookback as usize);
-        for row in prefix {
-            lexer.paint(syntax, &row.cells, row.ending);
-        }
         let area = Rect::from_min_max(rect.min, pos2(bar.left(), rect.bottom()));
         ui.scope_builder(UiBuilder::new().max_rect(area), |ui| {
             motion
@@ -462,7 +457,7 @@ impl Tab {
                         selection
                             .clone()
                             .filter(|_| v.highlight.enabled && !self.columns.active()),
-                        page,
+                        &page,
                         first..last,
                         v.highlight.case,
                         v.highlight.word,
@@ -582,11 +577,7 @@ impl Tab {
                             None
                         };
                         let start = row.cells.partition_point(|c| c.col + c.width <= first);
-                        let syntax_colors = if v.code.ready() {
-                            &[][..]
-                        } else {
-                            lexer.paint(syntax, &row.cells, row.ending)
-                        };
+                        let syntax_colors = tints.get(i).map_or(&[][..], Vec::as_slice);
                         for (index, g) in row.cells[start..]
                             .iter()
                             .take_while(|c| c.col < last)
