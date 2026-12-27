@@ -2550,6 +2550,9 @@ pub(super) fn translate(source: &str) -> &str {
         "Personnaliser la barre d’outils" => "Customize toolbar",
         "Pic" => "Peak",
         "Plein écran" => "Full screen",
+        "Agrandir l’interface" => "Enlarge the interface",
+        "Réduire l’interface" => "Shrink the interface",
+        "Rétablir l’échelle à 100 %" => "Restore the scale to 100%",
         "Échelle de l’interface" => "Interface scale",
         "Afficher la réglette d’échelle en bas à droite" => {
             "Show the scale slider in the bottom right corner"

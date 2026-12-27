@@ -1994,6 +1994,7 @@ impl App {
 
 impl eframe::App for App {
     fn raw_input_hook(&mut self, ctx: &Context, raw: &mut RawInput) {
+        self.appearance.correct_pointer(ctx, raw);
         if !self.keys.capturing() && ctx.egui_wants_keyboard_input() {
             clipboard::route(ctx, raw);
         }

@@ -1,5 +1,6 @@
 mod editor;
 mod files;
+mod scale;
 use crate::config;
 pub(crate) use editor::swatches;
 use eframe::egui::*;
@@ -379,7 +380,6 @@ pub fn text_font(base: f32) -> FontId {
     font(3, base * text_scale())
 }
 
-const SCALE_RAIL: f32 = 90.;
 const MAX_FONT: u64 = 32 << 20;
 fn read_font(path: &Path, mono: bool) -> io::Result<(FontData, f32)> {
     let mut bytes = Vec::new();
@@ -499,7 +499,7 @@ pub struct Appearance {
     draft: Option<Settings>,
     page: usize,
     error: String,
-    pending_zoom: Option<u16>,
+    scale: scale::Scale,
 }
 impl Appearance {
     #[cfg(test)]
@@ -640,38 +640,20 @@ impl Appearance {
         self.metrics = metrics;
         self.bind();
         super::style(ctx);
-        ctx.set_zoom_factor(self.current.zoom_factor());
+        self.scale.set(ctx, self.current.zoom_factor());
         ctx.request_repaint();
         Ok(())
     }
-    /// Slider in the bottom right corner. The new scale is returned once the
-    /// pointer is released: rescaling during a drag would move the handle away
-    /// from the pointer.
+    /// Scale controls in the bottom right corner.
     pub fn scale(&mut self, ui: &mut Ui) -> Option<u16> {
-        let shown = (ui.ctx().zoom_factor() * 100.).round() as u16;
-        let mut zoom = self.pending_zoom.unwrap_or(shown);
-        ui.spacing_mut().slider_width = SCALE_RAIL;
-        let response = ui
-            .add(super::slider(
-                Slider::new(&mut zoom, 75..=200)
-                    .suffix(" %")
-                    .clamping(SliderClamping::Edits)
-                    .update_while_editing(false),
-            ))
-            .on_hover_text(crate::interface::tr("Échelle de l’interface"));
-        if response.changed() {
-            self.pending_zoom = Some(zoom);
-        }
-        if ui.input(|i| i.pointer.any_down()) {
-            return None;
-        }
-        self.pending_zoom.take().filter(|z| *z != shown)
+        self.scale.show(ui)
     }
-    /// Width to reserve for the slider, or nothing when it is hidden.
+    pub fn correct_pointer(&mut self, ctx: &Context, input: &mut RawInput) {
+        self.scale.correct_pointer(ctx, input);
+    }
+    /// Width to reserve for them, or nothing when they are hidden.
     pub fn scale_width(&self) -> Option<f32> {
-        self.current
-            .zoom_bar
-            .then(|| SCALE_RAIL + 24. + (super::ui_size() * 4.).max(40.))
+        self.current.zoom_bar.then(|| self.scale.width())
     }
     pub fn set_zoom(&mut self, ctx: &Context, zoom: u16) -> io::Result<()> {
         let old = std::mem::replace(&mut self.current.zoom, zoom);
@@ -680,7 +662,7 @@ impl Appearance {
         {
             draft.zoom = zoom;
         }
-        ctx.set_zoom_factor(self.current.zoom_factor());
+        self.scale.set(ctx, self.current.zoom_factor());
         config::save(&config::path("appearance.json")?, &self.current)
     }
     pub fn fullscreen(&mut self, ctx: &Context) -> io::Result<()> {
@@ -706,40 +688,6 @@ impl Appearance {
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test]
-    fn scale_slider_waits_for_release_and_leaves_other_scales_alone() {
-        let ctx = Context::default();
-        let mut look = Appearance::default();
-        let mut frame = |events: Vec<Event>| {
-            let mut chosen = None;
-            let input = RawInput {
-                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(400., 100.))),
-                events,
-                ..Default::default()
-            };
-            let mut output = ctx.run_ui(input, |ui| {
-                chosen = chosen.or(look.scale(ui));
-            });
-            output.textures_delta.clear();
-            chosen
-        };
-        let button = |x, pressed| Event::PointerButton {
-            pos: pos2(x, 12.),
-            button: PointerButton::Primary,
-            pressed,
-            modifiers: Modifiers::NONE,
-        };
-        assert_eq!(frame(vec![]), None);
-        assert_eq!(frame(vec![Event::PointerMoved(pos2(30., 12.))]), None);
-        assert_eq!(frame(vec![button(30., true)]), None);
-        assert_eq!(frame(vec![Event::PointerMoved(pos2(300., 12.))]), None);
-        assert_eq!(frame(vec![button(300., false)]), Some(200));
-        // A scale set by the command line or egui itself is only displayed.
-        ctx.set_zoom_factor(2.5);
-        for _ in 0..3 {
-            assert_eq!(frame(vec![]), None);
-        }
-    }
     #[test]
     fn every_theme_keeps_text_readable() {
         let light = THEMES.iter().filter(|t| Colors::from(t.1).light()).count();
