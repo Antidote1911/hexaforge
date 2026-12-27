@@ -14,6 +14,23 @@ pub enum Icon {
 }
 
 impl Icon {
+    /// Leading icon of a menu entry, in the color of its text.
+    pub fn atom<'a>(self) -> Atom<'a> {
+        Self::slot(Some(self))
+    }
+    /// Same width with or without an icon, to keep the entries aligned.
+    pub fn slot<'a>(icon: Option<Self>) -> Atom<'a> {
+        Atom::paint(vec2(16., 16.), move |ui: &Ui, args| {
+            if let Some(icon) = icon {
+                icon.draw(
+                    ui.painter(),
+                    args.rect.center(),
+                    14.,
+                    args.fallback_text_color,
+                );
+            }
+        })
+    }
     pub fn draw(self, p: &Painter, c: Pos2, size: f32, color: Color32) {
         let s = size / 18.;
         let pt = |x: f32, y: f32| c + vec2(x * s, y * s);

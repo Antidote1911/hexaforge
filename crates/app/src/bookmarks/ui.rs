@@ -189,34 +189,40 @@ impl Form {
 impl Store {
     pub fn menu(&self, ui: &mut Ui) -> Option<Recent> {
         let mut open = None;
-        ui.menu_button("Fichiers annotés", |ui| {
-            if self.books.is_empty() {
-                ui.label(small("Aucun fichier annoté"));
-            }
-            ScrollArea::vertical().max_height(280.).show(ui, |ui| {
-                for b in &self.books {
-                    let filename = b
-                        .source
-                        .path
-                        .file_name()
-                        .unwrap_or_default()
-                        .to_string_lossy();
-                    let name = format!(
-                        "{filename}   ·   {}{}",
-                        b.marks.len(),
-                        if b.source.mapped { "   Régions" } else { "" }
-                    );
-                    if ui
-                        .button(name)
-                        .on_hover_text(b.source.path.display().to_string())
-                        .clicked()
-                    {
-                        open = Some(b.source.clone());
-                        ui.close();
-                    }
+        ui.menu_button(
+            (
+                crate::icons::Icon::Command(crate::Action::Bookmarks).atom(),
+                "Fichiers annotés",
+            ),
+            |ui| {
+                if self.books.is_empty() {
+                    ui.label(small("Aucun fichier annoté"));
                 }
-            });
-        });
+                ScrollArea::vertical().max_height(280.).show(ui, |ui| {
+                    for b in &self.books {
+                        let filename = b
+                            .source
+                            .path
+                            .file_name()
+                            .unwrap_or_default()
+                            .to_string_lossy();
+                        let name = format!(
+                            "{filename}   ·   {}{}",
+                            b.marks.len(),
+                            if b.source.mapped { "   Régions" } else { "" }
+                        );
+                        if ui
+                            .button(name)
+                            .on_hover_text(b.source.path.display().to_string())
+                            .clicked()
+                        {
+                            open = Some(b.source.clone());
+                            ui.close();
+                        }
+                    }
+                });
+            },
+        );
         open
     }
 }

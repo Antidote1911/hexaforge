@@ -229,17 +229,23 @@ impl Draft {
 }
 impl Workspaces {
     pub fn menu(&mut self, ui: &mut Ui) {
-        ui.menu_button("Changer d’espace", |ui| {
-            for (i, w) in self.data.profiles.iter().enumerate() {
-                if ui
-                    .selectable_label(i == self.data.active, &w.name)
-                    .clicked()
-                {
-                    self.switch = Some(i);
-                    ui.close();
+        ui.menu_button(
+            (
+                crate::icons::Icon::Command(crate::Action::WorkspaceSettings).atom(),
+                "Changer d’espace",
+            ),
+            |ui| {
+                for (i, w) in self.data.profiles.iter().enumerate() {
+                    if ui
+                        .selectable_label(i == self.data.active, &w.name)
+                        .clicked()
+                    {
+                        self.switch = Some(i);
+                        ui.close();
+                    }
                 }
-            }
-        });
+            },
+        );
     }
     pub fn modal(&mut self, ctx: &Context) {
         let Some(mut d) = self.draft.take() else {

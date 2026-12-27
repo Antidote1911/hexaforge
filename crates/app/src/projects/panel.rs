@@ -1,5 +1,6 @@
 use super::layout::{Drag, Sort};
 use super::{Command, Folder, Projects, Section, Session, storage};
+use crate::icons::Icon;
 use crate::interface::tr;
 use crate::{
     Action, Tab,
@@ -17,8 +18,34 @@ fn name(path: &Path) -> String {
         .into_owned()
 }
 
+fn icon(cmd: &Command) -> Icon {
+    use crate::Action;
+    Icon::Command(match cmd {
+        Command::Save | Command::SaveLayout => Action::Save,
+        Command::SaveAs => Action::SaveAs,
+        Command::Bundle | Command::Export010(_) => Action::ExportAs,
+        Command::Close(_) => Action::Close,
+        Command::ClearRecent => Action::Clear,
+        Command::Detach(_) | Command::Detached => Action::OpenRange,
+        Command::EditDefinition => Action::ProfileSettings,
+        Command::ExplorerOptions => Action::Settings,
+        Command::AddCurrent | Command::AddAll | Command::AddFiles | Command::AddPath(_) => {
+            Action::New
+        }
+        Command::Favorite(_) => Action::Bookmark,
+        Command::CopySource(_) => Action::Copy,
+        Command::Replace(_) => Action::Replace,
+        Command::Open(_)
+        | Command::Folder(_)
+        | Command::ManageFiles
+        | Command::ApplyView(_)
+        | Command::View(_)
+        | Command::File(_)
+        | Command::Tab(_) => Action::Open,
+    })
+}
 fn choice(ui: &mut Ui, out: &mut Option<Command>, label: &str, cmd: Command) {
-    if ui.button(label).clicked() {
+    if ui.button((icon(&cmd).atom(), label)).clicked() {
         *out = Some(cmd);
         ui.close();
     }
@@ -44,31 +71,49 @@ pub(super) fn project_menu(ui: &mut Ui, out: &mut Option<Command>, named: bool) 
 impl Projects {
     pub fn menu(&self, ui: &mut Ui, out: &mut Option<Command>, named: bool) {
         ui.add_enabled_ui(!self.busy(), |ui| {
-            if ui.button(tr("Ouvrir un dossier comme projet…")).clicked() {
+            if ui
+                .button((
+                    Icon::Command(crate::Action::OpenProject).atom(),
+                    tr("Ouvrir un dossier comme projet…"),
+                ))
+                .clicked()
+            {
                 ui.close();
                 if let Some(p) = crate::locations::FolderProject.dialog().pick_folder() {
                     *out = Some(Command::Folder(p));
                 }
             }
-            ui.menu_button(tr("Projets récents"), |ui| {
-                if self.recent().is_empty() {
-                    ui.label(small(tr("Aucun projet récent")));
-                } else {
-                    for p in self.recent() {
-                        if ui
-                            .button(name(p))
-                            .on_hover_text(p.display().to_string())
-                            .clicked()
-                        {
-                            *out = Some(Command::Open(p.clone()));
-                            ui.close();
+            ui.menu_button(
+                (
+                    Icon::Command(crate::Action::History).atom(),
+                    tr("Projets récents"),
+                ),
+                |ui| {
+                    if self.recent().is_empty() {
+                        ui.label(small(tr("Aucun projet récent")));
+                    } else {
+                        for p in self.recent() {
+                            if ui
+                                .button(name(p))
+                                .on_hover_text(p.display().to_string())
+                                .clicked()
+                            {
+                                *out = Some(Command::Open(p.clone()));
+                                ui.close();
+                            }
                         }
+                        ui.separator();
+                        choice(ui, out, tr("Effacer l’historique"), Command::ClearRecent);
                     }
-                    ui.separator();
-                    choice(ui, out, tr("Effacer l’historique"), Command::ClearRecent);
-                }
-            });
-            if ui.button(tr("Migrer un ancien projet ImHex…")).clicked() {
+                },
+            );
+            if ui
+                .button((
+                    Icon::Command(crate::Action::Import).atom(),
+                    tr("Migrer un ancien projet ImHex…"),
+                ))
+                .clicked()
+            {
                 ui.close();
                 if let Some(path) = crate::locations::Legacy
                     .dialog()
@@ -78,31 +123,37 @@ impl Projects {
                     *out = Some(Command::Open(path));
                 }
             }
-            ui.menu_button(tr("Exporter vers 010 Editor"), |ui| {
-                use super::Format;
-                choice(
-                    ui,
-                    out,
-                    "Projet seul (.1pj)…",
-                    Command::Export010(Format::Project),
-                );
-                choice(
-                    ui,
-                    out,
-                    "Projet et espace lié (.1pj + .1wk)…",
-                    Command::Export010(Format::Linked),
-                );
-                choice(
-                    ui,
-                    out,
-                    "Onglets ouverts (.1wk)…",
-                    Command::Export010(Format::Workspace),
-                );
-                ui.separator();
-                ui.label(small(
-                    "Copie dans de nouveaux fichiers. Les onglets sont réunis dans un groupe.",
-                ));
-            });
+            ui.menu_button(
+                (
+                    Icon::Command(crate::Action::ExportAs).atom(),
+                    tr("Exporter vers 010 Editor"),
+                ),
+                |ui| {
+                    use super::Format;
+                    choice(
+                        ui,
+                        out,
+                        "Projet seul (.1pj)…",
+                        Command::Export010(Format::Project),
+                    );
+                    choice(
+                        ui,
+                        out,
+                        "Projet et espace lié (.1pj + .1wk)…",
+                        Command::Export010(Format::Linked),
+                    );
+                    choice(
+                        ui,
+                        out,
+                        "Onglets ouverts (.1wk)…",
+                        Command::Export010(Format::Workspace),
+                    );
+                    ui.separator();
+                    ui.label(small(
+                        "Copie dans de nouveaux fichiers. Les onglets sont réunis dans un groupe.",
+                    ));
+                },
+            );
             choice(
                 ui,
                 out,
@@ -875,7 +926,7 @@ impl Row {
                 colors().warning,
             );
         } else if manual {
-            crate::icons::Icon::Grip.draw(&p, at, 16., color);
+            Icon::Grip.draw(&p, at, 16., color);
         } else if self.open || self.active {
             p.circle_filled(at, 3.3, color);
         } else {

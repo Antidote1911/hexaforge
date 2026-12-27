@@ -2,6 +2,7 @@ use super::*;
 use crate::interface::tr;
 mod status;
 use Action::*;
+use icons::Icon;
 use tab::hex_string;
 
 fn item(
@@ -15,7 +16,8 @@ fn item(
     if ui
         .add_enabled(
             enabled,
-            Button::new(tr(&title.into())).shortcut_text(keys.label(action)),
+            Button::new((Icon::Command(action).atom(), tr(&title.into())))
+                .shortcut_text(keys.label(action)),
         )
         .clicked()
     {
@@ -121,7 +123,12 @@ impl App {
                             true,
                         );
                         if self.files.options().records.automatic
-                            && ui.button(tr("Ouvrir sans import automatique…")).clicked()
+                            && ui
+                                .button((
+                                    Icon::Command(Open).atom(),
+                                    tr("Ouvrir sans import automatique…"),
+                                ))
+                                .clicked()
                         {
                             ui.close();
                             if let Some(paths) = crate::locations::OpenRaw.dialog().pick_files() {
@@ -130,7 +137,9 @@ impl App {
                         }
                         recent = self.files.menu(ui, &mut self.message);
                         ui.separator();
-                        ui.menu_button("Source", |ui| source_menu(ui, &mut action, keys, t));
+                        ui.menu_button((Icon::Command(RangeSource).atom(), tr("Source")), |ui| {
+                            source_menu(ui, &mut action, keys, t)
+                        });
                         item(
                             ui,
                             &mut action,
@@ -139,39 +148,42 @@ impl App {
                             keys,
                             true,
                         );
-                        ui.menu_button(tr("Correctifs binaires"), |ui| {
-                            item(
-                                ui,
-                                &mut action,
-                                ImportPatch,
-                                "Appliquer un correctif IPS ou IPS32…",
-                                keys,
-                                t.save.is_none() && caps.editable(),
-                            );
-                            item(
-                                ui,
-                                &mut action,
-                                ImportModified,
-                                "Importer un fichier modifié…",
-                                keys,
-                                t.save.is_none() && caps.editable(),
-                            );
-                            ui.separator();
-                            ui.label(small(tr("Depuis le dernier enregistrement")));
-                            for f in [
-                                hexaforge_core::patch::Format::Ips,
-                                hexaforge_core::patch::Format::Ips32,
-                            ] {
+                        ui.menu_button(
+                            (Icon::Command(ImportPatch).atom(), tr("Correctifs binaires")),
+                            |ui| {
                                 item(
                                     ui,
                                     &mut action,
-                                    ExportPatch(f),
-                                    format!("Exporter un correctif {}…", f.name()),
+                                    ImportPatch,
+                                    "Appliquer un correctif IPS ou IPS32…",
                                     keys,
-                                    t.save.is_none() && caps.save_as && t.doc.dirty(),
+                                    t.save.is_none() && caps.editable(),
                                 );
-                            }
-                        });
+                                item(
+                                    ui,
+                                    &mut action,
+                                    ImportModified,
+                                    "Importer un fichier modifié…",
+                                    keys,
+                                    t.save.is_none() && caps.editable(),
+                                );
+                                ui.separator();
+                                ui.label(small(tr("Depuis le dernier enregistrement")));
+                                for f in [
+                                    hexaforge_core::patch::Format::Ips,
+                                    hexaforge_core::patch::Format::Ips32,
+                                ] {
+                                    item(
+                                        ui,
+                                        &mut action,
+                                        ExportPatch(f),
+                                        format!("Exporter un correctif {}…", f.name()),
+                                        keys,
+                                        t.save.is_none() && caps.save_as && t.doc.dirty(),
+                                    );
+                                }
+                            },
+                        );
                         item(
                             ui,
                             &mut action,
@@ -213,7 +225,7 @@ impl App {
                             keys,
                             self.tabs.iter().any(|t| t.doc.dirty()),
                         );
-                        ui.menu_button(tr("Exporter"), |ui| {
+                        ui.menu_button((Icon::Command(ExportAs).atom(), tr("Exporter")), |ui| {
                             let exportable = caps.save_as && t.save.is_none();
                             item(
                                 ui,
@@ -374,7 +386,7 @@ impl App {
                             keys,
                             writable,
                         );
-                        ui.menu_button(tr("Presse-papiers"), |ui| {
+                        ui.menu_button((Icon::Command(Paste).atom(), tr("Presse-papiers")), |ui| {
                             self.clipboard.menu(ui, &mut self.message)
                         });
                         ui.separator();
@@ -448,41 +460,52 @@ impl App {
                             keys,
                             format,
                         );
-                        ui.menu_button(tr("Lignes et texte"), |ui| {
-                            for &(_, label, _, a) in text_view::COMMANDS {
-                                if let LineCommand(cmd) = a {
+                        ui.menu_button(
+                            (Icon::Command(FormatText).atom(), tr("Lignes et texte")),
+                            |ui| {
+                                for &(_, label, _, a) in text_view::COMMANDS {
+                                    if let LineCommand(cmd) = a {
+                                        item(
+                                            ui,
+                                            &mut action,
+                                            a,
+                                            label,
+                                            keys,
+                                            writable && cmd.enabled(t),
+                                        );
+                                    }
+                                }
+                            },
+                        );
+                        ui.menu_button(
+                            (
+                                Icon::Command(ConvertText).atom(),
+                                tr("Transformer le texte"),
+                            ),
+                            |ui| {
+                                if !t.text.visible {
+                                    ui.label(small(format!(
+                                        "Disponible en vue texte   {}",
+                                        keys.label(TextView)
+                                    )));
+                                }
+                                for (i, &(_, label, _, a)) in
+                                    text_view::TRANSFORMS.iter().enumerate()
+                                {
+                                    if matches!(i, 3 | 7 | 9) {
+                                        ui.separator();
+                                    }
                                     item(
                                         ui,
                                         &mut action,
                                         a,
                                         label,
                                         keys,
-                                        writable && cmd.enabled(t),
+                                        writable && t.text.visible && caps.overwrite,
                                     );
                                 }
-                            }
-                        });
-                        ui.menu_button(tr("Transformer le texte"), |ui| {
-                            if !t.text.visible {
-                                ui.label(small(format!(
-                                    "Disponible en vue texte   {}",
-                                    keys.label(TextView)
-                                )));
-                            }
-                            for (i, &(_, label, _, a)) in text_view::TRANSFORMS.iter().enumerate() {
-                                if matches!(i, 3 | 7 | 9) {
-                                    ui.separator();
-                                }
-                                item(
-                                    ui,
-                                    &mut action,
-                                    a,
-                                    label,
-                                    keys,
-                                    writable && t.text.visible && caps.overwrite,
-                                );
-                            }
-                        });
+                            },
+                        );
                         ui.separator();
                         item(ui, &mut action, All, "Tout sélectionner", keys, true);
                         item(
@@ -574,10 +597,11 @@ impl App {
                             keys,
                             self.timeline.forward(),
                         );
-                        ui.menu_button(tr("Historique des sauts"), |ui| {
-                            self.timeline.menu(ui, &self.tabs, &mut action)
-                        });
-                        ui.menu_button("Navigation", |ui| {
+                        ui.menu_button(
+                            (Icon::Command(History).atom(), tr("Historique des sauts")),
+                            |ui| self.timeline.menu(ui, &self.tabs, &mut action),
+                        );
+                        ui.menu_button((Icon::Command(Jump).atom(), tr("Navigation")), |ui| {
                             for &(id, label, _, command) in navigation::COMMANDS {
                                 if matches!(
                                     id,
@@ -693,7 +717,7 @@ impl App {
                         );
                         self.toolbar.menu(ui, &mut self.message);
                         ui.separator();
-                        ui.menu_button(tr("Grille"), |ui| {
+                        ui.menu_button((Icon::Grid.atom(), tr("Grille")), |ui| {
                             toolbar::grid_options(ui, &mut self.layout)
                         });
                         item(
@@ -841,34 +865,50 @@ impl App {
                             true,
                         );
                         ui.separator();
-                        ui.menu_button(tr("Modèles et scripts"), |ui| {
-                            item(ui, &mut action, Models, "Modèles binaires", keys, true);
-                            item(ui, &mut action, RunModel, "Appliquer le modèle", keys, true);
-                            item(ui, &mut action, Scripts, "Scripts 010", keys, true);
-                            item(
-                                ui,
-                                &mut action,
-                                Launchers,
-                                "Mes modèles et scripts",
-                                keys,
-                                true,
-                            );
-                            item(
-                                ui,
-                                &mut action,
-                                Catalogue,
-                                "Catalogue de ressources",
-                                keys,
-                                true,
-                            );
-                        });
+                        ui.menu_button(
+                            (Icon::Command(Models).atom(), tr("Modèles et scripts")),
+                            |ui| {
+                                item(ui, &mut action, Models, "Modèles binaires", keys, true);
+                                item(ui, &mut action, RunModel, "Appliquer le modèle", keys, true);
+                                item(ui, &mut action, Scripts, "Scripts 010", keys, true);
+                                item(
+                                    ui,
+                                    &mut action,
+                                    Launchers,
+                                    "Mes modèles et scripts",
+                                    keys,
+                                    true,
+                                );
+                                item(
+                                    ui,
+                                    &mut action,
+                                    Catalogue,
+                                    "Catalogue de ressources",
+                                    keys,
+                                    true,
+                                );
+                            },
+                        );
                         ui.separator();
                         item(ui, &mut action, Calculate, "Calculatrice…", keys, true);
-                        ui.menu_button(tr("Convertisseurs"), |ui| {
-                            for kind in converters::Kind::ALL {
-                                item(ui, &mut action, Converter(kind), kind.title(), keys, true);
-                            }
-                        });
+                        ui.menu_button(
+                            (
+                                Icon::Command(Converter(converters::Kind::ALL[0])).atom(),
+                                tr("Convertisseurs"),
+                            ),
+                            |ui| {
+                                for kind in converters::Kind::ALL {
+                                    item(
+                                        ui,
+                                        &mut action,
+                                        Converter(kind),
+                                        kind.title(),
+                                        keys,
+                                        true,
+                                    );
+                                }
+                            },
+                        );
                         item(ui, &mut action, DataGraph, "Graphe de données", keys, true);
                         ui.separator();
                         item(
@@ -889,17 +929,20 @@ impl App {
                             keys,
                             true,
                         );
-                        ui.menu_button(tr("Extensions"), |ui| {
-                            item(ui, &mut action, RustModules, "Extensions Rust", keys, true);
-                            item(
-                                ui,
-                                &mut action,
-                                ManageExtensions,
-                                "Gérer les extensions…",
-                                keys,
-                                true,
-                            );
-                        });
+                        ui.menu_button(
+                            (Icon::Command(RustModules).atom(), tr("Extensions")),
+                            |ui| {
+                                item(ui, &mut action, RustModules, "Extensions Rust", keys, true);
+                                item(
+                                    ui,
+                                    &mut action,
+                                    ManageExtensions,
+                                    "Gérer les extensions…",
+                                    keys,
+                                    true,
+                                );
+                            },
+                        );
                         ui.separator();
                         item(
                             ui,

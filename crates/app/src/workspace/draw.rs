@@ -20,24 +20,30 @@ impl Workspaces {
         if ui.ctx().embed_viewports() {
             return;
         }
-        ui.menu_button(tr("Panneaux détachés"), |ui| {
-            for slot in slots {
-                let id = self.window_id(*slot);
-                let mut detached = secondary::is_detached(ui.ctx(), id);
-                if ui.checkbox(&mut detached, tr(slot.kind.name())).changed() {
-                    let rect = detached.then(|| {
-                        let screen = ui.ctx().content_rect();
-                        let size = Vec2::from(slot.window).min(screen.size());
-                        Rect::from_center_size(screen.center(), size)
-                    });
-                    secondary::set_detached(ui.ctx(), id, rect);
-                    ui.close();
+        ui.menu_button(
+            (
+                crate::icons::Icon::Command(crate::Action::OpenRange).atom(),
+                tr("Panneaux détachés"),
+            ),
+            |ui| {
+                for slot in slots {
+                    let id = self.window_id(*slot);
+                    let mut detached = secondary::is_detached(ui.ctx(), id);
+                    if ui.checkbox(&mut detached, tr(slot.kind.name())).changed() {
+                        let rect = detached.then(|| {
+                            let screen = ui.ctx().content_rect();
+                            let size = Vec2::from(slot.window).min(screen.size());
+                            Rect::from_center_size(screen.center(), size)
+                        });
+                        secondary::set_detached(ui.ctx(), id, rect);
+                        ui.close();
+                    }
                 }
-            }
-            if slots.is_empty() {
-                ui.label(tr("Aucun panneau visible"));
-            }
-        });
+                if slots.is_empty() {
+                    ui.label(tr("Aucun panneau visible"));
+                }
+            },
+        );
     }
 
     fn window_id(&self, slot: Slot) -> Id {

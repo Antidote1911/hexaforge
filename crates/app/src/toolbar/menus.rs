@@ -37,18 +37,6 @@ struct Item {
 }
 /// Identifier of a line between two groups of commands.
 const LINE: &str = "-";
-fn icon<'a>(icon: Option<Icon>) -> Atom<'a> {
-    Atom::paint(vec2(16., 16.), move |ui: &Ui, args| {
-        if let Some(icon) = icon {
-            icon.draw(
-                ui.painter(),
-                args.rect.center(),
-                14.,
-                args.fallback_text_color,
-            );
-        }
-    })
-}
 impl Item {
     fn line(submenu: &str) -> Self {
         Self::new(LINE, submenu)
@@ -97,7 +85,7 @@ impl Item {
         if ui
             .add_enabled(
                 enabled,
-                Button::new((icon(Some(Icon::Command(command))), title))
+                Button::new((Icon::Command(command).atom(), title))
                     .shortcut_text(keys.label(command)),
             )
             .clicked()
@@ -127,7 +115,7 @@ impl Menu {
                     .catalog()
                     .find(|&(id, _, _)| id == entry.id)
                     .map(|(_, _, a)| Icon::Command(a));
-                ui.menu_button((icon(first), tr(group)), |ui| {
+                ui.menu_button((Icon::slot(first), tr(group)), |ui| {
                     for item in self.items.iter().filter(|m| m.submenu.trim() == group) {
                         item.draw(ui, keys, t, action);
                     }

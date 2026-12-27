@@ -15,7 +15,7 @@ impl Views {
                 Previous | Next | Move => self.items.len() > 1,
                 _ => true,
             };
-            let b = Button::new(tr(title))
+            let b = Button::new((Icon::Command(a).atom(), tr(title)))
                 .shortcut_text(keys.label(a))
                 .selected(cmd == Synchronize && self.synced);
             if ui.add_enabled(enabled, b).clicked() {

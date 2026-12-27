@@ -120,7 +120,13 @@ impl Guide {
 
 impl Home {
     pub fn menu(&self, ui: &mut Ui, keys: &crate::shortcuts::Keys, action: &mut Option<Action>) {
-        if ui.button(tr("Accueil")).clicked() {
+        if ui
+            .button((
+                crate::icons::Icon::Command(Action::HomeScreen).atom(),
+                tr("Accueil"),
+            ))
+            .clicked()
+        {
             *action = Some(Action::HomeScreen);
             ui.close();
         }
@@ -130,7 +136,10 @@ impl Home {
             }
             let a = Action::Help(page);
             if ui
-                .add(Button::new(page.label()).shortcut_text(keys.label(a)))
+                .add(
+                    Button::new((crate::icons::Icon::Command(a).atom(), page.label()))
+                        .shortcut_text(keys.label(a)),
+                )
                 .clicked()
             {
                 *action = Some(a);

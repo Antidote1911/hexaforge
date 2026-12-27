@@ -260,71 +260,77 @@ impl Files {
     }
     pub fn menu(&mut self, ui: &mut Ui, message: &mut String) -> Option<Recent> {
         let mut open = None;
-        ui.menu_button(tr("Fichiers récents"), |ui| {
-            let mut remove = None;
-            if self.data.recent.is_empty() {
-                ui.label(small(tr("Aucun fichier récent")));
-            }
-            for (i, file) in self.data.recent.iter().enumerate() {
-                ui.horizontal(|ui| {
-                    if ui
-                        .small_button("×")
-                        .on_hover_text("Retirer de la liste")
-                        .clicked()
-                    {
-                        remove = Some(i);
-                    }
-                    let label = file.path.file_name().unwrap_or_default().to_string_lossy();
-                    let name = if file.mapped {
-                        format!("{label}  ·  Régions")
-                    } else {
-                        label.to_string()
-                    };
-                    if ui
-                        .button(name)
-                        .on_hover_text(file.path.display().to_string())
-                        .clicked()
-                    {
-                        open = Some(file.clone());
-                        ui.close();
-                    }
-                });
-            }
-            ui.separator();
-            let mut changed = false;
-            if let Some(index) = remove {
-                let removed = self.data.recent.remove(index);
-                if self.last_model() == Some(&removed.path) {
-                    self.data.last_model = None;
+        ui.menu_button(
+            (
+                crate::icons::Icon::Command(crate::Action::History).atom(),
+                tr("Fichiers récents"),
+            ),
+            |ui| {
+                let mut remove = None;
+                if self.data.recent.is_empty() {
+                    ui.label(small(tr("Aucun fichier récent")));
                 }
-                changed = true;
-            }
-            if ui
-                .add_enabled(
-                    !self.data.recent.is_empty() || self.data.last_model.is_some(),
-                    Button::new(tr("Vider la liste")),
-                )
-                .clicked()
-            {
-                self.data.forget_history();
-                changed = true;
-            }
-            if ui
-                .checkbox(
-                    &mut self.data.options.remember,
-                    tr("Mémoriser les fichiers"),
-                )
-                .changed()
-            {
-                if !self.data.options.remember {
+                for (i, file) in self.data.recent.iter().enumerate() {
+                    ui.horizontal(|ui| {
+                        if ui
+                            .small_button("×")
+                            .on_hover_text("Retirer de la liste")
+                            .clicked()
+                        {
+                            remove = Some(i);
+                        }
+                        let label = file.path.file_name().unwrap_or_default().to_string_lossy();
+                        let name = if file.mapped {
+                            format!("{label}  ·  Régions")
+                        } else {
+                            label.to_string()
+                        };
+                        if ui
+                            .button(name)
+                            .on_hover_text(file.path.display().to_string())
+                            .clicked()
+                        {
+                            open = Some(file.clone());
+                            ui.close();
+                        }
+                    });
+                }
+                ui.separator();
+                let mut changed = false;
+                if let Some(index) = remove {
+                    let removed = self.data.recent.remove(index);
+                    if self.last_model() == Some(&removed.path) {
+                        self.data.last_model = None;
+                    }
+                    changed = true;
+                }
+                if ui
+                    .add_enabled(
+                        !self.data.recent.is_empty() || self.data.last_model.is_some(),
+                        Button::new(tr("Vider la liste")),
+                    )
+                    .clicked()
+                {
                     self.data.forget_history();
+                    changed = true;
                 }
-                changed = true;
-            }
-            if changed && let Err(e) = self.persist() {
-                *message = e.to_string();
-            }
-        });
+                if ui
+                    .checkbox(
+                        &mut self.data.options.remember,
+                        tr("Mémoriser les fichiers"),
+                    )
+                    .changed()
+                {
+                    if !self.data.options.remember {
+                        self.data.forget_history();
+                    }
+                    changed = true;
+                }
+                if changed && let Err(e) = self.persist() {
+                    *message = e.to_string();
+                }
+            },
+        );
         open
     }
     pub fn editing(&self) -> bool {
