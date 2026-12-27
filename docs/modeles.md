@@ -46,7 +46,7 @@ Pour utiliser un modèle distant, activez les services en ligne dans les préfé
 
 ## Scripts 010
 
-**Affichage → Scripts 010** propose **Nouveau script**, **Ouvrir un script…** et **Ouvrir un modèle…**. Le nouveau script reprend [lecture.1sc](../examples/scripts/lecture.1sc). **Éditer** ramène à son onglet. Le code est lu dans les onglets ouverts, modifications non enregistrées comprises. Chaque source doit être en UTF-8 et tenir dans 1 Mio.
+**Outils → Modèles et scripts → Scripts 010** propose **Nouveau script**, **Ouvrir un script…** et **Ouvrir un modèle…**. Le nouveau script reprend [lecture.1sc](../examples/scripts/lecture.1sc). **Éditer** ramène à son onglet. Le code est lu dans les onglets ouverts, modifications non enregistrées comprises. Chaque source doit être en UTF-8 et tenir dans 1 Mio.
 
 1. Sélectionnez le document à lire. **Sélection seulement** limite le script à la sélection actuelle. L’adresse 0 désigne alors le premier octet sélectionné.
 2. Saisissez un argument par ligne, dans la limite de 256 arguments et 64 Kio. `GetNumArgs()` fournit leur nombre et `GetArg(0)` le premier. Les guillemets font partie du texte. `GetScriptName()` et `GetScriptFileName()` donnent le nom et le chemin du script.
@@ -81,7 +81,7 @@ target/release/hexaforge --batch examples/formatting/capteurs.cpp --text \
 
 ## Règles de lancement
 
-Ouvrez **Affichage → Mes modèles et scripts** ou cherchez `mes mod` dans **Ctrl+P**. **Installer un fichier…** copie une source UTF-8 de 1 Mio au maximum dans le profil. Le gestionnaire accepte les scripts `.1sc` et les modèles `.bt`, `.hexpat` et `.pat`. Il refuse de remplacer un fichier existant. **Actualiser** relit les dossiers du profil.
+Ouvrez **Outils → Modèles et scripts → Mes modèles et scripts** ou cherchez `mes mod` dans **Ctrl+P**. **Installer un fichier…** copie une source UTF-8 de 1 Mio au maximum dans le profil. Le gestionnaire accepte les scripts `.1sc` et les modèles `.bt`, `.hexpat` et `.pat`. Il refuse de remplacer un fichier existant. **Actualiser** relit les dossiers du profil.
 
 1. Sélectionnez une source, indiquez une catégorie et choisissez éventuellement **Définir…** pour saisir un raccourci. **Échap** annule la saisie. Les raccourcis déjà pris sont signalés à l’enregistrement.
 2. À l’ouverture d’un document, choisissez **Ne rien faire**, **Afficher la source** ou **Exécuter**. Pour ces deux dernières options, indiquez les noms concernés, par exemple `paire.bin,*.dat`. Le filtre ignore la casse. `*` désigne une suite de caractères et `?` un caractère.
@@ -226,7 +226,7 @@ target/release/hexaforge --batch --read-only examples/formatting/capteurs.cpp \
 
 ## Réglages d’exécution
 
-Accédez à **Modèles → Réglages → Exécution des modèles…** ou à **Fichier → Préférences de fichiers → Exécution**. **Appliquer** mémorise les choix dans les préférences de fichiers. **Annuler** ferme la fenêtre sans les changer.
+Accédez à **Modèles → Réglages → Exécution des modèles…** ou à **Outils → Paramètres généraux → Fichiers et modèles → Exécution**. **Appliquer** mémorise les choix dans les préférences de fichiers. **Annuler** ferme la fenêtre sans les changer.
 
 - **Avertissements #warning** propose **Afficher**, **Masquer** et **Traiter comme erreurs**. Ce dernier choix interrompt la préparation avant la lecture des données et garde la ligne d’origine, y compris dans une inclusion. Les messages de `Warning()` et les erreurs restent visibles quel que soit ce choix.
 - **Modèles → Réglages → Dossiers d’inclusion…** ouvre la liste ordonnée des emplacements. Le dossier du modèle est prioritaire. Ajouter un dossier n’accorde aucune permission de lecture. Consultez les [autorisations des modèles](#autorisations-des-modèles).
@@ -630,7 +630,7 @@ Appliquez [conditions.bt](../examples/models/conditions.bt) à `02 10 20 7F`. La
 
 ## Accès aux fichiers inclus
 
-Un modèle déjà enregistré peut utiliser `#include "types.bt"` ou `#include <types/entete.hexpat>` sur une ligne séparée. Le chemin part du dossier du fichier qui contient la directive. Si le fichier manque, HexaForge cherche sous la racine du modèle principal, puis dans les dossiers d’inclusions choisis dans **Fichier → Dossiers et préférences**, dans l’ordre affiché. Une inclusion imbriquée privilégie la racine qui a fourni sa source. Un refus ou une erreur de lecture arrête la recherche. Les chemins absolus, la remontée avec `..` et les liens symboliques dans le chemin inclus sont refusés. Les sources doivent être en UTF-8. La limite cumulée est de 1 Mio, avec 32 inclusions actives au maximum et jusqu’à 12 niveaux d’imbrication.
+Un modèle déjà enregistré peut utiliser `#include "types.bt"` ou `#include <types/entete.hexpat>` sur une ligne séparée. Le chemin part du dossier du fichier qui contient la directive. Si le fichier manque, HexaForge cherche sous la racine du modèle principal, puis dans les dossiers d’inclusions choisis dans **Outils → Paramètres généraux → Dossiers et services**, dans l’ordre affiché. Une inclusion imbriquée privilégie la racine qui a fourni sa source. Un refus ou une erreur de lecture arrête la recherche. Les chemins absolus, la remontée avec `..` et les liens symboliques dans le chemin inclus sont refusés. Les sources doivent être en UTF-8. La limite cumulée est de 1 Mio, avec 32 inclusions actives au maximum et jusqu’à 12 niveaux d’imbrication.
 
 Lancez l’évaluation avec **F5**. Avant la lecture sur disque, le dialogue indique le modèle, la ligne et le chemin demandé. **Échap** ou **Refuser** arrête le traitement. Par défaut, **Autoriser cette lecture** charge seulement ce fichier pour cette évaluation. La case **Mémoriser** permet de conserver la décision. Un changement de modèle ou de cible invalide une demande en attente. L’analyse automatique s’arrête si elle rencontre une inclusion.
 

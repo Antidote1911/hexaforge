@@ -67,6 +67,7 @@ mod secondary;
 mod sections;
 mod serial_port;
 mod services;
+mod settings;
 mod shortcuts;
 mod sorting;
 mod strings;
@@ -387,6 +388,7 @@ enum Action {
     FileSettings,
     Recover,
     AppearanceSettings,
+    Settings,
     Fullscreen,
     Analyse,
     Identify,
@@ -465,6 +467,7 @@ struct App {
     keys: shortcuts::Keys,
     files: preferences::Files,
     settings_manager: Option<preferences::Manager>,
+    last_settings: settings::Page,
     services: services::Settings,
     first_services: bool,
     history: bool,
@@ -559,6 +562,7 @@ impl App {
             keys: Default::default(),
             files: Default::default(),
             settings_manager: None,
+            last_settings: Default::default(),
             services: Default::default(),
             first_services: false,
             history: false,
@@ -1407,6 +1411,7 @@ impl App {
             FileSettings => self.files.edit(),
             Recover => self.recovery.list(false)?,
             AppearanceSettings => self.appearance.edit(),
+            Settings => self.open_settings(self.last_settings),
             Fullscreen => self.appearance.fullscreen(ctx)?,
             Checksums => self.checksums.toggle(t),
             Instructions => self.assembly.toggle(t),
@@ -1939,6 +1944,7 @@ impl App {
         self.settings_modal(&ctx);
         self.appearance.modal(&ctx);
         self.views.modal(&ctx);
+        self.settings_navigation(&ctx);
         self.transfer_modal(&ctx);
         self.palette_modal(&ctx);
         self.spaces.modal(&ctx);

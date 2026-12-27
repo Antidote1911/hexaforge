@@ -234,6 +234,7 @@ impl App {
                 | Action::ToolbarSettings
                 | Action::KeySettings
                 | Action::AppearanceSettings
+                | Action::Settings
                 | Action::Fullscreen
         ) {
             return;

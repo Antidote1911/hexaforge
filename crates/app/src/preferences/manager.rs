@@ -138,19 +138,23 @@ impl Manager {
         ui.label(small("Les profils de fichier s’appliquent aux prochaines ouvertures. Importez uniquement un fichier de confiance."));
     }
 
-    fn controls(&mut self, ui: &mut Ui, request: &mut Option<Request>, close: &mut bool) {
+    fn controls(
+        &mut self,
+        ui: &mut Ui,
+        modified: bool,
+        request: &mut Option<Request>,
+        close: &mut bool,
+    ) {
         if self.page != 2 {
-            ui.horizontal_wrapped(|ui| {
-                if ui.button(tr("Annuler")).clicked() {
-                    *close = true;
-                }
-                if ui
-                    .add(Button::new(tr("Appliquer")).fill(colors().selection))
-                    .clicked()
-                {
-                    *request = Some(Request::Apply);
-                }
+            let mut apply = false;
+            ui.horizontal(|ui| {
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    crate::settings::buttons(ui, modified, &mut apply, close);
+                });
             });
+            if apply {
+                *request = Some(Request::Apply);
+            }
             return;
         }
         let any = !self.selected.is_empty();
@@ -199,11 +203,15 @@ impl Manager {
             || self.files.backup != old.backup
     }
 
+    fn clean(&self, app: &App) -> bool {
+        !self.files_changed(&app.files)
+            && self.paths == locations::settings()
+            && self.network.settings == app.services
+    }
+
     fn tabs(&mut self, ui: &mut Ui, app: &App) {
         let previous = self.page;
-        let clean = !self.files_changed(&app.files)
-            && self.paths == locations::settings()
-            && self.network.settings == app.services;
+        let clean = self.clean(app);
         ui.add_enabled_ui(self.pending.is_none(), |ui| {
             ui.horizontal_wrapped(|ui| {
                 ui.selectable_value(&mut self.page, 0, tr("Dossiers"));
@@ -314,55 +322,54 @@ impl App {
         };
         let mut close = false;
         let mut request = None;
-        let modal = crate::secondary::modal(
-            ctx,
-            Id::unique("settings-manager"),
-            "Dossiers et préférences",
-            |ui| {
-                let rect = ctx.content_rect();
-                let native = ui.ctx().viewport_id() != ViewportId::ROOT;
-                let width = if native {
-                    ui.available_width()
-                } else {
-                    (rect.width() - 50.).clamp(280., 675.)
-                };
-                ui.set_width(width);
-                ui.heading(tr("Dossiers et préférences"));
-                manager.tabs(ui, self);
-                ui.separator();
-                let height = if native {
-                    ui.available_height() - 68.
-                } else {
-                    rect.height() - 220.
-                };
-                ScrollArea::vertical()
-                    .id_salt((manager.page, manager.pending.is_some()))
-                    .max_height(height.max(122.))
-                    .show(ui, |ui| match manager.page {
-                        0 => manager.folders(ui),
-                        1 => manager.dialogs.show(ui, &mut manager.paths),
-                        3 => manager.network.show(ui),
-                        _ => manager.transfer(ui),
-                    });
-                for (msg, color) in [
-                    (&manager.error, colors().warning),
-                    (&manager.notice, colors().value),
-                ] {
-                    if !msg.is_empty() {
-                        ui.add(Label::new(RichText::new(msg).color(color)).truncate())
-                            .on_hover_text(msg);
-                    }
+        let modified = manager.pending.is_some() || !manager.clean(self);
+        // The first visit records an explicit choice even when it keeps the default.
+        let choosing = self.first_services && manager.page == 3;
+        let modal = crate::settings::modal(ctx, crate::settings::Page::Folders, modified, |ui| {
+            let rect = ctx.content_rect();
+            let native = ui.ctx().viewport_id() != ViewportId::ROOT;
+            ui.set_width(crate::settings::width(ctx));
+            ui.heading(tr("Dossiers et services"));
+            manager.tabs(ui, self);
+            ui.separator();
+            let height = if native {
+                ui.available_height() - 68.
+            } else {
+                rect.height() - 220.
+            };
+            ScrollArea::vertical()
+                .id_salt((manager.page, manager.pending.is_some()))
+                .max_height(height.max(122.))
+                .show(ui, |ui| match manager.page {
+                    0 => manager.folders(ui),
+                    1 => manager.dialogs.show(ui, &mut manager.paths),
+                    3 => manager.network.show(ui),
+                    _ => manager.transfer(ui),
+                });
+            for (msg, color) in [
+                (&manager.error, colors().warning),
+                (&manager.notice, colors().value),
+            ] {
+                if !msg.is_empty() {
+                    ui.add(Label::new(RichText::new(msg).color(color)).truncate())
+                        .on_hover_text(msg);
                 }
-                ui.separator();
-                manager.controls(ui, &mut request, &mut close);
-            },
-        );
+            }
+            ui.separator();
+            manager.controls(ui, modified || choosing, &mut request, &mut close);
+        });
         if close || modal.should_close() {
             return;
         }
         if let Some(req) = request {
             match manager.run(self, ctx, req) {
-                Ok(true) => return,
+                Ok(true) => {
+                    manager = Manager {
+                        page: manager.page,
+                        notice: tr("Réglages appliqués").into(),
+                        ..Manager::new(&self.files, &self.services)
+                    }
+                }
                 Ok(false) => {}
                 Err(e) => manager.error = e.to_string(),
             }

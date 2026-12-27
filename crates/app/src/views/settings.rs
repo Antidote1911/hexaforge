@@ -229,6 +229,13 @@ impl Views {
     pub fn editing(&self) -> bool {
         self.draft.is_some()
     }
+    pub(crate) fn configure(&mut self) {
+        self.issue.clear();
+        self.draft = Some(self.settings.clone());
+    }
+    pub(crate) fn discard(&mut self) {
+        self.draft = None;
+    }
     pub(super) fn destination(&mut self, t: &Tab) -> u64 {
         if let Some(g) = self.new_group.take() {
             return g;
@@ -298,28 +305,23 @@ impl Views {
         };
         let mut save = false;
         let mut cancel = false;
-        let modal = crate::secondary::modal(
-            ctx,
-            Id::unique("window-settings"),
-            "Réglages des fenêtres",
-            |ui| {
-                let rect = ctx.content_rect();
-                let outside = ctx.viewport_id() != ViewportId::ROOT;
-                if outside {
-                    ui.set_width(ui.available_width().max(280.));
-                } else {
-                    ui.set_width((rect.width() - 48.).clamp(280., 640.));
-                    ui.set_min_height((rect.height() - 96.).clamp(220., 615.));
-                }
-                let _preview = draft.language.enter();
-                ui.heading(tr("Fenêtres et ouverture des fichiers"));
-                ui.add_space(5.);
-                let height = if outside {
-                    ui.available_height() - 56.
-                } else {
-                    rect.height() - 170.
-                };
-                ScrollArea::vertical().max_height(height.max(122.)).show(ui,|ui|{
+        let modified = draft != self.settings;
+        let modal = crate::settings::modal(ctx, crate::settings::Page::Windows, modified, |ui| {
+            let rect = ctx.content_rect();
+            let outside = ctx.viewport_id() != ViewportId::ROOT;
+            ui.set_width(crate::settings::width(ctx));
+            if !outside {
+                ui.set_min_height((rect.height() - 96.).clamp(220., 615.));
+            }
+            let _preview = draft.language.enter();
+            ui.heading(tr("Fenêtres et ouverture des fichiers"));
+            ui.add_space(5.);
+            let height = if outside {
+                ui.available_height() - 56.
+            } else {
+                rect.height() - 170.
+            };
+            ScrollArea::vertical().max_height(height.max(122.)).show(ui,|ui|{
                 draft.interface(ui);
                 ui.add_space(8.);
                 ui.label(small(tr("FENÊTRES DÉTACHÉES")));
@@ -369,24 +371,20 @@ impl Views {
                     draft.rules.push(Rule{masks:String::new(),target:Target::Side});
                 }
             });
-                if !self.issue.is_empty() {
-                    ui.colored_label(colors().warning, &self.issue);
+            if !self.issue.is_empty() {
+                ui.colored_label(colors().warning, &self.issue);
+            }
+            ui.separator();
+            ui.horizontal_wrapped(|ui| {
+                if ui.button(tr("Rétablir")).clicked() {
+                    draft = Settings::default();
+                    self.issue.clear();
                 }
-                ui.separator();
-                ui.horizontal_wrapped(|ui| {
-                    if ui.button(tr("Rétablir")).clicked() {
-                        draft = Settings::default();
-                        self.issue.clear();
-                    }
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        save = ui
-                            .add(Button::new(tr("Appliquer")).fill(colors().selection))
-                            .clicked();
-                        cancel = ui.button(tr("Annuler")).clicked();
-                    });
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    crate::settings::buttons(ui, modified, &mut save, &mut cancel);
                 });
-            },
-        );
+            });
+        });
         if cancel || modal.should_close() {
             return;
         }
@@ -399,11 +397,10 @@ impl Views {
                     if self.settings.native != draft.native {
                         self.detached.clear();
                     }
-                    self.settings = draft;
+                    self.settings = draft.clone();
                     self.initial.clear();
                     self.issue.clear();
                     ctx.request_repaint();
-                    return;
                 }
                 Err(e) => self.issue = e.to_string(),
             }

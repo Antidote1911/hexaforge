@@ -314,8 +314,7 @@ impl App {
         };
         let next = match cmd {
             Configure => {
-                views.issue.clear();
-                views.draft = Some(views.settings.clone());
+                views.configure();
                 return Ok(());
             }
             Choose(key) => key,

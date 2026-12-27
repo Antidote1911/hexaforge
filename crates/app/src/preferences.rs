@@ -58,6 +58,9 @@ impl Default for Options {
     }
 }
 impl Options {
+    fn differs(&self, other: &Self) -> bool {
+        serde_json::to_value(self).ok() != serde_json::to_value(other).ok()
+    }
     fn validate(&self) -> io::Result<()> {
         self.cache.validate()?;
         if let Some(backup) = self.backup() {
@@ -327,6 +330,9 @@ impl Files {
     pub fn editing(&self) -> bool {
         self.draft.is_some()
     }
+    pub(crate) fn discard(&mut self) {
+        self.draft = None;
+    }
     pub(crate) fn edit_execution(&mut self) {
         self.section = 6;
         self.edit();
@@ -367,65 +373,60 @@ impl Files {
         };
         let mut cancel = false;
         let mut save = false;
-        let modal = crate::secondary::modal(
-            ctx,
-            Id::unique("file-options"),
-            "Préférences de fichiers",
-            |ui| {
-                ui.set_width((ctx.content_rect().width() - 64.).clamp(345., 655.));
-                ui.heading(tr("Préférences de fichiers"));
-                ui.horizontal_wrapped(|ui| {
-                    ui.selectable_value(&mut self.section, 3, tr("Ouverture"));
-                    ui.selectable_value(&mut self.section, 0, "Enregistrement");
-                    ui.selectable_value(&mut self.section, 1, "Récupération");
-                    ui.selectable_value(&mut self.section, 2, "Cache");
-                    ui.selectable_value(&mut self.section, 4, "Intel / Motorola");
-                    ui.selectable_value(&mut self.section, 5, "Modèles");
-                    ui.selectable_value(&mut self.section, 6, "Exécution");
-                });
-                ui.separator();
-                if self.section == 6 {
-                    ScrollArea::vertical()
-                        .id_salt("execution-options")
-                        .max_height((ctx.content_rect().height() - 187.).max(140.))
-                        .show(ui, |ui| prefs.execution.show(ui));
-                } else if self.section == 5 {
-                    eframe::egui::ScrollArea::vertical()
-                        .max_height((ctx.content_rect().height() - 187.).max(140.))
-                        .show(ui, |ui| prefs.code.show(ui));
-                } else if self.section == 4 {
-                    prefs.records.show(ui);
-                } else if self.section == 3 {
-                    eframe::egui::ScrollArea::vertical()
-                        .max_height((ctx.content_rect().height() - 187.).max(140.))
-                        .show(ui, |ui| prefs.opening.show(ui));
-                } else if self.section == 2 {
-                    prefs.cache.show(ui);
-                } else if self.section == 1 {
-                    prefs.recovery.show(ui);
-                } else {
-                    prefs.saving(ui);
-                }
-                if !self.error.is_empty() {
-                    ui.colored_label(colors().warning, &self.error);
-                }
-                ui.add_space(10.);
+        let modified = prefs.differs(&self.data.options);
+        let modal = crate::settings::modal(ctx, crate::settings::Page::Files, modified, |ui| {
+            ui.set_width(crate::settings::width(ctx));
+            ui.heading(tr("Fichiers et modèles"));
+            ui.horizontal_wrapped(|ui| {
+                ui.selectable_value(&mut self.section, 3, tr("Ouverture"));
+                ui.selectable_value(&mut self.section, 0, "Enregistrement");
+                ui.selectable_value(&mut self.section, 1, "Récupération");
+                ui.selectable_value(&mut self.section, 2, "Cache");
+                ui.selectable_value(&mut self.section, 4, "Intel / Motorola");
+                ui.selectable_value(&mut self.section, 5, "Modèles");
+                ui.selectable_value(&mut self.section, 6, "Exécution");
+            });
+            ui.separator();
+            if self.section == 6 {
+                ScrollArea::vertical()
+                    .id_salt("execution-options")
+                    .max_height((ctx.content_rect().height() - 187.).max(140.))
+                    .show(ui, |ui| prefs.execution.show(ui));
+            } else if self.section == 5 {
+                eframe::egui::ScrollArea::vertical()
+                    .max_height((ctx.content_rect().height() - 187.).max(140.))
+                    .show(ui, |ui| prefs.code.show(ui));
+            } else if self.section == 4 {
+                prefs.records.show(ui);
+            } else if self.section == 3 {
+                eframe::egui::ScrollArea::vertical()
+                    .max_height((ctx.content_rect().height() - 187.).max(140.))
+                    .show(ui, |ui| prefs.opening.show(ui));
+            } else if self.section == 2 {
+                prefs.cache.show(ui);
+            } else if self.section == 1 {
+                prefs.recovery.show(ui);
+            } else {
+                prefs.saving(ui);
+            }
+            if !self.error.is_empty() {
+                ui.colored_label(colors().warning, &self.error);
+            }
+            ui.add_space(10.);
+            ui.horizontal(|ui| {
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    save = ui
-                        .add(Button::new(tr("Appliquer")).fill(colors().selection))
-                        .clicked();
-                    cancel = ui.button(tr("Annuler")).clicked();
+                    crate::settings::buttons(ui, modified, &mut save, &mut cancel);
                 });
-            },
-        );
+            });
+        });
         if cancel || modal.should_close() {
             return;
         }
         if save {
             match self.apply(prefs.clone()) {
                 Ok(()) => {
+                    self.error.clear();
                     ctx.request_repaint();
-                    return;
                 }
                 Err(e) => self.error = e.to_string(),
             }

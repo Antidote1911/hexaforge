@@ -81,7 +81,7 @@ Pour isoler un jalon dans le fichier, rechercher `[ ] P0`, `[ ] P1`, `[ ] P2` ou
 - Le [journal de diagnostic](README.md#journal-de-diagnostic) filtre les événements de la session et affiche les ressources du processus sous Windows et Linux.
 - Les [réglages des fenêtres](README.md#langue-titre-et-onglets) permettent de changer de langue avec repli en français et de personnaliser le titre, les onglets et le repérage des menus.
 - Les [services en ligne](README.md#services-en-ligne) proposent un proxy facultatif et un test de connexion explicite. Le mode hors ligne est actif par défaut.
-- Les [dossiers et préférences](README.md#dossiers-et-préférences) regroupent les chemins de départ des dialogues, les ressources et le transfert des réglages par groupe.
+- Les [dossiers et préférences](README.md#dossiers-et-services) regroupent les chemins de départ des dialogues, les ressources et le transfert des réglages par groupe.
 - Les [réglages de l’éditeur](README.md#curseurs-et-barres-de-recherche) personnalisent les curseurs, l’interligne, la saisie Linux et la position des barres de recherche et de navigation.
 - L’[explorateur](README.md#organiser-lexplorateur) mémorise les sections et les tris. L’ordre manuel et l’[édition XML](README.md#éditer-la-définition-xml) conservent les vues des sources communes.
 - La [migration des anciens projets ImHex](README.md#migrer-un-ancien-projet-imhex) applique les correctifs sur les copies choisies et détaille les éléments non repris.

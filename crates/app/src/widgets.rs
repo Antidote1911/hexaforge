@@ -84,7 +84,6 @@ impl App {
         let keys = &self.keys;
         let mut project_command = None;
         let header = self.header;
-        let mut configure_keys = false;
         let mut action = None;
         let mut recent = None;
         let mut raw = Vec::new();
@@ -130,15 +129,8 @@ impl App {
                             }
                         }
                         recent = self.files.menu(ui, &mut self.message);
+                        ui.separator();
                         ui.menu_button("Source", |ui| source_menu(ui, &mut action, keys, t));
-                        item(
-                            ui,
-                            &mut action,
-                            Programs,
-                            "Programmes externes…",
-                            keys,
-                            true,
-                        );
                         item(
                             ui,
                             &mut action,
@@ -264,6 +256,7 @@ impl App {
                                 exportable && t.cursor.selection(t.doc.len()).is_some(),
                             );
                         });
+                        ui.separator();
                         item(
                             ui,
                             &mut action,
@@ -309,17 +302,6 @@ impl App {
                             ui.close();
                         }
                         item(ui, &mut action, Properties, "Propriétés…", keys, true);
-                        if ui.button(tr("Dossiers et préférences…")).clicked() {
-                            self.settings_manager = Some(crate::preferences::Manager::new(
-                                &self.files,
-                                &self.services,
-                            ));
-                            ui.close();
-                        }
-                        if ui.button(tr("Préférences de fichiers…")).clicked() {
-                            self.files.edit();
-                            ui.close();
-                        }
                         ui.separator();
                         item(ui, &mut action, Close, "Fermer l’onglet", keys, true);
                         item(
@@ -360,6 +342,14 @@ impl App {
                             keys,
                             redo.is_some() && writable,
                         );
+                        item(
+                            ui,
+                            &mut action,
+                            History,
+                            "Historique des opérations",
+                            keys,
+                            true,
+                        );
                         ui.separator();
                         item(
                             ui,
@@ -372,33 +362,10 @@ impl App {
                                 && (t.columns.active()
                                     || t.cursor.selection(t.doc.len()).is_some()),
                         );
-                        item(
-                            ui,
-                            &mut action,
-                            Rectangle,
-                            if t.columns.active() {
-                                "Quitter le mode colonnes"
-                            } else {
-                                "Sélection rectangulaire"
-                            },
-                            keys,
-                            true,
-                        );
                         item(ui, &mut action, Copy, "Copier", keys, true);
                         item(ui, &mut action, CopyAs, "Copier sous…", keys, true);
                         item(ui, &mut action, Paste, "Coller", keys, writable);
                         item(ui, &mut action, PasteAs, "Collage spécial…", keys, writable);
-                        ui.menu_button(tr("Presse-papiers"), |ui| {
-                            self.clipboard.menu(ui, &mut self.message)
-                        });
-                        item(
-                            ui,
-                            &mut action,
-                            Transfer,
-                            "Transférer une plage…",
-                            keys,
-                            self.tabs.len() > 1,
-                        );
                         item(
                             ui,
                             &mut action,
@@ -406,6 +373,18 @@ impl App {
                             "Coller comme texte UTF-8",
                             keys,
                             writable,
+                        );
+                        ui.menu_button(tr("Presse-papiers"), |ui| {
+                            self.clipboard.menu(ui, &mut self.message)
+                        });
+                        ui.separator();
+                        item(
+                            ui,
+                            &mut action,
+                            Transfer,
+                            "Transférer une plage…",
+                            keys,
+                            self.tabs.len() > 1,
                         );
                         item(
                             ui,
@@ -431,6 +410,7 @@ impl App {
                             keys,
                             writable && caps.overwrite && !t.columns.active() && !t.doc.is_empty(),
                         );
+                        ui.separator();
                         item(
                             ui,
                             &mut action,
@@ -503,7 +483,20 @@ impl App {
                                 );
                             }
                         });
+                        ui.separator();
                         item(ui, &mut action, All, "Tout sélectionner", keys, true);
+                        item(
+                            ui,
+                            &mut action,
+                            Rectangle,
+                            if t.columns.active() {
+                                "Quitter le mode colonnes"
+                            } else {
+                                "Sélection rectangulaire"
+                            },
+                            keys,
+                            true,
+                        );
                         item(
                             ui,
                             &mut action,
@@ -512,6 +505,7 @@ impl App {
                             keys,
                             t.cursor.anchor.is_some(),
                         );
+                        ui.separator();
                         item(
                             ui,
                             &mut action,
@@ -524,6 +518,12 @@ impl App {
                     header.menu(ui, "Recherche", |ui| {
                         self.toolbar
                             .menu_at(toolbar::Place::Search, ui, keys, t, &mut action);
+                        item(ui, &mut action, Find, "Rechercher…", keys, true);
+                        item(ui, &mut action, Replace, "Remplacer…", keys, true);
+                        item(ui, &mut action, Next, "Suivant", keys, true);
+                        item(ui, &mut action, Prev, "Précédent", keys, true);
+                        item(ui, &mut action, Clear, "Effacer les résultats", keys, true);
+                        ui.separator();
                         item(
                             ui,
                             &mut action,
@@ -556,8 +556,7 @@ impl App {
                             keys,
                             true,
                         );
-                        item(ui, &mut action, Find, "Rechercher…", keys, true);
-                        item(ui, &mut action, Replace, "Remplacer…", keys, true);
+                        ui.separator();
                         item(ui, &mut action, Jump, "Aller à / sélectionner…", keys, true);
                         item(
                             ui,
@@ -589,9 +588,6 @@ impl App {
                                 item(ui, &mut action, command, label, keys, !t.doc.is_empty());
                             }
                         });
-                        item(ui, &mut action, Next, "Suivant", keys, true);
-                        item(ui, &mut action, Prev, "Précédent", keys, true);
-                        item(ui, &mut action, Clear, "Effacer les résultats", keys, true);
                     });
                     header.menu(ui, "Signets", |ui| {
                         self.toolbar
@@ -655,97 +651,6 @@ impl App {
                         item(
                             ui,
                             &mut action,
-                            Palette,
-                            "Palette de commandes…",
-                            keys,
-                            true,
-                        );
-                        item(
-                            ui,
-                            &mut action,
-                            ColorRules,
-                            "Règles de couleur…",
-                            keys,
-                            true,
-                        );
-                        item(ui, &mut action, Compare, "Comparaison binaire", keys, true);
-                        item(
-                            ui,
-                            &mut action,
-                            PrevDiff,
-                            "Écart précédent",
-                            keys,
-                            self.comparison.visible(),
-                        );
-                        item(
-                            ui,
-                            &mut action,
-                            NextDiff,
-                            "Écart suivant",
-                            keys,
-                            self.comparison.visible(),
-                        );
-                        item(ui, &mut action, Wikipedia, "Wikipédia…", keys, true);
-                        item(
-                            ui,
-                            &mut action,
-                            Network,
-                            "Requêtes HTTP et TCP…",
-                            keys,
-                            true,
-                        );
-                        item(ui, &mut action, Calculate, "Calculatrice…", keys, true);
-                        item(ui, &mut action, DataGraph, "Graphe de données", keys, true);
-                        ui.menu_button(tr("Convertisseurs"), |ui| {
-                            for kind in converters::Kind::ALL {
-                                item(ui, &mut action, Converter(kind), kind.title(), keys, true);
-                            }
-                        });
-                        ui.separator();
-                        item(
-                            ui,
-                            &mut action,
-                            OpenRange,
-                            "Ouvrir la sélection dans un onglet",
-                            keys,
-                            t.cursor.selection(t.doc.len()).is_some(),
-                        );
-                        item(
-                            ui,
-                            &mut action,
-                            Pages,
-                            if t.grid.pages.enabled {
-                                "Masquer la pagination"
-                            } else {
-                                "Pagination de la grille…"
-                            },
-                            keys,
-                            !t.text.visible,
-                        );
-                        item(
-                            ui,
-                            &mut action,
-                            MiniMap,
-                            if self.layout.map.enabled {
-                                "Masquer la mini-carte"
-                            } else {
-                                "Afficher la mini-carte"
-                            },
-                            keys,
-                            true,
-                        );
-                        item(
-                            ui,
-                            &mut action,
-                            Visualize,
-                            "Visualiser les octets…",
-                            keys,
-                            true,
-                        );
-                        item(ui, &mut action, SetBase, "Adresses affichées…", keys, true);
-                        item(
-                            ui,
-                            &mut action,
                             TextView,
                             if t.text.visible {
                                 "Vue hexadécimale"
@@ -766,6 +671,47 @@ impl App {
                         item(
                             ui,
                             &mut action,
+                            OpenRange,
+                            "Ouvrir la sélection dans un onglet",
+                            keys,
+                            t.cursor.selection(t.doc.len()).is_some(),
+                        );
+                        ui.separator();
+                        item(ui, &mut action, Inspector, "Inspecteur", keys, true);
+                        item(ui, &mut action, Structure, "Structure binaire", keys, true);
+                        item(
+                            ui,
+                            &mut action,
+                            MiniMap,
+                            if self.layout.map.enabled {
+                                "Masquer la mini-carte"
+                            } else {
+                                "Afficher la mini-carte"
+                            },
+                            keys,
+                            true,
+                        );
+                        self.toolbar.menu(ui, &mut self.message);
+                        ui.separator();
+                        ui.menu_button(tr("Grille"), |ui| {
+                            toolbar::grid_options(ui, &mut self.layout)
+                        });
+                        item(
+                            ui,
+                            &mut action,
+                            Pages,
+                            if t.grid.pages.enabled {
+                                "Masquer la pagination"
+                            } else {
+                                "Pagination de la grille…"
+                            },
+                            keys,
+                            !t.text.visible,
+                        );
+                        item(ui, &mut action, SetBase, "Adresses affichées…", keys, true);
+                        item(
+                            ui,
+                            &mut action,
                             CharacterSets,
                             "Tables de caractères…",
                             keys,
@@ -779,14 +725,88 @@ impl App {
                             keys,
                             true,
                         );
-                        item(ui, &mut action, Inspector, "Inspecteur", keys, true);
+                        ui.separator();
+                        let title = self.profiles.label(t).map_or_else(
+                            || "Éditer en tant que…".into(),
+                            |name| format!("Éditer en tant que · {name}…"),
+                        );
+                        item(ui, &mut action, ProfileSettings, title, keys, true);
                         item(
                             ui,
                             &mut action,
-                            Instructions,
-                            "Désassemblage…",
+                            ColorRules,
+                            "Règles de couleur…",
                             keys,
-                            !t.doc.is_empty(),
+                            true,
+                        );
+                        item(
+                            ui,
+                            &mut action,
+                            AppearanceSettings,
+                            "Apparence…",
+                            keys,
+                            true,
+                        );
+                        ui.separator();
+                        self.spaces.menu(ui);
+                        item(
+                            ui,
+                            &mut action,
+                            WorkspaceSettings,
+                            "Espaces de travail…",
+                            keys,
+                            true,
+                        );
+                        item(
+                            ui,
+                            &mut action,
+                            Fullscreen,
+                            if self.appearance.is_fullscreen() {
+                                "Quitter le plein écran"
+                            } else {
+                                "Plein écran"
+                            },
+                            keys,
+                            true,
+                        );
+                    });
+                    header.menu(ui, "Outils", |ui| {
+                        self.toolbar
+                            .menu_at(toolbar::Place::Tools, ui, keys, t, &mut action);
+                        item(
+                            ui,
+                            &mut action,
+                            Palette,
+                            "Palette de commandes…",
+                            keys,
+                            true,
+                        );
+                        ui.separator();
+                        item(ui, &mut action, Compare, "Comparaison binaire", keys, true);
+                        item(
+                            ui,
+                            &mut action,
+                            PrevDiff,
+                            "Écart précédent",
+                            keys,
+                            self.comparison.visible(),
+                        );
+                        item(
+                            ui,
+                            &mut action,
+                            NextDiff,
+                            "Écart suivant",
+                            keys,
+                            self.comparison.visible(),
+                        );
+                        ui.separator();
+                        item(
+                            ui,
+                            &mut action,
+                            Identify,
+                            "Format et modèles suggérés",
+                            keys,
+                            true,
                         );
                         item(
                             ui,
@@ -807,92 +827,88 @@ impl App {
                         item(
                             ui,
                             &mut action,
-                            Identify,
-                            "Format et modèles suggérés",
+                            Instructions,
+                            "Désassemblage…",
                             keys,
-                            true,
+                            !t.doc.is_empty(),
                         );
-                        item(ui, &mut action, Structure, "Structure binaire", keys, true);
                         item(
                             ui,
                             &mut action,
-                            Catalogue,
-                            "Catalogue de ressources",
-                            keys,
-                            true,
-                        );
-                        item(ui, &mut action, Models, "Modèles binaires", keys, true);
-                        item(ui, &mut action, Scripts, "Scripts 010", keys, true);
-                        item(
-                            ui,
-                            &mut action,
-                            Launchers,
-                            "Mes modèles et scripts",
-                            keys,
-                            true,
-                        );
-                        item(ui, &mut action, RunModel, "Appliquer le modèle", keys, true);
-                        item(ui, &mut action, RustModules, "Extensions Rust", keys, true);
-                        item(
-                            ui,
-                            &mut action,
-                            ManageExtensions,
-                            "Gérer les extensions…",
+                            Visualize,
+                            "Visualiser les octets…",
                             keys,
                             true,
                         );
                         ui.separator();
-                        item(
-                            ui,
-                            &mut action,
-                            History,
-                            "Historique des opérations",
-                            keys,
-                            true,
-                        );
-                        item(
-                            ui,
-                            &mut action,
-                            AppearanceSettings,
-                            "Apparence…",
-                            keys,
-                            true,
-                        );
-                        item(
-                            ui,
-                            &mut action,
-                            Fullscreen,
-                            if self.appearance.is_fullscreen() {
-                                "Quitter le plein écran"
-                            } else {
-                                "Plein écran"
-                            },
-                            keys,
-                            true,
-                        );
-                        self.toolbar.menu(ui, &mut self.message);
-                        if ui.button(tr("Raccourcis clavier…")).clicked() {
-                            configure_keys = true;
-                            ui.close();
-                        }
-                        ui.separator();
-                        item(
-                            ui,
-                            &mut action,
-                            WorkspaceSettings,
-                            "Espaces de travail…",
-                            keys,
-                            true,
-                        );
-                        self.spaces.menu(ui);
-                        let title = self.profiles.label(t).map_or_else(
-                            || "Éditer en tant que…".into(),
-                            |name| format!("Éditer en tant que · {name}…"),
-                        );
-                        item(ui, &mut action, ProfileSettings, title, keys, true);
-                        ui.menu_button(tr("Grille"), |ui| {
-                            toolbar::grid_options(ui, &mut self.layout)
+                        ui.menu_button(tr("Modèles et scripts"), |ui| {
+                            item(ui, &mut action, Models, "Modèles binaires", keys, true);
+                            item(ui, &mut action, RunModel, "Appliquer le modèle", keys, true);
+                            item(ui, &mut action, Scripts, "Scripts 010", keys, true);
+                            item(
+                                ui,
+                                &mut action,
+                                Launchers,
+                                "Mes modèles et scripts",
+                                keys,
+                                true,
+                            );
+                            item(
+                                ui,
+                                &mut action,
+                                Catalogue,
+                                "Catalogue de ressources",
+                                keys,
+                                true,
+                            );
                         });
+                        ui.separator();
+                        item(ui, &mut action, Calculate, "Calculatrice…", keys, true);
+                        ui.menu_button(tr("Convertisseurs"), |ui| {
+                            for kind in converters::Kind::ALL {
+                                item(ui, &mut action, Converter(kind), kind.title(), keys, true);
+                            }
+                        });
+                        item(ui, &mut action, DataGraph, "Graphe de données", keys, true);
+                        ui.separator();
+                        item(
+                            ui,
+                            &mut action,
+                            Network,
+                            "Requêtes HTTP et TCP…",
+                            keys,
+                            true,
+                        );
+                        item(ui, &mut action, Wikipedia, "Wikipédia…", keys, true);
+                        ui.separator();
+                        item(
+                            ui,
+                            &mut action,
+                            Programs,
+                            "Programmes externes…",
+                            keys,
+                            true,
+                        );
+                        ui.menu_button(tr("Extensions"), |ui| {
+                            item(ui, &mut action, RustModules, "Extensions Rust", keys, true);
+                            item(
+                                ui,
+                                &mut action,
+                                ManageExtensions,
+                                "Gérer les extensions…",
+                                keys,
+                                true,
+                            );
+                        });
+                        ui.separator();
+                        item(
+                            ui,
+                            &mut action,
+                            Settings,
+                            "Paramètres généraux…",
+                            keys,
+                            true,
+                        );
                     });
                     header.menu(ui, "Projet", |ui| {
                         let ready = !self.projects.busy();
@@ -980,7 +996,7 @@ impl App {
                 }
                 ctx.request_repaint();
             }
-            self.panel_actions(&ctx, configure_keys, raw, recent, action);
+            self.panel_actions(&ctx, raw, recent, action);
             return;
         }
         self.main_tabs(ui, &mut action);
@@ -1380,19 +1396,15 @@ impl App {
             }
             ctx.request_repaint();
         }
-        self.panel_actions(&ctx, configure_keys, raw, recent, action);
+        self.panel_actions(&ctx, raw, recent, action);
     }
     fn panel_actions(
         &mut self,
         ctx: &Context,
-        configure_keys: bool,
         raw: Vec<PathBuf>,
         recent: Option<preferences::Recent>,
         action: Option<Action>,
     ) {
-        if configure_keys {
-            self.keys.configure();
-        }
         for path in raw {
             self.open_with(path, self.files.options().opening);
         }

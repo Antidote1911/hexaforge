@@ -221,7 +221,7 @@ impl Search {
             self.pending = None;
         }
         if !online {
-            ui.label(small(tr("Recherche désactivée. Activez les services en ligne dans Fichier → Dossiers et préférences.")));
+            ui.label(small(tr("Recherche désactivée. Activez les services en ligne dans Outils → Paramètres généraux.")));
         } else if self.job.is_some() {
             ui.spinner();
             ui.ctx().request_repaint_after(Duration::from_millis(80));

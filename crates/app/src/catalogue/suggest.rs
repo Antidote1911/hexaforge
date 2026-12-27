@@ -163,10 +163,9 @@ impl Catalogue {
                             .clicked()
                     {
                         offer.later = true;
-                        *message = tr(
-                            "Proposition disponible dans Affichage → Format et modèles suggérés.",
-                        )
-                        .into();
+                        *message =
+                            tr("Proposition disponible dans Outils → Format et modèles suggérés.")
+                                .into();
                     }
                     if ui
                         .button(tr("Ignorer ici"))

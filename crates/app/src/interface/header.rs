@@ -11,13 +11,13 @@ pub(crate) fn menu_for(action: Action) -> &'static str {
         New | Open | GdbServer | ProcessMap | Devices | RemoteFile | Udp | SerialConsole
         | LocalApi | CommandSource | Import | ImportText | ImportPatch | ImportModified
         | ExportPatch(_) | Save | SaveAs | SaveAll | SaveCopy | SaveSelection | FileParts
-        | EraseFile | Print | Programs | ExportImage | MarkdownReport | ExportAs | Recover
-        | Properties | RenameTab | CopyPath | DiskFile(_) | ShowFolder | OpenExternal | Close
-        | CloseAll | CloseOthers | Exit | Lock | FollowFile | Reload | FileSettings => "Fichier",
+        | EraseFile | Print | ExportImage | MarkdownReport | ExportAs | Recover | Properties
+        | RenameTab | CopyPath | DiskFile(_) | ShowFolder | OpenExternal | Close | CloseAll
+        | CloseOthers | Exit | Lock | FollowFile | Reload => "Fichier",
         Undo | Redo | All | Reverse | Copy | Cut | Paste | PasteText | CopyAs | PasteAs
         | Transfer | Rewrite(_) | LineCommand(_) | CodeTool(_) | ConvertText | FormatText
         | FormatAgain | InsertFormatted | TransformValues | Sort | Rectangle | RangeEdit
-        | Insert => "Édition",
+        | Insert | History => "Édition",
         Find | ExtractStrings | Constants | FindFiles | Expressions | Wildcards | Replace
         | ReplaceAll | Jump | Back | Forward | Visit(_) | Navigate(_) | Next | Prev
         | ExportResults(_) | Clear => "Recherche",
@@ -27,13 +27,13 @@ pub(crate) fn menu_for(action: Action) -> &'static str {
         View(_) | Activity | Diagnostics => "Fenêtre",
         Help(_) | HomeScreen | Learning => "Aide",
         ColorRules | ProfileSettings | WorkspaceSettings | DecodeSelection | OpenRange
-        | RangeSource | Pages | MiniMap | Visualize | LoadTable | CharacterSets | TextView
-        | SetBase | Compare | NextDiff | PrevDiff | ExportFields(_) | ExportDiff(_) | Palette
-        | Calculate | Wikipedia | Network | DataGraph | Converter(_) | KeySettings
-        | ToolbarSettings | AppearanceSettings | Fullscreen | Analyse | Identify | Checksums
-        | Instructions | Inspector | Structure | Models | Scripts | Launchers | RustModules
-        | ManageExtensions | Catalogue | RunModel | ModelTool(_) | TogglePoint(_)
-        | ModelLine(_) | History => "Affichage",
+        | RangeSource | Pages | MiniMap | LoadTable | CharacterSets | TextView | SetBase
+        | AppearanceSettings | Fullscreen | Inspector | Structure => "Affichage",
+        Palette | Compare | NextDiff | PrevDiff | ExportFields(_) | ExportDiff(_) | Visualize
+        | Analyse | Identify | Checksums | Instructions | Models | Scripts | Launchers
+        | Catalogue | RunModel | ModelTool(_) | TogglePoint(_) | ModelLine(_) | Calculate
+        | Converter(_) | DataGraph | Network | Wikipedia | Programs | RustModules
+        | ManageExtensions | Settings | KeySettings | ToolbarSettings | FileSettings => "Outils",
     }
 }
 

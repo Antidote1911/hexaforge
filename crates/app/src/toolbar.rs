@@ -681,6 +681,14 @@ const CATALOG: &[Tool] = &[
     command("inspector", "Inspecteur", "", Inspector, 4, true),
     command("color-rules", "Règles de couleur", "", ColorRules, 4, false),
     command(
+        "settings",
+        "Paramètres généraux",
+        "Ctrl+Alt+G",
+        Settings,
+        4,
+        false,
+    ),
+    command(
         "appearance",
         "Apparence",
         "Maj+F11",
@@ -1026,6 +1034,9 @@ impl Toolbar {
     pub fn editing(&self) -> bool {
         self.draft.is_some()
     }
+    pub fn discard(&mut self) {
+        self.draft = None;
+    }
     pub fn configure(&mut self) {
         self.configure_bar(0);
     }
@@ -1048,10 +1059,6 @@ impl Toolbar {
             if let Err(e) = self.persist() {
                 *message = format!("Barres non enregistrées — {e}");
             }
-            ui.close();
-        }
-        if ui.button("Barres d’outils et menus…").clicked() {
-            self.configure();
             ui.close();
         }
     }

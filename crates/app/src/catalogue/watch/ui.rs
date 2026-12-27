@@ -51,7 +51,7 @@ impl Monitor {
                         }
                     }
                     if offline {
-                        ui.colored_label(colors().warning,tr("Hors ligne · Fichier → Dossiers et préférences → Services en ligne"));
+                        ui.colored_label(colors().warning,tr("Hors ligne · Outils → Paramètres généraux → Dossiers et services"));
                     }
                 });
                 ui.label(small(tr("Une vérification réussie remplace la copie précédente. Aucune installation automatique.")));

@@ -180,106 +180,111 @@ impl Appearance {
         };
         let mut save = false;
         let mut cancel = false;
-        let modal = crate::secondary::modal(ctx, Id::unique("appearance"), "Apparence", |ui| {
-            let rect = ctx.content_rect();
-            ui.set_width(632f32.min((rect.width() - 50.).max(260.)));
-            ui.heading("Apparence");
-            ui.horizontal_wrapped(|ui| {
-                for (i, label) in ["Thème et couleurs", "Polices", "Éditeur", "Fenêtre"]
-                    .iter()
-                    .enumerate()
-                {
-                    if ui.selectable_value(&mut self.page, i, *label).clicked() {
+        let modified = draft != self.current;
+        let modal =
+            crate::settings::modal(ctx, crate::settings::Page::Appearance, modified, |ui| {
+                let rect = ctx.content_rect();
+                ui.set_width(crate::settings::width(ctx));
+                ui.heading("Apparence");
+                ui.horizontal_wrapped(|ui| {
+                    for (i, label) in ["Thème et couleurs", "Polices", "Éditeur", "Fenêtre"]
+                        .iter()
+                        .enumerate()
+                    {
+                        if ui.selectable_value(&mut self.page, i, *label).clicked() {
+                            self.error.clear();
+                        }
+                    }
+                });
+                ui.separator();
+                ScrollArea::new([self.page == 2, true])
+                    .id_salt(self.page)
+                    .auto_shrink([false, true])
+                    .max_height((rect.height() - 220.).max(102.))
+                    .show(ui, |ui| {
+                        let result = match self.page {
+                            0 => palette(ui, &mut draft.theme),
+                            1 => typography(ui, &mut draft),
+                            2 => {
+                                draft.editor.show(ui);
+                                Ok(())
+                            }
+                            _ => {
+                                ui.label(small("ÉCHELLE DE L’INTERFACE"));
+                                ui.horizontal_wrapped(|ui| {
+                                    ui.add(
+                                        Slider::new(&mut draft.zoom, 75..=200)
+                                            .step_by(5.)
+                                            .suffix(" %"),
+                                    );
+                                    for n in [100, 125, 150, 200] {
+                                        ui.selectable_value(&mut draft.zoom, n, format!("{n} %"));
+                                    }
+                                });
+                                ui.add_space(10.);
+                                ui.label(small("RENDU"));
+                                ui.checkbox(&mut draft.antialias, "Lisser les contours des formes");
+                                ui.checkbox(
+                                    &mut draft.pixel_grid,
+                                    "Aligner le texte et les traits sur les pixels",
+                                );
+                                ui.horizontal_wrapped(|ui| {
+                                    ui.label("Limite d’images par seconde");
+                                    ui.selectable_value(&mut draft.max_fps, 0, "Auto");
+                                    for fps in [30, 60, 90, 120, 144, 240] {
+                                        ui.selectable_value(
+                                            &mut draft.max_fps,
+                                            fps,
+                                            fps.to_string(),
+                                        );
+                                    }
+                                });
+                                ui.label(small(
+                                    "Un curseur animé continue à se rafraîchir au repos.",
+                                ));
+                                ui.add_space(10.);
+                                ui.label(small("BUREAU"));
+                                ui.checkbox(&mut draft.fullscreen, "Plein écran");
+                                ui.checkbox(
+                                    &mut draft.decorations,
+                                    "Décorations natives de la fenêtre",
+                                );
+                                ui.checkbox(&mut draft.on_top, "Garder la fenêtre au premier plan");
+                                #[cfg(target_os = "linux")]
+                                ui.checkbox(
+                                    &mut draft.desktop_menu,
+                                    "Partager les menus avec le bureau (AppMenu sous X11)",
+                                );
+                                ui.label(small(
+                                    "Le gestionnaire de fenêtres peut limiter ces options.",
+                                ));
+                                Ok(())
+                            }
+                        };
+                        if let Err(e) = result {
+                            self.error = e.to_string();
+                        }
+                    });
+                if !self.error.is_empty() {
+                    ui.colored_label(colors().warning, &self.error);
+                }
+                ui.separator();
+                ui.horizontal_wrapped(|ui| {
+                    if ui.button("Tout rétablir").clicked() {
+                        draft = Settings::default();
                         self.error.clear();
                     }
-                }
-            });
-            ui.separator();
-            ScrollArea::new([self.page == 2, true])
-                .id_salt(self.page)
-                .auto_shrink([false, true])
-                .max_height((rect.height() - 220.).max(102.))
-                .show(ui, |ui| {
-                    let result = match self.page {
-                        0 => palette(ui, &mut draft.theme),
-                        1 => typography(ui, &mut draft),
-                        2 => {
-                            draft.editor.show(ui);
-                            Ok(())
-                        }
-                        _ => {
-                            ui.label(small("ÉCHELLE DE L’INTERFACE"));
-                            ui.horizontal_wrapped(|ui| {
-                                ui.add(
-                                    Slider::new(&mut draft.zoom, 75..=200)
-                                        .step_by(5.)
-                                        .suffix(" %"),
-                                );
-                                for n in [100, 125, 150, 200] {
-                                    ui.selectable_value(&mut draft.zoom, n, format!("{n} %"));
-                                }
-                            });
-                            ui.add_space(10.);
-                            ui.label(small("RENDU"));
-                            ui.checkbox(&mut draft.antialias, "Lisser les contours des formes");
-                            ui.checkbox(
-                                &mut draft.pixel_grid,
-                                "Aligner le texte et les traits sur les pixels",
-                            );
-                            ui.horizontal_wrapped(|ui| {
-                                ui.label("Limite d’images par seconde");
-                                ui.selectable_value(&mut draft.max_fps, 0, "Auto");
-                                for fps in [30, 60, 90, 120, 144, 240] {
-                                    ui.selectable_value(&mut draft.max_fps, fps, fps.to_string());
-                                }
-                            });
-                            ui.label(small("Un curseur animé continue à se rafraîchir au repos."));
-                            ui.add_space(10.);
-                            ui.label(small("BUREAU"));
-                            ui.checkbox(&mut draft.fullscreen, "Plein écran");
-                            ui.checkbox(
-                                &mut draft.decorations,
-                                "Décorations natives de la fenêtre",
-                            );
-                            ui.checkbox(&mut draft.on_top, "Garder la fenêtre au premier plan");
-                            #[cfg(target_os = "linux")]
-                            ui.checkbox(
-                                &mut draft.desktop_menu,
-                                "Partager les menus avec le bureau (AppMenu sous X11)",
-                            );
-                            ui.label(small(
-                                "Le gestionnaire de fenêtres peut limiter ces options.",
-                            ));
-                            Ok(())
-                        }
-                    };
-                    if let Err(e) = result {
-                        self.error = e.to_string();
-                    }
-                });
-            if !self.error.is_empty() {
-                ui.colored_label(colors().warning, &self.error);
-            }
-            ui.separator();
-            ui.horizontal_wrapped(|ui| {
-                if ui.button("Tout rétablir").clicked() {
-                    draft = Settings::default();
-                    self.error.clear();
-                }
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    save = ui
-                        .add(Button::new("Appliquer").fill(colors().selection))
-                        .clicked();
-                    cancel = ui.button("Annuler").clicked();
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        crate::settings::buttons(ui, modified, &mut save, &mut cancel);
+                    });
                 });
             });
-        });
         if cancel || modal.should_close() {
             return;
         }
         if save {
             match self.apply(ctx, draft.clone(), true) {
-                Ok(()) => return,
+                Ok(()) => self.error.clear(),
                 Err(e) => self.error = e.to_string(),
             }
         }

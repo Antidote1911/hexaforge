@@ -1086,8 +1086,8 @@ pub(super) fn translate(source: &str) -> &str {
             "Local file or HTTPS URL · .hfpkg, .hflist, .xml"
         }
         "Vérifier et conserver une copie" => "Check and keep a copy",
-        "Hors ligne · Fichier → Dossiers et préférences → Services en ligne" => {
-            "Offline · File → Folders and preferences → Online services"
+        "Hors ligne · Outils → Paramètres généraux → Dossiers et services" => {
+            "Offline · Tools → General settings → Folders and services"
         }
         "Une vérification réussie remplace la copie précédente. Aucune installation automatique." => {
             "A successful check replaces the last copy. Nothing is installed automatically."
@@ -1147,8 +1147,8 @@ pub(super) fn translate(source: &str) -> &str {
         "Ne plus proposer de modèle dans cet onglet" => "Stop suggesting templates in this tab",
         "Désactiver les suggestions" => "Disable suggestions",
         "Suggestions à l’ouverture" => "Suggest on open",
-        "Proposition disponible dans Affichage → Format et modèles suggérés." => {
-            "Find the suggestion under View → Format and suggested templates."
+        "Proposition disponible dans Outils → Format et modèles suggérés." => {
+            "Find the suggestion under Tools → Format and suggested templates."
         }
         "Comparaison des versions" => "Compare versions",
         "Comparer…" => "Compare…",
@@ -1534,8 +1534,8 @@ pub(super) fn translate(source: &str) -> &str {
         }
         "Recherche transmise au navigateur." => "Search sent to the browser.",
         "Impossible d’ouvrir le navigateur." => "Could not launch the browser.",
-        "Recherche désactivée. Activez les services en ligne dans Fichier → Dossiers et préférences." => {
-            "Search disabled. Enable online services under File → Folders and preferences."
+        "Recherche désactivée. Activez les services en ligne dans Outils → Paramètres généraux." => {
+            "Search disabled. Enable online services under Tools → General settings."
         }
         "Le navigateur transmettra cette paire à Google Maps avec ses propres réglages réseau." => {
             "Your browser will send this pair to Google Maps using its own network settings."
@@ -2076,6 +2076,20 @@ pub(super) fn translate(source: &str) -> &str {
         "Accueil" => "Home",
         "Adresses affichées" => "Displayed addresses",
         "Adresses affichées…" => "Displayed addresses…",
+        "Paramètres généraux" => "General settings",
+        "Paramètres généraux…" => "General settings…",
+        "PARAMÈTRES GÉNÉRAUX" => "GENERAL SETTINGS",
+        "Interface et fenêtres" => "Interface and windows",
+        "Barres d’outils et menus" => "Toolbars and menus",
+        "Fichiers et modèles" => "Files and templates",
+        "Dossiers et services" => "Folders and services",
+        "Outils" => "Tools",
+        "Modèles et scripts" => "Templates and scripts",
+        "Extensions" => "Extensions",
+        "Réglages appliqués" => "Settings applied",
+        "Appliquez ou annulez les changements avant de changer de page." => {
+            "Apply or cancel the changes before switching pages."
+        }
         "Affichage" => "View",
         "Afficher la mini-carte" => "Show minimap",
         "Afficher les fenêtres détachées dans la barre des tâches" => {
@@ -2276,8 +2290,6 @@ pub(super) fn translate(source: &str) -> &str {
         "Dossier temporaire du système" => "System temporary folder",
         "Dossiers" => "Folders",
         "Dossiers de ressources" => "Resource folders",
-        "Dossiers et préférences" => "Folders and preferences",
-        "Dossiers et préférences…" => "Folders and preferences…",
         "Droite" => "Right",
         "Dupliquer la sélection ou la ligne" => "Duplicate selection or line",
         "Dupliquer la vue" => "Duplicate view",
@@ -2538,7 +2550,6 @@ pub(super) fn translate(source: &str) -> &str {
         "Proxy manuel" => "Manual proxy",
         "Précédent" => "Previous",
         "Préférences de fichiers" => "File preferences",
-        "Préférences de fichiers…" => "File preferences…",
         "Préparer un courriel" => "Prepare email",
         "Préparer un courriel…" => "Prepare email…",
         "Puis précédent" => "Then previous",

@@ -529,6 +529,9 @@ impl Appearance {
         self.draft = Some(self.current.clone());
         self.error.clear();
     }
+    pub fn discard(&mut self) {
+        self.draft = None;
+    }
 }
 
 #[cfg(test)]

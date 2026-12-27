@@ -11,6 +11,7 @@ pub enum Place {
     Search,
     Marks,
     Display,
+    Tools,
 }
 impl Place {
     fn label(self) -> &'static str {
@@ -23,6 +24,7 @@ impl Place {
             Self::Search => "Recherche",
             Self::Marks => "Signets",
             Self::Display => "Affichage",
+            Self::Tools => "Outils",
         }
     }
 }
@@ -106,6 +108,7 @@ impl Menu {
                         Place::Search,
                         Place::Marks,
                         Place::Display,
+                        Place::Tools,
                     ] {
                         ui.selectable_value(&mut self.place, p, p.label());
                     }

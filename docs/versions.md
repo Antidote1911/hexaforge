@@ -6,6 +6,8 @@ Cette première version regroupe l’édition de fichiers binaires, l’analyse 
 
 ### Reprendre son travail
 
+- Le nouveau menu **Outils** regroupe l’analyse, la comparaison, les modèles, les calculs et les extensions. **Affichage** se limite aux vues, à la grille et à la disposition. Des séparateurs structurent les menus.
+- **Outils → Paramètres généraux…** (**Ctrl+Alt+G**) réunit dans une fenêtre les réglages auparavant répartis entre plusieurs dialogues.
 - L’enregistrement vérifie désormais le contenu du fichier temporaire avant de remplacer l’original. Vous pouvez annuler pendant la relecture sans perdre vos modifications.
 - Le premier démarrage présente les échanges réseau possibles et permet de garder le profil hors ligne. La rubrique Assistance prépare un signalement à relire et à copier.
 - Le catalogue prépare un paquet local à partir d’une ressource choisie. Vous pouvez vérifier la fiche et le fichier joint avant de les exporter.
@@ -33,7 +35,7 @@ Cette première version regroupe l’édition de fichiers binaires, l’analyse 
 - L’export autonome rassemble les sources et les fichiers des dossiers synchronisés avec un projet à chemins relatifs. Une liste filtrable permet de contrôler le contenu avant la copie.
 - Les barres d’outils commencent en mode icônes. Elles sont personnalisables, comme les menus et les raccourcis.
 - **Apparence → Éditeur** propose un aperçu des curseurs d’insertion et d’écrasement, deux interlignes indépendants et la composition de texte sous Linux. Les barres de recherche et de navigation peuvent se placer en bas et se masquer après un délai réglable.
-- **Fichier → Dossiers et préférences** règle les dossiers de départ, d’inclusions et de ressources. Les préférences se transfèrent en JSON ou se réinitialisent par groupe ou en totalité.
+- **Outils → Paramètres généraux → Dossiers et services** règle les dossiers de départ, d’inclusions et de ressources. Les préférences se transfèrent en JSON ou se réinitialisent par groupe ou en totalité.
 - Les services en ligne démarrent hors ligne. Une connexion directe, un proxy manuel ou les variables d’environnement peuvent être testés à la demande.
 - La fenêtre **Requêtes HTTP et TCP** permet d’examiner une réponse HTTP ou d’échanger des octets entre un client et un serveur TCP local. La source peut être une copie de la sélection ou du document.
 - Les outils comme **Sélection décodée** et les dialogues s’ouvrent par défaut dans leurs propres fenêtres, déplaçables entre écrans. **Rattacher** conserve la saisie en cours. **Fenêtre → Panneaux détachés** déplace aussi les panneaux ancrés, dont l’inspecteur.
@@ -63,7 +65,7 @@ Cette première version regroupe l’édition de fichiers binaires, l’analyse 
 
 - Dans les modèles Pattern Language, les types Json, Bson, Cbor, Msgpack, Ubjson, Bjdata et EncodedString relient les valeurs décodées à la grille. Les modèles peuvent interroger les métadonnées de la cible.
 - Les modèles peuvent décompresser un champ vers une section calculée avec zlib, bzip2, LZMA, Zstandard, LZ4, LZF ou PKWARE DCL. Un plafond par appel borne le volume obtenu et la section ne change qu’après réussite complète.
-- La bibliothèque `hexaforge-extensions` expose sept interfaces Rust versionnées indépendantes d’egui. **Affichage → Extensions Rust** permet d’essayer un outil de chaque catégorie sur la plage active ou de générer un nouveau document.
+- La bibliothèque `hexaforge-extensions` expose sept interfaces Rust versionnées indépendantes d’egui. **Outils → Extensions → Extensions Rust** permet d’essayer un outil de chaque catégorie sur la plage active ou de générer un nouveau document.
 - Les modèles Pattern Language choisissent un format avec `match`, reprennent une lecture facultative avec `try` et `catch` et transmettent une liste d’arguments à la console. Des directives règlent les limites, le décodage des caractères et l’ordre des bits.
 
 - Chaque onglet dispose d’un graphe détachable avec des ports typés, des annotations, un exemple et un historique indépendant des modifications du fichier.
@@ -81,7 +83,7 @@ Cette première version regroupe l’édition de fichiers binaires, l’analyse 
 - Un fichier ou l’onglet actif peut être découpé en parties de taille libre ou prédéfinie. La recombinaison suit l’ordre affiché et conserve les destinations existantes.
 - Les convertisseurs affichent le PGCD, le PPCM et les coefficients de Bézout. Le vérificateur de division par multiplication signale un exemple de résultat inexact lorsque les deux calculs diffèrent.
 - **Ctrl+Maj+K** ouvre une calculatrice détachable qui réunit les entiers, les modes standard, scientifique et ingénieur, les courbes interactives, les expressions de style C et les conversions de flottants et de texte.
-- **Affichage → Convertisseurs** propose aussi des fenêtres indépendantes pour les droits UNIX, les flottants IEEE 754, la permutation d’octets, la table ASCII, les couleurs, les essais de remplacement par expression régulière et le décodage de symboles.
+- **Outils → Convertisseurs** propose aussi des fenêtres indépendantes pour les droits UNIX, les flottants IEEE 754, la permutation d’octets, la table ASCII, les couleurs, les essais de remplacement par expression régulière et le décodage de symboles.
 - **Ctrl+Alt+K** propose 90 calculs filtrables, dont SHA-3, BLAKE2, xxHash, Murmur, SipHash et HMAC. Les anciens profils gardent leurs choix. Les clés restent hors des profils.
 - **Ctrl+Maj+I → Magic et YARA** applique des bases compilées et des règles locales au document ou à la sélection. Les plages reconnues se retrouvent dans la grille et dans la vue texte.
 - La grille et la vue texte partagent un historique. Les substitutions et opérations par blocs s’annulent en une étape.

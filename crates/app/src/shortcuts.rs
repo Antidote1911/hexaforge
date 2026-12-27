@@ -445,6 +445,9 @@ impl Keys {
     pub fn editing(&self) -> bool {
         self.edit.is_some()
     }
+    pub fn discard(&mut self) {
+        self.edit = None;
+    }
     pub fn capturing(&self) -> bool {
         self.edit.as_ref().is_some_and(|e| e.capture.is_some())
     }
@@ -455,10 +458,11 @@ impl Keys {
         let was_capturing = edit.capture.is_some();
         let mut cancel = false;
         let mut apply = false;
-        let modal = crate::secondary::modal(
+        let changed = edit.draft.stored() != self.map.stored();
+        let modal = crate::settings::modal(
             ctx,
-            Id::unique("keyboard-shortcuts"),
-            "Raccourcis clavier",
+            crate::settings::Page::Keys,
+            changed || was_capturing,
             |ui| {
                 if let Some((index, slot)) = edit.capture
                     && let Some((key, m)) = ui.input_mut(|input| capture(&mut input.events))
@@ -477,7 +481,7 @@ impl Keys {
                     }
                 }
 
-                ui.set_width(676f32.min((ctx.content_rect().width() - 48.).max(330.)));
+                ui.set_width(crate::settings::width(ctx));
                 ui.heading("Raccourcis clavier");
                 ui.add_space(6.);
                 ui.label(small(
@@ -633,13 +637,12 @@ impl Keys {
                         edit = Editor::default();
                     }
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        apply = ui
-                            .add_enabled(
-                                edit.capture.is_none(),
-                                Button::new("Appliquer").fill(colors().selection),
-                            )
-                            .clicked();
-                        cancel = ui.button("Annuler").clicked();
+                        crate::settings::buttons(
+                            ui,
+                            changed && edit.capture.is_none(),
+                            &mut apply,
+                            &mut cancel,
+                        );
                     });
                 });
             },
@@ -655,9 +658,9 @@ impl Keys {
             {
                 edit.error = e.to_string();
             } else {
-                self.map = edit.draft;
+                self.map = edit.draft.clone();
+                edit.error.clear();
                 ctx.request_repaint();
-                return;
             }
         }
         self.edit = Some(edit);

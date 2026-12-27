@@ -186,51 +186,44 @@ impl Toolbar {
         };
         let mut apply = false;
         let mut cancel = false;
-        let result = crate::secondary::modal(
-            ctx,
-            Id::unique("customize-toolbar"),
-            "Personnaliser la barre d’outils",
-            |ui| {
-                ui.set_width(648f32.min((ctx.content_rect().width() - 48.).max(330.)));
-                ui.horizontal_wrapped(|ui| {
-                    ui.heading("Personnaliser");
-                    ui.separator();
-                    ui.selectable_value(&mut draft.menus, false, "Barres d’outils");
-                    ui.selectable_value(&mut draft.menus, true, "Menus et clic droit");
-                });
+        let modified = draft.settings != self.settings;
+        let result = crate::settings::modal(ctx, crate::settings::Page::Toolbars, modified, |ui| {
+            ui.set_width(crate::settings::width(ctx));
+            ui.horizontal_wrapped(|ui| {
+                ui.heading("Personnaliser");
                 ui.separator();
-                let height = (ctx.content_rect().height() - 347.).clamp(90., 380.);
+                ui.selectable_value(&mut draft.menus, false, "Barres d’outils");
+                ui.selectable_value(&mut draft.menus, true, "Menus et clic droit");
+            });
+            ui.separator();
+            let height = (ctx.content_rect().height() - 347.).clamp(90., 380.);
+            if draft.menus {
+                draft.settings.menus.edit(ui, &mut draft.menu, keys, height);
+            } else {
+                draft.bars(ui, keys, height);
+            }
+            ui.separator();
+            if !self.error.is_empty() {
+                ui.colored_label(colors().warning, &self.error);
+            }
+            ui.horizontal(|ui| {
                 if draft.menus {
-                    draft.settings.menus.edit(ui, &mut draft.menu, keys, height);
-                } else {
-                    draft.bars(ui, keys, height);
-                }
-                ui.separator();
-                if !self.error.is_empty() {
-                    ui.colored_label(colors().warning, &self.error);
-                }
-                ui.horizontal(|ui| {
-                    if draft.menus {
-                        if ui.button("Menus par défaut").clicked() {
-                            draft.settings.menus = Default::default();
-                            draft.menu = 0;
-                        }
-                    } else if ui.button("Réinitialiser la barre").clicked() {
-                        let p = draft.settings.at(draft.bar);
-                        *p = Preferences {
-                            name: p.name.clone(),
-                            ..Default::default()
-                        };
+                    if ui.button("Menus par défaut").clicked() {
+                        draft.settings.menus = Default::default();
+                        draft.menu = 0;
                     }
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        apply = ui
-                            .add(Button::new("Appliquer").fill(colors().selection))
-                            .clicked();
-                        cancel = ui.button("Annuler").clicked();
-                    });
+                } else if ui.button("Réinitialiser la barre").clicked() {
+                    let p = draft.settings.at(draft.bar);
+                    *p = Preferences {
+                        name: p.name.clone(),
+                        ..Default::default()
+                    };
+                }
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    crate::settings::buttons(ui, modified, &mut apply, &mut cancel);
                 });
-            },
-        );
+            });
+        });
         if cancel || result.should_close() {
             return;
         }
@@ -244,9 +237,9 @@ impl Toolbar {
             });
             match result {
                 Ok(()) => {
-                    self.settings = draft.settings;
+                    self.settings = draft.settings.clone();
+                    self.error.clear();
                     ctx.request_repaint();
-                    return;
                 }
                 Err(e) => self.error = e.to_string(),
             }

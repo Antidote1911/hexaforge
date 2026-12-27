@@ -300,11 +300,11 @@ Les originaux XML restent intacts. *Enregistrer le projet sous* crée une copie 
 
 Les boutons affichent uniquement leur icône par défaut. Survolez-les pour lire leur nom et leur raccourci. L’icône de grille règle le nombre d’octets par ligne et les groupes. Les commandes qui dépassent la largeur de la fenêtre passent dans le menu à trois points.
 
-Un clic droit sur une barre, l’icône de réglages à droite ou **Affichage → Barres d’outils et menus** ouvre les préférences. **Nouvelle** crée une barre sans commandes et **Dupliquer** reprend celles de la barre courante. Nommez chaque barre, choisissez sa position, la taille des icônes et l’affichage facultatif des libellés. Filtrez les commandes, cochez les boutons et déplacez-les avec les poignées ou les flèches. Le menu **Affichage** permet de retrouver une barre masquée.
+Un clic droit sur une barre, l’icône de réglages à droite ou **Outils → Paramètres généraux → Barres d’outils et menus** ouvre les préférences. **Nouvelle** crée une barre sans commandes et **Dupliquer** reprend celles de la barre courante. Nommez chaque barre, choisissez sa position, la taille des icônes et l’affichage facultatif des libellés. Filtrez les commandes, cochez les boutons et déplacez-les avec les poignées ou les flèches. Le menu **Affichage** permet de retrouver une barre masquée.
 
 Dans **Menus et clic droit**, modifiez le contenu des menus contextuels de l’éditeur et des onglets. Un nouveau menu peut aussi rejoindre la barre de menus ou un des menus principaux. Saisissez un même nom de sous-menu pour y regrouper plusieurs commandes. **Appliquer** enregistre les barres et les menus dans `hexaforge/toolbar.json`. Les fichiers de configuration des versions à barre unique restent lisibles.
 
-**Affichage → Raccourcis clavier** filtre les commandes par nom ou par combinaison. Le bouton **+** ajoute un raccourci à une commande. Les affectations de grille sont inactives dans les champs de saisie. Les conflits sont signalés avant validation. La croix retire une combinaison et Échap annule la capture. **Modifiés** affiche les commandes personnalisées, repérées en orange. Rétablissez une commande ou réinitialisez toute la liste. Les réglages sont conservés dans `shortcuts.json`. Les infobulles et la palette reprennent les combinaisons supplémentaires. Les raccourcis indiqués ici sont ceux du premier lancement.
+**Outils → Paramètres généraux → Raccourcis clavier** filtre les commandes par nom ou par combinaison. Le bouton **+** ajoute un raccourci à une commande. Les affectations de grille sont inactives dans les champs de saisie. Les conflits sont signalés avant validation. La croix retire une combinaison et Échap annule la capture. **Modifiés** affiche les commandes personnalisées, repérées en orange. Rétablissez une commande ou réinitialisez toute la liste. Les réglages sont conservés dans `shortcuts.json`. Les infobulles et la palette reprennent les combinaisons supplémentaires. Les raccourcis indiqués ici sont ceux du premier lancement.
 
 ## Palette et calculatrice
 
@@ -347,13 +347,13 @@ Les déclarations acceptent `int`, `long`, `int64`, `int128`, `float`, `double`,
 
 ### Extensions Rust
 
-**Affichage → Extensions Rust** ouvre les sept outils du module intégré. La fenêtre peut passer sur un autre écran. Avec [mesures.json](examples/models/mesures.json) ouvert, choisissez **Plus longue répétition**, **Exécuter** puis **Sélectionner dans la grille**. Les quatre espaces avant la première clé sont sélectionnés. **Tableau Rust** transforme la plage en texte et peut la décoder à nouveau. **Ouvrir dans un nouvel onglet** laisse le document initial intact.
+**Outils → Extensions → Extensions Rust** ouvre les sept outils du module intégré. La fenêtre peut passer sur un autre écran. Avec [mesures.json](examples/models/mesures.json) ouvert, choisissez **Plus longue répétition**, **Exécuter** puis **Sélectionner dans la grille**. Les quatre espaces avant la première clé sont sélectionnés. **Tableau Rust** transforme la plage en texte et peut la décoder à nouveau. **Ouvrir dans un nouvel onglet** laisse le document initial intact.
 
 L’inspecteur lit deux octets au curseur. Les outils de calcul, de rendu, de conversion et de consultation lisent la sélection continue ou, à défaut, le document entier, dans la limite de 1 Mio. Le plan de bits accepte jusqu’à 64 Kio. **Rampe de 00 à FF** génère un document indépendant de 256 octets par défaut. Le [guide des interfaces Rust](crates/extensions/README.md) explique comment ajouter un module à la compilation et le tester sans écran.
 
 ### Gestion des extensions et scripts .NET
 
-**Affichage → Gérer les extensions…** présente les modules actifs et le nombre d’outils enregistrés dans la session. **Appliquer** met à jour le profil dans `extensions.json`. **Rétablir** abandonne les changements en attente. Le mode de secours utilise les sept outils Rust standard et désactive les options expérimentales et le chargeur externe.
+**Outils → Extensions → Gérer les extensions…** présente les modules actifs et le nombre d’outils enregistrés dans la session. **Appliquer** met à jour le profil dans `extensions.json`. **Rétablir** abandonne les changements en attente. Le mode de secours utilise les sept outils Rust standard et désactive les options expérimentales et le chargeur externe.
 
 Pour ajouter une vue au module `hexaforge.atelier`, cochez **Fonction expérimentale · Paires d’octets fréquentes**, puis **Appliquer → Ouvrir les outils**. La vue classe les seize paires les plus fréquentes de la sélection, chevauchements compris. Par exemple, `41 41 41` contient deux fois la paire `41 41`.
 
@@ -373,7 +373,7 @@ HexaForge revérifie avant le lancement le chemin du moteur et les empreintes de
 
 ### Wikipédia
 
-**Affichage → Wikipédia…** ou **Ctrl+P** puis `wiki` ouvre une fenêtre détachable. Choisissez la langue de l’article, saisissez son titre, par exemple `Hexadécimal`, puis appuyez sur **Entrée**. Le choix de langue reste valable jusqu’à la fermeture d’HexaForge. La fermeture de l’outil efface le titre et l’extrait.
+**Outils → Wikipédia…** ou **Ctrl+P** puis `wiki` ouvre une fenêtre détachable. Choisissez la langue de l’article, saisissez son titre, par exemple `Hexadécimal`, puis appuyez sur **Entrée**. Le choix de langue reste valable jusqu’à la fermeture d’HexaForge. La fermeture de l’outil efface le titre et l’extrait.
 
 La consultation nécessite les [services en ligne](#services-en-ligne). La recherche demande l’introduction d’un article à l’édition choisie via [TextExtracts de MediaWiki](https://www.mediawiki.org/wiki/Extension:TextExtracts). Seul le titre saisi sert à la recherche. Les articles absents et les introductions vides sont signalés. Aucun lien ou média inclus dans la réponse n’est chargé.
 
@@ -381,7 +381,7 @@ La consultation nécessite les [services en ligne](#services-en-ligne). La reche
 
 ### Requêtes HTTP et TCP
 
-Ouvrez **Affichage → Requêtes HTTP et TCP…** ou cherchez `http` dans **Ctrl+P**. Activez les [services en ligne](#services-en-ligne) pour envoyer une requête ou établir une connexion. La fenêtre regroupe trois volets indépendants. Un point indique une activité en cours, même quand un autre volet est affiché.
+Ouvrez **Outils → Requêtes HTTP et TCP…** ou cherchez `http` dans **Ctrl+P**. Activez les [services en ligne](#services-en-ligne) pour envoyer une requête ou établir une connexion. La fenêtre regroupe trois volets indépendants. Un point indique une activité en cours, même quand un autre volet est affiché.
 
 **Choisir les octets à envoyer.** Saisissez du texte UTF-8 ou des paires hexadécimales comme `48 46 00 FF`, dans la limite de 64 Kio de saisie. **Copier depuis un onglet** propose la sélection ou le document entier, jusqu’à 1 Mio. Vérifiez le nom, le décalage, la taille et les premiers octets. La copie inclut les modifications en cours et reste figée si vous changez ensuite de document ou de sélection. Seul **Envoyer** transmet les données.
 
@@ -399,7 +399,7 @@ Chaque historique conserve au plus 512 blocs et 8 Mio avec l’heure UTC et le s
 
 ### Convertisseurs
 
-**Affichage → Convertisseurs** ouvre neuf outils indépendants, également accessibles depuis **Ctrl+P**. Chacun garde ses valeurs pendant la session. Les boutons de lecture et les conversions laissent le document et les droits des fichiers intacts.
+**Outils → Convertisseurs** ouvre neuf outils indépendants, également accessibles depuis **Ctrl+P**. Chacun garde ses valeurs pendant la session. Les boutons de lecture et les conversions laissent le document et les droits des fichiers intacts.
 
 - **Droits UNIX** accepte trois ou quatre chiffres octaux ou neuf lettres et tirets. Modifiez une case, le code ou les lettres pour voir les autres représentations. Par exemple, `4755` donne `rwsr-xr-x` et `4644` donne `rwSr--r--`. La majuscule signale que le bit spécial est actif alors que l’exécution est désactivée.
 - **Flottants IEEE 754** interprète une valeur décimale ou ses bits en hexadécimal sur 16, 32 ou 64 bits. **Lire dans le document** prélève ce nombre de bits au début de la sélection ou au curseur, en petit-boutiste (**LE**) ou grand-boutiste (**BE**). **Détails** montre le signe, l’exposant brut, la fraction de la mantisse et le calcul de la valeur. Cliquez sur un bit ou modifiez les champs. Le passage à une autre largeur convertit la valeur, avec les arrondis propres à la largeur choisie. Pour examiner les bits d’un NaN, conservez sa largeur et utilisez la saisie hexadécimale.
@@ -485,7 +485,7 @@ Pour un modèle personnalisé, **Source** dans l’inspecteur ou l’arbre retro
 
 ## Désassemblage
 
-Ouvrez [somme.bin](examples/instructions/somme.bin), puis **Affichage → Désassemblage…** ou **Ctrl+P** et tapez `desass`. Cette fenêtre se déplace sur un deuxième écran. Le fichier contient les 14 octets de la boucle [somme.s](examples/instructions/somme.s), qui additionne les entiers de 1 à 5. Le désassembleur lit les octets sans exécuter le programme.
+Ouvrez [somme.bin](examples/instructions/somme.bin), puis **Outils → Désassemblage…** ou **Ctrl+P** et tapez `desass`. Cette fenêtre se déplace sur un deuxième écran. Le fichier contient les 14 octets de la boucle [somme.s](examples/instructions/somme.s), qui additionne les entiers de 1 à 5. Le désassembleur lit les octets sans exécuter le programme.
 
 1. Gardez **x86**, **64 bits**, **Intel**. La fenêtre indique le décalage dans le fichier, l’adresse de chargement, la taille en octets, les octets et l’instruction. Pour lire la syntaxe du fichier source, choisissez **AT&T**.
 2. Saisissez `0x1000` dans **Chargement** et cliquez sur **Appliquer**. Les adresses suivent la formule `chargement + décalage du fichier − début de l’image`. Pour une image précédée d’un en-tête, sélectionnez ses octets puis saisissez le décalage du début de l’image.
@@ -498,7 +498,7 @@ Pour lire une instruction depuis un modèle ou un script, voir [Instructions en 
 
 ### Architecture JSON
 
-Ouvrez [station.bin](examples/instructions/station.bin), puis **Affichage → Désassemblage… → Architecture JSON…**. Sélectionnez [station.json](examples/instructions/station.json) avec **Parcourir…** ou saisissez son chemin et validez avec **Entrée**. La description « Station 8 » donne sept lignes. Les octets `40 D7` indiquent une mesure d’air de 215 dixièmes. Le lien de la ligne `REPRISE` rejoint l’adresse `0x01`.
+Ouvrez [station.bin](examples/instructions/station.bin), puis **Outils → Désassemblage… → Architecture JSON…**. Sélectionnez [station.json](examples/instructions/station.json) avec **Parcourir…** ou saisissez son chemin et validez avec **Entrée**. La description « Station 8 » donne sept lignes. Les octets `40 D7` indiquent une mesure d’air de 215 dixièmes. Le lien de la ligne `REPRISE` rejoint l’adresse `0x01`.
 
 La fenêtre et l’export utilisent la même copie des règles. Rechargez le JSON pour intégrer ses modifications ou choisissez **Revenir aux architectures intégrées**. Une définition incorrecte laisse la vue précédente intacte. Le diagnostic désigne la propriété en cause avec des indices commençant à zéro.
 
@@ -555,9 +555,15 @@ Un profil hérite de son parent par rubrique. Les réglages couvrent la grille, 
 
 Dans **Mémoire et associations**, chaque option est désactivée initialement. Les options cochées, les chemins et les positions des 256 derniers fichiers au maximum sont mémorisés en clair dans `profiles.json` à la fermeture. La sélection conserve son sens, même si le curseur seul n’est pas mémorisé. Une position explicite de la ligne de commande ou d’un projet reste prioritaire. La désactivation d’une option supprime ses valeurs enregistrées. Les liens vers un projet, un modèle ou un script s’ouvrent sur demande. Un script s’ouvre comme texte et un modèle attend le lancement manuel.
 
-## Dossiers et préférences
+## Paramètres généraux
 
-Dans **Fichier → Dossiers et préférences**, l’onglet **Dossiers** regroupe les copies de sécurité, le cache temporaire et le dossier de travail. Les deux premiers réglages sont partagés avec les préférences de fichiers. Le dossier de travail sert aussi à la recherche multifichier en l’absence de document sur disque.
+**Ctrl+Alt+G** ou **Outils → Paramètres généraux…** réunit six pages dans une fenêtre : **Interface et fenêtres**, **Apparence**, **Barres d’outils et menus**, **Raccourcis clavier**, **Fichiers et modèles** et **Dossiers et services**. **Appliquer** enregistre la page et laisse la fenêtre ouverte. Après une modification, la liste des pages reste inactive jusqu’à **Appliquer** ou **Annuler**. La dernière page consultée revient à l’ouverture suivante pendant la session. Les raccourcis propres à une page, comme **Maj+F11** pour l’apparence, l’ouvrent directement.
+
+Le menu **Affichage** contient les vues, les panneaux, la grille, les couleurs et la disposition. La comparaison, l’analyse, les modèles, les calculs, le réseau et les extensions se trouvent dans **Outils**.
+
+### Dossiers et services
+
+Dans **Outils → Paramètres généraux → Dossiers et services**, l’onglet **Dossiers** regroupe les copies de sécurité, le cache temporaire et le dossier de travail. Les deux premiers réglages sont partagés avec les préférences de fichiers. Le dossier de travail sert aussi à la recherche multifichier en l’absence de document sur disque.
 
 Ajoutez jusqu’à 16 dossiers d’[inclusions de modèles](docs/modeles.md#accès-aux-fichiers-inclus) et 16 dossiers de ressources. Les flèches changent la priorité. **Retirer** supprime le chemin de la liste et laisse les fichiers en place. La détection examine le dossier de modèles principal, puis chaque dossier de ressources et son sous-dossier `models`. Les répertoires déjà parcourus sont ignorés. La liste globale accepte jusqu’à 2 048 modèles.
 
@@ -573,7 +579,7 @@ Au premier lancement avec un profil neuf, le bandeau **Hors ligne** permet de co
 
 HexaForge ne collecte pas de statistiques d’usage et n’envoie pas de rapport de plantage. L’aperçu distingue la vérification des versions et des catalogues, le chargement explicite d’un Gist, la lecture SSH ou SFTP, l’écoute UDP, les [échanges HTTP et TCP](#requêtes-http-et-tcp), la recherche Wikipédia, le test de connexion et l’ouverture de la carte. Ouvrir cet aperçu ne déclenche aucune requête.
 
-**Fichier → Dossiers et préférences → Services en ligne** démarre en mode **Hors ligne**. La connexion directe ignore les proxys de l’environnement. **Environnement** utilise le premier proxy valide parmi `ALL_PROXY`, `HTTPS_PROXY` et `HTTP_PROXY`, avec leurs variantes minuscules et les exceptions `NO_PROXY`. Sans proxy valide, la requête échoue.
+**Outils → Paramètres généraux → Dossiers et services → Services en ligne** démarre en mode **Hors ligne**. La connexion directe ignore les proxys de l’environnement. **Environnement** utilise le premier proxy valide parmi `ALL_PROXY`, `HTTPS_PROXY` et `HTTP_PROXY`, avec leurs variantes minuscules et les exceptions `NO_PROXY`. Sans proxy valide, la requête échoue.
 
 **Proxy manuel** accepte les adresses HTTP, HTTPS, SOCKS5 ou SOCKS5H avec un port explicite, par exemple `socks5h://localhost:1080`. SOCKS5H confie la résolution du nom au proxy. Les identifiants sont refusés dans le champ manuel. L’adresse manuelle fait partie du groupe **Services en ligne** dans le JSON. Les valeurs de l’environnement restent locales.
 
@@ -627,7 +633,7 @@ Le calcul en arrière-plan conserve les trous non mappés. En vue réduite, un p
 
 **Ctrl+R** utilise la sélection comme plage initiale. On peut entrer l’adresse et la longueur ou la fin incluse, répéter un motif, générer des octets aléatoires ou importer le contenu d’un fichier. L’écrasement reste dans les limites du document. La taille d’une sélection se modifie par sa fin, celle du fichier par le dernier octet. La réduction supprime le surplus et l’agrandissement emploie le remplissage choisi. Chaque opération forme une seule entrée dans l’historique.
 
-Un motif répété est conservé une seule fois, y compris dans le journal. Le cache des fichiers insérés et des blocs aléatoires est partagé entre les onglets et l’historique. Dans **Préférences de fichiers → Cache**, le budget par défaut de 64 Mio est réglable en Mio ou en pourcentage de la RAM si sa taille est disponible. Les blocs dépassant le budget sont préparés dans un fichier temporaire privé, dans le dossier choisi. Le journal de récupération possède ses propres limites.
+Un motif répété est conservé une seule fois, y compris dans le journal. Le cache des fichiers insérés et des blocs aléatoires est partagé entre les onglets et l’historique. Dans **Fichiers et modèles → Cache**, le budget par défaut de 64 Mio est réglable en Mio ou en pourcentage de la RAM si sa taille est disponible. Les blocs dépassant le budget sont préparés dans un fichier temporaire privé, dans le dossier choisi. Le journal de récupération possède ses propres limites.
 
 **Ctrl+Maj+B** ajuste la base ou fixe l’adresse affichée pour le premier octet choisi. La grille, les modèles et les listes suivent ce réglage. Dans **Aller à** ou **Modifier une plage**, `@0x10` désigne toujours l’offset physique 16. Les exports et les alignements utilisent les offsets physiques. Cliquer sur la base dans la barre d’état pour revenir à zéro.
 
@@ -707,7 +713,7 @@ Les syntaxes **Pattern** et **Binary Template** ajoutent le menu **Code**. Les t
 
 Placer le curseur sur un délimiteur ou juste après pour repérer son partenaire. **Ctrl+Alt+B** rejoint l’autre extrémité. **F9** ou un clic sur le chevron de marge plie et déplie un bloc. **Maj+clic** agit aussi sur les blocs imbriqués. **Ctrl+F9** plie tout et **Ctrl+Maj+F9** déplie tout. Le champ **Ligne** et les recherches révèlent une destination masquée. Les lignes repliées font toujours partie du document et des sélections qui les traversent. Une édition du document réouvre les blocs.
 
-Dans **Fichier → Préférences de fichiers → Modèles**, choisir la limite de résultats, la reprise de l’indentation et le pas des tabulations converties en espaces. La recherche d’un modèle commence en mode texte. En option, l’enregistrement peut retirer les espaces et les tabulations finales, terminer la dernière ligne et imposer LF, CRLF ou CR. Le nettoyage est désactivé par défaut. Il s’applique uniquement depuis la vue texte d’un modèle de 1 Mio au plus et s’annule en une étape. Un encodage invalide interrompt ce traitement avant toute modification.
+Dans **Outils → Paramètres généraux → Fichiers et modèles → Modèles**, choisir la limite de résultats, la reprise de l’indentation et le pas des tabulations converties en espaces. La recherche d’un modèle commence en mode texte. En option, l’enregistrement peut retirer les espaces et les tabulations finales, terminer la dernière ligne et imposer LF, CRLF ou CR. Le nettoyage est désactivé par défaut. Il s’applique uniquement depuis la vue texte d’un modèle de 1 Mio au plus et s’annule en une étape. Un encodage invalide interrompt ce traitement avant toute modification.
 
 ## Tables de caractères
 
@@ -774,7 +780,7 @@ Le clic droit copie une cellule, une ligne, une colonne, la sélection ou le tab
 
 ## Fréquences et entropie
 
-**Ctrl+I** ou **Affichage → Fréquences et entropie** ouvre l’analyse de l’onglet actif. On peut recalculer sur la sélection et annuler sans modifier le document. Une édition invalide les statistiques de la révision précédente. Dans les images discontinues, seuls les octets mappés sont comptés.
+**Ctrl+I** ou **Outils → Fréquences et entropie** ouvre l’analyse de l’onglet actif. On peut recalculer sur la sélection et annuler sans modifier le document. Une édition invalide les statistiques de la révision précédente. Dans les images discontinues, seuls les octets mappés sont comptés.
 
 Le tableau trie les valeurs par octet ou par fréquence. Cliquer sur une barre de l’histogramme retrouve sa ligne. Cliquer sur une ligne rejoint le premier octet correspondant. Survoler la courbe de Shannon indique l’intervalle, l’entropie et les proportions de zéros et d’ASCII imprimable. Un clic ou glissement sélectionne le bloc dans la grille.
 
@@ -811,7 +817,7 @@ La vue texte donne accès à l’encodage, à la largeur de tabulation, à la sy
 
 ## Programmes externes
 
-**Fichier → Programmes externes…** ouvre la liste dans une fenêtre détachable. Cliquez sur **Nouveau**, donnez un nom au programme et choisissez le chemin absolu de son exécutable. Sous Windows, choisissez un fichier `.exe`. Le dossier de travail est facultatif. En son absence, le programme hérite du dossier courant d’HexaForge.
+**Outils → Programmes externes…** ouvre la liste dans une fenêtre détachable. Cliquez sur **Nouveau**, donnez un nom au programme et choisissez le chemin absolu de son exécutable. Sous Windows, choisissez un fichier `.exe`. Le dossier de travail est facultatif. En son absence, le programme hérite du dossier courant d’HexaForge.
 
 Saisissez **un argument par ligne**. Un chemin avec espaces reste un seul argument. Les guillemets saisis sont transmis littéralement. Les boutons sous le texte ajoutent un code sur une nouvelle ligne.
 
@@ -948,7 +954,7 @@ L’application prépare une seule opération annulable par onglet et laisse les
 
 **Ctrl+Maj+M** affiche aussi une mini-carte en vue texte. Elle indique la zone visible, la coloration syntaxique et les règles de couleur. Un clic ou un glissement déplace le curseur. L’aperçu échantillonne les longs documents sur 512 lignes au plus. Les lignes repliées restent représentées.
 
-**Affichage → Visualiser les octets** ouvre une vue indépendante de la mini-carte. Régler les colonnes, le mode de couleur, la palette, le contraste et la luminosité. La molette déplace la vue. Le défilement automatique accepte une vitesse positive ou négative en lignes par seconde. **Détacher** place la visualisation dans une fenêtre native. **Rattacher** ou fermer cette fenêtre la ramène dans l’éditeur. Un clic sur un point sélectionne ses octets, y compris les groupes RGB565 et RGBA8.
+**Outils → Visualiser les octets** ouvre une vue indépendante de la mini-carte. Régler les colonnes, le mode de couleur, la palette, le contraste et la luminosité. La molette déplace la vue. Le défilement automatique accepte une vitesse positive ou négative en lignes par seconde. **Détacher** place la visualisation dans une fenêtre native. **Rattacher** ou fermer cette fenêtre la ramène dans l’éditeur. Un clic sur un point sélectionne ses octets, y compris les groupes RGB565 et RGBA8.
 
 ### Catalogues de constantes
 
@@ -1147,7 +1153,7 @@ Par défaut, aucune source n’est partagée. Répétez `--share-read CHEMIN` po
 **Ctrl+Alt+Y** ou **Fichier → Source → Suivre le fichier en direct** surveille un fichier local en lecture seule. La taille, la date de modification et, sous Unix, l’identité du fichier sont vérifiées chaque seconde. HexaForge rouvre le fichier après un changement détecté et signale les interruptions. Le suivi reprend si le chemin redevient disponible. Il s’active sur un onglet sans historique d’édition pour préserver les annulations et rétablissements. **Arrêter le suivi** rétablit les droits d’origine. Un changement conservant les mêmes métadonnées peut passer inaperçu.
 
 
-**Fichier → Préférences de fichiers → Ouverture** choisit entre accès direct par pages, copie complète en mémoire ou chargement en mémoire sous un seuil de taille inclusif. L’accès direct est le réglage initial. La copie en mémoire est annulable et conserve l’accès direct en cas d’annulation. Le réglage indépendant des modifications à l’ouverture permet de démarrer en lecture seule. Les changements restent locaux jusqu’à l’enregistrement dans les deux modes. **Alt+Entrée** indique le mode effectif.
+**Outils → Paramètres généraux → Fichiers et modèles → Ouverture** choisit entre accès direct par pages, copie complète en mémoire ou chargement en mémoire sous un seuil de taille inclusif. L’accès direct est le réglage initial. La copie en mémoire est annulable et conserve l’accès direct en cas d’annulation. Le réglage indépendant des modifications à l’ouverture permet de démarrer en lecture seule. Les changements restent locaux jusqu’à l’enregistrement dans les deux modes. **Alt+Entrée** indique le mode effectif.
 
 La même section règle les ouvertures en double. On peut activer l’onglet existant, créer une vue partageant le document ou refuser la seconde ouverture. Un chemin absent peut donner un brouillon en mémoire si son dossier existe. Le premier enregistrement propose le nom et le dossier dans le sélecteur. Les fichiers `.lnk` fournis à l’éditeur s’ouvrent comme des octets, éventuellement en lecture seule, ou sont refusés. HexaForge ne résout pas la cible des raccourcis Windows. Le réglage des alertes répétées permet de revoir l’avertissement après **Ignorer** si l’état sur disque change à nouveau. Le contrôle avant écriture reste actif.
 
@@ -1165,7 +1171,7 @@ Avant le remplacement, HexaForge contrôle de nouveau les droits d’écriture e
 
 **Fichier → Fichiers récents** conserve les douze dernières ouvertures, en distinguant les imports par régions. On peut retirer un chemin, vider la liste ou désactiver la mémorisation. Le mode **Lecture seule** bloque les modifications et les retours dans l’historique. Il reste possible d’enregistrer sous un autre nom.
 
-Dans **Fichier → Préférences de fichiers**, on peut conserver la date de modification de la destination et activer une copie de sécurité avant remplacement. Ces deux options sont désactivées par défaut. La limite initiale de 256 Mio porte sur la taille de l’original. Au-dessus du seuil, l’enregistrement continue sans copie. Une limite de zéro autorise toutes les tailles. Le dossier et le traitement de l’extension sont réglables. Les collisions de noms entraînent une numérotation. Une erreur de copie interrompt l’enregistrement sans remplacer le fichier.
+Dans **Outils → Paramètres généraux → Fichiers et modèles**, on peut conserver la date de modification de la destination et activer une copie de sécurité avant remplacement. Ces deux options sont désactivées par défaut. La limite initiale de 256 Mio porte sur la taille de l’original. Au-dessus du seuil, l’enregistrement continue sans copie. Une limite de zéro autorise toutes les tailles. Le dossier et le traitement de l’extension sont réglables. Les collisions de noms entraînent une numérotation. Une erreur de copie interrompt l’enregistrement sans remplacer le fichier.
 
 **Ctrl+Maj+H** ouvre l’historique. Un clic sur une ligne sélectionne la plage concernée, un double-clic restaure cette étape. Modifier une ancienne version remplace la branche suivante.
 
@@ -1175,7 +1181,7 @@ En cas de panique Rust, un diagnostic local remplace le précédent dans `recove
 
 Par défaut, trois secondes après la dernière modification, HexaForge écrit un journal local des changements dans le dossier utilisateur de données, sous `hexaforge/recovery`. Sous Linux, il se trouve dans `$XDG_DATA_HOME` ou `~/.local/share`. **Les données modifiées et les chemins y sont en clair.** Le statut indique quand la version courante est protégée. Une interruption avant cette indication peut faire perdre les dernières frappes. Un clic sur un échec relance la tentative.
 
-Les fichiers conservés volontairement et les journaux automatiques disposent chacun de 40 emplacements et de 512 Mio par défaut. **Fichier → Préférences de fichiers → Récupération** règle le délai, l’activation, les deux quotas et le choix automatique de **Garder pour plus tard** à la fermeture. Une erreur de conservation laisse le document ouvert. Les anciens journaux ne sont jamais évincés pour respecter les quotas.
+Les fichiers conservés volontairement et les journaux automatiques disposent chacun de 40 emplacements et de 512 Mio par défaut. **Outils → Paramètres généraux → Fichiers et modèles → Récupération** règle le délai, l’activation, les deux quotas et le choix automatique de **Garder pour plus tard** à la fermeture. Une erreur de conservation laisse le document ouvert. Les anciens journaux ne sont jamais évincés pour respecter les quotas.
 
 Au lancement ou dans **Fichier → Récupérer des documents**, sélectionner les entrées à restaurer ou à supprimer. La restauration vérifie l’intégrité du journal et la correspondance de la source avec sa taille, sa date et, sous Unix, son identité sur le disque. Si la source manque ou a changé, on peut examiner l’original séparément. La récupération ne modifie aucun fichier d’origine. Un enregistrement explicite reste nécessaire. La reprise inclut les modifications, les annulations et rétablissements depuis le dernier enregistrement, la position du curseur, le verrouillage et l’ordre des octets.
 
@@ -1212,7 +1218,7 @@ Les rendus restent liés au résultat du modèle dans l’onglet actif. Une nouv
 
 ### Graphe de données
 
-Ouvrez **Affichage → Graphe de données** et cliquez sur **Exemple** pour partir d’une sélection, ou sur **Ajouter un nœud** pour composer votre graphe. Glissez entre deux ports de même couleur ou cliquez sur chacun à son tour. Une sortie accepte plusieurs destinations. Chaque entrée reçoit une seule liaison. Seul le port **Retour** d’une boucle accepte un cycle.
+Ouvrez **Outils → Graphe de données** et cliquez sur **Exemple** pour partir d’une sélection, ou sur **Ajouter un nœud** pour composer votre graphe. Glissez entre deux ports de même couleur ou cliquez sur chacun à son tour. Une sortie accepte plusieurs destinations. Chaque entrée reçoit une seule liaison. Seul le port **Retour** d’une boucle accepte un cycle.
 
 Déplacez un nœud par glissement. Pour modifier une constante ou une annotation, sélectionnez-la, saisissez sa valeur sous le graphe puis cliquez sur **Appliquer**. Cliquez sur une liaison ou un nœud puis sur **Supprimer** pour le retirer. Les flèches d’annulation et de rétablissement conservent jusqu’à 32 étapes propres au graphe.
 
@@ -1275,7 +1281,7 @@ Essayez les [règles BMP, WAVE et PNG](examples/classification/formats.yar). Cli
 
 ### Catalogue de ressources
 
-Ouvrez **Affichage → Catalogue de ressources** ou saisissez `catalogue` dans **Ctrl+P**. La fenêtre peut se déplacer sur un autre écran. Les **Exemples intégrés** sont disponibles hors ligne. Filtrez par type, catégorie ou auteur, ou recherchez un nom, une description, un masque ou des octets de signature. **Installés** limite la liste aux fichiers présents. **Plus récents** trie par date de publication. **Actualiser** relit la source et vérifie les fichiers locaux.
+Ouvrez **Outils → Modèles et scripts → Catalogue de ressources** ou saisissez `catalogue` dans **Ctrl+P**. La fenêtre peut se déplacer sur un autre écran. Les **Exemples intégrés** sont disponibles hors ligne. Filtrez par type, catégorie ou auteur, ou recherchez un nom, une description, un masque ou des octets de signature. **Installés** limite la liste aux fichiers présents. **Plus récents** trie par date de publication. **Actualiser** relit la source et vérifie les fichiers locaux.
 
 Pour essayer une mise à jour sans réseau, chargez [mesures-1.hfpkg](examples/catalogue/mesures-1.hfpkg), sélectionnez `capteur.hexpat`, puis **Installer**. Vérifiez le chemin et les permissions déclarées et confirmez. Recommencez avec `station.bt`. Chargez ensuite [mesures-2.hfpkg](examples/catalogue/mesures-2.hfpkg). **Mettre à jour** ne traite que le fichier choisi. **Tout mettre à jour** traite toutes les mises à jour complètes disponibles dans la source, y compris les lignes hors filtre. La confirmation en donne la liste. Une erreur laisse les autres mises à jour se poursuivre. L’arrêt prend effet entre deux fichiers. Appliquée avec **F5** aux octets `D7 00 B7 01`, la première version lit 215. La seconde lit également 439 pour l’humidité.
 
@@ -1322,14 +1328,14 @@ Le [format des paquets locaux](examples/catalogue/README.md) décrit les catégo
 
 ### Préparer une ressource à partager
 
-1. Dans **Affichage → Catalogue de ressources**, choisissez **Préparer un paquet…**, sélectionnez [thermo.bt](examples/catalogue/thermo.bt) puis cliquez sur **Préparer la fiche**.
+1. Dans **Outils → Modèles et scripts → Catalogue de ressources**, choisissez **Préparer un paquet…**, sélectionnez [thermo.bt](examples/catalogue/thermo.bt) puis cliquez sur **Préparer la fiche**.
 2. Vérifiez le nom du fichier, la famille, l’auteur, la version, la date, l’objet et la catégorie. Complétez **Historique** avec les modifications de cette version. Vous pouvez préciser les prérequis, les autorisations et les critères de reconnaissance. Pour cet exemple, le masque `*.hfm` et les octets `48 46 01` correspondent à [thermo.hfm](examples/catalogue/thermo.hfm).
 3. Cliquez sur **Vérifier le paquet**. Consultez **catalogue.json** et **Fichier joint**. Le paquet contient exactement la copie lue sur disque à la première étape. Pour prendre en compte des modifications ultérieures, utilisez **Modifier la fiche → Changer de fichier** et relisez le fichier.
 4. Choisissez un nouveau fichier `.hfpkg`, cochez la confirmation, puis cliquez sur **Exporter le paquet**. **Ouvrir le paquet** permet de contrôler le résultat dans le catalogue. Le partage reste manuel. HexaForge n’envoie rien.
 
 ### Scripts 010
 
-Ouvrez un fichier `.1sc` pour l’éditer en vue texte. **Affichage → Scripts 010**, également disponible avec **Ctrl+P** puis `scripts`, ouvre une fenêtre déplaçable sur un autre écran. Vous pouvez y créer un script et choisir la cible, la sélection éventuelle, les arguments et le seul modèle `.bt` autorisé pour cette exécution.
+Ouvrez un fichier `.1sc` pour l’éditer en vue texte. **Outils → Modèles et scripts → Scripts 010**, également disponible avec **Ctrl+P** puis `scripts`, ouvre une fenêtre déplaçable sur un autre écran. Vous pouvez y créer un script et choisir la cible, la sélection éventuelle, les arguments et le seul modèle `.bt` autorisé pour cette exécution.
 
 Pour essayer, ouvrez [paire.bin](examples/scripts/paire.bin), [permuter.1sc](examples/scripts/permuter.1sc) et [paire.bt](examples/models/paire.bt). Dans **Scripts 010**, choisissez ces trois onglets et saisissez `mesures` comme argument. **Exécuter le script** affiche les valeurs 9 et 5, le retour 9 et les octets avant et après. **Appliquer à la cible** permute les deux mesures en mémoire. **Ctrl+Z** annule l’ensemble en une étape. **Ctrl+S** enregistre le document actif.
 
@@ -1337,7 +1343,7 @@ L’ouverture seule d’un script ne l’exécute pas. Le [guide des scripts](do
 
 ### Mes modèles et scripts
 
-Dans **Affichage → Mes modèles et scripts**, installez [session.1sc](examples/scripts/session.1sc), puis choisissez **Définir…** et tapez un raccourci libre, par exemple **Ctrl+Maj+F7**. Cliquez sur **Enregistrer la règle**. Avec [paire.bin](examples/scripts/paire.bin) actif, ce raccourci ouvre la fenêtre **Scripts 010** et affiche la taille de la cible, 4 octets.
+Dans **Outils → Modèles et scripts → Mes modèles et scripts**, installez [session.1sc](examples/scripts/session.1sc), puis choisissez **Définir…** et tapez un raccourci libre, par exemple **Ctrl+Maj+F7**. Cliquez sur **Enregistrer la règle**. Avec [paire.bin](examples/scripts/paire.bin) actif, ce raccourci ouvre la fenêtre **Scripts 010** et affiche la taille de la cible, 4 octets.
 
 Vous pouvez aussi [classer les ressources et régler leur lancement](docs/modeles.md#règles-de-lancement). Les automatismes sont désactivés par défaut. Le **Journal des lancements** affiche les résultats et signale les sources qui ont changé depuis votre accord.
 
@@ -1404,7 +1410,7 @@ La grille affiche `00` pour une valeur nulle, `--` pour une plage non mappée, `
 
 **Fichier → Importer Intel HEX ou S-Record** ouvre une vue décodée en lecture seule. La commande `cargo run --release -- --records image.hex` fait de même. Par défaut, une ouverture ordinaire conserve le texte du fichier. Les lecteurs [Intel HEX](https://srecord.sourceforge.net/man/man5/srec_intel.5.html) et [Motorola S-Record](https://srecord.sourceforge.net/man/man5/srec_motorola.5.html) vérifient les longueurs et les sommes de contrôle. Ils rejettent les chevauchements.
 
-**Préférences de fichiers → Intel / Motorola** règle l’import automatique pour les extensions `.hex`, `.ihex`, `.ihx`, `.srec`, `.s19`, `.s28`, `.s37` et `.mot`. La commande **Ouvrir sans import automatique** reste disponible lorsque cette option est active. Choisissez séparément l’unité des adresses de chaque famille, la valeur de remplissage éventuelle et le retrait du vide initial. Si la première adresse devient la base de l’onglet, le premier octet de données se retrouve à l’offset physique zéro.
+**Fichiers et modèles → Intel / Motorola** règle l’import automatique pour les extensions `.hex`, `.ihex`, `.ihx`, `.srec`, `.s19`, `.s28`, `.s37` et `.mot`. La commande **Ouvrir sans import automatique** reste disponible lorsque cette option est active. Choisissez séparément l’unité des adresses de chaque famille, la valeur de remplissage éventuelle et le retrait du vide initial. Si la première adresse devient la base de l’onglet, le premier octet de données se retrouve à l’offset physique zéro.
 
 **Fichier → Exporter → Intel HEX ou Motorola S-Record** prévisualise le document ou la sélection. Intel 8 utilise des adresses de 16 bits, Intel 16 un adressage segmenté sur 20 bits et Intel 32 des adresses linéaires sur 32 bits. S19, S28 et S37 utilisent respectivement 16, 24 et 32 bits. Indiquez la première adresse en octets. En [mode mots de 16 bits](https://www.sweetscape.com/010editor/manual/ImportExport.htm), les adresses écrites sont divisées par deux. Un début de région impair est refusé. Les compteurs de longueur restent en octets.
 

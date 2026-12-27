@@ -641,7 +641,7 @@ impl Icon {
                     }
                 }
             }
-            Command(KeySettings | ToolbarSettings | FileSettings) => {
+            Command(KeySettings | ToolbarSettings | FileSettings | Action::Settings) => {
                 Self::Settings.draw(p, c, size, color)
             }
             Command(Analyse) => {
