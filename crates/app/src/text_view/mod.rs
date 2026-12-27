@@ -267,11 +267,13 @@ impl View {
             } else {
                 self.maximum
             },
+            words: self.wrap,
         }
     }
     pub(crate) fn model_layout(&self) -> Option<Layout> {
         self.visible.then(|| Layout {
             columns: 4096,
+            words: false,
             ..self.layout()
         })
     }

@@ -8,6 +8,7 @@ fn sample(data: Vec<u8>, encoding: Encoding, columns: u64) -> io::Result<(Code, 
     let idx = Arc::new(Index::build(
         &source,
         Layout {
+            words: false,
             encoding,
             columns,
             tab: 4,

@@ -1,7 +1,7 @@
 //! Index clairsemé des lignes logiques et des retours visuels.
 use crate::text::{Decoder, Encoding, Ending};
 use hexaforge_core::Snapshot;
-use std::io;
+use std::{collections::VecDeque, io};
 use unicode_width::UnicodeWidthChar;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -9,6 +9,8 @@ pub struct Layout {
     pub encoding: Encoding,
     pub tab: u64,
     pub columns: u64,
+    /// Break long lines between words when possible.
+    pub words: bool,
 }
 impl Default for Layout {
     fn default() -> Self {
@@ -16,6 +18,7 @@ impl Default for Layout {
             encoding: Encoding::Utf8,
             tab: 4,
             columns: 4096,
+            words: false,
         }
     }
 }
@@ -79,7 +82,10 @@ struct Reader<'a> {
     layout: Layout,
     head: Anchor,
     decoder: Decoder<'a>,
-    look: Option<Token>,
+    /// Characters read but left to the next row.
+    look: VecDeque<Token>,
+    /// Characters read since the last possible break.
+    tail: Vec<Token>,
 }
 impl<'a> Reader<'a> {
     fn new(source: &'a Snapshot, layout: Layout, head: Anchor) -> io::Result<Self> {
@@ -87,11 +93,12 @@ impl<'a> Reader<'a> {
             layout,
             head,
             decoder: Decoder::new(source, head.offset..source.len(), layout.encoding)?,
-            look: None,
+            look: VecDeque::new(),
+            tail: vec![],
         })
     }
     fn take(&mut self) -> io::Result<Option<Token>> {
-        if let Some(t) = self.look.take() {
+        if let Some(t) = self.look.pop_front() {
             return Ok(Some(t));
         }
         let at = self.decoder.position();
@@ -114,6 +121,10 @@ impl<'a> Reader<'a> {
             cells: vec![],
             width: 0,
         };
+        // End of the last word: cells, width and offset.
+        let mut stop = None;
+        let mut filled = false;
+        self.tail.clear();
         while let Some(t) = self.take()? {
             let c = t.c;
             if matches!(c, '\r' | '\n' | '\u{85}') {
@@ -125,7 +136,7 @@ impl<'a> Reader<'a> {
                             Ending::CrLf
                         }
                         next => {
-                            self.look = next;
+                            self.look.extend(next);
                             Ending::Cr
                         }
                     },
@@ -140,7 +151,16 @@ impl<'a> Reader<'a> {
                 c.width().unwrap_or(1).max(1) as u64
             };
             if row.width > 0 && row.width + width > self.layout.columns {
-                self.look = Some(t);
+                self.look.push_front(t);
+                if let Some((cells, width, end)) = stop {
+                    for t in self.tail.drain(..).rev() {
+                        self.look.push_front(t);
+                    }
+                    row.cells.truncate(cells);
+                    row.width = width;
+                    row.content_end = end;
+                    row.end = end;
+                }
                 break;
             }
             if capture {
@@ -155,6 +175,17 @@ impl<'a> Reader<'a> {
             row.width += width;
             row.content_end = t.end;
             row.end = t.end;
+            if self.layout.words {
+                let space = c.is_whitespace() && !matches!(c, '\u{a0}' | '\u{202f}');
+                filled |= !space;
+                // An indentation stays with its first word.
+                if filled && (space || width == 2) {
+                    stop = Some((row.cells.len(), row.width, row.end));
+                    self.tail.clear();
+                } else {
+                    self.tail.push(t);
+                }
+            }
         }
         let line_break = row.ending != Ending::Keep;
         self.head = Anchor {
@@ -281,9 +312,11 @@ impl Index {
         } else {
             0
         };
+        // Between words, a row also depends on the word that starts the next one.
+        let margin = 8 + if layout.words { 4 * layout.columns } else { 0 };
         let first = self
             .anchors
-            .partition_point(|h| h.offset < edit.offset.saturating_sub(8))
+            .partition_point(|h| h.offset < edit.offset.saturating_sub(margin))
             .saturating_sub(1);
         let h = if first == 0 {
             Anchor {
@@ -478,6 +511,7 @@ mod tests {
                 encoding,
                 tab: 4,
                 columns: 6,
+                words: false,
             };
             let idx = index("\u{feff}a\t界z\r\n\rX\nÿ\u{85}", layout)?;
             assert_eq!(idx.breaks, [1, 1, 1, 1]);
@@ -512,6 +546,73 @@ mod tests {
         assert_eq!(idx.line(7501)?.start, 45000);
         assert_eq!(idx.page(8250, 30)?[29].number, 8280);
         assert!(Index::build(&s, Layout::default(), &mut |_, _| false).is_err());
+        Ok(())
+    }
+    #[test]
+    fn long_lines_break_between_words() -> io::Result<()> {
+        let layout = Layout {
+            columns: 8,
+            words: true,
+            ..Default::default()
+        };
+        let rows = |text: &str| -> io::Result<Vec<String>> {
+            let idx = index(text, layout)?;
+            let rows = idx.page(0, idx.rows)?;
+            let mut end = 0;
+            for row in &rows {
+                assert!(row.start == end && row.width <= 8);
+                assert_eq!(idx.locate(row.start)?.index, row.index);
+                end = row.end;
+            }
+            assert_eq!(end, idx.source.len());
+            Ok(rows
+                .iter()
+                .map(|r| r.cells.iter().map(|g| g.c).collect())
+                .collect())
+        };
+        assert_eq!(rows("un deux trois\nab")?, ["un deux ", "trois", "ab"]);
+        assert_eq!(rows("    abcdef gh")?, ["    abcd", "ef gh"]);
+        assert_eq!(rows("a 123456789012 b")?, ["a ", "12345678", "9012 b"]);
+        assert_eq!(rows("ab 12\u{a0}345 c")?, ["ab ", "12\u{a0}345 c"]);
+        assert_eq!(rows("")?, [""]);
+        Ok(())
+    }
+    #[test]
+    fn edits_update_word_breaks_like_a_new_index() -> io::Result<()> {
+        let layout = Layout {
+            columns: 40,
+            words: true,
+            ..Default::default()
+        };
+        let mut text = String::new();
+        for i in 0..9000 {
+            text += &"x".repeat(1 + i * 7 % 23);
+            text.push(if i % 97 == 0 { '\n' } else { ' ' });
+        }
+        let mut doc = hexaforge_core::Document::default();
+        doc.replace(0..0, text.into_bytes(), "Essai")?;
+        let mut idx = Index::build(doc.snapshot(), layout, &mut |_, _| true)?;
+        let mut updated = 0;
+        for i in 0..400_u64 {
+            let at = i * 7919 % (doc.len() - 40);
+            let new = [&b""[..], b"y", b" ", b"\n", b"un mot long"][i as usize % 5];
+            doc.replace(at..at + i % 30, new.to_vec(), "Essai")?;
+            let full = Index::build(doc.snapshot(), layout, &mut |_, _| true)?;
+            if let Some(next) = idx.updated(&doc)? {
+                updated += 1;
+                assert_eq!((next.rows, next.lines), (full.rows, full.lines), "{i}");
+                for row in [next.locate(at)?.index, next.rows / 2, next.rows - 1] {
+                    let (a, b) = (next.row(row)?, full.row(row)?);
+                    assert_eq!(
+                        (a.start, a.end, a.column),
+                        (b.start, b.end, b.column),
+                        "{i}"
+                    );
+                }
+            }
+            idx = full;
+        }
+        assert!(updated > 300, "{updated}");
         Ok(())
     }
 }

@@ -286,6 +286,7 @@ mod tests {
         let idx = Index::build(
             &data,
             Layout {
+                words: false,
                 encoding: Encoding::Utf8,
                 tab: 4,
                 columns: 80,

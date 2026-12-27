@@ -173,6 +173,7 @@ mod tests {
             let index = Arc::new(Index::build(
                 &Snapshot::bytes(bytes),
                 Layout {
+                    words: false,
                     encoding: Encoding::Utf16Le,
                     tab: 4,
                     columns: 3,

@@ -10,6 +10,7 @@ fn run(code: &str, data: &[u8], encoding: Option<Encoding>) -> Result<Report, la
     let source = Snapshot::bytes([b"before\n".as_slice(), data, b"\nafter"].concat());
     let mut request = Request::new(Language::Template, 7..7 + data.len() as u64);
     Arc::make_mut(&mut request.editor).text = encoding.map(|encoding| Layout {
+        words: false,
         encoding,
         tab: 4,
         columns: 11,

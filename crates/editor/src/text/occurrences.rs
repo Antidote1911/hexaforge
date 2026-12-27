@@ -144,6 +144,7 @@ mod tests {
         Ok(Arc::new(Index::build(
             &source,
             Layout {
+                words: false,
                 encoding,
                 columns,
                 tab: 4,

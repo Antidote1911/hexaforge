@@ -48,6 +48,7 @@ impl Cleanup {
         let idx = Index::build(
             source,
             Layout {
+                words: false,
                 encoding,
                 tab: 4,
                 columns: 4096,
