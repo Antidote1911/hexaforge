@@ -6,6 +6,7 @@
 [![téléchargements](https://img.shields.io/github/downloads/Antidote1911/hexaforge/total?label=t%C3%A9l%C3%A9chargements&color=2fae8f)](https://github.com/Antidote1911/hexaforge/releases)
 [![Build](https://github.com/Antidote1911/hexaforge/actions/workflows/linux-appimage.yml/badge.svg)](https://github.com/Antidote1911/hexaforge/actions/workflows/linux-appimage.yml)
 ![système](https://img.shields.io/badge/syst%C3%A8me-Linux%20x86--64-6f5bd6)
+[![licence](https://img.shields.io/badge/licence-GPL%20v3-blue)](LICENSE)
 
 **Voyez ce que contient vraiment un fichier, et modifiez-le.**
 
@@ -57,3 +58,5 @@ Quelque chose ne marche pas, ou vous avez une idée ? [Ouvrez un ticket](https:/
 ## Pour aller plus loin
 
 **[Documentation technique](README.technical.md)** : tous les outils, la ligne de commande, les modèles de fichiers, la compilation.
+
+HexaForge est un logiciel libre, sous licence [GPL v3](LICENSE). Il utilise aussi [d'autres bibliothèques](docs/licences.tsv), chacune sous sa propre licence.

@@ -15,5 +15,6 @@ desktop-file-validate "$desktop"
 
 install -Dm644 -t "$prefix/share/doc/hexaforge" README.md README.fr.md README.technical.md
 install -Dm644 -t "$prefix/share/doc/hexaforge/docs" docs/*.md docs/*.tsv
+install -Dm644 LICENSE "$prefix/share/licenses/hexaforge/LICENSE"
 install -Dm644 crates/core/native/hashlibplus/LICENSE "$prefix/share/licenses/hexaforge/HashLibPlus/LICENSE"
 install -Dm644 -t "$prefix/share/licenses/hexaforge/Capstone" crates/editor/native/capstone6/LICENSES/*

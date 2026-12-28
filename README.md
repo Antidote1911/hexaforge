@@ -6,6 +6,7 @@
 [![downloads](https://img.shields.io/github/downloads/Antidote1911/hexaforge/total?label=downloads&color=2fae8f)](https://github.com/Antidote1911/hexaforge/releases)
 [![Build](https://github.com/Antidote1911/hexaforge/actions/workflows/linux-appimage.yml/badge.svg)](https://github.com/Antidote1911/hexaforge/actions/workflows/linux-appimage.yml)
 ![platform](https://img.shields.io/badge/platform-Linux%20x86--64-6f5bd6)
+[![license](https://img.shields.io/badge/license-GPL%20v3-blue)](LICENSE)
 
 **See what is really inside a file, and change it.**
 
@@ -59,3 +60,5 @@ Something does not work, or you have an idea? [Open an issue](https://github.com
 ## To go further
 
 **[Technical documentation (in French)](README.technical.md)**: every tool, the command line, file templates, building from source.
+
+HexaForge is free software, under the [GPL v3](LICENSE) license. It also uses [other libraries](docs/licences.tsv), each under its own license.
