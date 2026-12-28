@@ -3,6 +3,8 @@ mod compat;
 mod crc;
 mod extra;
 use crate::Snapshot;
+use crate::language::tr;
+use crate::say;
 pub use crc::{Crc, PROFILES};
 use digest::DynDigest;
 pub use extra::{BUFFERED_LIMIT, DEFAULT_SIP_KEY, Extra, Parameters};
@@ -70,9 +72,9 @@ impl Addition {
             .iter()
             .all(|n| (8..=64).contains(n) && n % 8 == 0)
         {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "La largeur de la somme doit être comprise entre 1 et 8 octets",
-            ));
+            )));
         }
         Ok(Self {
             params,
@@ -215,7 +217,7 @@ fn included(
         || range.end > source.len()
         || excluded.iter().any(|r| r.start > r.end)
     {
-        return Err(io::Error::other("Plage de calcul invalide"));
+        return Err(io::Error::other(tr("Plage de calcul invalide")));
     }
     let mut skip = excluded.to_vec();
     skip.sort_unstable_by_key(|r| r.start);
@@ -267,7 +269,7 @@ pub fn calculate_with(
     progress: &mut dyn FnMut(u64, u64) -> bool,
 ) -> io::Result<Report> {
     if algorithms.is_empty() {
-        return Err(io::Error::other("Choisissez au moins un calcul"));
+        return Err(io::Error::other(tr("Choisissez au moins un calcul")));
     }
     let parts = included(source, range, excluded)?;
     let total = parts.iter().map(|r| r.end - r.start).sum::<u64>();
@@ -277,8 +279,8 @@ pub fn calculate_with(
             _ => None,
         })
     {
-        return Err(io::Error::other(format!(
-            "{} exige une entrée de 16 Mio au plus. Réduisez la plage ou décochez les calculs en mémoire.",
+        return Err(io::Error::other(say!(
+            "{} exige une entrée de 16 Mio au plus. Réduisez la plage ou décochez les calculs en mémoire." => "{} requires an input of at most 16 MiB. Reduce the range or clear the in-memory calculations.",
             method.name()
         )));
     }
@@ -289,7 +291,7 @@ pub fn calculate_with(
         .collect::<io::Result<Vec<_>>>()?;
     let mut bytes = 0;
     let mut buf = vec![0; total.min(128 << 10) as usize];
-    let interrupted = || io::Error::new(io::ErrorKind::Interrupted, "Calcul interrompu");
+    let interrupted = || io::Error::new(io::ErrorKind::Interrupted, tr("Calcul interrompu"));
     source.check_sources()?;
     let mut used = 0usize;
     for part in parts {

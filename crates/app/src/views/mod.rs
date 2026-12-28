@@ -5,6 +5,7 @@ pub(crate) use settings::Settings as Preferences;
 #[cfg(test)]
 mod tests;
 
+use crate::interface::tr;
 use crate::{App, Tab, columns::Columns, grid::Grid, text_view::View, timeline::TabId};
 use hexaforge_editor::Cursor;
 use std::{
@@ -349,7 +350,7 @@ impl App {
             }
             Duplicate | Right | Below => {
                 if views.items.len().saturating_sub(self.tabs.len()) >= 64 {
-                    return Err(io::Error::other("Limite de 64 vues supplémentaires"));
+                    return Err(io::Error::other(tr("Limite de 64 vues supplémentaires")));
                 }
                 let target = if cmd == Duplicate {
                     group

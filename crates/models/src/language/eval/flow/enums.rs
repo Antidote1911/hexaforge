@@ -1,5 +1,7 @@
 use super::*;
 use crate::language::string::Units;
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 
 impl Engine<'_, '_> {
     pub(super) fn parse_flags(&mut self, text: &str, at: Place) -> Result<i128> {
@@ -14,7 +16,12 @@ impl Engine<'_, '_> {
                 .get(name)
                 .and_then(|v| u64::try_from(*v).ok())
                 .or_else(|| u64::from_str_radix(name.strip_prefix("0x")?, 16).ok())
-                .ok_or_else(|| Error::data(at.line, format!("Drapeau inconnu · {name}")))?;
+                .ok_or_else(|| {
+                    Error::data(
+                        at.line,
+                        say!("Drapeau inconnu · {name}" => "Unknown flag · {name}"),
+                    )
+                })?;
             bits |= value;
         }
         Ok(i128::from(bits as i64))
@@ -31,7 +38,7 @@ impl Engine<'_, '_> {
         let bad = || {
             Error::new(
                 at.line,
-                "Une variable ou une constante d’énumération est attendue",
+                tr("Une variable ou une constante d’énumération est attendue"),
             )
         };
         let value = if let Some(i) = self.local_scope(&path) {
@@ -66,7 +73,7 @@ impl Engine<'_, '_> {
         if n > 8 || names.len() > 128 {
             return Err(Error::new(
                 at.line,
-                "Drapeaux limités à 64 bits et 128 entrées",
+                tr("Drapeaux limités à 64 bits et 128 entrées"),
             ));
         }
         let mask = u64::MAX >> (64 - 8 * n);

@@ -6,6 +6,8 @@ pub mod occurrences;
 pub mod rewrite;
 pub mod strings;
 pub mod table;
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 use hexaforge_core::{Snapshot, charset::Page};
 use std::{
     io::{self, Write},
@@ -73,8 +75,8 @@ impl Encoding {
         let mut buf = [0; 4];
         for c in text.chars() {
             let n = self.encode(c, &mut buf).ok_or_else(|| {
-                io::Error::other(format!(
-                    "U+{:04X} ne peut pas être écrit en {}",
+                io::Error::other(say!(
+                    "U+{:04X} ne peut pas être écrit en {}" => "U+{:04X} cannot be written in {}",
                     c as u32,
                     self.name()
                 ))
@@ -153,7 +155,7 @@ pub struct Decoder<'a> {
 impl<'a> Decoder<'a> {
     pub fn new(source: &'a Snapshot, range: Range<u64>, encoding: Encoding) -> io::Result<Self> {
         if range.start > range.end || range.end > source.len() {
-            return Err(io::Error::other("Plage de texte invalide"));
+            return Err(io::Error::other(tr("Plage de texte invalide")));
         }
         Ok(Self {
             source,
@@ -171,7 +173,7 @@ impl<'a> Decoder<'a> {
         if self.index == self.buf.len() {
             let n = (self.end - self.pos).min(PAGE as u64) as usize;
             if n == 0 {
-                return Err(invalid(at, "Caractère tronqué en fin de plage"));
+                return Err(invalid(at, tr("Caractère tronqué en fin de plage")));
             }
             self.buf.resize(n, 0);
             self.source.read(self.pos, &mut self.buf)?;
@@ -232,13 +234,17 @@ impl<'a> Decoder<'a> {
                 for b in &mut bytes[initial..width] {
                     *b = self.byte(at)?;
                 }
-                page.decode(&bytes[..width])
-                    .ok_or_else(|| invalid(at, &format!("Suite invalide en {}", page.name())))?
+                page.decode(&bytes[..width]).ok_or_else(|| {
+                    invalid(
+                        at,
+                        &say!("Suite invalide en {}" => "Invalid {} sequence", page.name()),
+                    )
+                })?
             }
             Ascii | Latin1 => {
                 let b = self.byte(at)?;
                 if self.encoding == Ascii && b >= 128 {
-                    return Err(invalid(at, "Octet hors ASCII"));
+                    return Err(invalid(at, tr("Octet hors ASCII")));
                 }
                 b as char
             }
@@ -247,7 +253,7 @@ impl<'a> Decoder<'a> {
                 if first < 128 {
                     return Ok(Some(first as char));
                 }
-                let bad = || invalid(at, "Suite UTF-8 invalide");
+                let bad = || invalid(at, tr("Suite UTF-8 invalide"));
                 let n = match first {
                     0xC2..=0xDF => 2,
                     0xE0..=0xEF => 3,
@@ -273,7 +279,7 @@ impl<'a> Decoder<'a> {
                 char::decode_utf16(std::iter::once(first).chain(second))
                     .next()
                     .unwrap()
-                    .map_err(|_| invalid(at, "Suite UTF-16 invalide"))?
+                    .map_err(|_| invalid(at, tr("Suite UTF-16 invalide")))?
             }
             Utf32Le | Utf32Be => {
                 let bytes = [
@@ -287,7 +293,8 @@ impl<'a> Decoder<'a> {
                 } else {
                     u32::from_be_bytes(bytes)
                 };
-                char::from_u32(code).ok_or_else(|| invalid(at, "Point de code UTF-32 invalide"))?
+                char::from_u32(code)
+                    .ok_or_else(|| invalid(at, tr("Point de code UTF-32 invalide")))?
             }
         };
         Ok(Some(c))
@@ -341,7 +348,7 @@ impl Writer<'_> {
             .stats
             .bytes
             .checked_add(bytes.len() as u64)
-            .ok_or_else(|| io::Error::other("Texte converti trop grand"))?;
+            .ok_or_else(|| io::Error::other(tr("Texte converti trop grand")))?;
         if self.stats.sample.len() < 32 {
             self.stats
                 .sample
@@ -363,13 +370,13 @@ impl Writer<'_> {
             let Some(replacement) = self.settings.replace else {
                 return Err(invalid(
                     at,
-                    &format!("U+{:04X} ne peut pas être écrit en {}", c as u32, to.name()),
+                    &say!("U+{:04X} ne peut pas être écrit en {}" => "U+{:04X} cannot be written in {}", c as u32, to.name()),
                 ));
             };
             c = replacement;
             self.stats.replacements += 1;
             to.encode(c, &mut buf)
-                .ok_or_else(|| invalid(at, "Caractère de remplacement incompatible"))?
+                .ok_or_else(|| invalid(at, tr("Caractère de remplacement incompatible")))?
         };
         sample(&mut self.stats.after, c);
         self.emit(&buf[..n])
@@ -419,17 +426,17 @@ impl Conversion {
             Bom::Remove => false,
         };
         if output_bom && self.to.bom().is_empty() {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "La destination ne gère pas le BOM. Choisissez Retirer.",
-            ));
+            )));
         }
         if self
             .replace
             .is_some_and(|c| self.to.encode(c, &mut [0; 4]).is_none())
         {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Le caractère de remplacement est incompatible avec la destination",
-            ));
+            )));
         }
         let mut w = Writer {
             out,
@@ -452,7 +459,7 @@ impl Conversion {
                 if !progress(at - range.start, size) {
                     return Err(io::Error::new(
                         io::ErrorKind::Interrupted,
-                        "Conversion annulée",
+                        tr("Conversion annulée"),
                     ));
                 }
                 next = at.saturating_add(PAGE as u64);

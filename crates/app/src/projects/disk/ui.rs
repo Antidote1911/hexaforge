@@ -1,4 +1,6 @@
 use super::*;
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{App, job::Job, preferences::Recent, projects::Command, theme::*, widgets};
 use eframe::egui::*;
 use std::time::Duration;
@@ -15,13 +17,13 @@ enum Edit {
 impl Edit {
     fn title(&self) -> &'static str {
         match self {
-            Self::New(false) => "Créer un fichier vide",
-            Self::New(true) => "Créer un dossier",
-            Self::Rename(_) => "Renommer",
-            Self::Paste(_, true) => "Déplacer ici",
-            Self::Paste(_, false) => "Copier ici",
-            Self::Remove(_) => "Mettre à la corbeille",
-            Self::Restore(_) => "Restaurer",
+            Self::New(false) => tr("Créer un fichier vide"),
+            Self::New(true) => tr("Créer un dossier"),
+            Self::Rename(_) => tr("Renommer"),
+            Self::Paste(_, true) => tr("Déplacer ici"),
+            Self::Paste(_, false) => tr("Copier ici"),
+            Self::Remove(_) => tr("Mettre à la corbeille"),
+            Self::Restore(_) => tr("Restaurer"),
         }
     }
     fn action(&self, dir: &Path, name: &str) -> io::Result<Action> {
@@ -76,13 +78,19 @@ fn row(ui: &mut Ui, item: &Item, s: &Session, height: f32, selected: bool) -> Re
             .folders
             .iter()
             .any(|f| f.path == item.path)
-            .then_some("Synchronisé")
+            .then_some(tr("Synchronisé"))
     } else {
         s.data
             .members
             .iter()
             .find(|m| m.path == item.path)
-            .map(|m| if m.id.is_some() { "Ouvert" } else { "Source" })
+            .map(|m| {
+                if m.id.is_some() {
+                    tr("Ouvert")
+                } else {
+                    "Source"
+                }
+            })
     };
     let mid = r.center().y;
     let col = r.right() - 258.;
@@ -114,7 +122,7 @@ fn row(ui: &mut Ui, item: &Item, s: &Session, height: f32, selected: bool) -> Re
         );
     }
     let size = if item.dir {
-        "Dossier".into()
+        tr("Dossier").into()
     } else {
         format!("{} o", item.size)
     };
@@ -159,7 +167,7 @@ impl Manager {
         self.listing = Listing::default();
         self.rows.clear();
         self.scan = Some(Job::named(
-            "Lecture du dossier du projet",
+            tr("Lecture du dossier du projet"),
             move |progress| root.list(&dir, progress),
         ));
     }
@@ -205,11 +213,11 @@ impl Manager {
         match edit {
             Edit::Remove(item) => {
                 ui.label(mono(item.path.display().to_string(), colors().warning));
-                ui.label("Cette entrée et son contenu seront déplacés dans la corbeille locale du projet.");
+                ui.label(tr("Cette entrée et son contenu seront déplacés dans la corbeille locale du projet."));
             }
             Edit::Restore(ticket) => {
                 ui.label(mono(ticket.to.display().to_string(), colors().value));
-                ui.label("Le chemin d’origine doit être libre.");
+                ui.label(tr("Le chemin d’origine doit être libre."));
             }
             _ => {
                 if let Edit::Paste(item, _) | Edit::Rename(item) = edit {
@@ -220,21 +228,21 @@ impl Manager {
                     TextEdit::singleline(&mut self.name)
                         .char_limit(255)
                         .desired_width(f32::INFINITY)
-                        .hint_text("Nom sans chemin"),
+                        .hint_text(tr("Nom sans chemin")),
                 );
                 if std::mem::take(&mut self.focus) {
                     field.request_focus();
                 }
                 enter = field.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
-                ui.label(small(
+                ui.label(small(tr(
                     "Un fichier ou un dossier existant ne sera jamais remplacé.",
-                ));
+                )));
             }
         }
         let mut cancel = false;
         ui.horizontal(|ui| {
             enter |= ui.button(edit.title()).clicked();
-            cancel = ui.button("Annuler").clicked();
+            cancel = ui.button(tr("Annuler")).clicked();
         });
         if cancel {
             self.dismiss();
@@ -258,22 +266,22 @@ impl Manager {
             .find(|e| Some(&e.path) == self.selected.as_ref())
             .cloned();
         ui.horizontal_wrapped(|ui| {
-            if ui.button("Nouveau fichier…").clicked() {
+            if ui.button(tr("Nouveau fichier…")).clicked() {
                 self.ask(Edit::New(false));
             }
-            if ui.button("Nouveau dossier…").clicked() {
+            if ui.button(tr("Nouveau dossier…")).clicked() {
                 self.ask(Edit::New(true));
             }
             if ui
-                .add_enabled(self.clipboard.is_some(), Button::new("Coller…"))
+                .add_enabled(self.clipboard.is_some(), Button::new(tr("Coller…")))
                 .clicked()
                 && let Some((item, cut)) = &self.clipboard
             {
                 self.ask(Edit::Paste(item.clone(), *cut));
             }
             if ui
-                .add_enabled(self.listing.last.is_some(), Button::new("Restaurer…"))
-                .on_hover_text("Restaurer la dernière entrée supprimée du projet")
+                .add_enabled(self.listing.last.is_some(), Button::new(tr("Restaurer…")))
+                .on_hover_text(tr("Restaurer la dernière entrée supprimée du projet"))
                 .clicked()
                 && let Some(ticket) = &self.listing.last
             {
@@ -282,17 +290,17 @@ impl Manager {
         });
         ui.horizontal_wrapped(|ui| {
             ui.add_enabled_ui(entry.is_some(), |ui| {
-                if ui.button("Ouvrir").clicked()
+                if ui.button(tr("Ouvrir")).clicked()
                     && let Some(item) = &entry
                 {
                     *open = Some(item.path.clone());
                 }
-                if ui.button("Renommer…").clicked()
+                if ui.button(tr("Renommer…")).clicked()
                     && let Some(item) = &entry
                 {
                     self.ask(Edit::Rename(item.clone()));
                 }
-                for (cut, title) in [(false, "Copier"), (true, "Couper")] {
+                for (cut, title) in [(false, tr("Copier")), (true, tr("Couper"))] {
                     if ui.button(title).clicked()
                         && let Some(item) = &entry
                     {
@@ -301,7 +309,7 @@ impl Manager {
                         self.error.clear();
                     }
                 }
-                if ui.button("Supprimer…").clicked()
+                if ui.button(tr("Supprimer…")).clicked()
                     && let Some(item) = &entry
                 {
                     self.ask(Edit::Remove(item.clone()));
@@ -310,7 +318,7 @@ impl Manager {
             if ui
                 .add_enabled(
                     entry.as_ref().is_some_and(|e| !e.dir),
-                    Button::new("Ajouter au projet"),
+                    Button::new(tr("Ajouter au projet")),
                 )
                 .clicked()
                 && let Some(item) = entry
@@ -319,12 +327,16 @@ impl Manager {
             }
         });
         if let Some((item, cut)) = &self.clipboard {
-            let label = if *cut { "À déplacer" } else { "À copier" };
+            let label = if *cut {
+                tr("À déplacer")
+            } else {
+                tr("À copier")
+            };
             let path = item.path.display().to_string();
             ui.horizontal(|ui| {
                 if ui
                     .small_button("×")
-                    .on_hover_text("Vider le presse-papiers du projet")
+                    .on_hover_text(tr("Vider le presse-papiers du projet"))
                     .clicked()
                 {
                     self.clipboard = None;
@@ -346,23 +358,23 @@ impl Manager {
         add: &mut Option<PathBuf>,
     ) {
         ui.horizontal(|ui| {
-            if ui.button("Racine").clicked() {
+            if ui.button(tr("Racine")).clicked() {
                 self.navigate(self.root.path.clone());
             }
             if ui
-                .add_enabled(self.dir != self.root.path, Button::new("Parent"))
+                .add_enabled(self.dir != self.root.path, Button::new(tr("Parent")))
                 .clicked()
                 && let Some(parent) = self.dir.parent()
             {
                 self.navigate(parent.into());
             }
-            if ui.button("Actualiser").clicked() {
+            if ui.button(tr("Actualiser")).clicked() {
                 self.refresh();
             }
             if ui
                 .add(
                     TextEdit::singleline(&mut self.filter)
-                        .hint_text("Filtrer par nom…")
+                        .hint_text(tr("Filtrer par nom…"))
                         .desired_width(f32::INFINITY),
                 )
                 .changed()
@@ -389,9 +401,9 @@ impl Manager {
                     ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::hover());
                 let p = ui.painter_at(r);
                 for (title, x, align) in [
-                    ("NOM", r.left() + 7., Align2::LEFT_CENTER),
-                    ("PROJET", r.right() - 258., Align2::LEFT_CENTER),
-                    ("TAILLE", r.right() - 10., Align2::RIGHT_CENTER),
+                    (tr("NOM"), r.left() + 7., Align2::LEFT_CENTER),
+                    (tr("PROJET"), r.right() - 258., Align2::LEFT_CENTER),
+                    (tr("TAILLE"), r.right() - 10., Align2::RIGHT_CENTER),
                 ] {
                     p.text(
                         pos2(x, r.center().y),
@@ -423,21 +435,21 @@ impl Manager {
             });
         ui.horizontal_wrapped(|ui| {
             let n = self.listing.items.len();
-            let label = if n > 1 { "entrées" } else { "entrée" };
+            let label = if n > 1 { tr("entrées") } else { tr("entrée") };
             ui.label(small(format!("{} / {n} {label}", self.rows.len())));
             let hidden = self.listing.hidden;
             if hidden > 0 {
                 let unit = if hidden == 1 {
-                    "entrée masquée ou protégée"
+                    tr("entrée masquée ou protégée")
                 } else {
-                    "entrées masquées ou protégées"
+                    tr("entrées masquées ou protégées")
                 };
                 ui.label(small(format!("·   {hidden} {unit}"))).on_hover_text(
-                    "Projets, corbeille, dépôt Git, liens, noms incompatibles et fichiers spéciaux",
+                    tr("Projets, corbeille, dépôt Git, liens, noms incompatibles et fichiers spéciaux"),
                 );
             }
             if self.rows.is_empty() {
-                ui.label(small("Aucune entrée à afficher"));
+                ui.label(small(tr("Aucune entrée à afficher")));
             }
         });
         if let Some(note) = &self.listing.warning {
@@ -465,14 +477,14 @@ impl App {
                 continue;
             };
             if new.is_some_and(|p| path.starts_with(p)) {
-                return Err(io::Error::other(
+                return Err(io::Error::other(tr(
                     "Un onglet utilise déjà le chemin de destination",
-                ));
+                )));
             }
             if old.is_some_and(|p| path.starts_with(p)) {
                 if !copy {
-                    return Err(io::Error::other(format!(
-                        "Fermez l’onglet « {} » avant de déplacer ou supprimer sa source",
+                    return Err(io::Error::other(say!(
+                        "Fermez l’onglet « {} » avant de déplacer ou supprimer sa source" => "Close the “{}” tab before moving or deleting its source",
                         t.title()
                     )));
                 }
@@ -482,8 +494,8 @@ impl App {
                     || t.save.is_some()
                     || t.loading
                 {
-                    return Err(io::Error::other(format!(
-                        "Vérifiez ou enregistrez « {} » avant la copie",
+                    return Err(io::Error::other(say!(
+                        "Vérifiez ou enregistrez « {} » avant la copie" => "Check or save “{}” before copying",
                         t.title()
                     )));
                 }
@@ -496,14 +508,14 @@ impl App {
                 && (s.data.members.iter().any(|m| m.path.starts_with(new))
                     || s.data.folders.iter().any(|f| f.path.starts_with(new)))
             {
-                return Err(io::Error::other("Ce chemin figure déjà dans le projet"));
+                return Err(io::Error::other(tr("Ce chemin figure déjà dans le projet")));
             }
             if self
                 .books
                 .annotated()
                 .any(|entry| entry.path.starts_with(new))
             {
-                return Err(io::Error::other("Des signets utilisent déjà ce chemin"));
+                return Err(io::Error::other(tr("Des signets utilisent déjà ce chemin")));
             }
         }
         Ok(())
@@ -573,10 +585,12 @@ impl App {
     pub(super) fn disk_changed(&mut self, manager: &mut Manager, change: Change) {
         let mut warning = None;
         let (label, path) = match change {
-            Change::Created(path) => ("Création terminée", path),
+            Change::Created(path) => (tr("Création terminée"), path),
             Change::Moved(old, path) => {
                 if let Err(e) = self.after_move(&old, &path) {
-                    warning = Some(format!("Métadonnées à vérifier · {e}"));
+                    warning = Some(
+                        say!("Métadonnées à vérifier · {e}" => "Metadata needs checking · {e}"),
+                    );
                 }
                 if manager
                     .clipboard
@@ -585,13 +599,13 @@ impl App {
                 {
                     manager.clipboard = None;
                 }
-                ("Déplacement terminé", path)
+                (tr("Déplacement terminé"), path)
             }
             Change::Removed(path) => {
                 if let Some(s) = &mut self.projects.current {
                     for m in &mut s.data.members {
                         if m.path.starts_with(&path) {
-                            m.issue = Some("Source dans la corbeille du projet".into());
+                            m.issue = Some(tr("Source dans la corbeille du projet").into());
                         }
                     }
                 }
@@ -602,7 +616,7 @@ impl App {
                 {
                     manager.clipboard = None;
                 }
-                ("Dans la corbeille locale", path)
+                (tr("Dans la corbeille locale"), path)
             }
             Change::Restored(path) => {
                 if let Some(s) = &mut self.projects.current {
@@ -612,7 +626,7 @@ impl App {
                         }
                     }
                 }
-                ("Restauration terminée", path)
+                (tr("Restauration terminée"), path)
             }
         };
         let section = self.projects.explorer.section;
@@ -654,14 +668,14 @@ impl App {
         let modal = crate::secondary::modal(
             ctx,
             Id::unique("project-disk"),
-            "Fichiers du projet",
+            tr("Fichiers du projet"),
             |ui| {
                 ui.set_width((ctx.content_rect().width() - 72.).clamp(340., 760.));
                 ui.horizontal(|ui| {
-                    ui.heading("Fichiers du projet");
+                    ui.heading(tr("Fichiers du projet"));
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         if ui
-                            .add_enabled(m.work.is_none(), Button::new("Fermer"))
+                            .add_enabled(m.work.is_none(), Button::new(tr("Fermer")))
                             .clicked()
                         {
                             close = true;
@@ -673,7 +687,7 @@ impl App {
                     .on_hover_text(&path);
                 ui.separator();
                 if let Some(job) = &m.work {
-                    ui.horizontal(|ui| widgets::progress(ui, "Opération sur disque", job));
+                    ui.horizontal(|ui| widgets::progress(ui, tr("Opération sur disque"), job));
                 } else if m.edit.is_some() {
                     action = m.confirmation(ui);
                 } else if let Some(s) = &self.projects.current {
@@ -704,7 +718,7 @@ impl App {
                 Ok(()) => {
                     m.error.clear();
                     let root = m.root.clone();
-                    m.work = Some(Job::blocking("Fichiers du projet", move |progress| {
+                    m.work = Some(Job::blocking(tr("Fichiers du projet"), move |progress| {
                         root.execute(task, progress)
                     }));
                 }
@@ -717,7 +731,7 @@ impl App {
                     .items
                     .iter()
                     .find(|e| e.path == path)
-                    .ok_or_else(|| io::Error::other("Entrée introuvable"))?;
+                    .ok_or_else(|| io::Error::other(tr("Entrée introuvable")))?;
                 item.check()?;
                 if item.dir {
                     m.navigate(path);
@@ -729,7 +743,7 @@ impl App {
                 };
                 if add.is_some() {
                     self.project_command(Command::AddPath(recent))?;
-                    m.message = "Source ajoutée au projet".into();
+                    m.message = tr("Source ajoutée au projet").into();
                     Ok(false)
                 } else {
                     self.project_command(Command::File(recent))?;

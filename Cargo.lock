@@ -1864,7 +1864,7 @@ checksum = "7f24254aa9a54b5c858eaee2f5bccdb46aaf0e486a595ed5fd8f86ba55232a70"
 
 [[package]]
 name = "hexaforge"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "aes",
  "aes-gcm",
@@ -1960,7 +1960,7 @@ dependencies = [
 
 [[package]]
 name = "hexaforge-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "adler2",
  "blake2",
@@ -1992,7 +1992,7 @@ dependencies = [
 
 [[package]]
 name = "hexaforge-editor"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "capstone",
  "cc",
@@ -2010,11 +2010,11 @@ dependencies = [
 
 [[package]]
 name = "hexaforge-extensions"
-version = "0.1.0"
+version = "0.1.1"
 
 [[package]]
 name = "hexaforge-models"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "bzip2",
  "chrono",
@@ -2037,7 +2037,7 @@ dependencies = [
 
 [[package]]
 name = "hexaforge-search"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "aho-corasick",
  "hexaforge-core",

@@ -1,4 +1,5 @@
 use super::*;
+use crate::interface::tr;
 use color::{Srgb, parse_color};
 use std::sync::OnceLock;
 
@@ -119,10 +120,10 @@ impl Picker {
 
     pub(super) fn outputs(&self) -> [(&'static str, Option<String>); 4] {
         [
-            ("Hexadécimal", Some(hex(self.rgba))),
-            ("Vecteur", Some(vector(self.rgba, false))),
-            ("Pourcentage", Some(vector(self.rgba, true))),
-            ("Nom CSS", name(self.rgba).map(str::to_owned)),
+            (tr("Hexadécimal"), Some(hex(self.rgba))),
+            (tr("Vecteur"), Some(vector(self.rgba, false))),
+            (tr("Pourcentage"), Some(vector(self.rgba, true))),
+            (tr("Nom CSS"), name(self.rgba).map(str::to_owned)),
         ]
     }
     pub(super) fn valid(&self) -> bool {

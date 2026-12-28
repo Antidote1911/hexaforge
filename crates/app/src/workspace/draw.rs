@@ -83,7 +83,7 @@ impl Workspaces {
             let response = secondary::tool(
                 &ctx,
                 id,
-                slot.kind.name(),
+                tr(slot.kind.name()),
                 &mut open,
                 ui.is_enabled(),
                 |window| {

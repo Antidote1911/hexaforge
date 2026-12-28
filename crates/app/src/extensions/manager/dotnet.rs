@@ -1,4 +1,5 @@
 use super::*;
+use crate::interface::tr;
 use crate::programs::command::{hidden, resolve};
 use hexaforge_core::checksum::{self, Algorithm};
 use std::{
@@ -31,14 +32,14 @@ pub(super) struct Review {
 fn stamp(path: &Path, limit: u64) -> io::Result<String> {
     let metadata = path.symlink_metadata()?;
     if !metadata.is_file() || metadata.len() == 0 || metadata.len() > limit {
-        return Err(invalid(
+        return Err(invalid(tr(
             "Fichier .NET absent, vide, lié ou trop volumineux.",
-        ));
+        )));
     }
     let mut bytes = Vec::new();
     File::open(path)?.take(limit + 1).read_to_end(&mut bytes)?;
     if bytes.len() as u64 != metadata.len() {
-        return Err(invalid("Le fichier a changé pendant la lecture."));
+        return Err(invalid(tr("Le fichier a changé pendant la lecture.")));
     }
     let source = Snapshot::bytes(bytes);
     let sum = checksum::calculate(

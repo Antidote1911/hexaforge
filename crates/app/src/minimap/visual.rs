@@ -1,4 +1,6 @@
 use super::{Geometry, Job, Map, Mode, Settings, Tab, TabId, options::Palette, raster};
+use crate::interface::say;
+use crate::interface::tr;
 use crate::theme::*;
 use eframe::egui::*;
 use hexaforge_core::Snapshot;
@@ -82,7 +84,7 @@ impl Visual {
         let mut open = true;
         if let Some(placement) = self.detached.filter(|_| !ctx.embed_viewports()) {
             let builder = ViewportBuilder::default()
-                .with_title(format!("Visualisation — {}", t.title()))
+                .with_title(say!("Visualisation — {}" => "Visualization — {}", t.title()))
                 .with_inner_size([570., 590.])
                 .with_min_inner_size([330., 250.]);
             ctx.show_viewport_immediate(
@@ -102,7 +104,7 @@ impl Visual {
                 },
             );
         } else {
-            let window = Window::new("Visualisation des octets")
+            let window = Window::new(tr("Visualisation des octets"))
                 .id(Id::unique("visualize-window"))
                 .default_pos(if crate::secondary::held(ctx) {
                     ctx.content_rect().min + vec2(14., 96.)
@@ -133,12 +135,12 @@ impl Visual {
             let s = &mut self.settings;
             let button = ui
                 .button(s.mode.label())
-                .on_hover_text("Rendu et couleurs indépendants de la mini-carte");
+                .on_hover_text(tr("Rendu et couleurs indépendants de la mini-carte"));
             Popup::menu(&button)
                 .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
                 .show(|ui| {
                     ui.set_width(314.);
-                    s.mode.picker(ui, "Données");
+                    s.mode.picker(ui, tr("Données"));
                     if s.mode.aggregate() || s.mode == Mode::Value {
                         s.palette.picker(ui, "Palette");
                         if s.palette == Palette::Gradient {
@@ -149,33 +151,36 @@ impl Visual {
                         }
                     }
                     ui.add(slider(
-                        Slider::new(&mut s.contrast, -100..=100).text("Contraste"),
+                        Slider::new(&mut s.contrast, -100..=100).text(tr("Contraste")),
                     ));
                     ui.add(slider(
-                        Slider::new(&mut s.brightness, -100..=100).text("Luminosité"),
+                        Slider::new(&mut s.brightness, -100..=100).text(tr("Luminosité")),
                     ));
-                    ui.checkbox(&mut s.marks, "Signets et résultats");
+                    ui.checkbox(&mut s.marks, tr("Signets et résultats"));
                 });
-            ui.label("Colonnes");
+            ui.label(tr("Colonnes"));
             ui.add(DragValue::new(&mut s.columns).range(1..=128));
-            if ui.checkbox(&mut self.follow, "Suivre le curseur").changed() {
+            if ui
+                .checkbox(&mut self.follow, tr("Suivre le curseur"))
+                .changed()
+            {
                 self.last_position = None;
             }
         });
         ui.horizontal_wrapped(|ui| {
-            ui.toggle_value(&mut self.play, "Défilement");
+            ui.toggle_value(&mut self.play, tr("Défilement"));
             ui.add(slider(
                 Slider::new(&mut self.speed, -180.0..=180.0)
-                    .suffix(" lignes/s")
+                    .suffix(tr(" lignes/s"))
                     .step_by(0.5),
             ))
-            .on_hover_text("Vitesse négative pour remonter");
-            if ui.small_button("Début").clicked() {
+            .on_hover_text(tr("Vitesse négative pour remonter"));
+            if ui.small_button(tr("Début")).clicked() {
                 self.top = 0;
                 self.play = false;
                 self.fraction = 0.;
             }
-            if ui.small_button("Fin").clicked() {
+            if ui.small_button(tr("Fin")).clicked() {
                 self.top = u64::MAX;
                 self.play = false;
                 self.fraction = 0.;
@@ -198,7 +203,7 @@ impl Visual {
         let settings = self.settings;
         let len = t.doc.len();
         if len == 0 {
-            ui.label("Document vide");
+            ui.label(tr("Document vide"));
             return;
         }
         let unit = settings.mode.unit();
@@ -352,7 +357,7 @@ impl Visual {
             if at < to {
                 t.clear_columns();
                 t.cursor.select(at..at.saturating_add(unit).min(len));
-                t.reason = Some("Visualisation");
+                t.reason = Some(tr("Visualisation"));
                 self.last_position = Some(at);
                 self.play = false;
                 ui.ctx().request_repaint_of(ViewportId::ROOT);
@@ -370,8 +375,8 @@ impl Visual {
             ui.colored_label(colors().warning, e);
         } else {
             ui.label(mono(
-                format!(
-                    "0x{:08X} → 0x{:08X}   ·   {line} o / ligne",
+                say!(
+                    "0x{:08X} → 0x{:08X}   ·   {line} o / ligne" => "0x{:08X} → 0x{:08X}   ·   {line} B / row",
                     t.base.display(from),
                     t.base.display(to - 1)
                 ),

@@ -1,4 +1,5 @@
 use super::*;
+use crate::interface::tr;
 use crate::{
     App, secondary,
     tab::hex_string,
@@ -110,15 +111,15 @@ impl Tool {
             ui.heading(tr("Console série"));
             if busy {
                 let (color, state) = if connected {
-                    (colors().value, "Connecté")
+                    (colors().value, tr("Connecté"))
                 } else if self
                     .session
                     .as_ref()
                     .is_some_and(|s| s.job.cancel_requested())
                 {
-                    (colors().muted, "Fermeture…")
+                    (colors().muted, tr("Fermeture…"))
                 } else {
-                    (colors().accent, "Ouverture…")
+                    (colors().accent, tr("Ouverture…"))
                 };
                 ui.colored_label(color, tr(state));
             }
@@ -186,19 +187,19 @@ impl Tool {
                 );
                 combo(
                     ui,
-                    "Parité",
+                    tr("Parité"),
                     &mut self.config.parity,
                     &[
-                        (Parity::None, "Aucune"),
-                        (Parity::Even, "Paire"),
-                        (Parity::Odd, "Impaire"),
-                        (Parity::Mark, "Marque"),
-                        (Parity::Space, "Espace"),
+                        (Parity::None, tr("Aucune")),
+                        (Parity::Even, tr("Paire")),
+                        (Parity::Odd, tr("Impaire")),
+                        (Parity::Mark, tr("Marque")),
+                        (Parity::Space, tr("Espace")),
                     ],
                 );
                 combo(
                     ui,
-                    "Arrêt",
+                    tr("Arrêt"),
                     &mut self.config.stop,
                     &[(Stop::One, "1"), (Stop::OneHalf, "1,5"), (Stop::Two, "2")],
                 );
@@ -310,9 +311,14 @@ impl Tool {
             ui.checkbox(&mut self.binary_input, tr("Saisie hex"));
             combo(
                 ui,
-                "Fin de ligne",
+                tr("Fin de ligne"),
                 &mut self.ending,
-                &[("", "Aucune"), ("\n", "LF"), ("\r", "CR"), ("\r\n", "CRLF")],
+                &[
+                    ("", tr("Aucune")),
+                    ("\n", "LF"),
+                    ("\r", "CR"),
+                    ("\r\n", "CRLF"),
+                ],
             );
             for (name, byte) in [("EOT", 4), ("ETX", 3), ("SUB", 26)] {
                 if ui.button(format!("{name} · {byte:02X}")).clicked() {

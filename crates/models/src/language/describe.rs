@@ -3,6 +3,7 @@ use super::{
     Budget, Error, Instant, Language, Limits, MAX_SOURCE, Result,
     parse::{self, Control, Definition, Parameter, Statement},
 };
+use hexaforge_core::language::tr;
 use serde::Serialize;
 
 #[derive(Debug, Serialize)]
@@ -140,7 +141,7 @@ pub fn describe_prepared(source: &super::include::Expanded) -> Result<Descriptio
 
 pub fn describe_pattern(code: &str) -> Result<Description> {
     if code.len() > MAX_SOURCE {
-        return Err(Error::new(1, "Source du modèle limitée à 1 Mio"));
+        return Err(Error::new(1, tr("Source du modèle limitée à 1 Mio")));
     }
     let mut budget = Budget {
         consent: None,

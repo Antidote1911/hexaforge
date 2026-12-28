@@ -4,6 +4,8 @@ mod changes;
 use super::*;
 use crate::language::{LocalValue, Output, include::Expanded, pages::Windows, parse};
 pub use changes::Change;
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 use std::{ops::Range, time::Instant};
 
 pub struct Input<'a> {
@@ -59,7 +61,12 @@ impl State<'_> {
             .decode(&bytes, field.big)
             .and_then(|s| s.parse().ok())
             .map(Some)
-            .ok_or_else(|| Error::new(line, format!("Champ entier illisible · {key}")))
+            .ok_or_else(|| {
+                Error::new(
+                    line,
+                    say!("Champ entier illisible · {key}" => "Unreadable integer field · {key}"),
+                )
+            })
     }
 }
 
@@ -88,7 +95,7 @@ pub fn run(
     {
         return Err(Error::new(
             1,
-            "Plage, source ou arguments de script incorrects",
+            tr("Plage, source ou arguments de script incorrects"),
         ));
     }
     let mut budget = Budget {
@@ -144,7 +151,7 @@ pub fn run(
             error.output = Some(Box::new(engine.output));
             return Err(error);
         }
-        _ => return Err(Error::new(frame.at.line, "Fin de script incorrecte")),
+        _ => return Err(Error::new(frame.at.line, tr("Fin de script incorrecte"))),
     };
     let changes = state.edits.preview(source, &engine.source, engine.budget)?;
     source
@@ -209,7 +216,7 @@ impl Engine<'_, '_> {
             _ => {
                 return Err(Error::new(
                     at.line,
-                    "RunTemplate attend un nom et un indicateur facultatifs",
+                    tr("RunTemplate attend un nom et un indicateur facultatifs"),
                 ));
             }
         };
@@ -218,7 +225,7 @@ impl Engine<'_, '_> {
         let Some(template) = script.template else {
             return Err(Error::new(
                 at.line,
-                "Choisissez un modèle .bt ouvert pour RunTemplate",
+                tr("Choisissez un modèle .bt ouvert pour RunTemplate"),
             ));
         };
         if !filename.is_empty()
@@ -227,13 +234,13 @@ impl Engine<'_, '_> {
         {
             return Err(Error::new(
                 at.line,
-                "RunTemplate demande un autre modèle que celui choisi",
+                tr("RunTemplate demande un autre modèle que celui choisi"),
             ));
         }
         if script.runs >= 16 {
             return Err(Error::new(
                 at.line,
-                "Limite de 16 appels de modèle par script",
+                tr("Limite de 16 appels de modèle par script"),
             ));
         }
         script.runs += 1;
@@ -253,13 +260,16 @@ impl Engine<'_, '_> {
         };
         let (root, variables) = evaluate(self.budget).map_err(|e| {
             let e = template.diagnostic(e);
-            Error::new(at.line, format!("Modèle « {approved} » · {e}"))
+            Error::new(
+                at.line,
+                say!("Modèle « {approved} » · {e}" => "Template “{approved}” · {e}"),
+            )
         })?;
         let out = variables.output;
         if self.output.text.len() + out.text.len() > 65536
             || self.output.warnings.len() + out.warnings.len() + template.warnings.len() > 40
         {
-            return Err(Error::new(at.line, "Sortie du modèle trop longue"));
+            return Err(Error::new(at.line, tr("Sortie du modèle trop longue")));
         }
         self.output.text.push_str(&out.text);
         self.output
@@ -283,13 +293,13 @@ impl Engine<'_, '_> {
         let Some(field) = self.script.as_ref().and_then(|s| s.fields.get(name)) else {
             return Err(Error::new(
                 at.line,
-                format!("Variable locale ou champ entier modifiable attendu · {name}"),
+                say!("Variable locale ou champ entier modifiable attendu · {name}" => "Expected a local variable or writable integer field · {name}"),
             ));
         };
         if !field.writable {
             return Err(Error::new(
                 at.line,
-                format!("Champ en lecture seule · {name}"),
+                say!("Champ en lecture seule · {name}" => "Field is read-only · {name}"),
             ));
         }
         self.script_write(
@@ -324,22 +334,25 @@ impl Engine<'_, '_> {
     pub(super) fn script_replace(&mut self, at: Place, removed: u64, bytes: Vec<u8>) -> Result<()> {
         let added = bytes.len() as u64;
         if self.request.editor.read_only {
-            return Err(Error::new(at.line, "Cible en lecture seule"));
+            return Err(Error::new(at.line, tr("Cible en lecture seule")));
         }
         if added != removed && !self.request.editor.resizable {
             return Err(Error::new(
                 at.line,
-                "Cette cible ne peut pas changer de taille",
+                tr("Cette cible ne peut pas changer de taille"),
             ));
         }
         if added.max(removed) > 65536 {
-            return Err(Error::new(at.line, "Écriture limitée à 64 Kio par appel"));
+            return Err(Error::new(
+                at.line,
+                tr("Écriture limitée à 64 Kio par appel"),
+            ));
         }
         let end = at
             .pos
             .checked_add(removed)
             .filter(|&p| at.pos >= self.request.range.start && p <= self.request.range.end)
-            .ok_or_else(|| Error::data(at.line, "Écriture hors de la plage du script"))?;
+            .ok_or_else(|| Error::data(at.line, tr("Écriture hors de la plage du script")))?;
         self.budget.charge(at.line, removed as usize)?;
         let old = self.bytes(at, removed)?;
         if old == bytes {

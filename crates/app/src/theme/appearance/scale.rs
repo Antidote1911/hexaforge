@@ -150,17 +150,17 @@ impl Scale {
         for (label, hint, enabled, target) in [
             (
                 "+",
-                "Agrandir l’interface",
+                tr("Agrandir l’interface"),
                 value < MAX,
                 (value / STEP + 1) * STEP,
             ),
             (
                 "−",
-                "Réduire l’interface",
+                tr("Réduire l’interface"),
                 value > MIN,
                 value.saturating_sub(1) / STEP * STEP,
             ),
-            ("100 %", "Rétablir l’échelle à 100 %", value != 100, 100),
+            ("100 %", tr("Rétablir l’échelle à 100 %"), value != 100, 100),
         ] {
             let button = Button::new(label).min_size(Vec2::splat(height));
             if ui

@@ -8,6 +8,8 @@ mod layout;
 pub(crate) use layout::Layout as ExplorerLayout;
 mod legacy;
 mod stage;
+use crate::interface::say;
+use crate::interface::tr;
 use exchange::Format;
 use stage::Stage;
 mod panel;
@@ -176,7 +178,7 @@ impl Session {
             if delay.is_zero() {
                 let (p, d, v) = (self.path.clone(), self.data.clone(), self.version.clone());
                 self.pending = None;
-                self.writing = Some(Job::finishing("Métadonnées du projet", move |_| {
+                self.writing = Some(Job::finishing(tr("Métadonnées du projet"), move |_| {
                     storage::write(&p, d, Some(&v))
                 }));
             } else {
@@ -203,7 +205,7 @@ struct Loaded {
 }
 fn load_source(m: &Member, progress: &mut dyn FnMut(u64, u64) -> bool) -> io::Result<Input> {
     if !m.path.metadata()?.is_file() {
-        return Err(io::Error::other("Fichier ordinaire attendu"));
+        return Err(io::Error::other(tr("Fichier ordinaire attendu")));
     }
     if let Some(options) = m.mapped {
         records::open_with(&m.path, options, progress).map(Input::Image)
@@ -223,7 +225,8 @@ fn load_project(path: PathBuf, progress: &mut dyn FnMut(u64, u64) -> bool) -> io
         && !path.with_extension("1wk").is_file()
     {
         Some(
-            "Espace de travail lié introuvable · les fichiers du projet restent accessibles".into(),
+            tr("Espace de travail lié introuvable · les fichiers du projet restent accessibles")
+                .into(),
         )
     } else {
         None
@@ -243,16 +246,16 @@ fn load_members(
     let mut sources = vec![];
     for (i, m) in data.members.iter_mut().enumerate() {
         if !progress(i as u64, count) {
-            return Err(io::Error::other("Ouverture annulée"));
+            return Err(io::Error::other(tr("Ouverture annulée")));
         }
         if m.open && sources.len() < MAX_OPEN {
             let result = load_source(m, &mut |_, _| progress(i as u64, count));
             sources.push((i, result));
         } else if m.open {
             m.issue =
-                Some("Limite de restauration atteinte. Ouvrez cette source séparément.".into());
+                Some(tr("Limite de restauration atteinte. Ouvrez cette source séparément.").into());
         } else if !m.path.is_file() {
-            m.issue = Some("Source introuvable".into());
+            m.issue = Some(tr("Source introuvable").into());
         }
     }
     Ok(sources)
@@ -301,12 +304,12 @@ impl Projects {
     pub fn check_rename(&self, old: &Path, next: &Path) -> io::Result<()> {
         if let Some(s) = &self.current {
             if s.path == old || s.path == next {
-                return Err(io::Error::other(
+                return Err(io::Error::other(tr(
                     "Fermez le projet avant de renommer son manifeste",
-                ));
+                )));
             }
             if s.data.members.iter().any(|m| m.path == next) {
-                return Err(io::Error::other("Ce chemin figure déjà dans le projet"));
+                return Err(io::Error::other(tr("Ce chemin figure déjà dans le projet")));
             }
         }
         Ok(())
@@ -382,7 +385,7 @@ impl Projects {
     }
     pub fn open(&mut self, path: PathBuf) -> io::Result<()> {
         if self.busy() {
-            return Err(io::Error::other("Ouverture de projet en cours"));
+            return Err(io::Error::other(tr("Ouverture de projet en cours")));
         }
         if legacy::matches(&path) {
             self.migration = Some(legacy::Migration::read(path));
@@ -396,7 +399,7 @@ impl Projects {
             return Ok(());
         }
         self.visible = true;
-        self.loading = Some(Job::named("Ouverture du projet", move |progress| {
+        self.loading = Some(Job::named(tr("Ouverture du projet"), move |progress| {
             load_project(path, progress)
         }));
         Ok(())
@@ -404,7 +407,7 @@ impl Projects {
     fn current_mut(&mut self) -> io::Result<&mut Session> {
         self.current
             .as_mut()
-            .ok_or_else(|| io::Error::other("Aucun projet actif"))
+            .ok_or_else(|| io::Error::other(tr("Aucun projet actif")))
     }
 }
 #[derive(Clone)]
@@ -459,9 +462,9 @@ impl App {
             if s.manual() && s.pending.is_some() {
                 self.home.hide();
                 self.projects.visible = true;
-                return Err(io::Error::other(
+                return Err(io::Error::other(tr(
                     "Projet modifié · enregistrez-le ou fermez-le sans enregistrer dans l’explorateur",
-                ));
+                )));
             }
             s.flush()?;
         }
@@ -472,7 +475,7 @@ impl App {
         self.home.hide();
         self.projects.select(s);
         if let Err(e) = self.projects.remember(&path, self.files.options().remember) {
-            self.message = format!("Projets récents — {e}");
+            self.message = say!("Projets récents — {e}" => "Recent projects — {e}");
         }
     }
     fn create_project(
@@ -482,7 +485,7 @@ impl App {
         copy: bool,
     ) -> io::Result<()> {
         if self.projects.busy() {
-            return Err(io::Error::other("Ouverture déjà en cours"));
+            return Err(io::Error::other(tr("Ouverture déjà en cours")));
         }
         let mut path = std::path::absolute(path)?;
         if !is_project(&path) || legacy::matches(&path) {
@@ -507,7 +510,7 @@ impl App {
         s.version = storage::write(&s.path, s.data.clone(), None)?;
         s.pending = None;
         self.select_project(s);
-        self.message = "Projet créé · les documents sans chemin restent temporaires".into();
+        self.message = tr("Projet créé · les documents sans chemin restent temporaires").into();
         Ok(())
     }
     pub fn project_dialog(&mut self, create: bool, copy: bool) -> io::Result<()> {
@@ -518,18 +521,18 @@ impl App {
         })
         .dialog();
         let dialog = if create {
-            dialog.add_filter("Projet HexaForge", &["hfproj"])
+            dialog.add_filter(tr("Projet HexaForge"), &["hfproj"])
         } else {
             dialog
                 .add_filter(
-                    "Projets et espaces de travail",
+                    tr("Projets et espaces de travail"),
                     &["hfproj", "1pj", "1wk", "hexproj"],
                 )
-                .add_filter("Ancien projet ImHex", &["hexproj"])
+                .add_filter(tr("Ancien projet ImHex"), &["hexproj"])
                 .add_filter("010 Editor", &["1pj", "1wk"])
         };
         if create {
-            if let Some(path) = dialog.set_file_name("Projet.hfproj").save_file() {
+            if let Some(path) = dialog.set_file_name(tr("Projet.hfproj")).save_file() {
                 self.create_project(path, None, copy)?;
             }
         } else if let Some(path) = dialog.pick_file() {
@@ -580,7 +583,7 @@ impl App {
                 Ok(v) => v,
                 Err(e) => {
                     m.issue = Some(match e.kind() {
-                        io::ErrorKind::NotFound => "Source introuvable".into(),
+                        io::ErrorKind::NotFound => tr("Source introuvable").into(),
                         io::ErrorKind::PermissionDenied => "Lecture interdite".into(),
                         _ => e.to_string(),
                     });
@@ -669,11 +672,11 @@ impl App {
         }
         let missing = data.members.iter().filter(|m| m.issue.is_some()).count();
         self.message = if missing > 0 {
-            format!("{missing} source(s) à vérifier dans le projet")
+            say!("{missing} source(s) à vérifier dans le projet" => "Sources to check in the project: {missing}")
         } else if self.projects.active() {
-            "Projet ouvert".into()
+            tr("Projet ouvert").into()
         } else {
-            "Session restaurée".into()
+            tr("Session restaurée").into()
         };
         Ok(())
     }
@@ -711,7 +714,7 @@ impl App {
         })();
         if let Err(e) = result {
             self.projects.visible = true;
-            self.message = format!("Projet — {e}");
+            self.message = say!("Projet — {e}" => "Project — {e}");
         }
     }
     fn export_010(&mut self, format: Format) -> io::Result<()> {
@@ -744,17 +747,18 @@ impl App {
             path.as_mut_os_string().push(format!(".{ext}"));
         }
         exchange::export(&data, &path, format)?;
-        self.message = format!("Export terminé — {}", path.display());
+        self.message = say!("Export terminé — {}" => "Export complete — {}", path.display());
         if !data.detached.is_empty() {
-            self.message
-                .push_str(" · Analyses détachées conservées uniquement dans le projet natif");
+            self.message.push_str(tr(
+                " · Analyses détachées conservées uniquement dans le projet natif",
+            ));
         }
         Ok(())
     }
     pub fn project_command(&mut self, c: Command) -> io::Result<()> {
         use Command::*;
         if self.projects.busy() {
-            return Err(io::Error::other("Ouverture de projet en cours"));
+            return Err(io::Error::other(tr("Ouverture de projet en cours")));
         }
         match c {
             Open(p) => self.projects.open(p)?,
@@ -775,7 +779,7 @@ impl App {
                 }
                 self.projects.current = None;
                 self.projects.explorer.select(Section::Open);
-                self.message = "Projet fermé · onglets conservés".into();
+                self.message = tr("Projet fermé · onglets conservés").into();
             }
             Save => {
                 self.observe_project();
@@ -784,7 +788,7 @@ impl App {
                     self.project_dialog(true, true)?;
                 } else {
                     s.flush()?;
-                    self.message = "Métadonnées enregistrées".into();
+                    self.message = tr("Métadonnées enregistrées").into();
                 }
             }
             SaveAs => self.project_dialog(true, true)?,
@@ -809,7 +813,7 @@ impl App {
                     r.mapped.then_some(self.files.options().records.import),
                 )?;
                 s.changed();
-                self.message = "Source ajoutée au projet".into();
+                self.message = tr("Source ajoutée au projet").into();
             }
             AddCurrent | AddAll | AddFiles => {
                 let s = self.projects.current_mut()?;
@@ -843,7 +847,7 @@ impl App {
                         .find(&p, s.data.members[i].mapped)
                         .is_some_and(|j| j != i)
                     {
-                        return Err(io::Error::other("Cette source est déjà dans le projet"));
+                        return Err(io::Error::other(tr("Cette source est déjà dans le projet")));
                     }
                     let m = &mut s.data.members[i];
                     m.path = p;
@@ -858,7 +862,7 @@ impl App {
                     s.data.members[i].open = true;
                     s.changed();
                     self.projects.loading =
-                        Some(Job::named("Ouverture des sources", move |progress| {
+                        Some(Job::named(tr("Ouverture des sources"), move |progress| {
                             Ok(Loaded {
                                 resume: None,
                                 warning: None,

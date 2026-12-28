@@ -1,3 +1,4 @@
+use crate::interface::tr;
 use crate::{tab::Tab, theme::*};
 use eframe::egui::*;
 use std::io;
@@ -467,9 +468,9 @@ pub fn show(
                                 && tab.doc.capabilities().overwrite
                             {
                                 if end - at != cell.size as u64 {
-                                    return Err(io::Error::other(
+                                    return Err(io::Error::other(tr(
                                         "Cellule incomplète en fin de plage",
-                                    ));
+                                    )));
                                 }
                                 *prompt = Some(
                                     crate::dialog::Dialog::Cell(CellEdit::new(tab, at, cell)?)
@@ -554,10 +555,10 @@ pub fn show(
                             .preview(at, (page.end - at).min(cell.size as u64))?;
                         let value = cell
                             .value(&data, tab.big, options.lower)
-                            .unwrap_or_else(|| "Cellule incomplète".into());
+                            .unwrap_or_else(|| tr("Cellule incomplète").into());
                         text.push_str(&format!("{}   ·   {value}", cell.title(tab.big)));
                         if tab.doc.capabilities().overwrite && data.len() == cell.size {
-                            text.push_str("\nDouble-clic pour modifier");
+                            text.push_str(tr("\nDouble-clic pour modifier"));
                         }
                     }
                     if let Some(field) = tab.structure.hover(at, tab.base) {

@@ -1,5 +1,7 @@
 //! Save a project view independently of its source and apply it to a new target.
 use super::*;
+use crate::interface::say;
+use crate::interface::tr;
 use storage::Detached;
 #[cfg(test)]
 mod tests;
@@ -12,7 +14,7 @@ enum Origin {
 }
 impl Manifest {
     fn analysis(&self, origin: Origin) -> io::Result<Detached> {
-        let missing = || io::Error::other("Analyse introuvable");
+        let missing = || io::Error::other(tr("Analyse introuvable"));
         let i = match origin {
             Origin::Detached(i) => return self.detached.get(i).cloned().ok_or_else(missing),
             Origin::Member(i) => i,
@@ -40,9 +42,9 @@ impl Manifest {
     fn detach(&mut self, i: usize) -> io::Result<()> {
         let a = self.analysis(Origin::Member(i))?;
         if a.view.is_none() {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Ouvrez la source pour enregistrer son analyse",
-            ));
+            )));
         }
         self.detached.push(a);
         if let Err(e) = self.validate() {
@@ -82,7 +84,7 @@ impl Plan {
         if !progress(0, 1) {
             return Err(io::Error::new(
                 io::ErrorKind::Interrupted,
-                "Application annulée",
+                tr("Application annulée"),
             ));
         }
         let mut sources = vec![];
@@ -90,7 +92,7 @@ impl Plan {
             && self.data.members[i].id.is_none()
         {
             let input = load_source(&self.data.members[i], progress)
-                .map_err(|e| io::Error::other(format!("Source associée indisponible · {e}")))?;
+                .map_err(|e| io::Error::other(say!("Source associée indisponible · {e}" => "Associated source unavailable · {e}")))?;
             sources.push((i, Ok(input)));
         }
         let m = &self.data.members[self.target];
@@ -100,14 +102,14 @@ impl Plan {
         if !progress(0, 1) {
             return Err(io::Error::new(
                 io::ErrorKind::Interrupted,
-                "Application annulée",
+                tr("Application annulée"),
             ));
         }
         if let Some(copy) = self.copy.take() {
             copy.run(progress)?;
             if matches!(input, Input::File(_)) {
                 input = Input::File(Document::open(&m.path).map_err(|e| {
-                    io::Error::other(format!("Copie créée mais ouverture impossible · {e}"))
+                    io::Error::other(say!("Copie créée mais ouverture impossible · {e}" => "Copy created but could not be opened · {e}"))
                 })?);
             }
         }
@@ -132,9 +134,9 @@ fn check_target(tabs: &[Tab], path: &Path) -> io::Result<()> {
                 || !t.cursor.digits.is_empty()
                 || t.doc.following())
         {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Terminez l’édition ou rechargez le fichier cible avant d’appliquer l’analyse",
-            ));
+            )));
         }
     }
     Ok(())
@@ -146,7 +148,7 @@ impl App {
         let s = self.projects.current_mut()?;
         s.data.detach(i)?;
         s.changed();
-        self.message = "Analyse détachée · le fichier et ses onglets sont conservés".into();
+        self.message = tr("Analyse détachée · le fichier et ses onglets sont conservés").into();
         Ok(())
     }
     pub(super) fn reuse_view(&mut self, i: Option<usize>, copy: bool) -> io::Result<()> {
@@ -173,10 +175,10 @@ impl App {
         let source = transfer
             .target
             .as_ref()
-            .ok_or_else(|| io::Error::other("Choisissez une cible"))?
+            .ok_or_else(|| io::Error::other(tr("Choisissez une cible")))?
             .canonicalize()?;
         if !source.is_file() || is_project(&source) {
-            return Err(io::Error::other("Choisissez un fichier de données"));
+            return Err(io::Error::other(tr("Choisissez un fichier de données")));
         }
         check_target(&self.tabs, &source)?;
         let s = self.projects.current_mut()?;
@@ -196,17 +198,17 @@ impl App {
                 || data.members.iter().any(|m| m.path == path)
                 || self.books.annotated().any(|r| r.path == path))
         {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Nom déjà associé à une source ou à des signets",
-            ));
+            )));
         }
         let a = data.analysis(transfer.origin)?;
         let prior = data.find(&path, a.mapped);
         let target = data.add(path.clone(), a.mapped)?;
         if transfer.origin == Origin::Member(target) || a.peer.is_some_and(|(i, _)| i == target) {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Choisissez un autre fichier que la source et son modèle associé",
-            ));
+            )));
         }
         if a.mapped.is_none() {
             self.files.options().opening.locked_for(&path)?;
@@ -254,7 +256,8 @@ impl App {
         self.observe_project();
         self.projects.explorer.select(Section::Project);
         self.projects.visible = true;
-        self.message = format!("Vue du projet appliquée · {}", path.display());
+        self.message =
+            say!("Vue du projet appliquée · {}" => "Project view applied · {}", path.display());
         Ok(())
     }
 }

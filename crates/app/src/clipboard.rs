@@ -1,3 +1,4 @@
+use crate::interface::say;
 use crate::interface::tr;
 use crate::{
     Tab, config, grid::Format, tab::hex_string, theme::*, timeline::TabId, transfer::Transfer,
@@ -23,7 +24,7 @@ pub(crate) struct Settings {
 impl Settings {
     pub(crate) fn validate(self) -> io::Result<()> {
         if !(1..=64).contains(&self.source_mib) || !(1..=128).contains(&self.text_mib) {
-            return Err(io::Error::other("Limites de presse-papiers hors plage"));
+            return Err(io::Error::other(tr("Limites de presse-papiers hors plage")));
         }
         Ok(())
     }
@@ -60,9 +61,9 @@ struct Block {
 }
 
 fn too_large() -> io::Error {
-    io::Error::other(
+    io::Error::other(tr(
         "Limite du presse-papiers dépassée. Utilisez un emplacement interne pour les gros blocs ou exportez un fichier.",
-    )
+    ))
 }
 
 impl Block {
@@ -73,13 +74,13 @@ impl Block {
             t.cursor.selected_or_byte(t.doc.len())
         };
         if range.is_empty() {
-            return Err(io::Error::other("Aucun octet à copier"));
+            return Err(io::Error::other(tr("Aucun octet à copier")));
         }
         let data = t.doc.snapshot().subrange(range)?;
         if data.has_gaps() {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "La sélection contient des adresses non mappées",
-            ));
+            )));
         }
         let display = if t.text.visible {
             Display::Text(t.text.encoding)
@@ -269,7 +270,7 @@ impl SystemClipboard {
     fn selected(&self) -> io::Result<&Slot> {
         self.slots[self.active - 1]
             .as_ref()
-            .ok_or_else(|| io::Error::other(format!("Presse-papiers interne {} vide", self.active)))
+            .ok_or_else(|| io::Error::other(say!("Presse-papiers interne {} vide" => "Internal clipboard {} is empty", self.active)))
     }
     pub fn text(&self) -> io::Result<String> {
         if self.active != 0 {
@@ -281,7 +282,7 @@ impl SystemClipboard {
         let text = self
             .native
             .as_ref()
-            .ok_or_else(|| io::Error::other("Presse-papiers natif indisponible"))?
+            .ok_or_else(|| io::Error::other(tr("Presse-papiers natif indisponible")))?
             .get_text()
             .map_err(io::Error::other)?;
         self.check_text(&text)?;
@@ -295,7 +296,7 @@ impl SystemClipboard {
         as_text: bool,
     ) -> io::Result<()> {
         if t.save.is_some() || !t.doc.capabilities().editable() {
-            return Err(io::Error::other("Collage indisponible"));
+            return Err(io::Error::other(tr("Collage indisponible")));
         }
         if self.active == 0 && self.native.is_none() && !as_text {
             ctx.send_viewport_cmd(ViewportCommand::RequestPaste);
@@ -314,7 +315,7 @@ impl SystemClipboard {
             }
             return t
                 .cursor
-                .write_snapshot(&mut t.doc, b.data.clone(), "Collage interne");
+                .write_snapshot(&mut t.doc, b.data.clone(), tr("Collage interne"));
         }
         let data = if !as_text
             && self.active == 0
@@ -347,16 +348,16 @@ impl SystemClipboard {
             let state = match tabs.iter().find(|t| t.id == b.id) {
                 Some(t) if !b.modified && (t.doc.revision() != b.revision || t.external) => {
                     b.modified = true;
-                    "modifiée"
+                    tr("modifiée")
                 }
                 None if !b.closed => {
                     b.closed = true;
-                    "fermée"
+                    tr("fermée")
                 }
                 _ => continue,
             };
-            return Some(format!(
-                "Presse-papiers {} · source « {} » {state}. La copie initiale reste référencée et sera vérifiée au collage.",
+            return Some(say!(
+                "Presse-papiers {} · source « {} » {state}. La copie initiale reste référencée et sera vérifiée au collage." => "Clipboard {} · source “{}” {state}. The original copy is still referenced and will be checked when pasting.",
                 i + 1,
                 b.title
             ));
@@ -379,7 +380,7 @@ impl SystemClipboard {
         let label = if self.active == 0 {
             tr("Système").to_string()
         } else {
-            format!("Interne {}", self.active)
+            say!("Interne {}" => "Internal {}", self.active)
         };
         let button = ui
             .add(
@@ -393,25 +394,25 @@ impl SystemClipboard {
                 ))
                 .frame(false),
             )
-            .on_hover_text("Choisir et régler le presse-papiers");
+            .on_hover_text(tr("Choisir et régler le presse-papiers"));
         Popup::menu(&button)
             .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
             .show(|ui| self.menu(ui, message));
     }
     pub fn menu(&mut self, ui: &mut Ui, message: &mut String) {
         ui.set_width(307.);
-        ui.label(small("PRESSE-PAPIERS ACTIF"));
+        ui.label(small(tr("PRESSE-PAPIERS ACTIF")));
         ui.selectable_value(&mut self.active, 0, tr("Système"));
         for (i, slot) in self.slots.iter().enumerate() {
             let n = i + 1;
             let info = match slot {
-                None => "vide".into(),
-                Some(Slot::Text(text)) => format!("{} o · texte", text.len()),
+                None => tr("vide").into(),
+                Some(Slot::Text(text)) => say!("{} o · texte" => "{} B · text", text.len()),
                 Some(Slot::Bytes(b)) => format!("{} o · {}", b.data.len(), b.title),
             };
             let response = ui.add_sized(
                 [ui.available_width(), 24.],
-                Button::selectable(self.active == n, format!("Interne {n}"))
+                Button::selectable(self.active == n, say!("Interne {n}" => "Internal {n}"))
                     .right_text(small(info))
                     .truncate(),
             );
@@ -419,14 +420,14 @@ impl SystemClipboard {
                 self.active = n;
             }
             if let Some(Slot::Bytes(b)) = slot {
-                response.on_hover_text(format!(
-                    "{} · {} octets{}",
+                response.on_hover_text(say!(
+                    "{} · {} octets{}" => "{} · {} bytes{}",
                     b.title,
                     b.data.len(),
                     if b.closed {
-                        " · source fermée"
+                        tr(" · source fermée")
                     } else if b.modified {
-                        " · source modifiée"
+                        tr(" · source modifiée")
                     } else {
                         ""
                     }
@@ -434,7 +435,7 @@ impl SystemClipboard {
             }
         }
         ui.horizontal(|ui| {
-            if ui.button("Vider l’actif").clicked()
+            if ui.button(tr("Vider l’actif")).clicked()
                 && let Err(e) = self.clear(ui.ctx())
             {
                 *message = e.to_string();
@@ -442,7 +443,7 @@ impl SystemClipboard {
             if ui
                 .add_enabled(
                     self.slots.iter().any(Option::is_some),
-                    Button::new("Vider les neuf internes"),
+                    Button::new(tr("Vider les neuf internes")),
                 )
                 .clicked()
             {
@@ -451,33 +452,33 @@ impl SystemClipboard {
         });
         ui.separator();
         let before = self.settings;
-        ui.label(small("ÉCHANGES AVEC LE SYSTÈME"));
+        ui.label(small(tr("ÉCHANGES AVEC LE SYSTÈME")));
         ui.horizontal(|ui| {
-            ui.label("Octets");
+            ui.label(tr("Octets"));
             ui.add(
                 DragValue::new(&mut self.settings.source_mib)
                     .range(1..=64)
-                    .suffix(" Mio"),
+                    .suffix(tr(" Mio")),
             );
             ui.label(tr("Texte"));
             ui.add(
                 DragValue::new(&mut self.settings.text_mib)
                     .range(1..=128)
-                    .suffix(" Mio"),
+                    .suffix(tr(" Mio")),
             );
         });
         #[cfg(target_os = "linux")]
-        ui.checkbox(&mut self.settings.primary,"Sélection primaire et clic central")
-            .on_hover_text("Publier la sélection à la souris pour les autres applications. Coller leur sélection au clic central.");
+        ui.checkbox(&mut self.settings.primary,tr("Sélection primaire et clic central"))
+            .on_hover_text(tr("Publier la sélection à la souris pour les autres applications. Coller leur sélection au clic central."));
         if before != self.settings
             && let Some(path) = &self.path
             && let Err(e) = config::save(path, &self.settings)
         {
-            *message = format!("Paramètres du presse-papiers non enregistrés — {e}");
+            *message = say!("Paramètres du presse-papiers non enregistrés — {e}" => "Clipboard settings not saved — {e}");
         }
-        ui.label(small(
+        ui.label(small(tr(
             "Les copies internes restent disponibles jusqu’à la fermeture de l’application.",
-        ));
+        )));
     }
 
     #[cfg(target_os = "linux")]
@@ -524,7 +525,7 @@ impl SystemClipboard {
             }
             PrimaryEvent::Paste { at, right } => {
                 if t.save.is_some() || !t.doc.capabilities().editable() {
-                    return Err(io::Error::other("Collage indisponible"));
+                    return Err(io::Error::other(tr("Collage indisponible")));
                 }
                 let text = clip
                     .get()
@@ -537,7 +538,7 @@ impl SystemClipboard {
                 if t.text.visible {
                     t.text.encoding.bytes(&text)?;
                     t.cursor.go(at, false, t.doc.len());
-                    t.write_text(&text, "Collage de la sélection primaire")
+                    t.write_text(&text, tr("Collage de la sélection primaire"))
                 } else {
                     let bytes = if right { layout.right } else { layout.left }.parse(&text)?;
                     t.grid.right = right;

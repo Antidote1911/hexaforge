@@ -1,4 +1,6 @@
 use super::*;
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{
     Tab,
     addressing::Base,
@@ -13,12 +15,12 @@ impl Classification {
         let picks = if magic {
             locations::MagicBase
                 .dialog()
-                .add_filter("Base Magic compilée", &["mgc"])
+                .add_filter(tr("Base Magic compilée"), &["mgc"])
                 .pick_files()
         } else {
             locations::YaraRules
                 .dialog()
-                .add_filter("Règles YARA", &["yar", "yara"])
+                .add_filter(tr("Règles YARA"), &["yar", "yara"])
                 .pick_files()
         };
         if let Some(paths) = picks {
@@ -30,20 +32,22 @@ impl Classification {
     }
     fn inputs(&mut self, ui: &mut Ui) {
         ui.horizontal_wrapped(|ui| {
-            if ui.button("Ajouter des bases .mgc…").clicked() {
+            if ui.button(tr("Ajouter des bases .mgc…")).clicked() {
                 self.choose(true);
             }
-            if ui.button("Ajouter des règles YARA…").clicked() {
+            if ui.button(tr("Ajouter des règles YARA…")).clicked() {
                 self.choose(false);
             }
-            if !self.files.is_empty() && ui.button("Tout retirer").clicked() {
+            if !self.files.is_empty() && ui.button(tr("Tout retirer")).clicked() {
                 self.files = Files::default();
                 self.clear();
             }
         });
         if self.files.is_empty() {
-            ui.label("Choisissez des fichiers locaux de confiance pour cet onglet.");
-            ui.label(small("Magic lit les premiers 256 Kio contigus. YARA examine la plage entière, jusqu’à 64 Mio, sans inclusions."));
+            ui.label(tr(
+                "Choisissez des fichiers locaux de confiance pour cet onglet.",
+            ));
+            ui.label(small(tr("Magic lit les premiers 256 Kio contigus. YARA examine la plage entière, jusqu’à 64 Mio, sans inclusions.")));
             return;
         }
         let mut removed = false;
@@ -60,7 +64,7 @@ impl Classification {
                             .horizontal(|ui| {
                                 let remove = ui
                                     .small_button("×")
-                                    .on_hover_text("Retirer de la liste")
+                                    .on_hover_text(tr("Retirer de la liste"))
                                     .clicked();
                                 ui.label(small(name));
                                 ui.add(Label::new(p.display().to_string()).truncate())
@@ -84,22 +88,22 @@ impl Classification {
         ui.separator();
         ui.horizontal_wrapped(|ui| {
             ui.label(mono(
-                format!(
-                    "0x{:X} · {} octets",
+                say!(
+                    "0x{:X} · {} octets" => "0x{:X} · {} bytes",
                     base.display(report.range.start),
                     report.range.end - report.range.start
                 ),
                 colors().accent,
             ));
             if !report.rules.is_empty() {
-                ui.label(format!(
-                    "{} / {} règles reconnues",
+                ui.label(say!(
+                    "{} / {} règles reconnues" => "{} / {} rules matched",
                     report.matched(),
                     report.rules.len()
                 ));
-                ui.checkbox(&mut self.matches_only, "Correspondances seules");
+                ui.checkbox(&mut self.matches_only, tr("Correspondances seules"));
                 let mut show = !self.muted;
-                if ui.checkbox(&mut show, "Surligner").changed() {
+                if ui.checkbox(&mut show, tr("Surligner")).changed() {
                     self.muted = !show;
                 }
             }
@@ -118,9 +122,9 @@ impl Classification {
         }
         ui.columns(2, |cols| {
             let ui = &mut cols[0];
-            ui.label(small("RÈGLES ET FICHIERS"));
+            ui.label(small(tr("RÈGLES ET FICHIERS")));
             if self.matches_only && report.matched() == 0 {
-                ui.label("Aucune correspondance");
+                ui.label(tr("Aucune correspondance"));
             }
             ScrollArea::vertical()
                 .id_salt("rules")
@@ -159,7 +163,9 @@ impl Classification {
                 return;
             };
             let ui = &mut cols[1];
-            ui.label(small(format!("VARIABLES ET PLAGES · {}", rule.hits.len())));
+            ui.label(small(
+                say!("VARIABLES ET PLAGES · {}" => "VARIABLES AND RANGES · {}", rule.hits.len()),
+            ));
             if !rule.tags.is_empty() {
                 ui.add(Label::new(mono(&rule.tags, colors().accent)).truncate())
                     .on_hover_text(&rule.tags);
@@ -168,9 +174,9 @@ impl Classification {
                 ui.add(Label::new(&rule.description).wrap());
             }
             if !rule.matched {
-                ui.label("Condition non vérifiée");
+                ui.label(tr("Condition non vérifiée"));
             } else if rule.hits.is_empty() {
-                ui.label("Condition vérifiée sans plage publique.");
+                ui.label(tr("Condition vérifiée sans plage publique."));
             }
             let height = ui.spacing().interact_size.y;
             ScrollArea::vertical()
@@ -187,8 +193,8 @@ impl Classification {
                             );
                             if ui
                                 .button(mono(address, colors().value))
-                                .on_hover_text(format!(
-                                    "Sélectionner {} octets",
+                                .on_hover_text(say!(
+                                    "Sélectionner {} octets" => "Select {} bytes",
                                     h.range.end - h.range.start
                                 ))
                                 .clicked()
@@ -224,7 +230,7 @@ impl Tab {
         crate::secondary::tool(
             ctx,
             Id::unique("classification"),
-            "Classification locale · Magic et YARA",
+            tr("Classification locale · Magic et YARA"),
             &mut open,
             enabled,
             |window| {
@@ -236,10 +242,10 @@ impl Tab {
             },
             |ui| {
                 ui.horizontal_wrapped(|ui| {
-                    ui.label(small("SOURCE"));
-                    ui.selectable_value(&mut state.selection, false, "Document");
+                    ui.label(small(tr("SOURCE")));
+                    ui.selectable_value(&mut state.selection, false, tr("Document"));
                     ui.add_enabled_ui(selection.is_some(), |ui| {
-                        ui.selectable_value(&mut state.selection, true, "Sélection");
+                        ui.selectable_value(&mut state.selection, true, tr("Sélection"));
                     });
                     ui.add(Label::new(mono(&name, colors().accent)).truncate());
                 });
@@ -257,17 +263,22 @@ impl Tab {
                         };
                         let ready = target.is_some() && !self.loading && !state.files.is_empty();
                         if ui
-                            .add_enabled(ready, Button::new("Analyser").fill(colors().selection))
+                            .add_enabled(
+                                ready,
+                                Button::new(tr("Analyser")).fill(colors().selection),
+                            )
                             .clicked()
                             && let Some(range) = target
                         {
                             state.run(self.doc.snapshot(), range, name.clone());
                         }
-                        if state.report.is_some() && ui.button("Effacer les résultats").clicked() {
+                        if state.report.is_some()
+                            && ui.button(tr("Effacer les résultats")).clicked()
+                        {
                             state.clear();
                         }
                         if state.selection && selection.is_none() {
-                            ui.label(small("Sélectionnez une plage ou choisissez Document."));
+                            ui.label(small(tr("Sélectionnez une plage ou choisissez Document.")));
                         }
                     }
                 });
@@ -284,7 +295,7 @@ impl Tab {
         if let Some(range) = jump {
             self.clear_columns();
             self.cursor.select(range);
-            self.reason = Some("Classification YARA");
+            self.reason = Some(tr("Classification YARA"));
         }
     }
 }

@@ -1,5 +1,6 @@
 //! Shared memory budget for staged edits. Larger blocks live in private,
 //! anonymous temporary files until the last undo entry lets go of them.
+use crate::language::tr;
 use crate::{
     Snapshot,
     storage::{self, Binding, Disk},
@@ -72,7 +73,7 @@ impl Cache {
                 if !progress(pos, size) {
                     return Err(io::Error::new(
                         io::ErrorKind::Interrupted,
-                        "Préparation annulée",
+                        tr("Préparation annulée"),
                     ));
                 }
                 if pos == size {
@@ -90,9 +91,9 @@ impl Cache {
             if let Some((binding, disk)) = disk {
                 disk.check()?;
                 if binding.changed() {
-                    return Err(io::Error::other(
+                    return Err(io::Error::other(tr(
                         "Le fichier à insérer a changé pendant la lecture",
-                    ));
+                    )));
                 }
             }
             Ok(())
@@ -108,7 +109,7 @@ impl Cache {
         dir: Option<&Path>,
         write: impl FnOnce(&mut dyn Write) -> io::Result<()>,
     ) -> io::Result<Snapshot> {
-        let mismatch = || io::Error::other("Taille du bloc généré incorrecte");
+        let mismatch = || io::Error::other(tr("Taille du bloc généré incorrecte"));
         if let Some(mut memory) = self.reserve(size, limit) {
             write(&mut memory.bytes)?;
             if memory.bytes.len() as u64 != size {

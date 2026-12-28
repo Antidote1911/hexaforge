@@ -1,6 +1,7 @@
 //! Filtrage sans réencodage des lignes conservées.
 use super::{Decoder, Encoding, PAGE};
 use crate::changes::Changes;
+use hexaforge_core::language::tr;
 use hexaforge_core::{Document, Snapshot};
 use std::{io, ops::Range, sync::Arc};
 
@@ -24,7 +25,9 @@ impl Filtered {
         mut progress: impl FnMut(u64, u64) -> bool,
     ) -> io::Result<Self> {
         if scope.start >= scope.end || scope.end > original.len() || original.has_gaps() {
-            return Err(io::Error::other("Choisissez une plage de texte continue"));
+            return Err(io::Error::other(tr(
+                "Choisissez une plage de texte continue",
+            )));
         }
         let bom = encoding.bom();
         if scope.start == 0
@@ -48,9 +51,9 @@ impl Filtered {
                     old.end = end;
                 } else {
                     if changes.0.len() >= MAX_BLOCKS {
-                        return Err(io::Error::other(
+                        return Err(io::Error::other(tr(
                             "Plus de 100 000 blocs de lignes à supprimer",
-                        ));
+                        )));
                     }
                     out = out.concat(&original.subrange(keep_from..line)?)?;
                     let offset = scope.start + out.len();
@@ -69,7 +72,7 @@ impl Filtered {
                 if !progress(at - scope.start, scope.end - scope.start) {
                     return Err(io::Error::new(
                         io::ErrorKind::Interrupted,
-                        "Filtrage annulé",
+                        tr("Filtrage annulé"),
                     ));
                 }
                 check = at.saturating_add(PAGE as u64);
@@ -100,7 +103,9 @@ impl Filtered {
 
     pub fn apply(self, doc: &mut Document) -> io::Result<(u64, Option<u64>)> {
         if !doc.snapshot().same_root(&self.original) {
-            return Err(io::Error::other("Le document a changé pendant le filtrage"));
+            return Err(io::Error::other(tr(
+                "Le document a changé pendant le filtrage",
+            )));
         }
         let Some((_, first)) = self.changes.0.first() else {
             return Ok((0, None));
@@ -109,7 +114,7 @@ impl Filtered {
         doc.replace_mapped(
             self.scope,
             self.replacement,
-            "Filtrer les lignes",
+            tr("Filtrer les lignes"),
             Some(Arc::new(self.changes)),
         )?;
         Ok((self.count, Some(at)))

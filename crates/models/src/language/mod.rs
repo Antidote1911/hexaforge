@@ -25,6 +25,8 @@ pub use sections::{
 
 use crate::{Field, Model, Report};
 use hexaforge_core::Snapshot;
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 use std::{
     fmt,
     ops::Range,
@@ -198,7 +200,11 @@ impl Error {
 }
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "Ligne {} — {}", self.line, self.message)
+        write!(
+            f,
+            "{}",
+            hexaforge_core::say!("Ligne {} — {}" => "Line {} — {}", self.line, self.message)
+        )
     }
 }
 impl std::error::Error for Error {}
@@ -238,27 +244,30 @@ impl Budget<'_> {
 
     fn check(&mut self, line: usize, done: u64) -> Result<()> {
         if self.start.elapsed() >= self.limits.time {
-            return Err(Error::new(line, "Temps d’évaluation dépassé"));
+            return Err(Error::new(line, tr("Temps d’évaluation dépassé")));
         }
         if !(self.progress)(done.min(self.total), self.total) {
-            return Err(Error::new(line, "Évaluation interrompue"));
+            return Err(Error::new(line, tr("Évaluation interrompue")));
         }
         Ok(())
     }
     fn charge(&mut self, line: usize, n: usize) -> Result<()> {
         self.bytes = self.bytes.saturating_add(n);
         if self.bytes > self.limits.memory {
-            return Err(Error::new(line, "Budget mémoire du modèle dépassé"));
+            return Err(Error::new(line, tr("Budget mémoire du modèle dépassé")));
         }
         Ok(())
     }
     fn field(&mut self, line: usize, depth: usize, path: &str, pos: u64) -> Result<()> {
         if depth > self.limits.depth.min(32) {
-            return Err(Error::new(line, "Profondeur maximale du modèle dépassée"));
+            return Err(Error::new(
+                line,
+                tr("Profondeur maximale du modèle dépassée"),
+            ));
         }
         self.fields += 1;
         if self.fields > self.limits.fields.min(100_000) {
-            return Err(Error::new(line, "Nombre maximal de champs dépassé"));
+            return Err(Error::new(line, tr("Nombre maximal de champs dépassé")));
         }
         self.charge(
             line,
@@ -293,7 +302,7 @@ pub fn evaluate_with_debugger<'a>(
                 include::Issue::Invalid(error) => error,
                 include::Issue::Include(missing) => Error::new(
                     missing.root_line,
-                    format!("Inclusion à autoriser · {}", missing.file.display()),
+                    say!("Inclusion à autoriser · {}" => "Include requires permission · {}", missing.file.display()),
                 ),
             },
         )?;
@@ -357,10 +366,10 @@ fn evaluate_window<'a>(
     windows: pages::Windows,
 ) -> Result<Report> {
     if code.len() > MAX_SOURCE {
-        return Err(Error::new(1, "Source du modèle limitée à 1 Mio"));
+        return Err(Error::new(1, tr("Source du modèle limitée à 1 Mio")));
     }
     if request.range.start > request.range.end || request.range.end > data.len() {
-        return Err(Error::new(1, "Plage hors du document"));
+        return Err(Error::new(1, tr("Plage hors du document")));
     }
     let total = request.range.end - request.range.start;
     environment::validate(&request.environment)?;

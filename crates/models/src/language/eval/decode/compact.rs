@@ -1,12 +1,14 @@
 //! CBOR and MessagePack use big endian words and byte-prefixed lengths.
 use super::*;
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 
 impl Reader<'_, '_> {
     fn argument(&mut self, n: u8) -> Result<u64> {
         match n {
             0..=23 => Ok(n.into()),
             24..=27 => self.uint(1 << (n - 24), false),
-            _ => Err(self.bad("Argument CBOR réservé ou taille indéfinie interdite")),
+            _ => Err(self.bad(tr("Argument CBOR réservé ou taille indéfinie interdite"))),
         }
     }
     fn cbor_string(&mut self, tag: u8) -> Result<Vec<u8>> {
@@ -20,7 +22,7 @@ impl Reader<'_, '_> {
                 }
                 let code = self.byte()?;
                 if code >> 5 != tag >> 5 {
-                    return Err(self.bad("Type de fragment CBOR incorrect"));
+                    return Err(self.bad(tr("Type de fragment CBOR incorrect")));
                 }
                 code
             } else {
@@ -30,7 +32,7 @@ impl Reader<'_, '_> {
             self.bound((data.len() as u64).saturating_add(n))?;
             let part = self.take(n)?;
             if tag >> 5 == 3 && std::str::from_utf8(part).is_err() {
-                return Err(self.bad("Texte CBOR non UTF-8"));
+                return Err(self.bad(tr("Texte CBOR non UTF-8")));
             }
             data.extend_from_slice(part);
             if !indefinite {
@@ -45,15 +47,15 @@ impl Reader<'_, '_> {
     }
     fn cbor_text(&mut self, tag: u8) -> Result<String> {
         if tag >> 5 != 3 {
-            return Err(self.bad("Clé CBOR textuelle attendue"));
+            return Err(self.bad(tr("Clé CBOR textuelle attendue")));
         }
-        String::from_utf8(self.cbor_string(tag)?).map_err(|_| self.bad("Texte CBOR non UTF-8"))
+        String::from_utf8(self.cbor_string(tag)?).map_err(|_| self.bad(tr("Texte CBOR non UTF-8")))
     }
     fn msgpack_text(&mut self, tag: u8) -> Result<&str> {
         let n = match tag {
             0xa0..=0xbf => (tag & 31).into(),
             0xd9..=0xdb => self.uint(1 << (tag - 0xd9), false)?,
-            _ => return Err(self.bad("Clé MessagePack textuelle attendue")),
+            _ => return Err(self.bad(tr("Clé MessagePack textuelle attendue"))),
         };
         self.text(n)
     }
@@ -93,7 +95,7 @@ impl Reader<'_, '_> {
         let mut tags = vec![];
         while tag >> 5 == 6 {
             if tags.len() >= 16 {
-                return Err(self.limit("Plus de 16 étiquettes CBOR"));
+                return Err(self.limit(tr("Plus de 16 étiquettes CBOR")));
             }
             tags.push(self.argument(tag & 31)?.to_string());
             tag = self.byte()?;
@@ -124,11 +126,11 @@ impl Reader<'_, '_> {
                 24 => {
                     let n = self.byte()?;
                     if n < 32 {
-                        return Err(self.bad("Valeur simple CBOR invalide"));
+                        return Err(self.bad(tr("Valeur simple CBOR invalide")));
                     }
                     set(f, "simple", n.to_string());
                 }
-                _ => return Err(self.bad("Valeur CBOR réservée ou fin inattendue")),
+                _ => return Err(self.bad(tr("Valeur CBOR réservée ou fin inattendue"))),
             },
         }
         Ok(())
@@ -148,7 +150,7 @@ impl Reader<'_, '_> {
             }
             0xa0..=0xbf | 0xd9..=0xdb => set(f, "string", self.msgpack_text(tag)?),
             0xc0 => set(f, "null", "null"),
-            0xc1 => return Err(self.bad("Marqueur MessagePack réservé")),
+            0xc1 => return Err(self.bad(tr("Marqueur MessagePack réservé"))),
             0xc2..=0xc3 => boolean(f, tag == 0xc3),
             0xc4..=0xc9 | 0xd4..=0xd8 => {
                 let n = if tag >= 0xd4 {
@@ -157,7 +159,7 @@ impl Reader<'_, '_> {
                     self.uint(1 << ((tag - 0xc4) % 3), false)?
                 };
                 if tag >= 0xc7 {
-                    f.comment = format!("Extension MessagePack · {}", self.byte()? as i8);
+                    f.comment = say!("Extension MessagePack · {}" => "MessagePack extension · {}", self.byte()? as i8);
                 }
                 binary(f, self.take(n)?);
             }

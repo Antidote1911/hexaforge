@@ -1,5 +1,7 @@
 mod watches;
 use super::*;
+use crate::interface::say;
+use crate::interface::tr;
 use language::{
     debug::{Debugger, Frame as State, Location},
     include::Expanded,
@@ -72,20 +74,20 @@ impl Session {
     fn send(&self, m: Message) -> io::Result<()> {
         self.command
             .send(m)
-            .map_err(|_| io::Error::other("Session de débogage terminée"))
+            .map_err(|_| io::Error::other(tr("Session de débogage terminée")))
     }
     fn resume(&mut self, tool: Tool, line: Option<usize>) -> io::Result<()> {
         let state = self
             .paused
             .as_ref()
-            .ok_or_else(|| io::Error::other("Le modèle n’est pas en pause"))?;
+            .ok_or_else(|| io::Error::other(tr("Le modèle n’est pas en pause")))?;
         let depth = state.location.depth;
         let mode = match tool {
             Tool::Into => Mode::Next,
             Tool::Over => Mode::Over(depth),
             Tool::Out => Mode::Out(depth),
             Tool::Until => Mode::Until(
-                line.ok_or_else(|| io::Error::other("Placez le curseur dans le modèle"))?,
+                line.ok_or_else(|| io::Error::other(tr("Placez le curseur dans le modèle")))?,
             ),
             _ => Mode::Continue,
         };
@@ -167,7 +169,7 @@ impl Runner {
             {
                 source.clear_columns();
                 source.cursor.go(range.start, false, source.doc.len());
-                source.reason = Some("Arrêt du débogueur");
+                source.reason = Some(tr("Arrêt du débogueur"));
             }
         }
         session.watches.refresh(&frame);
@@ -220,7 +222,7 @@ impl Runner {
         crate::secondary::tool(
             ctx,
             Id::unique("model-debugger"),
-            "Débogueur de modèle",
+            tr("Débogueur de modèle"),
             &mut open,
             enabled,
             |window| {
@@ -268,7 +270,7 @@ impl Runner {
                 let Some(state) = &session.paused else {
                     ui.horizontal(|ui| {
                         ui.spinner();
-                        ui.label("Exécution en cours");
+                        ui.label(tr("Exécution en cours"));
                         for tool in [Tool::Pause, Tool::Stop] {
                             button(ui, keys, tool, &mut action);
                         }
@@ -278,14 +280,14 @@ impl Runner {
                 ui.separator();
                 ui.horizontal(|ui| {
                     let label = if state.error.is_some() {
-                        "Erreur d’exécution"
+                        tr("Erreur d’exécution")
                     } else {
-                        "En pause"
+                        tr("En pause")
                     };
                     ui.colored_label(colors().warning, label);
                     ui.label(mono(
-                        format!(
-                            "Ligne {}   ·   0x{:08X}",
+                        say!(
+                            "Ligne {}   ·   0x{:08X}" => "Line {}   ·   0x{:08X}",
                             state.location.line, state.location.offset
                         ),
                         colors().accent,
@@ -294,7 +296,10 @@ impl Runner {
                 if let Some(message) = &state.error {
                     ui.colored_label(colors().warning, message);
                     ui.horizontal_wrapped(|ui| {
-                        if ui.button("Terminer et afficher le diagnostic").clicked() {
+                        if ui
+                            .button(tr("Terminer et afficher le diagnostic"))
+                            .clicked()
+                        {
                             action = Some(crate::Action::ModelTool(Tool::Resume));
                         }
                         button(ui, keys, Tool::Stop, &mut action);
@@ -315,11 +320,11 @@ impl Runner {
                 }
                 if !state.calls.is_empty() {
                     ui.separator();
-                    ui.label(small("PILE D’APPELS"));
+                    ui.label(small(tr("PILE D’APPELS")));
                     for (function, line) in state.calls.iter().rev() {
                         if ui
-                            .link(format!("{function}()   ·   ligne {line}"))
-                            .on_hover_text("Rejoindre le site d’appel")
+                            .link(say!("{function}()   ·   ligne {line}" => "{function}()   ·   line {line}"))
+                            .on_hover_text(tr("Rejoindre le site d’appel"))
                             .clicked()
                         {
                             action = Some(crate::Action::ModelLine(*line));
@@ -331,7 +336,7 @@ impl Runner {
                 ui.horizontal(|ui| {
                     ui.add(
                         TextEdit::singleline(&mut session.filter)
-                            .hint_text("Filtrer les variables")
+                            .hint_text(tr("Filtrer les variables"))
                             .desired_width(200.)
                             .char_limit(90),
                     );
@@ -342,15 +347,15 @@ impl Runner {
                 ScrollArea::vertical().max_height(280.).show(ui, |ui| {
                     let scopes = state.scopes.iter().enumerate().map(|(index, scope)| {
                         let label = if index == 0 {
-                            "PORTÉE GLOBALE".to_owned()
+                            tr("PORTÉE GLOBALE").to_owned()
                         } else {
-                            format!("PORTÉE LOCALE {index}")
+                            say!("PORTÉE LOCALE {index}" => "LOCAL SCOPE {index}")
                         };
                         (label, scope)
                     });
                     for (title, items) in scopes.chain([
-                        ("CHAMPS ENTIERS".into(), &state.fields),
-                        ("CONSTANTES".into(), &state.constants),
+                        (tr("CHAMPS ENTIERS").into(), &state.fields),
+                        (tr("CONSTANTES").into(), &state.constants),
                     ]) {
                         if items.is_empty() {
                             continue;
@@ -374,23 +379,25 @@ impl Runner {
                             });
                     }
                     if count == 0 {
-                        ui.label(small("Aucune variable à afficher"));
+                        ui.label(small(tr("Aucune variable à afficher")));
                     }
                     if state.truncated {
-                        ui.label(small("Affichage limité à 512 valeurs par groupe"));
+                        ui.label(small(tr("Affichage limité à 512 valeurs par groupe")));
                     }
                 });
                 ui.separator();
-                ui.label(small("POINTS D’ARRÊT"));
+                ui.label(small(tr("POINTS D’ARRÊT")));
                 let points = &tabs[source].breakpoints;
                 if points.is_empty() {
-                    ui.label(small("Cliquez dans la marge du modèle pour en ajouter."));
+                    ui.label(small(tr(
+                        "Cliquez dans la marge du modèle pour en ajouter.",
+                    )));
                 } else {
                     ui.horizontal_wrapped(|ui| {
                         for &line in points.iter().take(24) {
                             if ui
                                 .small_button(format!("L{line}"))
-                                .on_hover_text("Rejoindre cette ligne")
+                                .on_hover_text(tr("Rejoindre cette ligne"))
                                 .clicked()
                             {
                                 action = Some(crate::Action::ModelLine(line));
@@ -422,8 +429,8 @@ pub fn button(
 }
 impl App {
     pub fn model_line(&mut self, line: usize) -> io::Result<()> {
-        let i =
-            find(&self.tabs, self.models.source).ok_or_else(|| io::Error::other("Modèle fermé"))?;
+        let i = find(&self.tabs, self.models.source)
+            .ok_or_else(|| io::Error::other(tr("Modèle fermé")))?;
         let t = &mut self.tabs[i];
         let range = origin::line_range(&t.doc.snapshot().slice(0..t.doc.len())?, line)?;
         self.active = i;
@@ -438,7 +445,7 @@ impl App {
             RunHere | Debug => {
                 let language = t
                     .language
-                    .ok_or_else(|| io::Error::other("Ouvrez un modèle .bt ou .hexpat"))?;
+                    .ok_or_else(|| io::Error::other(tr("Ouvrez un modèle .bt ou .hexpat")))?;
                 self.models.stop_automation();
                 self.models.place = false;
                 self.models.initialize(&self.tabs, self.active);
@@ -449,16 +456,18 @@ impl App {
             Toggle => {
                 let line = t
                     .text_position()
-                    .ok_or_else(|| io::Error::other("Placez le curseur sur une ligne du modèle"))?
+                    .ok_or_else(|| {
+                        io::Error::other(tr("Placez le curseur sur une ligne du modèle"))
+                    })?
                     .0 as usize;
                 self.toggle_point(line)?;
             }
             Stop => {
                 if self.models.debug.is_none() {
-                    return Err(io::Error::other("Aucun débogage en cours"));
+                    return Err(io::Error::other(tr("Aucun débogage en cours")));
                 }
                 self.models.stop_automation();
-                self.models.log("Débogage arrêté", false);
+                self.models.log(tr("Débogage arrêté"), false);
             }
             _ => {
                 let line = (self.models.source == Some(t.id))
@@ -468,7 +477,7 @@ impl App {
                     .models
                     .debug
                     .as_mut()
-                    .ok_or_else(|| io::Error::other("Démarrez le débogueur du modèle"))?;
+                    .ok_or_else(|| io::Error::other(tr("Démarrez le débogueur du modèle")))?;
                 if tool == Pause {
                     session.send(Message::Interrupt)?;
                 } else {
@@ -481,7 +490,7 @@ impl App {
     pub fn toggle_point(&mut self, line: usize) -> io::Result<()> {
         let t = &mut self.tabs[self.active];
         if t.language.is_none() || line == 0 {
-            return Err(io::Error::other("Choisissez une ligne de modèle"));
+            return Err(io::Error::other(tr("Choisissez une ligne de modèle")));
         }
         if !t.breakpoints.remove(&line) {
             t.breakpoints.insert(line);

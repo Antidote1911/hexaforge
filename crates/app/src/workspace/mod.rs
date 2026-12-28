@@ -5,6 +5,8 @@ pub use exchange::is_layout;
 #[cfg(test)]
 mod tests;
 
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{Action, App, config, theme::*};
 use eframe::egui::*;
 use serde::{Deserialize, Serialize};
@@ -48,7 +50,7 @@ impl Kind {
             Analysis => "Fréquences et entropie",
             Bookmarks => "Signets",
             History => "Historique",
-            Comparison => "Comparaison",
+            Comparison => tr("Comparaison"),
             TextSearch => "Recherches spécialisées",
             Results => "Recherche et résultats",
             Models => "Modèles binaires",
@@ -364,7 +366,7 @@ impl Workspaces {
     pub fn import(&mut self, path: &Path) -> io::Result<()> {
         let w = exchange::load(path)?;
         if self.data.profiles.len() >= 32 {
-            return Err(io::Error::other("Limite de 32 espaces de travail"));
+            return Err(io::Error::other(tr("Limite de 32 espaces de travail")));
         }
         self.edit();
         if let Some(d) = &mut self.draft {
@@ -467,7 +469,7 @@ impl App {
             }
         }
         if let Err(e) = self.spaces.poll(ctx) {
-            self.message = format!("Disposition — {e}");
+            self.message = say!("Disposition — {e}" => "Layout — {e}");
         }
     }
 }

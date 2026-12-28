@@ -1,5 +1,6 @@
 mod staged;
 
+use crate::language::tr;
 use crate::{Snapshot, backup::Backup};
 use staged::StagedFile;
 use std::{
@@ -45,7 +46,7 @@ impl Stamp {
         #[cfg(unix)]
         use std::os::unix::fs::MetadataExt;
         if !meta.is_file() {
-            return Err(io::Error::other("Sélectionnez un fichier ordinaire"));
+            return Err(io::Error::other(tr("Sélectionnez un fichier ordinaire")));
         }
         Ok(Self {
             len: meta.len(),
@@ -153,7 +154,9 @@ impl Disk {
 }
 
 fn conflict() -> io::Error {
-    io::Error::other("Le fichier a changé sur le disque. Vérifiez la source avant de poursuivre.")
+    io::Error::other(tr(
+        "Le fichier a changé sur le disque. Vérifiez la source avant de poursuivre.",
+    ))
 }
 
 #[derive(Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -219,7 +222,7 @@ fn writable_permissions(path: &Path) -> io::Result<fs::Permissions> {
     if perms.readonly() || OpenOptions::new().write(true).open(path).is_err() {
         return Err(io::Error::new(
             io::ErrorKind::PermissionDenied,
-            "Destination en lecture seule",
+            tr("Destination en lecture seule"),
         ));
     }
     Ok(perms)
@@ -232,7 +235,7 @@ impl SavePlan {
         if self.expected.is_some() {
             return Err(io::Error::new(
                 io::ErrorKind::AlreadyExists,
-                "Choisissez un nouveau nom de fichier",
+                tr("Choisissez un nouveau nom de fichier"),
             ));
         }
         Ok(self)
@@ -409,13 +412,13 @@ impl Snapshot {
         progress: impl FnMut(u64, u64) -> bool,
     ) -> io::Result<()> {
         if range.is_empty() {
-            return Err(io::Error::other("Plage d’image vide"));
+            return Err(io::Error::other(tr("Plage d’image vide")));
         }
         let data = self.subrange(range)?;
         if data.has_gaps() {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Une image exige une plage entièrement lisible",
-            ));
+            )));
         }
         SavePlan::new(path.as_ref(), None, data, None, 0)?
             .require_new()?

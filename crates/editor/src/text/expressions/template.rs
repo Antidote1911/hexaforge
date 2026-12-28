@@ -1,3 +1,5 @@
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 use regex::bytes::{Captures, Regex};
 use std::io;
 
@@ -22,8 +24,9 @@ fn group(re: &Regex, name: &str) -> io::Result<Part> {
     } else {
         re.capture_names().position(|v| v == Some(name))
     };
-    id.map(Part::Group)
-        .ok_or_else(|| io::Error::other(format!("Capture inconnue — {name}")))
+    id.map(Part::Group).ok_or_else(|| {
+        io::Error::other(say!("Capture inconnue — {name}" => "Unknown capture — {name}"))
+    })
 }
 impl Template {
     pub fn parse(re: &Regex, template: &str, unicode: bool) -> io::Result<Self> {
@@ -48,7 +51,7 @@ impl Template {
                             name.push(c);
                         }
                         if !closed {
-                            return Err(io::Error::other("Accolade fermante manquante"));
+                            return Err(io::Error::other(tr("Accolade fermante manquante")));
                         }
                     } else {
                         let numeric = iter.peek().is_some_and(char::is_ascii_digit);
@@ -66,7 +69,7 @@ impl Template {
                 }
                 '\\' => match iter
                     .next()
-                    .ok_or_else(|| io::Error::other("Échappement incomplet"))?
+                    .ok_or_else(|| io::Error::other(tr("Échappement incomplet")))?
                 {
                     'U' => Part::Toggle(Some(Case::Upper)),
                     'L' => Part::Toggle(Some(Case::Lower)),
@@ -84,7 +87,7 @@ impl Template {
                         let mut value = 0u8;
                         for _ in 0..2 {
                             let n = iter.next().and_then(|c| c.to_digit(16)).ok_or_else(|| {
-                                io::Error::other("Deux chiffres hexadécimaux attendus")
+                                io::Error::other(tr("Deux chiffres hexadécimaux attendus"))
                             })?;
                             value = (value << 4) | n as u8;
                         }
@@ -105,8 +108,8 @@ impl Template {
                             '\\' => b'\\',
                             '$' => b'$',
                             _ => {
-                                return Err(io::Error::other(format!(
-                                    "Échappement inconnu — \\{c}"
+                                return Err(io::Error::other(say!(
+                                    "Échappement inconnu — \\{c}" => "Unknown escape — \\{c}"
                                 )));
                             }
                         };

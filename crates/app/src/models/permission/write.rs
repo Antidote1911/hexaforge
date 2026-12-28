@@ -1,6 +1,8 @@
 //! FPrintf produces a proposal for a specific open document. No name from a
 //! template is ever interpreted as a filesystem path.
 use super::*;
+use crate::interface::say;
+use crate::interface::tr;
 
 #[derive(Clone)]
 pub(in crate::models) struct Destination {
@@ -48,9 +50,9 @@ impl Destination {
                 && v.snapshot.same_root(&self.snapshot)
                 && v.offset == self.offset
         }) {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "FPrintf · destination modifiée, déplacée ou fermée",
-            ));
+            )));
         }
         self.snapshot.check_sources()
     }
@@ -194,7 +196,7 @@ impl Runner {
         let request = self.write.take().unwrap();
         Some((|| {
             if !self.follow || !self.visible || self.manual_only {
-                return Err(io::Error::other("FPrintf · exécution manuelle requise"));
+                return Err(io::Error::other(tr("FPrintf · exécution manuelle requise")));
             }
             self.verify_inputs(tabs)?;
             request.target.verify(tabs)?;
@@ -220,8 +222,8 @@ impl Runner {
                 )?;
             }
             if !allow {
-                return Err(io::Error::other(format!(
-                    "Écriture refusée · {}",
+                return Err(io::Error::other(say!(
+                    "Écriture refusée · {}" => "Write denied · {}",
                     request.target.title
                 )));
             }
@@ -229,12 +231,12 @@ impl Runner {
             let data = Snapshot::bytes(request.text.into_bytes());
             let next = start
                 .checked_add(len)
-                .ok_or_else(|| io::Error::other("FPrintf · adresse hors limites"))?;
+                .ok_or_else(|| io::Error::other(tr("FPrintf · adresse hors limites")))?;
             dest.doc.replace_snapshot(start..end, data, "FPrintf")?;
             dest.cursor.go(next, false, dest.doc.len());
             dest.invalidate();
             self.log(
-                format!("FPrintf · {len} o · {} · 0x{start:X}", dest.title()),
+                say!("FPrintf · {len} o · {} · 0x{start:X}" => "FPrintf · {len} B · {} · 0x{start:X}", dest.title()),
                 false,
             );
             Ok(Step::Evaluate(Ok(request.report)))

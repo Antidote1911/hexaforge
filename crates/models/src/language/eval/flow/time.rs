@@ -1,5 +1,7 @@
 //! Pattern's packed calendar is a wire format, independent of the host's C ABI.
 use super::*;
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 use jiff::{
     Timestamp,
     civil::DateTime,
@@ -93,7 +95,7 @@ impl Engine<'_, '_> {
             Numeric::Int(n) => n as u128,
             Numeric::Wide(n) => n,
             Numeric::Real(_) => {
-                return Err(Error::new(at.line, "Date structurée entière attendue"));
+                return Err(Error::new(at.line, tr("Date structurée entière attendue")));
             }
         };
         Ok(unpack(n, at.big))
@@ -106,18 +108,21 @@ impl Engine<'_, '_> {
         at: Place,
     ) -> Result<String> {
         let [fmt, expr] = args else {
-            return Err(Error::new(at.line, "Format et date structurée attendus"));
+            return Err(Error::new(
+                at.line,
+                tr("Format et date structurée attendus"),
+            ));
         };
         let fmt = self.pattern_string(fmt, parent, at)?;
         if fmt.len() > 1024 {
-            return Err(Error::new(at.line, "Format de date limité à 1 Kio"));
+            return Err(Error::new(at.line, tr("Format de date limité à 1 Kio")));
         }
         let text = self
             .calendar(expr, parent, at)?
             .and_then(|(dt, _)| strtime::format(&fmt, dt).ok())
             .unwrap_or_else(|| "Invalid".into());
         if text.len() > 64 << 10 {
-            return Err(Error::new(at.line, "Date formatée limitée à 64 Kio"));
+            return Err(Error::new(at.line, tr("Date formatée limitée à 64 Kio")));
         }
         self.budget.charge(at.line, text.len() + 32)?;
         Ok(text)
@@ -150,7 +155,7 @@ impl Engine<'_, '_> {
             _ => {
                 return Err(Error::new(
                     at.line,
-                    format!("Fonction ou arguments non pris en charge « {name} »"),
+                    say!("Fonction ou arguments non pris en charge « {name} »" => "Unsupported function or arguments “{name}”"),
                 ));
             }
         };

@@ -1,4 +1,6 @@
 //! Numeric bins over contiguous, complete values. Each mapped run starts a new alignment.
+use crate::language::tr;
+use crate::say;
 use serde::{Deserialize, Serialize};
 use std::io;
 
@@ -81,7 +83,7 @@ impl Settings {
     }
     fn scale(&self) -> io::Result<Scale> {
         if !(1..=4096).contains(&self.bins) {
-            return Err(io::Error::other("Choisissez entre 1 et 4 096 classes"));
+            return Err(io::Error::other(tr("Choisissez entre 1 et 4 096 classes")));
         }
         if let Some((min, max)) = self.kind.limits() {
             let integer = |s: &str| {
@@ -94,14 +96,14 @@ impl Settings {
                 result
                     .ok()
                     .filter(|v| (min..=max).contains(v))
-                    .ok_or_else(|| io::Error::other(format!("Entier attendu entre {min} et {max}")))
+                    .ok_or_else(|| io::Error::other(say!("Entier attendu entre {min} et {max}" => "Expected an integer between {min} and {max}")))
             };
             let low = integer(&self.low)?;
             let high = integer(&self.high)?;
             if high < low || high - low + 1 < self.bins as i128 {
-                return Err(io::Error::other(
+                return Err(io::Error::other(tr(
                     "Prévoyez au moins une valeur entière par classe",
-                ));
+                )));
             }
             return Ok(Scale::Integer { low, high });
         }
@@ -115,7 +117,7 @@ impl Settings {
             value
                 .ok()
                 .filter(|v| v.is_finite())
-                .ok_or_else(|| io::Error::other("Borne flottante finie attendue"))
+                .ok_or_else(|| io::Error::other(tr("Borne flottante finie attendue")))
         };
         let low = float(&self.low)?;
         let high = float(&self.high)?;
@@ -132,9 +134,9 @@ impl Settings {
         }
         edges.push(high);
         if edges.windows(2).any(|p| p[0] >= p[1]) {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Élargissez les bornes ou réduisez le nombre de classes",
-            ));
+            )));
         }
         Ok(Scale::Float(edges))
     }

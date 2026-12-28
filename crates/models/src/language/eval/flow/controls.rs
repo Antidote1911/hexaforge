@@ -2,6 +2,8 @@
 //! access rights, even after a nested call changes a setting.
 use super::*;
 use crate::language::Bookmark;
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 use hexaforge_editor::{lines::Layout, text::Encoding};
 
 fn rgb(value: i128, line: usize) -> Result<Option<[u8; 3]>> {
@@ -11,7 +13,7 @@ fn rgb(value: i128, line: usize) -> Result<Option<[u8; 3]>> {
             let [r, g, b, _] = (value as u32).to_le_bytes();
             Ok(Some([r, g, b]))
         }
-        _ => Err(Error::new(line, "Couleur de signet incorrecte")),
+        _ => Err(Error::new(line, tr("Couleur de signet incorrecte"))),
     }
 }
 
@@ -33,7 +35,12 @@ impl Engine<'_, '_> {
         parent: &str,
         at: Place,
     ) -> Result<i128> {
-        let bad = || Error::new(at.line, format!("Arguments incorrects pour {name}"));
+        let bad = || {
+            Error::new(
+                at.line,
+                say!("Arguments incorrects pour {name}" => "Invalid arguments for {name}"),
+            )
+        };
         if matches!(name, "FindOpenFile" | "FindOpenFileW") {
             let [arg] = args else { return Err(bad()) };
             let path = self.string_value(arg, parent, at)?.string();
@@ -45,7 +52,10 @@ impl Engine<'_, '_> {
             });
         }
         if self.protected_scopes != 0 || self.writing {
-            return Err(Error::new(at.line, "Vue du modèle protégée en écriture"));
+            return Err(Error::new(
+                at.line,
+                tr("Vue du modèle protégée en écriture"),
+            ));
         }
         match (name, args) {
             ("SetCursorPos", [value]) => {
@@ -131,7 +141,7 @@ impl Engine<'_, '_> {
                 if scalar(resolved, Language::Template).is_none()
                     && !self.program.types.contains_key(resolved)
                 {
-                    return Err(Error::new(at.line, "Type de signet inconnu"));
+                    return Err(Error::new(at.line, tr("Type de signet inconnu")));
                 }
                 self.local_range(pos, 1, at)?;
                 let mark = Bookmark {
@@ -178,7 +188,7 @@ impl Engine<'_, '_> {
             (Some(begin), Some(end)) if end <= window.end => Ok(begin..end),
             _ => Err(Error::new(
                 at.line,
-                "Position ou taille hors de la plage autorisée",
+                tr("Position ou taille hors de la plage autorisée"),
             )),
         }
     }

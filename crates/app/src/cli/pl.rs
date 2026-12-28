@@ -4,6 +4,8 @@ mod format;
 pub(super) use format::object;
 mod resources;
 use crate::addressing::Base;
+use crate::interface::say;
+use crate::interface::tr;
 use hexaforge_core::Snapshot;
 use hexaforge_models::language::{self, EnvValue, Environment, Language, Request};
 use std::{
@@ -60,7 +62,7 @@ struct Options {
 fn variable(map: &mut Environment, arg: &str) -> io::Result<()> {
     let (key, raw) = arg
         .split_once('=')
-        .ok_or_else(|| io::Error::other("Variable attendue sous la forme NOM=VALEUR"))?;
+        .ok_or_else(|| io::Error::other(tr("Variable attendue sous la forme NOM=VALEUR")))?;
     let value = match raw {
         "true" => EnvValue::Boolean(true),
         "false" => EnvValue::Boolean(false),
@@ -72,7 +74,9 @@ fn variable(map: &mut Environment, arg: &str) -> io::Result<()> {
     };
     value.validate(key).map_err(io::Error::other)?;
     if map.insert(key.into(), value).is_some() {
-        return Err(io::Error::other(format!("Variable en double · {key}")));
+        return Err(io::Error::other(
+            say!("Variable en double · {key}" => "Duplicate variable · {key}"),
+        ));
     }
     Ok(())
 }
@@ -89,12 +93,15 @@ fn parse(cmd: &str, args: &[OsString]) -> io::Result<Options> {
             arg.to_str().unwrap_or("")
         };
         let mut next = || {
-            args.next()
-                .ok_or_else(|| io::Error::other(format!("Valeur attendue après {flag}")))
+            args.next().ok_or_else(|| {
+                io::Error::other(
+                    say!("Valeur attendue après {flag}" => "Expected a value after {flag}"),
+                )
+            })
         };
         let duplicate = || {
-            io::Error::other(format!(
-                "Argument en double ou superflu · {}",
+            io::Error::other(say!(
+                "Argument en double ou superflu · {}" => "Duplicate or unexpected argument · {}",
                 arg.to_string_lossy()
             ))
         };
@@ -134,13 +141,13 @@ fn parse(cmd: &str, args: &[OsString]) -> io::Result<Options> {
             "--extract" if cmd == "run" && opt.extract.is_none() => {
                 let name = super::tools::text(next()?)?;
                 if !language::valid_virtual_name(name) {
-                    return Err(io::Error::other("Nom de fichier virtuel incorrect"));
+                    return Err(io::Error::other(tr("Nom de fichier virtuel incorrect")));
                 }
                 opt.extract = Some(name.into());
             }
             s if s.starts_with('-') => {
-                return Err(io::Error::other(format!(
-                    "Option invalide ou répétée pour --pl {cmd} · {s}"
+                return Err(io::Error::other(say!(
+                    "Option invalide ou répétée pour --pl {cmd} · {s}" => "Invalid or repeated option for --pl {cmd} · {s}"
                 )));
             }
             _ if opt.pattern.is_none() => opt.pattern = Some(arg.into()),
@@ -150,9 +157,9 @@ fn parse(cmd: &str, args: &[OsString]) -> io::Result<Options> {
         }
     }
     if opt.pattern.is_some() == opt.directory.is_some() {
-        return Err(io::Error::other(
+        return Err(io::Error::other(tr(
             "Précisez un seul modèle -p ou un seul dossier -P pour info",
-        ));
+        )));
     }
     Ok(opt)
 }
@@ -160,13 +167,13 @@ fn parse(cmd: &str, args: &[OsString]) -> io::Result<Options> {
 pub(crate) fn source(path: &Path) -> io::Result<String> {
     let mut code = String::new();
     if !path.metadata()?.is_file() {
-        return Err(io::Error::other("Fichier de modèle ordinaire attendu"));
+        return Err(io::Error::other(tr("Fichier de modèle ordinaire attendu")));
     }
     File::open(path)?
         .take(language::MAX_SOURCE as u64 + 1)
         .read_to_string(&mut code)?;
     if code.len() > language::MAX_SOURCE {
-        return Err(io::Error::other("Source du modèle limitée à 1 Mio"));
+        return Err(io::Error::other(tr("Source du modèle limitée à 1 Mio")));
     }
     Ok(code)
 }
@@ -181,8 +188,8 @@ fn prepare(path: &Path, root: Option<&Path>) -> io::Result<language::include::Ex
             Err(Issue::Invalid(e)) => return Err(io::Error::other(e)),
             Err(Issue::Include(m)) => {
                 let Some(root) = root else {
-                    return Err(io::Error::other(format!(
-                        "Ligne {} · lecture de {} à autoriser avec -I DOSSIER",
+                    return Err(io::Error::other(say!(
+                        "Ligne {} · lecture de {} à autoriser avec -I DOSSIER" => "Line {} · reading {} must be allowed with -I FOLDER",
                         m.root_line,
                         m.file.display()
                     )));
@@ -241,21 +248,23 @@ fn execute(cmd: &str, opt: Options, out: &mut dyn Write) -> io::Result<()> {
     }
     if opt.verbose {
         eprintln!(
-            "{} · {} octets · {} variables",
-            pattern.display(),
-            source.len(),
-            vars.locals.len()
+            "{}",
+            hexaforge_core::say!("{} · {} octets · {} variables" => "{} · {} bytes · {} variables",
+                pattern.display(),
+                source.len(),
+                vars.locals.len()
+            )
         );
         if cmd == "format" || opt.extract.is_some() {
             eprint!("{}", vars.output.text);
         }
     }
     if let Some(name) = opt.extract {
-        let file = vars
-            .sections
-            .files
-            .get(&name)
-            .ok_or_else(|| io::Error::other(format!("Fichier virtuel absent « {name} »")))?;
+        let file = vars.sections.files.get(&name).ok_or_else(|| {
+            io::Error::other(
+                say!("Fichier virtuel absent « {name} »" => "Virtual file “{name}” not found"),
+            )
+        })?;
         return out.write_all(&file.data);
     }
     if cmd == "run" {
@@ -272,17 +281,17 @@ fn execute(cmd: &str, opt: Options, out: &mut dyn Write) -> io::Result<()> {
 
 pub(super) fn dispatch(args: &[OsString], out: &mut dyn Write) -> io::Result<()> {
     let Some((cmd, rest)) = args.split_first() else {
-        return writeln!(out, "{HELP}");
+        return writeln!(out, "{}", crate::interface::tr(HELP));
     };
     let cmd = super::tools::text(cmd)?;
     if matches!(cmd, "--help" | "-h") || matches!(rest, [flag] if flag == "--help" || flag == "-h")
     {
-        return writeln!(out, "{HELP}");
+        return writeln!(out, "{}", crate::interface::tr(HELP));
     }
     if !matches!(cmd, "run" | "info" | "docs" | "format") {
-        return Err(io::Error::other(
+        return Err(io::Error::other(tr(
             "Commande attendue · --pl run, info, docs ou format",
-        ));
+        )));
     }
     let mut opt = parse(cmd, rest)?;
     let Some(path) = opt.output.take().filter(|p| p != OsStr::new("-")) else {

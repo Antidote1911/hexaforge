@@ -1,3 +1,4 @@
+use crate::language::tr;
 use crate::{Document, Edit};
 use std::io;
 
@@ -42,9 +43,9 @@ impl Document {
     /// reconstruct the original position of an endpoint inside that deletion.
     pub fn pin(&mut self, end: bool, at: u64) -> io::Result<()> {
         if at >= self.len() {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Placez une borne sur un octet du document",
-            ));
+            )));
         }
         let slot = usize::from(end);
         self.history[self.index].pins[slot] = Some(at);

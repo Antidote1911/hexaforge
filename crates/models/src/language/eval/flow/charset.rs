@@ -2,6 +2,8 @@
 //! independent of both a system code page and the order in the editor menu.
 use super::*;
 use crate::language::string::Units;
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 use hexaforge_core::{charset::Page::*, ebcdic};
 use hexaforge_editor::{
     lines::Layout,
@@ -89,11 +91,11 @@ fn encoding(id: i128, line: usize) -> Result<Encoding> {
         Some((_, Some(enc))) => Ok(*enc),
         Some(("UNICODE", _)) => Err(Error::new(
             line,
-            "Utilisez StringToWString ou WStringToString pour UTF-16",
+            tr("Utilisez StringToWString ou WStringToString pour UTF-16"),
         )),
         _ => Err(Error::new(
             line,
-            "Jeu de caractères indisponible pour ConvertString",
+            tr("Jeu de caractères indisponible pour ConvertString"),
         )),
     }
 }
@@ -108,14 +110,14 @@ impl Engine<'_, '_> {
         let [source, from, to] = args else {
             return Err(Error::new(
                 at.line,
-                "ConvertString attend une chaîne et deux jeux de caractères",
+                tr("ConvertString attend une chaîne et deux jeux de caractères"),
             ));
         };
         let source = self.string_value(source, parent, at)?;
         if source.wide {
             return Err(Error::new(
                 at.line,
-                "Chaîne d’octets attendue pour ConvertString",
+                tr("Chaîne d’octets attendue pour ConvertString"),
             ));
         }
         let from = encoding(self.calculate(from, parent, at)?, at.line)?;
@@ -146,7 +148,12 @@ impl Engine<'_, '_> {
         parent: &str,
         at: Place,
     ) -> Result<i128> {
-        let bad = || Error::new(at.line, format!("Arguments incorrects pour {name}"));
+        let bad = || {
+            Error::new(
+                at.line,
+                say!("Arguments incorrects pour {name}" => "Invalid arguments for {name}"),
+            )
+        };
         if matches!(name, "ConvertASCIIToEBCDIC" | "ConvertEBCDICToASCII") {
             let [value] = args else {
                 return Err(bad());
@@ -210,7 +217,7 @@ impl Engine<'_, '_> {
             }
         }
         if !encode && input.iter().any(|&v| v > 255) {
-            return Err(Error::data(at.line, "Caractère sur plus d’un octet"));
+            return Err(Error::data(at.line, tr("Caractère sur plus d’un octet")));
         }
         self.write_prefix(
             dest,

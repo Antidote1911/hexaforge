@@ -4,6 +4,7 @@ mod picture;
 mod time;
 
 use super::*;
+use crate::interface::tr;
 
 pub(super) fn texture(
     source: &Snapshot,
@@ -65,11 +66,11 @@ impl Media {
     ) -> Option<Range<u64>> {
         ui.horizontal_wrapped(|ui| {
             for (tab, name) in [
-                (Tab::Encoded, "Image encodée"),
-                (Tab::Raw, "Bitmap brut"),
-                (Tab::Audio, "Audio PCM"),
-                (Tab::Date, "Horodatage"),
-                (Tab::Geo, "Coordonnées"),
+                (Tab::Encoded, tr("Image encodée")),
+                (Tab::Raw, tr("Bitmap brut")),
+                (Tab::Audio, tr("Audio PCM")),
+                (Tab::Date, tr("Horodatage")),
+                (Tab::Geo, tr("Coordonnées")),
             ] {
                 ui.selectable_value(&mut self.tab, tab, tr(name));
             }

@@ -3,6 +3,7 @@
 mod session;
 mod tools;
 
+use crate::interface::tr;
 use serde_json::{Value, json};
 use session::Sources;
 use std::{
@@ -23,7 +24,7 @@ Aucun port réseau. Fin du service à la fermeture de l’entrée.";
 
 pub(super) fn dispatch(args: &[OsString], out: &mut dyn Write) -> io::Result<()> {
     if matches!(args, [flag] if flag == "--help" || flag == "-h") {
-        return writeln!(out, "{HELP}");
+        return writeln!(out, "{}", crate::interface::tr(HELP));
     }
     let mut server = Server {
         sources: Sources::parse(args)?,
@@ -76,11 +77,11 @@ impl Server {
                 if line.last() != Some(&b'\n') {
                     input.skip_until(b'\n')?;
                 }
-                Some(error(&Value::Null, -32600, "Message supérieur à 2 Mio"))
+                Some(error(&Value::Null, -32600, tr("Message supérieur à 2 Mio")))
             } else {
                 match serde_json::from_slice::<Value>(&line) {
                     Ok(request) => self.respond(&request, log)?,
-                    Err(_) => Some(error(&Value::Null, -32700, "JSON illisible")),
+                    Err(_) => Some(error(&Value::Null, -32700, tr("JSON illisible"))),
                 }
             };
             if let Some(value) = response {
@@ -92,7 +93,13 @@ impl Server {
     }
 
     fn respond(&mut self, msg: &Value, log: &mut dyn Write) -> io::Result<Option<Value>> {
-        let invalid = || Some(error(&Value::Null, -32600, "Requête JSON-RPC incorrecte"));
+        let invalid = || {
+            Some(error(
+                &Value::Null,
+                -32600,
+                tr("Requête JSON-RPC incorrecte"),
+            ))
+        };
         if msg["jsonrpc"] != "2.0" {
             return Ok(invalid());
         }
@@ -117,7 +124,7 @@ impl Server {
         let empty = json!({});
         let params = msg.get("params").unwrap_or(&empty);
         if !params.is_object() {
-            return fail(-32602, "Objet params attendu");
+            return fail(-32602, tr("Objet params attendu"));
         }
         let result = match method {
             "ping" => json!({}),
@@ -128,10 +135,10 @@ impl Server {
                     label(&info["version"]),
                     label(&params["protocolVersion"]),
                 ) else {
-                    return fail(-32602, "Client ou version de protocole absents");
+                    return fail(-32602, tr("Client ou version de protocole absents"));
                 };
                 if !params["capabilities"].is_object() {
-                    return fail(-32602, "Capacités du client attendues");
+                    return fail(-32602, tr("Capacités du client attendues"));
                 }
                 let agreed = match protocol {
                     "2025-06-18" | VERSION => protocol,
@@ -139,34 +146,36 @@ impl Server {
                 };
                 writeln!(
                     log,
-                    "MCP · client {name} {version} · protocole {agreed} · {} source(s) partagée(s)",
-                    self.sources.len()
+                    "{}",
+                    hexaforge_core::say!("MCP · client {name} {version} · protocole {agreed} · {} source(s) partagée(s)" => "MCP · client {name} {version} · protocol {agreed} · shared sources: {}",
+                        self.sources.len()
+                    )
                 )?;
                 self.phase = Phase::Negotiated;
                 json!({"protocolVersion":agreed, "capabilities":{"tools":{"listChanged":false}},
                     "serverInfo":{"name":"hexaforge","version":env!("CARGO_PKG_VERSION")},
-                    "instructions":"Seules les sources partagées au lancement sont accessibles. Les modèles demandent un droit distinct."})
+                    "instructions":tr("Seules les sources partagées au lancement sont accessibles. Les modèles demandent un droit distinct.")})
             }
-            "initialize" => return fail(-32600, "Session déjà initialisée"),
+            "initialize" => return fail(-32600, tr("Session déjà initialisée")),
             _ if self.phase != Phase::Ready => {
-                return fail(-32002, "Initialisation MCP incomplète");
+                return fail(-32002, tr("Initialisation MCP incomplète"));
             }
             "tools/list" => {
                 if params.get("cursor").is_some() {
-                    return fail(-32602, "Curseur inconnu");
+                    return fail(-32602, tr("Curseur inconnu"));
                 }
                 json!({"tools":Tool::ALL.map(Tool::schema)})
             }
             "tools/call" => {
                 let Some(name) = params["name"].as_str() else {
-                    return fail(-32602, "Nom d’outil attendu");
+                    return fail(-32602, tr("Nom d’outil attendu"));
                 };
                 let Some(tool) = Tool::ALL.into_iter().find(|t| t.name() == name) else {
-                    return fail(-32602, "Outil inconnu");
+                    return fail(-32602, tr("Outil inconnu"));
                 };
                 let args = params.get("arguments").unwrap_or(&empty);
                 if !tool.valid(args) {
-                    return fail(-32602, "Arguments de l’outil incorrects");
+                    return fail(-32602, tr("Arguments de l’outil incorrects"));
                 }
                 match self.sources.call(tool, args) {
                     Ok(data) => {
@@ -177,7 +186,7 @@ impl Server {
                     }
                 }
             }
-            _ => return fail(-32601, "Méthode inconnue"),
+            _ => return fail(-32601, tr("Méthode inconnue")),
         };
         Ok(Some(json!({"jsonrpc":"2.0","id":id,"result":result})))
     }

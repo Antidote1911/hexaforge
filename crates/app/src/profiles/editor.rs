@@ -1,22 +1,24 @@
 use super::Link;
 use super::*;
+use crate::interface::say;
+use crate::interface::tr;
 use eframe::egui::*;
 
 fn choose(ui: &mut Ui, id: &str, value: &mut Choice, items: &[Profile]) {
     let label = match value {
-        Choice::Automatic => "Automatique",
-        Choice::Global => "Réglages généraux",
+        Choice::Automatic => tr("Automatique"),
+        Choice::Global => tr("Réglages généraux"),
         Choice::Profile(n) => items
             .iter()
             .find(|p| p.id == *n)
-            .map_or("Automatique", |p| p.name.as_str()),
+            .map_or(tr("Automatique"), |p| p.name.as_str()),
     };
     ComboBox::from_id_salt(id)
         .width(191.)
         .selected_text(label)
         .show_ui(ui, |ui| {
-            ui.selectable_value(value, Choice::Automatic, "Automatique");
-            ui.selectable_value(value, Choice::Global, "Réglages généraux");
+            ui.selectable_value(value, Choice::Automatic, tr("Automatique"));
+            ui.selectable_value(value, Choice::Global, tr("Réglages généraux"));
             for p in items {
                 ui.selectable_value(value, Choice::Profile(p.id), &p.name);
             }
@@ -33,14 +35,14 @@ fn override_rule<T>(ui: &mut Ui, title: &str, rule: &mut Option<T>, default: imp
 }
 fn typography(ui: &mut Ui, f: &mut DocumentFont) {
     ui.horizontal_wrapped(|ui| {
-        ui.label("Grille");
+        ui.label(tr("Grille"));
         ui.add(DragValue::new(&mut f.grid).range(10..=28).suffix(" pt"));
-        ui.label("Texte");
+        ui.label(tr("Texte"));
         ui.add(DragValue::new(&mut f.text).range(10..=28).suffix(" pt"));
-        if ui.button("Police…").clicked()
+        if ui.button(tr("Police…")).clicked()
             && let Some(path) = crate::locations::ProfileFont
                 .dialog()
-                .add_filter("Police monospace", &["ttf", "otf"])
+                .add_filter(tr("Police monospace"), &["ttf", "otf"])
                 .pick_file()
         {
             f.path = Some(path);
@@ -50,18 +52,18 @@ fn typography(ui: &mut Ui, f: &mut DocumentFont) {
                 path.file_name().unwrap_or_default().to_string_lossy(),
             ))
             .on_hover_text(path.display().to_string());
-            if ui.button("Retirer").clicked() {
+            if ui.button(tr("Retirer")).clicked() {
                 f.path = None;
             }
         } else {
-            ui.label(small("Police intégrée"));
+            ui.label(small(tr("Police intégrée")));
         }
     });
 }
 fn text_options(ui: &mut Ui, t: &mut super::Text) {
     ui.horizontal_wrapped(|ui| {
-        ui.selectable_value(&mut t.visible, false, "Grille");
-        ui.selectable_value(&mut t.visible, true, "Texte");
+        ui.selectable_value(&mut t.visible, false, tr("Grille"));
+        ui.selectable_value(&mut t.visible, true, tr("Texte"));
         ui.separator();
         crate::encodings::chooser("encoding", 151., &t.encoding).show_ui(ui, |ui| {
             let cur = Encoding::ALL.into_iter().find(|e| e.name() == t.encoding);
@@ -71,57 +73,59 @@ fn text_options(ui: &mut Ui, t: &mut super::Text) {
         });
         ComboBox::from_id_salt("syntax")
             .width(152.)
-            .selected_text(t.syntax.map_or("Syntaxe auto", Syntax::name))
+            .selected_text(t.syntax.map_or(tr("Syntaxe auto"), Syntax::name))
             .show_ui(ui, |ui| {
-                ui.selectable_value(&mut t.syntax, None, "Syntaxe auto");
+                ui.selectable_value(&mut t.syntax, None, tr("Syntaxe auto"));
                 for s in Syntax::ALL {
                     ui.selectable_value(&mut t.syntax, Some(s), s.name());
                 }
             });
-        ui.add(DragValue::new(&mut t.tab).range(1..=64).prefix("Tab. "));
+        ui.add(DragValue::new(&mut t.tab).range(1..=64).prefix(tr("Tab. ")));
     });
     ui.horizontal_wrapped(|ui| {
-        ui.checkbox(&mut t.numbers, "Numéros de ligne");
-        ui.checkbox(&mut t.ruler, "Règle");
-        ui.checkbox(&mut t.wrap, "Renvoi à la ligne");
-        ui.checkbox(&mut t.whitespace, "Espaces visibles");
+        ui.checkbox(&mut t.numbers, tr("Numéros de ligne"));
+        ui.checkbox(&mut t.ruler, tr("Règle"));
+        ui.checkbox(&mut t.wrap, tr("Renvoi à la ligne"));
+        ui.checkbox(&mut t.whitespace, tr("Espaces visibles"));
     });
 }
 fn edit_rules(ui: &mut Ui, r: &mut Rules, base: &Rules, layout: LayoutOptions) {
-    override_rule(ui, "Vue, encodage et syntaxe", &mut r.text, || {
+    override_rule(ui, tr("Vue, encodage et syntaxe"), &mut r.text, || {
         base.text.clone().unwrap_or_default()
     });
     if let Some(t) = &mut r.text {
         text_options(ui, t);
     }
     ui.horizontal_wrapped(|ui| {
-        override_rule(ui, "Grille et mini-carte", &mut r.layout, || {
+        override_rule(ui, tr("Grille et mini-carte"), &mut r.layout, || {
             base.layout.unwrap_or(layout)
         });
         if let Some(l) = &mut r.layout {
             let width = if l.columns == 0 {
                 "Auto".into()
             } else {
-                format!("{} octets", l.columns)
+                say!("{} octets" => "{} bytes", l.columns)
             };
-            ui.menu_button(format!("Grille · {width}"), |ui| l.menu(ui));
-            ui.checkbox(&mut l.map.enabled, "Mini-carte");
+            ui.menu_button(say!("Grille · {width}" => "Grid · {width}"), |ui| {
+                l.menu(ui)
+            });
+            ui.checkbox(&mut l.map.enabled, tr("Mini-carte"));
             ui.menu_button("Options", |ui| l.map.menu(ui));
         }
     });
-    override_rule(ui, "Règles de couleur", &mut r.colors, || {
+    override_rule(ui, tr("Règles de couleur"), &mut r.colors, || {
         base.colors.clone().unwrap_or_default()
     });
     if let Some(set) = &mut r.colors {
         ui.push_id("profile-colors", |ui| set.edit(ui));
     }
-    override_rule(ui, "Police du document", &mut r.look.font, || {
+    override_rule(ui, tr("Police du document"), &mut r.look.font, || {
         base.look.font.clone().unwrap_or_default()
     });
     if let Some(f) = &mut r.look.font {
         typography(ui, f);
     }
-    override_rule(ui, "Couleurs", &mut r.look.palette, || {
+    override_rule(ui, tr("Couleurs"), &mut r.look.palette, || {
         base.look.palette.unwrap_or(THEMES[0].1)
     });
     if let Some(c) = &mut r.look.palette {
@@ -129,14 +133,14 @@ fn edit_rules(ui: &mut Ui, r: &mut Rules, base: &Rules, layout: LayoutOptions) {
     }
     override_rule(
         ui,
-        "À la création ou à l’ouverture",
+        tr("À la création ou à l’ouverture"),
         &mut r.initial,
         || base.initial.clone().unwrap_or_default(),
     );
     if let Some(o) = &mut r.initial {
         ui.horizontal_wrapped(|ui| {
-            ui.checkbox(&mut o.locked, "Lecture seule");
-            ui.checkbox(&mut o.insert, "Insertion");
+            ui.checkbox(&mut o.locked, tr("Lecture seule"));
+            ui.checkbox(&mut o.insert, tr("Insertion"));
             ui.checkbox(&mut o.big, "Big endian");
             ui.label("Base");
             ui.add(
@@ -150,7 +154,7 @@ fn edit_rules(ui: &mut Ui, r: &mut Rules, base: &Rules, layout: LayoutOptions) {
 impl Draft {
     fn add(&mut self, mut p: Profile) {
         if self.data.profiles.len() >= 64 {
-            self.error = "Limite de 64 profils".into();
+            self.error = tr("Limite de 64 profils").into();
             return;
         }
         let stem = p.name.chars().take(55).collect::<String>();
@@ -194,37 +198,46 @@ impl Draft {
             let list = &self.data.profiles;
             ComboBox::from_id_salt("edit-profile")
                 .width(196.)
-                .selected_text(list.get(self.selected).map_or("Aucun profil", |p| &p.name))
+                .selected_text(
+                    list.get(self.selected)
+                        .map_or(tr("Aucun profil"), |p| &p.name),
+                )
                 .show_ui(ui, |ui| {
                     for (i, p) in list.iter().enumerate() {
                         ui.selectable_value(&mut self.selected, i, &p.name);
                     }
                 });
             let n = list.len();
-            if ui.button("Nouveau").clicked() {
+            if ui.button(tr("Nouveau")).clicked() {
                 self.add(Profile {
-                    name: "Profil".into(),
+                    name: tr("Profil").into(),
                     ..Default::default()
                 });
             }
-            if ui.add_enabled(n > 0, Button::new("Dupliquer")).clicked() {
+            if ui
+                .add_enabled(n > 0, Button::new(tr("Dupliquer")))
+                .clicked()
+            {
                 self.add(self.data.profiles[self.selected].clone());
             }
             if ui
-                .add_enabled(self.selected > 0, Button::new("Haut"))
+                .add_enabled(self.selected > 0, Button::new(tr("Haut")))
                 .clicked()
             {
                 self.data.profiles.swap(self.selected, self.selected - 1);
                 self.selected -= 1;
             }
             if ui
-                .add_enabled(self.selected + 1 < n, Button::new("Bas"))
+                .add_enabled(self.selected + 1 < n, Button::new(tr("Bas")))
                 .clicked()
             {
                 self.data.profiles.swap(self.selected, self.selected + 1);
                 self.selected += 1;
             }
-            if ui.add_enabled(n > 0, Button::new("Supprimer")).clicked() {
+            if ui
+                .add_enabled(n > 0, Button::new(tr("Supprimer")))
+                .clicked()
+            {
                 self.remove();
             }
         });
@@ -233,28 +246,28 @@ impl Draft {
         };
         let mut parent = p.parent;
         ui.horizontal_wrapped(|ui| {
-            ui.label("Nom");
+            ui.label(tr("Nom"));
             ui.add(
                 TextEdit::singleline(&mut self.data.profiles[self.selected].name)
                     .desired_width(191.),
             );
-            ui.label("Hérite de");
+            ui.label(tr("Hérite de"));
             ComboBox::from_id_salt("parent")
                 .width(176.)
                 .selected_text(
                     parent
                         .and_then(|id| self.data.get(id))
-                        .map_or("Réglages généraux", |p| &p.name),
+                        .map_or(tr("Réglages généraux"), |p| &p.name),
                 )
                 .show_ui(ui, |ui| {
-                    ui.selectable_value(&mut parent, None, "Réglages généraux");
+                    ui.selectable_value(&mut parent, None, tr("Réglages généraux"));
                     for (i, a) in self.data.profiles.iter().enumerate() {
                         if i != self.selected {
                             ui.selectable_value(&mut parent, Some(a.id), &a.name);
                         }
                     }
                 });
-            if ui.button("Utiliser ici").clicked() {
+            if ui.button(tr("Utiliser ici")).clicked() {
                 self.choice = Choice::Profile(self.data.profiles[self.selected].id);
             }
         });
@@ -264,30 +277,30 @@ impl Draft {
         let p = &mut self.data.profiles[self.selected];
         p.parent = parent;
         ui.horizontal_wrapped(|ui| {
-            ui.label("Masques");
+            ui.label(tr("Masques"));
             ui.add(
                 TextEdit::singleline(&mut p.mask)
                     .desired_width(243.)
                     .hint_text("*.txt ; journal-??.log"),
             );
-            ui.label(small("Le premier profil compatible est prioritaire."));
+            ui.label(small(tr("Le premier profil compatible est prioritaire.")));
         });
         ui.separator();
-        ui.label(small(
+        ui.label(small(tr(
             "Les options décochées conservent les réglages hérités.",
-        ));
+        )));
         ui.push_id(p.id, |ui| edit_rules(ui, &mut p.rules, &base, layout));
     }
     fn memory(&mut self, ui: &mut Ui) -> Option<(Link, PathBuf)> {
         let k = &mut self.data.keep;
-        ui.label("À mémoriser par fichier");
+        ui.label(tr("À mémoriser par fichier"));
         ui.horizontal_wrapped(|ui| {
-            ui.checkbox(&mut k.cursor, "Curseur");
-            ui.checkbox(&mut k.selection, "Sélection");
-            ui.checkbox(&mut k.profile, "Profil");
-            ui.checkbox(&mut k.syntax, "Vue texte et syntaxe");
+            ui.checkbox(&mut k.cursor, tr("Curseur"));
+            ui.checkbox(&mut k.selection, tr("Sélection"));
+            ui.checkbox(&mut k.profile, tr("Profil"));
+            ui.checkbox(&mut k.syntax, tr("Vue texte et syntaxe"));
         });
-        ui.label(small("Jusqu’à 256 fichiers. Les chemins et les options sont enregistrés en clair dans profiles.json."));
+        ui.label(small(tr("Jusqu’à 256 fichiers. Les chemins et les options sont enregistrés en clair dans profiles.json.")));
         ui.add_space(6.);
         let mut open = None;
         Grid::new("associations")
@@ -303,17 +316,19 @@ impl Draft {
                     let label = path
                         .as_ref()
                         .and_then(|p| p.file_name())
-                        .map_or_else(|| "Aucun fichier".into(), |n| n.to_string_lossy());
+                        .map_or_else(|| tr("Aucun fichier").into(), |n| n.to_string_lossy());
                     ui.add_sized([224., 22.], Label::new(small(label)).truncate())
                         .on_hover_text(
                             path.as_ref()
                                 .map_or_else(String::new, |p| p.display().to_string()),
                         );
-                    if ui.button("Choisir…").clicked() {
+                    if ui.button(tr("Choisir…")).clicked() {
                         let dlg = crate::locations::Association.dialog();
                         let dlg = match key {
-                            Link::Project => dlg.add_filter("Projet", &["hfproj", "1pj", "1wk"]),
-                            Link::Model => dlg.add_filter("Modèle", &["bt", "pat", "hexpat"]),
+                            Link::Project => {
+                                dlg.add_filter(tr("Projet"), &["hfproj", "1pj", "1wk"])
+                            }
+                            Link::Model => dlg.add_filter(tr("Modèle"), &["bt", "pat", "hexpat"]),
                             Link::Script => dlg,
                         };
                         if let Some(p) = dlg.pick_file() {
@@ -322,14 +337,14 @@ impl Draft {
                         }
                     }
                     if ui
-                        .add_enabled(path.is_some(), Button::new("Ouvrir"))
+                        .add_enabled(path.is_some(), Button::new(tr("Ouvrir")))
                         .clicked()
                         && let Some(p) = path.clone()
                     {
                         open = Some((key, p));
                     }
                     if ui
-                        .add_enabled(path.is_some(), Button::new("Retirer"))
+                        .add_enabled(path.is_some(), Button::new(tr("Retirer")))
                         .clicked()
                     {
                         *path = None;
@@ -337,13 +352,13 @@ impl Draft {
                     ui.end_row();
                 }
             });
-        ui.label(small("Les liens s’ouvrent sur demande. Les scripts s’affichent comme texte. Aucun code n’est lancé."));
+        ui.label(small(tr("Les liens s’ouvrent sur demande. Les scripts s’affichent comme texte. Aucun code n’est lancé.")));
         ui.separator();
         ui.horizontal(|ui| {
             let n = self.data.documents.len();
-            ui.label(format!("{n} fichier(s) mémorisé(s)"));
+            ui.label(say!("{n} fichier(s) mémorisé(s)" => "Files remembered: {n}"));
             if ui
-                .add_enabled(n != 0, Button::new("Effacer la mémoire"))
+                .add_enabled(n != 0, Button::new(tr("Effacer la mémoire")))
                 .clicked()
             {
                 self.data.documents.clear();
@@ -419,7 +434,7 @@ impl App {
             |ui| {
                 ui.set_width((rect.width() - 66.).clamp(345., 704.));
                 ui.horizontal_wrapped(|ui| {
-                    ui.heading("Éditer en tant que");
+                    ui.heading(tr("Éditer en tant que"));
                     if let Some(t) = self.tabs.iter().find(|t| t.id == d.tab) {
                         ui.label(mono(t.title(), colors().accent));
                     }
@@ -430,15 +445,15 @@ impl App {
                     .auto_shrink([false, true])
                     .show(ui, |ui| {
                         ui.horizontal_wrapped(|ui| {
-                            ui.label("Ce document");
+                            ui.label(tr("Ce document"));
                             choose(ui, "current", &mut d.choice, &d.data.profiles);
-                            ui.label("Nouveaux documents");
+                            ui.label(tr("Nouveaux documents"));
                             choose(ui, "new", &mut d.data.new, &d.data.profiles);
                         });
                         ui.add_space(6.);
                         ui.horizontal_wrapped(|ui| {
-                            ui.selectable_value(&mut d.page, 0, "Profils de fichier");
-                            ui.selectable_value(&mut d.page, 1, "Mémoire et associations");
+                            ui.selectable_value(&mut d.page, 0, tr("Profils de fichier"));
+                            ui.selectable_value(&mut d.page, 1, tr("Mémoire et associations"));
                         });
                         ui.separator();
                         if d.page == 0 {
@@ -453,9 +468,9 @@ impl App {
                 }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     accept = ui
-                        .add(Button::new("Appliquer").fill(colors().selection))
+                        .add(Button::new(tr("Appliquer")).fill(colors().selection))
                         .clicked();
-                    cancel = ui.button("Annuler").clicked();
+                    cancel = ui.button(tr("Annuler")).clicked();
                 });
             },
         );

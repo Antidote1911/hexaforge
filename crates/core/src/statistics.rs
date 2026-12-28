@@ -3,6 +3,7 @@ pub mod histogram;
 pub mod profile;
 pub mod relations;
 use crate::Snapshot;
+use crate::language::tr;
 use histogram::{Histogram, Settings};
 use profile::Profile;
 use std::{io, ops::Range};
@@ -67,12 +68,12 @@ impl Statistics {
         let runs = source.mapped_ranges(range.clone())?;
         let total: u64 = runs.iter().map(|r| r.end - r.start).sum();
         if total == 0 {
-            return Err(io::Error::other("Aucun octet lisible à analyser"));
+            return Err(io::Error::other(tr("Aucun octet lisible à analyser")));
         }
         if !(1..=262144).contains(&max_blocks) || runs.len() as u64 > max_blocks {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Limite de blocs incompatible avec les régions de la source",
-            ));
+            )));
         }
         // Each separate region can contribute one short tail. No sample
         // ever includes artificial zeroes from an unmapped interval.
@@ -100,7 +101,7 @@ impl Statistics {
                 if !progress(done, total) {
                     return Err(io::Error::new(
                         io::ErrorKind::Interrupted,
-                        "Analyse annulée",
+                        tr("Analyse annulée"),
                     ));
                 }
                 let n = (r.end - from).min(buf.len() as u64) as usize;
@@ -132,7 +133,7 @@ impl Statistics {
                         if blocks.len() % 256 == 0 && !progress(done, total) {
                             return Err(io::Error::new(
                                 io::ErrorKind::Interrupted,
-                                "Analyse annulée",
+                                tr("Analyse annulée"),
                             ));
                         }
                         let h = entropy(&local, from - block_start);

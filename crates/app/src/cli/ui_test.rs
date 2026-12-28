@@ -48,7 +48,10 @@ pub(super) fn run(out: &mut dyn Write) -> io::Result<()> {
         let size = viewport.builder.inner_size.unwrap_or(vec2(500., 350.));
         if id != ViewportId::ROOT
             && viewport.builder.decorations == Some(true)
-            && viewport.builder.title.as_deref() == Some("Sélection décodée — HexaForge")
+            && viewport.builder.title.as_deref()
+                == Some(
+                    format!("{} — HexaForge", crate::interface::tr("Sélection décodée")).as_str(),
+                )
             && size.x > 0.
             && size.y > 0.
         {

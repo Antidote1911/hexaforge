@@ -1,4 +1,5 @@
 use super::*;
+use crate::interface::tr;
 use hexaforge_editor::number;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -88,20 +89,22 @@ impl Decoder {
             let m = number(&self.multiplier)
                 .ok()
                 .filter(|n| *n > 0)
-                .ok_or("Multiplicateur non nul de 64 bits attendu.")?;
+                .ok_or(tr("Multiplicateur non nul de 64 bits attendu."))?;
             Division::from_multiplier(m, self.shift)
                 .filter(|v| v.divisor <= max)
-                .ok_or("Le produit décalé reste nul sur toute la plage.")
+                .ok_or(tr("Le produit décalé reste nul sur toute la plage."))
         } else {
             let d = number(&self.divisor)
                 .ok()
                 .filter(|&n| n > 0 && n <= max)
-                .ok_or("Diviseur non nul attendu dans la largeur choisie.")?;
+                .ok_or(tr("Diviseur non nul attendu dans la largeur choisie."))?;
             if self.automatic {
-                Division::automatic(d, max)
-                    .ok_or("Aucune multiplication simple exacte sur 64 bits pour cette largeur.")
+                Division::automatic(d, max).ok_or(tr(
+                    "Aucune multiplication simple exacte sur 64 bits pour cette largeur.",
+                ))
             } else {
-                Division::from_divisor(d, self.shift).ok_or("Le multiplicateur dépasse 64 bits.")
+                Division::from_divisor(d, self.shift)
+                    .ok_or(tr("Le multiplicateur dépasse 64 bits."))
             }
         }
     }
@@ -122,9 +125,9 @@ impl Decoder {
         });
         ui.horizontal_wrapped(|ui| {
             let (label, value) = if self.inverse {
-                ("Multiplicateur", &mut self.multiplier)
+                (tr("Multiplicateur"), &mut self.multiplier)
             } else {
-                ("Diviseur", &mut self.divisor)
+                (tr("Diviseur"), &mut self.divisor)
             };
             ui.label(tr(label));
             ui.add(
@@ -168,7 +171,7 @@ impl Decoder {
             copy(ui, &expr);
         });
         if let Some(x) = calc.mismatch(max) {
-            warning(ui, "Résultats différents sur la plage choisie.");
+            warning(ui, tr("Résultats différents sur la plage choisie."));
             ui.label(mono(
                 format!("X = {x}    ·    {} ≠ {}", x / calc.divisor, calc.product(x)),
                 colors().warning,
@@ -209,7 +212,7 @@ impl Decoder {
                 colors().text,
             ));
         } else {
-            warning(ui, "X est hors de la plage choisie.");
+            warning(ui, tr("X est hors de la plage choisie."));
         }
         ui.label(small(tr(
             "Produit complet sur 128 bits, sans troncature avant le décalage.",

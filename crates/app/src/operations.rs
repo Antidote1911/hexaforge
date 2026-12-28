@@ -1,3 +1,5 @@
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{Tab, documents::Completion, job::Job, range_edit, theme::*};
 use eframe::egui::*;
 use hexaforge_core::scratch::Cache;
@@ -64,7 +66,7 @@ impl Form {
     }
     fn plan(&self, t: &Tab) -> io::Result<(Range<u64>, Plan)> {
         if t.save.is_some() {
-            return Err(io::Error::other("Opération en cours"));
+            return Err(io::Error::other(tr("Opération en cours")));
         }
         let r = self.scope(t);
         let len = r.end - r.start;
@@ -79,31 +81,34 @@ impl Form {
         budget.validate()?;
         let source = t.doc.snapshot().clone();
         let bytes = r.end - r.start;
-        t.save = Some(Job::blocking("Opération sur les octets", move |progress| {
-            let block =
-                cache.generate(bytes, budget.limit(), budget.directory.as_deref(), |out| {
-                    plan.write(&source, out, progress)
-                })?;
-            Ok(Completion::Edit {
-                edit: range_edit::Edit::overwrite(r, "Opération numérique"),
-                block,
-            })
-        }));
+        t.save = Some(Job::blocking(
+            tr("Opération sur les octets"),
+            move |progress| {
+                let block =
+                    cache.generate(bytes, budget.limit(), budget.directory.as_deref(), |out| {
+                        plan.write(&source, out, progress)
+                    })?;
+                Ok(Completion::Edit {
+                    edit: range_edit::Edit::overwrite(r, "Opération numérique"),
+                    block,
+                })
+            },
+        ));
         Ok(())
     }
     pub fn show(&mut self, ui: &mut Ui, t: &Tab) -> bool {
         ui.set_width((ui.ctx().content_rect().width() - 70.).clamp(480., 752.));
-        ui.heading("Opérations numériques");
+        ui.heading(tr("Opérations numériques"));
         ui.horizontal_wrapped(|ui| {
-            ui.label(small("Appliquer à"));
+            ui.label(small(tr("Appliquer à")));
             ui.add_enabled_ui(self.range.is_some(), |ui| {
-                ui.selectable_value(&mut self.selected, true, "Sélection");
+                ui.selectable_value(&mut self.selected, true, tr("Sélection"));
             });
-            ui.selectable_value(&mut self.selected, false, "Document entier");
+            ui.selectable_value(&mut self.selected, false, tr("Document entier"));
             let r = self.scope(t);
             ui.label(mono(
-                format!(
-                    "0x{:08X}   ·   {} octets",
+                say!(
+                    "0x{:08X}   ·   {} octets" => "0x{:08X}   ·   {} bytes",
                     t.base.display(r.start),
                     r.end - r.start
                 ),
@@ -113,17 +118,17 @@ impl Form {
         ui.separator();
         let s = &mut self.values;
         ui.horizontal_wrapped(|ui| {
-            ui.label("Opération");
+            ui.label(tr("Opération"));
             let label = OPS.iter().find(|(op, _)| *op == s.op).unwrap().1;
             ComboBox::from_id_salt("op")
                 .width(208.)
-                .selected_text(label)
+                .selected_text(tr(label))
                 .show_ui(ui, |ui| {
                     for &(op, title) in OPS {
                         if matches!(op, Swap | Left | BlockLeft) {
                             ui.separator();
                         }
-                        ui.selectable_value(&mut s.op, op, title);
+                        ui.selectable_value(&mut s.op, op, tr(title));
                     }
                 });
             if !s.op.block() {
@@ -133,23 +138,23 @@ impl Form {
                 if !can_float && s.kind == Kind::Float {
                     s.kind = Kind::Unsigned;
                 }
-                ui.selectable_value(&mut s.kind, Kind::Unsigned, "Non signé");
-                ui.selectable_value(&mut s.kind, Kind::Signed, "Signé");
+                ui.selectable_value(&mut s.kind, Kind::Unsigned, tr("Non signé"));
+                ui.selectable_value(&mut s.kind, Kind::Signed, tr("Signé"));
                 ui.add_enabled_ui(can_float, |ui| {
-                    ui.selectable_value(&mut s.kind, Kind::Float, "Flottant");
+                    ui.selectable_value(&mut s.kind, Kind::Float, tr("Flottant"));
                 });
             }
         });
         if s.op.block() {
-            ui.label(small(
+            ui.label(small(tr(
                 "Un seul bloc, bit de poids fort en premier. Les décalages introduisent des zéros.",
-            ));
+            )));
         } else {
             ui.horizontal_wrapped(|ui| {
                 if s.kind == Kind::Float && s.width == 1 {
                     s.width = 4;
                 }
-                ui.label(small("Largeur"));
+                ui.label(small(tr("Largeur")));
                 for width in [1, 2, 4, 8] {
                     if width != 1 || s.kind != Kind::Float {
                         ui.selectable_value(&mut s.width, width, format!("{} bits", width * 8));
@@ -166,9 +171,9 @@ impl Form {
         if s.op.takes_operand() {
             ui.horizontal_wrapped(|ui| {
                 ui.label(if s.op.shift() {
-                    "Nombre de bits"
+                    tr("Nombre de bits")
                 } else {
-                    "Opérande"
+                    tr("Opérande")
                 });
                 ui.add(
                     TextEdit::singleline(&mut s.operand)
@@ -177,7 +182,7 @@ impl Form {
                         .desired_width(168.),
                 );
                 if !float {
-                    for (n, title) in [(16, "Hex"), (10, "Déc"), (8, "Oct"), (2, "Bin")] {
+                    for (n, title) in [(16, "Hex"), (10, tr("Déc")), (8, "Oct"), (2, "Bin")] {
                         ui.selectable_value(&mut s.radix, n, title);
                     }
                 }
@@ -186,30 +191,32 @@ impl Form {
         if !s.op.block() {
             ui.horizontal_wrapped(|ui| {
                 if s.op.takes_operand() {
-                    ui.label("Incrément");
+                    ui.label(tr("Incrément"));
                     ui.add(
                         TextEdit::singleline(&mut s.step)
                             .char_limit(96)
                             .font(TextStyle::Monospace)
                             .desired_width(104.),
                     )
-                    .on_hover_text("Ajout à l’opérande après chaque valeur, dans la base choisie");
+                    .on_hover_text(tr(
+                        "Ajout à l’opérande après chaque valeur, dans la base choisie",
+                    ));
                 }
-                ui.label("Saut");
-                ui.add(DragValue::new(&mut s.skip).suffix(" octets"))
-                    .on_hover_text("Octets à laisser intacts après chaque valeur");
+                ui.label(tr("Saut"));
+                ui.add(DragValue::new(&mut s.skip).suffix(tr(" octets")))
+                    .on_hover_text(tr("Octets à laisser intacts après chaque valeur"));
                 if s.width > 1 {
-                    ui.checkbox(&mut s.keep_tail, "Conserver le groupe incomplet");
+                    ui.checkbox(&mut s.keep_tail, tr("Conserver le groupe incomplet"));
                 }
             });
             if !float && s.op != Swap {
                 ui.horizontal_wrapped(|ui| {
-                    ui.label(small("Dépassement"));
-                    ui.selectable_value(&mut s.wrap, false, "Refuser");
-                    ui.selectable_value(&mut s.wrap, true, "Reboucler")
-                        .on_hover_text("Conserver uniquement les bits de la largeur choisie");
+                    ui.label(small(tr("Dépassement")));
+                    ui.selectable_value(&mut s.wrap, false, tr("Refuser"));
+                    ui.selectable_value(&mut s.wrap, true, tr("Reboucler"))
+                        .on_hover_text(tr("Conserver uniquement les bits de la largeur choisie"));
                     if s.op == Right && s.kind == Kind::Signed {
-                        ui.label(small("Le signe est conservé."));
+                        ui.label(small(tr("Le signe est conservé.")));
                     }
                 });
             }
@@ -229,14 +236,14 @@ impl Form {
         };
         ui.horizontal_wrapped(|ui| {
             ui.label(RichText::new("Aperçu").strong().color(colors().accent));
-            ui.label(small(format!(
-                "{} premiers octets   ·   {} groupe(s)",
+            ui.label(small(say!(
+                "{} premiers octets   ·   {} groupe(s)" => "First {} bytes   ·   groups: {}",
                 before.len(),
                 p.count()
             )));
             if p.tail() > 0 {
-                ui.label(small(format!(
-                    "{} octet(s) conservé(s) en fin de plage",
+                ui.label(small(say!(
+                    "{} octet(s) conservé(s) en fin de plage" => "{} B kept at end of range",
                     p.tail()
                 )));
             }
@@ -253,9 +260,13 @@ impl Form {
                     color,
                     ..Default::default()
                 };
-                left.append("Adresse           ", 0., style(colors().muted));
-                left.append("Avant                        ", 0., style(colors().muted));
-                left.append("Après", 0., style(colors().muted));
+                left.append(tr("Adresse           "), 0., style(colors().muted));
+                left.append(
+                    tr("Avant                        "),
+                    0.,
+                    style(colors().muted),
+                );
+                left.append(tr("Après"), 0., style(colors().muted));
                 ui.label(left);
                 for (i, (a, b)) in before.chunks(8).zip(after.chunks(8)).enumerate() {
                     let mut row = text::LayoutJob::default();
@@ -282,9 +293,9 @@ impl Form {
                     ui.label(row);
                 }
             });
-        ui.label(small(
+        ui.label(small(tr(
             "Le calcul complet précède l’édition. Toute erreur laisse le document intact.",
-        ));
+        )));
         true
     }
 }

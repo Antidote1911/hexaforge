@@ -1,5 +1,6 @@
 use super::invalid;
 use crate::Snapshot;
+use crate::language::tr;
 use serde::{Deserialize, Serialize};
 use std::{
     io::{self, Write},
@@ -27,12 +28,12 @@ impl Variant {
     ];
     pub fn name(self) -> &'static str {
         match self {
-            Self::Intel8 => "Intel HEX 8 · 16 bits",
-            Self::Intel16 => "Intel HEX 16 · 20 bits segmentés",
-            Self::Intel32 => "Intel HEX 32 · 32 bits linéaires",
-            Self::S19 => "Motorola S19 · 16 bits",
-            Self::S28 => "Motorola S28 · 24 bits",
-            Self::S37 => "Motorola S37 · 32 bits",
+            Self::Intel8 => tr("Intel HEX 8 · 16 bits"),
+            Self::Intel16 => tr("Intel HEX 16 · 20 bits segmentés"),
+            Self::Intel32 => tr("Intel HEX 32 · 32 bits linéaires"),
+            Self::S19 => tr("Motorola S19 · 16 bits"),
+            Self::S28 => tr("Motorola S28 · 24 bits"),
+            Self::S37 => tr("Motorola S37 · 32 bits"),
         }
     }
     pub fn extension(self) -> &'static str {
@@ -97,12 +98,12 @@ pub struct Export {
 impl Export {
     pub fn new(source: Snapshot, first: u64, options: ExportOptions) -> io::Result<Self> {
         if options.width == 0 || options.width > options.variant.max_width() {
-            return Err(invalid("Largeur de ligne invalide pour cette variante"));
+            return Err(invalid(tr("Largeur de ligne invalide pour cette variante")));
         }
         let regions = source.mapped_ranges(0..source.len())?;
         let start = regions
             .first()
-            .ok_or_else(|| invalid("Aucune donnée à exporter"))?
+            .ok_or_else(|| invalid(tr("Aucune donnée à exporter")))?
             .start;
         let span = regions.last().unwrap().end - start;
         let unit = if options.words { 2 } else { 1 };
@@ -110,7 +111,7 @@ impl Export {
             .checked_add(span)
             .is_none_or(|n| n > (unit << options.variant.bits()))
         {
-            return Err(invalid("Adresse trop grande pour la variante choisie"));
+            return Err(invalid(tr("Adresse trop grande pour la variante choisie")));
         }
         if options.words
             && (!options.width.is_multiple_of(2)
@@ -118,9 +119,9 @@ impl Export {
                 || (options.fill.is_none()
                     && regions.iter().any(|r| !(r.start - start).is_multiple_of(2))))
         {
-            return Err(invalid(
+            return Err(invalid(tr(
                 "En mode mots, chaque adresse de début et la largeur doivent être paires",
-            ));
+            )));
         }
         let size = if options.fill.is_some() {
             span
@@ -187,7 +188,10 @@ impl Export {
                 return Ok(false);
             }
             if count.is_multiple_of(1024) && !progress(done, self.size) {
-                return Err(io::Error::new(io::ErrorKind::Interrupted, "Export annulé"));
+                return Err(io::Error::new(
+                    io::ErrorKind::Interrupted,
+                    tr("Export annulé"),
+                ));
             }
             let region = &self.regions[index];
             if options.fill.is_none() {
@@ -250,7 +254,10 @@ impl Export {
             writer.intel(1, 0, &[])?;
         }
         if !progress(done, self.size) {
-            return Err(io::Error::new(io::ErrorKind::Interrupted, "Export annulé"));
+            return Err(io::Error::new(
+                io::ErrorKind::Interrupted,
+                tr("Export annulé"),
+            ));
         }
         Ok(true)
     }

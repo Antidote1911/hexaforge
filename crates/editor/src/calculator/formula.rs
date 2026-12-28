@@ -2,6 +2,7 @@
 //! done once for an entire curve. No statement can read or mutate the document.
 mod parser;
 use super::{Variables, integer, overflow};
+use hexaforge_core::language::tr;
 use std::io::{Error, Result};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -25,7 +26,7 @@ impl Number {
             Real(x) if x.fract() == 0. && x >= i128::MIN as f64 && x < -(i128::MIN as f64) => {
                 Ok(x as i128)
             }
-            _ => Err(Error::other("Entier attendu")),
+            _ => Err(Error::other(tr("Entier attendu"))),
         }
     }
     fn truth(self) -> bool {
@@ -37,7 +38,7 @@ fn finite(x: f64) -> Result<Number> {
     if x.is_finite() {
         Ok(Real(x))
     } else {
-        Err(Error::other("Valeur hors du domaine de la fonction"))
+        Err(Error::other(tr("Valeur hors du domaine de la fonction")))
     }
 }
 
@@ -83,13 +84,13 @@ fn binary(op: &str, a: Number, b: Number, exact: bool) -> Result<Number> {
         {
             integer(op, a, b).map(Int)
         }
-        "/" | "%" if y == 0. => Err(Error::other("Division par zéro")),
+        "/" | "%" if y == 0. => Err(Error::other(tr("Division par zéro"))),
         "+" => finite(x + y),
         "-" => finite(x - y),
         "*" => finite(x * y),
         "/" => finite(x / y),
         "%" => finite(x % y),
-        _ => Err(Error::other("Opération inconnue")),
+        _ => Err(Error::other(tr("Opération inconnue"))),
     }
 }
 
@@ -221,7 +222,7 @@ struct Frame<'a> {
 impl Frame<'_> {
     fn value(&mut self, idx: usize, args: &[Number], depth: usize) -> Result<Number> {
         if self.left == 0 || depth >= 48 {
-            return Err(Error::other("Calcul trop complexe"));
+            return Err(Error::other(tr("Calcul trop complexe")));
         }
         self.left -= 1;
         let formula = self.formula;

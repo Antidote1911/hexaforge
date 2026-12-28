@@ -1,4 +1,5 @@
 use super::*;
+use crate::interface::say;
 use crate::interface::{Language, tr};
 use crate::{config, identify::matches_name, theme::*};
 use eframe::egui::*;
@@ -75,7 +76,7 @@ impl Default for Settings {
 impl Settings {
     pub(crate) fn validate(&self) -> io::Result<()> {
         if self.rules.len() > MAX_RULES {
-            return Err(io::Error::other("Limite de 64 règles d’ouverture"));
+            return Err(io::Error::other(tr("Limite de 64 règles d’ouverture")));
         }
         for (i, r) in self.rules.iter().enumerate() {
             if r.masks.len() > 256
@@ -83,8 +84,8 @@ impl Settings {
                     .split(';')
                     .any(|p| p.trim().is_empty() || p.contains(['/', '\\', '\n', '\r']))
             {
-                return Err(io::Error::other(format!(
-                    "Règle {} — indiquez un ou plusieurs masques de noms valides (256 octets maximum).",
+                return Err(io::Error::other(say!(
+                    "Règle {} — indiquez un ou plusieurs masques de noms valides (256 octets maximum)." => "Rule {} — enter one or more valid name masks (up to 256 bytes).",
                     i + 1
                 )));
             }
@@ -152,11 +153,11 @@ impl Settings {
         ui.label(small(tr("BARRE DE TITRE")));
         ui.horizontal_wrapped(|ui| {
             for (mode, name) in [
-                (Title::Path, "Chemin complet"),
-                (Title::Name, "Nom de l’onglet"),
-                (Title::Group, "Groupe et nom"),
-                (Title::App, "HexaForge seul"),
-                (Title::Random, "Titre aléatoire"),
+                (Title::Path, tr("Chemin complet")),
+                (Title::Name, tr("Nom de l’onglet")),
+                (Title::Group, tr("Groupe et nom")),
+                (Title::App, tr("HexaForge seul")),
+                (Title::Random, tr("Titre aléatoire")),
             ] {
                 ui.selectable_value(&mut self.title, mode, tr(name));
             }
@@ -207,6 +208,11 @@ impl Views {
                 .is_some()
     }
 
+    /// The saved language, before any window exists.
+    pub fn stored_language() -> Option<Language> {
+        let settings: Settings = config::load(&config::path("windows.json").ok()?).ok()?;
+        Some(settings.language)
+    }
     pub fn load(&mut self) -> io::Result<()> {
         let settings: Settings = config::load(&config::path("windows.json")?)?;
         settings.validate()?;

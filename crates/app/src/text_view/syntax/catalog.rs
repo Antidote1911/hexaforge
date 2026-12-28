@@ -1,4 +1,5 @@
 use crate::Tab;
+use crate::interface::tr;
 use hexaforge_core::Snapshot;
 use hexaforge_editor::text::{Decoder, Encoding};
 use std::path::Path;
@@ -10,7 +11,7 @@ macro_rules! languages {
         impl Syntax {
             pub const ALL:[Self;49]=[Self::Plain, Self::Pattern,$(Self::$id,)*];
             pub fn name(self)->&'static str {
-                match self {Self::Plain=>"Texte brut",Self::Pattern=>"Pattern",$(Self::$id=>$label,)*}
+                match self {Self::Plain=>tr("Texte brut"),Self::Pattern=>"Pattern",$(Self::$id=>tr($label),)*}
             }
             pub fn key(self)->Option<&'static str>{
                 match self {Self::Plain|Self::Pattern=>None,$(Self::$id=>Some($key),)*}

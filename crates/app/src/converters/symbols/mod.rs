@@ -1,4 +1,5 @@
 use super::*;
+use crate::interface::tr;
 use hexaforge_editor::symbols::{Family, Family::*, decode};
 pub(crate) use hexaforge_editor::symbols::{MAX_INPUT, candidate, name};
 use std::io;
@@ -27,10 +28,10 @@ fn selected(tab: &Tab) -> io::Result<String> {
         .cursor
         .selection(tab.doc.len())
         .filter(|r| r.end - r.start <= MAX_INPUT as u64)
-        .ok_or_else(|| io::Error::other("Sélectionnez un symbole de 1 à 4 096 octets."))?;
+        .ok_or_else(|| io::Error::other(tr("Sélectionnez un symbole de 1 à 4 096 octets.")))?;
     let data = tab.doc.snapshot().slice(range)?;
     let value = String::from_utf8(data)
-        .map_err(|_| io::Error::other("La sélection doit être en UTF-8."))?;
+        .map_err(|_| io::Error::other(tr("La sélection doit être en UTF-8.")))?;
     Ok(value.trim_end_matches('\0').to_owned())
 }
 
@@ -99,9 +100,9 @@ impl Decoder {
         } else if let Some(message) = &self.error {
             warning(ui, message);
         } else if self.input.len() > MAX_INPUT {
-            warning(ui, "Symbole supérieur à 4 096 octets.");
+            warning(ui, tr("Symbole supérieur à 4 096 octets."));
         } else if !self.input.is_empty() {
-            warning(ui, "Symbole non reconnu ou format non pris en charge.");
+            warning(ui, tr("Symbole non reconnu ou format non pris en charge."));
         }
     }
 }

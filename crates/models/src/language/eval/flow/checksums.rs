@@ -3,6 +3,7 @@
 use super::*;
 use crate::language::string::Units;
 use hexaforge_core::checksum::{self, Algorithm, Crc, Sum};
+use hexaforge_core::say;
 use std::ops::Range;
 
 const fn sum(input_bits: u8, output_bits: u8, big: bool) -> Algorithm {
@@ -75,7 +76,12 @@ impl Engine<'_, '_> {
         parent: &str,
         at: Place,
     ) -> Result<i128> {
-        let bad = || Error::new(at.line, format!("Arguments incorrects pour {name}"));
+        let bad = || {
+            Error::new(
+                at.line,
+                say!("Arguments incorrects pour {name}" => "Invalid arguments for {name}"),
+            )
+        };
         let simple = name == "Checksum";
         let array = name.starts_with("ChecksumAlgArray");
         if !(if simple {

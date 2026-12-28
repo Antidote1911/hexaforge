@@ -1,4 +1,6 @@
 use super::*;
+use crate::interface::say;
+use crate::interface::tr;
 use language::{EnvValue, Environment};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -13,7 +15,7 @@ impl Kind {
     fn label(self) -> &'static str {
         match self {
             Self::Integer => "Entier",
-            Self::Float => "Réel",
+            Self::Float => tr("Réel"),
             Self::Text => "Texte",
             Self::Boolean => "Booléen",
         }
@@ -51,13 +53,13 @@ impl Row {
                 .parse()
                 .map(EnvValue::Integer)
                 .or_else(|_| self.text.trim().parse().map(EnvValue::Unsigned))
-                .map_err(|_| "Entier décimal attendu")?,
+                .map_err(|_| tr("Entier décimal attendu"))?,
             Kind::Float => EnvValue::Float(
                 self.text
                     .trim()
                     .replace(',', ".")
                     .parse()
-                    .map_err(|_| "Nombre réel attendu")?,
+                    .map_err(|_| tr("Nombre réel attendu"))?,
             ),
             Kind::Text => EnvValue::Text(self.text.clone()),
             Kind::Boolean => EnvValue::Boolean(self.flag),
@@ -102,16 +104,16 @@ impl Draft {
             }
             let name = row.name.trim().to_owned();
             if self.inputs && !matches!(row.kind, Kind::Integer | Kind::Boolean) {
-                return Err(format!(
-                    "Ligne {} · Entrée entière ou booléenne attendue",
+                return Err(say!(
+                    "Ligne {} · Entrée entière ou booléenne attendue" => "Line {} · Expected an integer or Boolean input",
                     i + 1
                 ));
             }
             let value = row
                 .value()
-                .map_err(|message| format!("Ligne {} · {message}", i + 1))?;
+                .map_err(|message| say!("Ligne {} · {message}" => "Line {} · {message}", i + 1))?;
             if environment.insert(name.clone(), value).is_some() {
-                return Err(format!("Nom en double · {name}"));
+                return Err(say!("Nom en double · {name}" => "Duplicate name · {name}"));
             }
         }
         Ok(environment)
@@ -128,9 +130,9 @@ impl Draft {
                     .striped(true)
                     .spacing([12., 8.])
                     .show(ui, |ui| {
-                        ui.label(small("NOM"));
+                        ui.label(small(tr("NOM")));
                         ui.label(small("TYPE"));
-                        ui.label(small("VALEUR"));
+                        ui.label(small(tr("VALEUR")));
                         ui.end_row();
                         for (i, row) in self.rows.iter_mut().enumerate() {
                             ui.add(
@@ -138,7 +140,7 @@ impl Draft {
                                     .char_limit(64)
                                     .min_size(vec2(176., 24.))
                                     .desired_width(176.)
-                                    .hint_text("Nom de variable"),
+                                    .hint_text(tr("Nom de variable")),
                             );
                             ComboBox::from_id_salt(("type", i))
                                 .selected_text(row.kind.label())
@@ -160,7 +162,7 @@ impl Draft {
                                     }
                                 });
                             if row.kind == Kind::Boolean {
-                                ui.checkbox(&mut row.flag, "Vrai");
+                                ui.checkbox(&mut row.flag, tr("Vrai"));
                             } else {
                                 ui.add(
                                     TextEdit::singleline(&mut row.text)
@@ -171,7 +173,7 @@ impl Draft {
                             }
                             if ui
                                 .small_button("×")
-                                .on_hover_text("Supprimer cette variable")
+                                .on_hover_text(tr("Supprimer cette variable"))
                                 .clicked()
                             {
                                 remove = Some(i);
@@ -186,7 +188,7 @@ impl Draft {
         if ui
             .add_enabled(
                 self.rows.len() < EnvValue::MAX_ENTRIES,
-                Button::new("+ Ajouter une variable"),
+                Button::new(tr("+ Ajouter une variable")),
             )
             .clicked()
         {
@@ -215,7 +217,7 @@ impl App {
         let title = if draft.inputs {
             "Entrées du modèle"
         } else {
-            "Environnement du modèle"
+            tr("Environnement du modèle")
         };
         let response = crate::secondary::modal(
             ctx,
@@ -224,16 +226,16 @@ impl App {
             |ui| {
                 ui.set_width(602.);
                 ui.heading(title);
-                ui.label(format!(
-                    "{}  ·  Valeurs conservées jusqu’à la fermeture de l’onglet",
+                ui.label(say!(
+                    "{}  ·  Valeurs conservées jusqu’à la fermeture de l’onglet" => "{}  ·  Values kept until the tab is closed",
                     tab.title()
                 ));
                 if draft.inputs {
-                    ui.label(small("Pour « u32 nombre in = 8; », saisissez nombre. Supprimez la ligne pour reprendre la valeur par défaut."));
+                    ui.label(small(tr("Pour « u32 nombre in = 8; », saisissez nombre. Supprimez la ligne pour reprendre la valeur par défaut.")));
                 } else if tab.language == Some(Language::Template) {
-                    ui.label(small("Utilisez GetEnv(\"nom\") dans le modèle. SetEnv modifie seulement la copie de cette exécution."));
+                    ui.label(small(tr("Utilisez GetEnv(\"nom\") dans le modèle. SetEnv modifie seulement la copie de cette exécution.")));
                 } else {
-                    ui.label(small("Utilisez builtin::std::env(\"nom\") dans le modèle. Seules les variables ci-dessous sont accessibles."));
+                    ui.label(small(tr("Utilisez builtin::std::env(\"nom\") dans le modèle. Seules les variables ci-dessous sont accessibles.")));
                 }
                 ui.separator();
                 draft.table(ui);
@@ -254,7 +256,7 @@ impl App {
                         if ui
                             .add_enabled(
                                 values.is_ok(),
-                                Button::new("Appliquer").fill(colors().selection),
+                                Button::new(tr("Appliquer")).fill(colors().selection),
                             )
                             .clicked()
                             && let Ok(environment) = values
@@ -266,7 +268,7 @@ impl App {
                             }
                             closed = true;
                         }
-                        closed |= ui.button("Annuler").clicked();
+                        closed |= ui.button(tr("Annuler")).clicked();
                     });
                 });
             },

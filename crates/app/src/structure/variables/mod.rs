@@ -3,6 +3,8 @@ mod table;
 mod tests;
 
 use super::*;
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{App, addressing::Base, timeline::TabId};
 use hexaforge_models::language::LocalValue;
 
@@ -152,8 +154,8 @@ impl Viewer {
         ui.horizontal_wrapped(|ui| {
             let links = tab.structure.origin.is_some();
             for (name, line) in [
-                ("Déclaration", row.line()),
-                ("Définition du type", row.definition(report)),
+                (tr("Déclaration"), row.line()),
+                (tr("Définition du type"), row.definition(report)),
             ] {
                 if ui
                     .add_enabled(links && line.is_some(), Button::new(name))
@@ -164,13 +166,13 @@ impl Viewer {
                 }
             }
             for (name, sector) in [
-                ("Suivre cette adresse", false),
-                ("Aller à ce secteur", true),
+                (tr("Suivre cette adresse"), false),
+                (tr("Aller à ce secteur"), true),
             ] {
                 let target = row.destination(tab, sector);
                 let hint = target
                     .map(|p| format!("0x{:X}", tab.base.display(p)))
-                    .unwrap_or_else(|| "La valeur ne désigne aucun octet du document".into());
+                    .unwrap_or_else(|| tr("La valeur ne désigne aucun octet du document").into());
                 if ui
                     .add_enabled(target.is_some(), Button::new(name))
                     .on_hover_text(hint)
@@ -180,7 +182,7 @@ impl Viewer {
                     jump = Some(Jump::Offset(offset));
                 }
             }
-            if ui.button("Copier la valeur").clicked() {
+            if ui.button(tr("Copier la valeur")).clicked() {
                 ui.ctx().copy_text(row.value(self.format));
             }
         });
@@ -189,12 +191,14 @@ impl Viewer {
     fn draw(&mut self, ui: &mut Ui, tab: &Tab) -> Option<Jump> {
         ui.horizontal_wrapped(|ui| {
             ui.label(mono(tab.title(), colors().accent));
-            if ui.button("Fermer").clicked() {
+            if ui.button(tr("Fermer")).clicked() {
                 self.target = None;
             }
         });
         let Some(report) = tab.structure.snapshot(tab.doc.revision()) else {
-            ui.label("Les résultats ont changé. Appliquez de nouveau le modèle.");
+            ui.label(tr(
+                "Les résultats ont changé. Appliquez de nouveau le modèle.",
+            ));
             return None;
         };
         self.controls(ui);
@@ -203,8 +207,8 @@ impl Viewer {
             self.selected = 0;
         }
         ui.horizontal_wrapped(|ui| {
-            ui.label(small(format!(
-                "{} lignes · {} variables locales dans le modèle",
+            ui.label(small(say!(
+                "{} lignes · {} variables locales dans le modèle" => "{} rows · {} local variables in the template",
                 rows.len(),
                 report.variables.locals.len()
             )));
@@ -266,7 +270,7 @@ impl App {
                 880f32.min(rect.width() - 40.),
                 520f32.min(rect.height() - 65.),
             );
-            let window = Window::new("Variables du modèle")
+            let window = Window::new(tr("Variables du modèle"))
                 .id(Id::unique("variables"))
                 .open(&mut open)
                 .enabled(enabled)
@@ -294,7 +298,7 @@ impl App {
                         Jump::Offset(offset) => t.cursor.go(offset, false, t.doc.len()),
                         _ => unreachable!(),
                     }
-                    t.reason = Some("Variables du modèle");
+                    t.reason = Some(tr("Variables du modèle"));
                 }
             }
             ctx.request_repaint_of(ViewportId::ROOT);

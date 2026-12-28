@@ -83,7 +83,7 @@ impl Draft {
                     "Décrivez le rôle de cette ressource",
                     1,
                 );
-                field(ui, "Catégorie *", &mut i.category, "Mesures", 1);
+                field(ui, "Catégorie *", &mut i.category, tr("Mesures"), 1);
                 field(
                     ui,
                     "Masques de fichiers",

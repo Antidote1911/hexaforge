@@ -1,4 +1,6 @@
 use super::*;
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 use hexaforge_editor::inspector::instruction::{Cpu, Decoder};
 
 const ATT: u64 = 1 << 8;
@@ -37,7 +39,7 @@ fn cpu(mode: u64, line: usize) -> Result<Cpu> {
         }),
         _ => Err(Error::new(
             line,
-            "Architecture ou options de décodage incompatibles",
+            tr("Architecture ou options de décodage incompatibles"),
         )),
     }
 }
@@ -68,12 +70,12 @@ impl Engine<'_, '_> {
                     .counts
                     .get(&key)
                     .map(|&v| v as i128)
-                    .ok_or_else(|| Error::new(at.line, "Tableau d’Opcode attendu"))
+                    .ok_or_else(|| Error::new(at.line, tr("Tableau d’Opcode attendu")))
             }
             ("FEof", []) => Ok(i128::from(at.pos == at.upper)),
             _ => Err(Error::new(
                 at.line,
-                format!("Arguments incorrects pour {name}"),
+                say!("Arguments incorrects pour {name}" => "Invalid arguments for {name}"),
             )),
         }
     }
@@ -83,7 +85,7 @@ impl Engine<'_, '_> {
         if !matches!(&self.formats.decoder, Some((m,b,_)) if *m == mode && *b == at.big) {
             let decoder = arch
                 .decoder(at.big, mode & ATT != 0)
-                .ok_or_else(|| Error::new(at.line, "Décodeur indisponible"))?;
+                .ok_or_else(|| Error::new(at.line, tr("Décodeur indisponible")))?;
             self.formats.decoder = Some((mode, at.big, decoder));
         }
         Ok(arch)
@@ -96,13 +98,16 @@ impl Engine<'_, '_> {
         at: Place,
     ) -> Result<(usize, String)> {
         let [address] = args else {
-            return Err(Error::new(at.line, "Une adresse d’instruction attendue"));
+            return Err(Error::new(
+                at.line,
+                tr("Une adresse d’instruction attendue"),
+            ));
         };
         let loc = self.read_location(address, parent, at)?;
         let mode = self
             .formats
             .mode
-            .ok_or_else(|| Error::new(at.line, "Définissez d’abord DisasmSetMode"))?;
+            .ok_or_else(|| Error::new(at.line, tr("Définissez d’abord DisasmSetMode")))?;
         self.decoder(mode, at)?;
         let data = self.bytes(loc, (loc.upper - loc.pos).min(15))?;
         let decoder = &self.formats.decoder.as_ref().unwrap().2;
@@ -119,14 +124,20 @@ impl Engine<'_, '_> {
         at: Place,
     ) -> Result<(usize, String)> {
         let [buffer, rest @ ..] = args else {
-            return Err(Error::new(at.line, "Tampon d’instructions attendu"));
+            return Err(Error::new(at.line, tr("Tampon d’instructions attendu")));
         };
         if rest.len() > 2 {
-            return Err(Error::new(at.line, "Tampon, décalage et adresse attendus"));
+            return Err(Error::new(
+                at.line,
+                tr("Tampon, décalage et adresse attendus"),
+            ));
         }
         let bytes = self.string_value(buffer, parent, at)?;
         if bytes.wide {
-            return Err(Error::new(at.line, "Le décodage exige un tampon d’octets"));
+            return Err(Error::new(
+                at.line,
+                tr("Le décodage exige un tampon d’octets"),
+            ));
         }
         let offset = rest
             .first()
@@ -141,7 +152,7 @@ impl Engine<'_, '_> {
         let start = usize::try_from(offset)
             .ok()
             .filter(|&n| n <= bytes.data.len())
-            .ok_or_else(|| Error::new(at.line, "Décalage hors du tampon d’instructions"))?;
+            .ok_or_else(|| Error::new(at.line, tr("Décalage hors du tampon d’instructions")))?;
         // Binary buffers may contain zero bytes, even inside a single instruction.
         let data = bytes.data[start..]
             .iter()
@@ -151,7 +162,7 @@ impl Engine<'_, '_> {
         let mode = self
             .formats
             .mode
-            .ok_or_else(|| Error::new(at.line, "Définissez d’abord DisasmSetMode"))?;
+            .ok_or_else(|| Error::new(at.line, tr("Définissez d’abord DisasmSetMode")))?;
         self.decoder(mode, at)?;
         Ok(self
             .formats
@@ -175,7 +186,10 @@ impl Engine<'_, '_> {
             self.value(expr, parent, at)?
         } else {
             self.formats.mode.ok_or_else(|| {
-                Error::new(at.line, "Opcode exige DisasmSetMode ou l’attribut disasm")
+                Error::new(
+                    at.line,
+                    tr("Opcode exige DisasmSetMode ou l’attribut disasm"),
+                )
             })?
         };
         let arch = self.decoder(mode, at)?;
@@ -198,8 +212,8 @@ impl Engine<'_, '_> {
                 .ok_or_else(|| {
                     Error::new(
                         at.line,
-                        format!(
-                            "Instruction {} invalide ou tronquée à 0x{pos:X}",
+                        say!(
+                            "Instruction {} invalide ou tronquée à 0x{pos:X}" => "Instruction {} invalid or truncated at 0x{pos:X}",
                             arch.name()
                         ),
                     )

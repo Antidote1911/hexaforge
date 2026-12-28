@@ -1,4 +1,5 @@
 use super::*;
+use crate::interface::tr;
 
 impl Tool {
     pub(super) fn content(&mut self, ui: &mut Ui, source: &Source) {
@@ -195,7 +196,7 @@ impl Tool {
                 for (i, (value, label)) in s
                     .margins
                     .iter_mut()
-                    .zip(["Gauche", "Droite", "Haut", "Bas"])
+                    .zip([tr("Gauche"), tr("Droite"), tr("Haut"), tr("Bas")])
                     .enumerate()
                 {
                     let mut n = *value / unit;
@@ -224,7 +225,10 @@ impl Tool {
 
     fn fields(&mut self, ui: &mut Ui) {
         let s = &mut self.settings;
-        for (text, label) in [(&mut s.header, "En-tête"), (&mut s.footer, "Pied de page")] {
+        for (text, label) in [
+            (&mut s.header, tr("En-tête")),
+            (&mut s.footer, tr("Pied de page")),
+        ] {
             ui.label(tr(label));
             ui.add(
                 TextEdit::singleline(text)
@@ -288,7 +292,11 @@ impl Tool {
                 self.number += 1;
             }
             ui.separator();
-            ui.selectable_value(&mut self.zoom, 0, tr("Ajuster"));
+            ui.selectable_value(
+                &mut self.zoom,
+                0,
+                crate::interface::say!("Ajuster" => "Fit page"),
+            );
             for z in [100, 150, 200] {
                 ui.selectable_value(&mut self.zoom, z, format!("{z} %"));
             }

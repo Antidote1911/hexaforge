@@ -1,3 +1,5 @@
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{Tab, theme::*};
 use eframe::egui::*;
 use hexaforge_editor::inspector::Kind;
@@ -51,13 +53,13 @@ impl Cells {
     }
     pub fn menu(ui: &mut Ui, selected: &mut Option<Self>) {
         ui.menu_button(
-            format!(
-                "Cellules   ·   {}",
-                selected.map_or_else(|| "Masquées".into(), Self::label)
+            say!(
+                "Cellules   ·   {}" => "Cells   ·   {}",
+                selected.map_or_else(|| tr("Masquées").into(), Self::label)
             ),
             |ui| {
                 if ui
-                    .selectable_label(selected.is_none(), "Masquer la colonne")
+                    .selectable_label(selected.is_none(), tr("Masquer la colonne"))
                     .clicked()
                 {
                     *selected = None;
@@ -65,10 +67,10 @@ impl Cells {
                 }
                 ui.separator();
                 for (mode, label) in [
-                    (Mode::Hex, "Hexadécimal"),
-                    (Mode::Unsigned, "Non signé"),
-                    (Mode::Signed, "Signé"),
-                    (Mode::Float, "Flottant"),
+                    (Mode::Hex, tr("Hexadécimal")),
+                    (Mode::Unsigned, tr("Non signé")),
+                    (Mode::Signed, tr("Signé")),
+                    (Mode::Float, tr("Flottant")),
                 ] {
                     ui.horizontal(|ui| {
                         ui.add_sized([92., 23.], Label::new(label));
@@ -92,7 +94,7 @@ impl Cells {
                             mode: Mode::Rgba,
                             size: 4,
                         }),
-                        "Couleurs RGBA8",
+                        tr("Couleurs RGBA8"),
                     )
                     .clicked()
                 {
@@ -179,9 +181,9 @@ impl Cells {
                 || !s.bytes().all(|b| b.is_ascii_hexdigit())
                 || (self.mode == Mode::Rgba && s.len() != 8)
             {
-                return Err(io::Error::other(
+                return Err(io::Error::other(tr(
                     "Nombre de chiffres hexadécimaux incorrect",
-                ));
+                )));
             }
             return self.kind().encode(
                 &format!("0x{s}"),
@@ -205,7 +207,7 @@ impl CellEdit {
         let bytes = t.doc.snapshot().preview(pos, cells.size as u64)?;
         let input = cells
             .value(&bytes, t.big, false)
-            .ok_or_else(|| io::Error::other("Cette cellule est incomplète"))?;
+            .ok_or_else(|| io::Error::other(tr("Cette cellule est incomplète")))?;
         Ok(Self {
             cells,
             pos,
@@ -215,13 +217,13 @@ impl CellEdit {
         })
     }
     pub fn show(&mut self, ui: &mut Ui, t: &Tab, first: bool) {
-        ui.heading(format!(
-            "Modifier la cellule {}",
+        ui.heading(say!(
+            "Modifier la cellule {}" => "Edit cell {}",
             self.cells.title(self.big)
         ));
         ui.label(mono(
-            format!(
-                "0x{:08X}   ·   {} octet(s)",
+            say!(
+                "0x{:08X}   ·   {} octet(s)" => "0x{:08X}   ·   {} B",
                 t.base.display(self.pos),
                 self.cells.size
             ),
@@ -255,7 +257,8 @@ impl CellEdit {
         }
         let bytes = self.cells.encode(&self.input, self.big)?;
         let range = self.pos..self.pos + bytes.len() as u64;
-        t.doc.replace(range.clone(), bytes, "Modifier la cellule")?;
+        t.doc
+            .replace(range.clone(), bytes, tr("Modifier la cellule"))?;
         t.cursor.select(range);
         Ok(())
     }

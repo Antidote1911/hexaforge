@@ -1,5 +1,7 @@
 //! Paths stored in the portable profile are relative to the executable's directory.
 //! Only known path fields are rewritten, never arbitrary strings in user data.
+use crate::interface::say;
+use crate::interface::tr;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::{
     io,
@@ -13,7 +15,7 @@ pub fn enable() -> io::Result<()> {
     let exe = std::env::current_exe()?;
     let base = exe
         .parent()
-        .ok_or_else(|| io::Error::other("Dossier de l’exécutable introuvable"))?;
+        .ok_or_else(|| io::Error::other(tr("Dossier de l’exécutable introuvable")))?;
     enable_in(base)
 }
 
@@ -30,14 +32,14 @@ pub(crate) fn enable_in(base: &Path) -> io::Result<()> {
     tempfile::NamedTempFile::new_in(&data).map_err(|e| {
         io::Error::new(
             e.kind(),
-            format!(
-                "Dossier portable non accessible en écriture · {} — {e}",
+            say!(
+                "Dossier portable non accessible en écriture · {} — {e}" => "Portable folder is not writable · {} — {e}",
                 data.display()
             ),
         )
     })?;
     BASE.set(base.to_owned())
-        .map_err(|_| io::Error::other("Mode portable déjà activé"))
+        .map_err(|_| io::Error::other(tr("Mode portable déjà activé")))
 }
 
 pub fn data() -> Option<PathBuf> {
@@ -63,7 +65,7 @@ fn decode(base: &Path, path: &Path) -> io::Result<PathBuf> {
     {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
-            "Chemin relatif portable hors du dossier de l’application",
+            tr("Chemin relatif portable hors du dossier de l’application"),
         ));
     }
     Ok(base.join(path))

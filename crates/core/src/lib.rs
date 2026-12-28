@@ -3,6 +3,7 @@ pub mod charset;
 pub mod checksum;
 pub mod comparison;
 pub mod ebcdic;
+pub mod language;
 pub mod patch;
 mod pins;
 mod preload;
@@ -22,6 +23,7 @@ mod tree;
 pub use storage::{DiskChange, Output, SavePlan, Saved};
 pub use tree::Snapshot;
 
+use crate::language::tr;
 use std::{io, ops::Range, path::Path, sync::Arc};
 use storage::{Binding, Disk};
 
@@ -106,14 +108,14 @@ impl Document {
 
     pub fn from_source(bytes: Snapshot, capabilities: Capabilities) -> io::Result<Self> {
         if !capabilities.read {
-            return Err(access::denied("Lecture interdite sur cette source"));
+            return Err(access::denied(tr("Lecture interdite sur cette source")));
         }
         if bytes.has_gaps()
             && (capabilities.editable() || capabilities.save || capabilities.save_as)
         {
-            return Err(access::denied(
+            return Err(access::denied(tr(
                 "Les espaces discontinus sont en lecture seule et sans export brut",
-            ));
+            )));
         }
         Ok(Self::initial(bytes, None, None, capabilities))
     }
@@ -189,10 +191,10 @@ impl Document {
     }
     pub fn restore(&mut self, index: usize) -> io::Result<()> {
         if self.locked {
-            return Err(access::denied("Document verrouillé"));
+            return Err(access::denied(tr("Document verrouillé")));
         }
         if index >= self.history.len() {
-            return Err(io::Error::other("Version introuvable"));
+            return Err(io::Error::other(tr("Version introuvable")));
         }
         self.index = index;
         Ok(())
@@ -227,9 +229,9 @@ impl Document {
                 .iter()
                 .any(|v| v.revision == revision && v.bytes.same_root(&data))
         {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "La version transmise n’est plus dans l’historique",
-            ));
+            )));
         }
         self.saved_revision = revision;
         self.saved_bytes = data;
@@ -291,15 +293,15 @@ impl Document {
         position_map: Option<Arc<dyn PositionMap>>,
     ) -> io::Result<()> {
         if data.has_gaps() {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Impossible d’insérer une plage discontinue",
-            ));
+            )));
         }
         let removed = range
             .end
             .checked_sub(range.start)
             .filter(|_| range.end <= self.len())
-            .ok_or_else(|| io::Error::other("Plage d’édition invalide"))?;
+            .ok_or_else(|| io::Error::other(tr("Plage d’édition invalide")))?;
         let added = data.len();
         self.capabilities().check_edit(removed, added)?;
         if added == removed
@@ -355,12 +357,14 @@ impl Document {
             .path()
             .is_some_and(|p| dest == p || dest.canonicalize().is_ok_and(|d| d == p));
         if (same && !self.capabilities().save) || (!same && !self.capabilities().save_as) {
-            return Err(access::denied("Enregistrement interdit sur cette source"));
+            return Err(access::denied(tr(
+                "Enregistrement interdit sur cette source",
+            )));
         }
         if !self.dirty() && self.changed_on_disk() {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Rechargez le fichier modifié avant de l’enregistrer",
-            ));
+            )));
         }
         SavePlan::new(
             path.as_ref(),
@@ -374,13 +378,13 @@ impl Document {
     /// Stream a range into a separate file without moving the document's checkpoint.
     pub fn export_plan(&self, path: impl AsRef<Path>, range: Range<u64>) -> io::Result<ExportPlan> {
         if !self.capabilities().save_as {
-            return Err(access::denied("Export interdit sur cette source"));
+            return Err(access::denied(tr("Export interdit sur cette source")));
         }
         let mut plan = self.save_plan(path.as_ref())?;
         if self.path().is_some_and(|p| p == plan.path()) {
-            return Err(access::denied(
+            return Err(access::denied(tr(
                 "Choisissez une destination distincte du fichier ouvert",
-            ));
+            )));
         }
         plan.restrict(self.snapshot().subrange(range)?);
         Ok(ExportPlan(plan))

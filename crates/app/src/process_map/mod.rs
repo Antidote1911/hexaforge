@@ -6,6 +6,8 @@ mod transport;
 mod ui;
 pub(crate) use ui::Tool;
 
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{
     Tab,
     cli::{Imported, Process},
@@ -85,7 +87,7 @@ impl Capture {
     pub(crate) fn tab(self) -> Tab {
         let map = self.map;
         let mut tab = Tab {
-            alias: format!("{} · PID {} · capture", map.header.name, map.header.pid),
+            alias: say!("{} · PID {} · capture" => "{} · PID {} · snapshot", map.header.name, map.header.pid),
             doc: self.doc,
             ..Default::default()
         };
@@ -106,7 +108,7 @@ fn check(progress: &mut Progress<'_>, done: u64, total: u64) -> io::Result<()> {
     } else {
         Err(io::Error::new(
             io::ErrorKind::Interrupted,
-            "Opération annulée",
+            tr("Opération annulée"),
         ))
     }
 }
@@ -130,14 +132,16 @@ impl Header {
             || !label(&self.architecture)
             || !(1..=MAX_REGIONS).contains(&self.regions.len())
         {
-            return Err(invalid("En-tête de capture invalide ou trop de régions"));
+            return Err(invalid(tr(
+                "En-tête de capture invalide ou trop de régions",
+            )));
         }
         if let Process::Pid(pid) = source
             && *pid != self.pid
         {
-            return Err(invalid(
+            return Err(invalid(tr(
                 "Le PID de la capture ne correspond pas à la demande",
-            ));
+            )));
         }
         let mut previous = None;
         let mut offset = 0u64;
@@ -149,11 +153,11 @@ impl Header {
                 || !matches!(r.rights.as_bytes(), [b'r' | b'-', b'w' | b'-', b'x' | b'-'])
                 || (r.state != State::Denied && !r.rights.starts_with('r'))
             {
-                return Err(invalid("Nom, taille ou droits de région incorrects"));
+                return Err(invalid(tr("Nom, taille ou droits de région incorrects")));
             }
             if let Some(end) = previous {
                 if r.address < end {
-                    return Err(invalid("Régions désordonnées ou superposées"));
+                    return Err(invalid(tr("Régions désordonnées ou superposées")));
                 }
                 if r.address > end {
                     offset += 1;
@@ -162,19 +166,19 @@ impl Header {
             previous = Some(
                 r.address
                     .checked_add(r.size)
-                    .ok_or_else(|| invalid("Dépassement d’adresse du processus"))?,
+                    .ok_or_else(|| invalid(tr("Dépassement d’adresse du processus")))?,
             );
             r.local = offset;
             offset = offset
                 .checked_add(r.size)
                 .filter(|n| *n <= MAX_LOCAL)
-                .ok_or_else(|| invalid("La carte locale dépasse 256 Mio"))?;
+                .ok_or_else(|| invalid(tr("La carte locale dépasse 256 Mio")))?;
             if r.state == State::Data {
                 bytes += r.size;
             }
         }
         if bytes > PAYLOAD as u64 {
-            return Err(invalid("La capture dépasse 32 Mio de données"));
+            return Err(invalid(tr("La capture dépasse 32 Mio de données")));
         }
         Ok(bytes as usize)
     }
@@ -246,15 +250,16 @@ fn decode(source: Process, bytes: &[u8], progress: &mut Progress<'_>) -> io::Res
         .iter()
         .take(HEADER + 1)
         .position(|&b| b == b'\n')
-        .ok_or_else(|| invalid("En-tête de capture absent ou supérieur à 1 Mio"))?;
-    let mut header: Header = serde_json::from_slice(&bytes[..end])
-        .map_err(|e| invalid(&format!("En-tête de capture incorrect · {e}")))?;
+        .ok_or_else(|| invalid(tr("En-tête de capture absent ou supérieur à 1 Mio")))?;
+    let mut header: Header = serde_json::from_slice(&bytes[..end]).map_err(|e| {
+        invalid(&say!("En-tête de capture incorrect · {e}" => "Invalid capture header · {e}"))
+    })?;
     let len = header.validate(&source)?;
     let payload = &bytes[end + 1..];
     if len != payload.len() {
-        return Err(invalid(
+        return Err(invalid(tr(
             "Taille des données différente des plages lisibles annoncées",
-        ));
+        )));
     }
     let mut snapshot = Snapshot::default();
     let mut pos = 0;
@@ -327,7 +332,7 @@ impl Filter {
         let start = number(&self.start, 0)?;
         let last = number(&self.end, u64::MAX)?;
         if last < start {
-            return Err(invalid("La fin précède le début de la plage"));
+            return Err(invalid(tr("La fin précède le début de la plage")));
         }
         let module = self.module.trim().to_lowercase();
         let mut rows = vec![];
@@ -371,7 +376,7 @@ fn export(
     };
     let total = readable().map(Piece::len).sum::<u64>();
     if total == 0 {
-        return Err(invalid("Aucune plage lisible à exporter"));
+        return Err(invalid(tr("Aucune plage lisible à exporter")));
     }
     check(progress, 0, total)?;
     let mut output = tempfile::NamedTempFile::new_in(path.parent().unwrap_or(Path::new(".")))?;
@@ -395,7 +400,7 @@ fn export(
         };
         let encoded = serde_json::to_vec(&header)?;
         if encoded.len() > HEADER {
-            return Err(invalid("En-tête de capture supérieur à 1 Mio"));
+            return Err(invalid(tr("En-tête de capture supérieur à 1 Mio")));
         }
         output.write_all(&encoded)?;
         output.write_all(b"\n")?;

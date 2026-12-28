@@ -1,3 +1,4 @@
+use crate::language::tr;
 use std::io;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -47,19 +48,19 @@ impl Capabilities {
     }
     pub fn check_edit(self, removed: u64, added: u64) -> io::Result<()> {
         if !self.editable() {
-            return Err(denied("Document en lecture seule"));
+            return Err(denied(tr("Document en lecture seule")));
         }
         if removed != added && !self.resize {
-            return Err(denied("Cette source ne peut pas changer de taille"));
+            return Err(denied(tr("Cette source ne peut pas changer de taille")));
         }
         if removed.min(added) > 0 && !self.overwrite {
-            return Err(denied("Écrasement interdit sur cette source"));
+            return Err(denied(tr("Écrasement interdit sur cette source")));
         }
         if added > removed && !self.insert {
-            return Err(denied("Insertion interdite sur cette source"));
+            return Err(denied(tr("Insertion interdite sur cette source")));
         }
         if removed > added && !self.delete {
-            return Err(denied("Suppression interdite sur cette source"));
+            return Err(denied(tr("Suppression interdite sur cette source")));
         }
         Ok(())
     }

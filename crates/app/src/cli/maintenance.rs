@@ -1,3 +1,5 @@
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{config, preferences};
 use std::{
     ffi::OsString,
@@ -14,7 +16,7 @@ pub(super) fn dispatch(args: &[OsString]) -> io::Result<bool> {
             return Ok(true);
         }
         match rest {
-            [] => println!("{}", super::HELP),
+            [] => println!("{}", crate::interface::tr(super::HELP)),
             [a] if a == "--help" || a == "-h" || a == "--version" || a == "-V" => {
                 super::parse(rest.iter().cloned())?;
             }
@@ -23,14 +25,16 @@ pub(super) fn dispatch(args: &[OsString]) -> io::Result<bool> {
                 let len = source.len();
                 let (description, mime) = crate::identify::describe_file(source)?;
                 println!(
-                    "{}\n{len} octets\n{description}\n{mime}",
-                    Path::new(file).display()
+                    "{}",
+                    hexaforge_core::say!("{}\n{len} octets\n{description}\n{mime}" => "{}\n{len} bytes\n{description}\n{mime}",
+                        Path::new(file).display()
+                    )
                 );
             }
             _ => {
-                return Err(io::Error::other(
+                return Err(io::Error::other(tr(
                     "Commande sans interface attendue après --no-ui",
-                ));
+                )));
             }
         }
         return Ok(true);
@@ -42,9 +46,9 @@ pub(super) fn dispatch(args: &[OsString]) -> io::Result<bool> {
         [a, b] if a == "--portable" && reset(b) => (b, true),
         [a, b] if b == "--portable" && reset(a) => (a, true),
         _ if reset(flag) => {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Réinitialisation seule ou avec --portable",
-            ));
+            )));
         }
         _ => return Ok(false),
     };
@@ -58,8 +62,14 @@ pub(super) fn dispatch(args: &[OsString]) -> io::Result<bool> {
         archive(&dir, option == "--reset-layout")?
     };
     match backup {
-        Some(backup) => println!("Réglages archivés dans {}", backup.display()),
-        None => println!("Aucun réglage à réinitialiser."),
+        Some(backup) => println!(
+            "{}",
+            hexaforge_core::say!("Réglages archivés dans {}" => "Settings archived in {}", backup.display())
+        ),
+        None => println!(
+            "{}",
+            hexaforge_core::say!("Aucun réglage à réinitialiser." => "No settings to reset.")
+        ),
     }
     Ok(true)
 }
@@ -71,8 +81,8 @@ fn archive(dir: &Path, layout_only: bool) -> io::Result<Option<PathBuf>> {
         match fs::symlink_metadata(&path) {
             Ok(meta) if meta.is_file() => files.push(file.into()),
             Ok(_) => {
-                return Err(io::Error::other(format!(
-                    "Réglage non ordinaire · {}",
+                return Err(io::Error::other(say!(
+                    "Réglage non ordinaire · {}" => "Settings entry is not a regular file · {}",
                     path.display()
                 )));
             }

@@ -1,6 +1,7 @@
 //! Rebuild a requested window from the approved, expanded model and the same
 //! immutable document revision. Never resolves includes or reads the model file.
 use super::*;
+use hexaforge_core::language::tr;
 use std::{collections::BTreeMap, sync::Arc};
 
 #[derive(Debug, Clone)]
@@ -61,13 +62,13 @@ impl Report {
             .variables
             .replay
             .as_ref()
-            .ok_or_else(|| Error::new(1, "Aucun champ différé"))?;
+            .ok_or_else(|| Error::new(1, tr("Aucun champ différé")))?;
         let page = self
             .root
             .find_page(path)
-            .ok_or_else(|| Error::new(1, "Champ différé introuvable"))?;
+            .ok_or_else(|| Error::new(1, tr("Champ différé introuvable")))?;
         if first >= page.total || !(1..=1024).contains(&count) {
-            return Err(Error::new(1, "Page hors limites"));
+            return Err(Error::new(1, tr("Page hors limites")));
         }
         let mut windows = replay.windows.clone();
         let end = first.saturating_add(count).min(page.total);
@@ -85,7 +86,7 @@ impl Report {
         if windows.len() > 128 {
             return Err(Error::new(
                 1,
-                "Limite de 128 pages ouvertes, relancez le modèle",
+                tr("Limite de 128 pages ouvertes, relancez le modèle"),
             ));
         }
         let mut next = evaluate_window(

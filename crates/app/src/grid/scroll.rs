@@ -1,4 +1,5 @@
 use super::{SCROLL, colors};
+use crate::interface::tr;
 use eframe::egui::*;
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
@@ -31,27 +32,30 @@ impl Scrolling {
     }
     pub fn menu(&mut self, ui: &mut Ui) {
         ui.set_min_width(315.);
-        ui.checkbox(&mut self.animated, "Animer le défilement à la molette");
+        ui.checkbox(&mut self.animated, tr("Animer le défilement à la molette"));
         ui.add(crate::theme::slider(
-            Slider::new(&mut self.lines, 1..=24).text("Lignes par pas"),
+            Slider::new(&mut self.lines, 1..=24).text(tr("Lignes par pas")),
         ));
         ui.add(crate::theme::slider(Slider::new(&mut self.horizontal,0..=400).suffix(" %").text("Horizontal")))
-          .on_hover_text("Maj + molette, pavé tactile et défilement automatique. 0 désactive ces mouvements horizontaux.");
+          .on_hover_text(tr("Maj + molette, pavé tactile et défilement automatique. 0 désactive ces mouvements horizontaux."));
         ui.separator();
-        ui.checkbox(&mut self.middle, "Défilement automatique au clic central");
+        ui.checkbox(
+            &mut self.middle,
+            tr("Défilement automatique au clic central"),
+        );
         ui.add_enabled(
             self.middle,
             crate::theme::slider(
                 Slider::new(&mut self.speed, 10..=400)
                     .suffix(" %")
-                    .text("Vitesse"),
+                    .text(tr("Vitesse")),
             ),
         );
-        ui.label(crate::theme::small("Éloignez le pointeur du repère pour accélérer. Un clic ou une touche arrête le mouvement."));
+        ui.label(crate::theme::small(tr("Éloignez le pointeur du repère pour accélérer. Un clic ou une touche arrête le mouvement.")));
         #[cfg(target_os = "linux")]
-        ui.label(crate::theme::small(
+        ui.label(crate::theme::small(tr(
             "La sélection primaire a priorité si elle est activée dans le presse-papiers.",
-        ));
+        )));
     }
     fn wheel(self, events: &[Event], rows: u64, stride: f32) -> Vec2 {
         let mut total = Vec2::ZERO;

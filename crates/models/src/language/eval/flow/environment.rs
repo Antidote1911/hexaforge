@@ -1,5 +1,7 @@
 use super::*;
 use crate::language::{Bookmark, string::Units};
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 
 pub(in super::super) fn constant(name: &str) -> Option<i128> {
     Some(match name.strip_prefix("FILEATTR_")? {
@@ -25,7 +27,10 @@ fn color(rgb: Option<[u8; 3]>) -> i128 {
     rgb.map_or(-1, |[r, g, b]| i128::from(u32::from_le_bytes([r, g, b, 0])))
 }
 fn arguments(name: &str, at: Place) -> Error {
-    Error::new(at.line, format!("Arguments incorrects pour {name}"))
+    Error::new(
+        at.line,
+        say!("Arguments incorrects pour {name}" => "Invalid arguments for {name}"),
+    )
 }
 
 impl Engine<'_, '_> {
@@ -34,7 +39,7 @@ impl Engine<'_, '_> {
         usize::try_from(index)
             .ok()
             .and_then(|i| self.request.editor.bookmarks.get(i))
-            .ok_or_else(|| Error::new(at.line, format!("Indice de signet hors limites · {index}")))
+            .ok_or_else(|| Error::new(at.line, say!("Indice de signet hors limites · {index}" => "Bookmark index out of range · {index}")))
     }
 
     pub(super) fn editor_text(
@@ -175,7 +180,7 @@ impl Engine<'_, '_> {
                     host.information.get("has_target"),
                     Some(EnvValue::Boolean(false))
                 ) {
-                    return Err(Error::new(at.line, "Ce script exige un document cible"));
+                    return Err(Error::new(at.line, tr("Ce script exige un document cible")));
                 }
                 0
             }
@@ -187,7 +192,7 @@ impl Engine<'_, '_> {
                 if version > [17, 0, 3] {
                     return Err(Error::new(
                         at.line,
-                        "Version demandée plus récente que le catalogue 010 Editor 17.0.3",
+                        tr("Version demandée plus récente que le catalogue 010 Editor 17.0.3"),
                     ));
                 }
                 0
@@ -205,7 +210,7 @@ impl Engine<'_, '_> {
                 if self.protected_scopes > 0 {
                     return Err(Error::new(
                         at.line,
-                        "Environnement protégé pendant une lecture différée",
+                        tr("Environnement protégé pendant une lecture différée"),
                     ));
                 }
                 self.budget.charge(at.line, key.len() + 96)?;
@@ -225,11 +230,11 @@ impl Engine<'_, '_> {
             ("AddressFileToLocal", [value]) => self
                 .calculate(value, parent, at)?
                 .checked_sub(base)
-                .ok_or_else(|| Error::new(at.line, "Adresse hors limites"))?,
+                .ok_or_else(|| Error::new(at.line, tr("Adresse hors limites")))?,
             ("AddressLocalToFile", [value]) => self
                 .calculate(value, parent, at)?
                 .checked_add(base)
-                .ok_or_else(|| Error::new(at.line, "Adresse hors limites"))?,
+                .ok_or_else(|| Error::new(at.line, tr("Adresse hors limites")))?,
             ("FileCount", []) => host.file_count as i128,
             ("GetFileNum", []) => host.file_index as i128,
             ("GetFileCharSet", []) => charset::current(host.text),
@@ -264,9 +269,9 @@ impl Engine<'_, '_> {
                     return Err(Error::new(
                         at.line,
                         if msg.is_empty() {
-                            "Échec de l’assertion".into()
+                            tr("Échec de l’assertion").into()
                         } else {
-                            format!("Échec de l’assertion · {msg}")
+                            say!("Échec de l’assertion · {msg}" => "Assertion failed · {msg}")
                         },
                     ));
                 }
@@ -284,7 +289,7 @@ impl Engine<'_, '_> {
                 {
                     return Err(Error::new(
                         at.line,
-                        "FPrintf exige un modèle manuel et une destination autorisée",
+                        tr("FPrintf exige un modèle manuel et une destination autorisée"),
                     ));
                 }
                 let index = usize::try_from(self.value(index, parent, at)?)
@@ -294,7 +299,7 @@ impl Engine<'_, '_> {
                 {
                     return Err(Error::new(
                         at.line,
-                        "FPrintf attend le numéro d’un autre document ouvert",
+                        tr("FPrintf attend le numéro d’un autre document ouvert"),
                     ));
                 }
                 let text = self.format_string(format, parent, at)?.string();
@@ -305,11 +310,11 @@ impl Engine<'_, '_> {
                 if *dest != index {
                     return Err(Error::new(
                         at.line,
-                        "Une seule destination FPrintf par exécution",
+                        tr("Une seule destination FPrintf par exécution"),
                     ));
                 }
                 if text.len() + data.len() > 65536 {
-                    return Err(Error::new(at.line, "Sortie FPrintf limitée à 64 Kio"));
+                    return Err(Error::new(at.line, tr("Sortie FPrintf limitée à 64 Kio")));
                 }
                 self.budget.charge(at.line, text.len() + 32)?;
                 data.push_str(&text);
@@ -321,14 +326,17 @@ impl Engine<'_, '_> {
                 match name {
                     "Printf" => {
                         if self.output.text.len() + text.len() > 65536 {
-                            return Err(Error::new(at.line, "Sortie Printf limitée à 64 Kio"));
+                            return Err(Error::new(at.line, tr("Sortie Printf limitée à 64 Kio")));
                         }
                         self.output.text.push_str(&text);
                         text.len() as i128
                     }
                     "Warning" => {
                         if self.output.warnings.len() >= 40 {
-                            return Err(Error::new(at.line, "Plus de 40 avertissements du modèle"));
+                            return Err(Error::new(
+                                at.line,
+                                tr("Plus de 40 avertissements du modèle"),
+                            ));
                         }
                         self.output.warnings.push(text);
                         0

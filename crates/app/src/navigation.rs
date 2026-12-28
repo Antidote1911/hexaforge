@@ -1,3 +1,5 @@
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{Action, Tab, addressing::Base, job::Job, theme::*};
 use eframe::egui::*;
 use hexaforge_editor::{address, number};
@@ -135,10 +137,10 @@ enum Unit {
 impl Unit {
     fn label(self) -> &'static str {
         match self {
-            Self::Address => "Adresse",
-            Self::Line => "Ligne",
-            Self::Sector => "Secteur",
-            Self::Word => "Mot 16 bits",
+            Self::Address => tr("Adresse"),
+            Self::Line => tr("Ligne"),
+            Self::Sector => tr("Secteur"),
+            Self::Word => tr("Mot 16 bits"),
         }
     }
 }
@@ -191,7 +193,7 @@ impl Navigation {
         number(&self.sector)
             .ok()
             .filter(|&n| n > 0)
-            .ok_or_else(|| io::Error::other("Taille de secteur invalide"))
+            .ok_or_else(|| io::Error::other(tr("Taille de secteur invalide")))
     }
     fn remember(&mut self, pos: u64) {
         self.recent.retain(|&p| p != pos);
@@ -215,12 +217,14 @@ impl Navigation {
             number(&self.column)?
         };
         if col >= stride {
-            return Err(io::Error::other("Décalage hors des limites de cette unité"));
+            return Err(io::Error::other(tr(
+                "Décalage hors des limites de cette unité",
+            )));
         }
         row.checked_mul(stride)
             .and_then(|n| n.checked_add(col))
             .filter(|&p| p <= len)
-            .ok_or_else(|| io::Error::other("Adresse hors du document"))
+            .ok_or_else(|| io::Error::other(tr("Adresse hors du document")))
     }
 }
 
@@ -258,11 +262,10 @@ impl Tab {
         let selected = self.cursor.selected_or_byte(len);
         match mv {
             Repeat => {
-                let text = self
-                    .nav
-                    .last_relative
-                    .as_ref()
-                    .ok_or_else(|| io::Error::other("Aucun déplacement relatif à répéter"))?;
+                let text =
+                    self.nav.last_relative.as_ref().ok_or_else(|| {
+                        io::Error::other(tr("Aucun déplacement relatif à répéter"))
+                    })?;
                 let dest = address(text, pos, len)?;
                 self.cursor.go(dest, false, len);
                 self.nav.remember(dest);
@@ -275,9 +278,9 @@ impl Tab {
                 } else {
                     start.checked_add(size)
                 };
-                let dest = dest
-                    .filter(|&n| n < len)
-                    .ok_or_else(|| io::Error::other("Aucun autre secteur dans cette direction"))?;
+                let dest = dest.filter(|&n| n < len).ok_or_else(|| {
+                    io::Error::other(tr("Aucun autre secteur dans cette direction"))
+                })?;
                 self.cursor.go(dest, false, len);
             }
             PointerLe | PointerBe => {
@@ -290,13 +293,13 @@ impl Tab {
                 let report = self
                     .structure
                     .report()
-                    .ok_or_else(|| io::Error::other("Aucun modèle reconnu à cette adresse"))?;
+                    .ok_or_else(|| io::Error::other(tr("Aucun modèle reconnu à cette adresse")))?;
                 let mut node = &report.root;
                 if !node.range.contains(&selected.start) || selected.end > node.range.end {
-                    return Err(io::Error::other("Sélection hors du modèle"));
+                    return Err(io::Error::other(tr("Sélection hors du modèle")));
                 }
                 if mv == Parent && node.range == selected {
-                    return Err(io::Error::other("La racine est déjà sélectionnée"));
+                    return Err(io::Error::other(tr("La racine est déjà sélectionnée")));
                 }
                 while let Some(child) = node.children.iter().find(|f| {
                     f.range.start <= selected.start
@@ -311,14 +314,19 @@ impl Tab {
             PreviousRun | NextRun => {
                 let snapshot = self.doc.snapshot().clone();
                 self.nav.origin = (pos, self.doc.revision());
-                self.nav.job = Some(Job::named("Navigation dans le document", move |progress| {
-                    hexaforge_search::different(&snapshot, pos, mv == PreviousRun, progress)
-                }));
+                self.nav.job = Some(Job::named(
+                    tr("Navigation dans le document"),
+                    move |progress| {
+                        hexaforge_search::different(&snapshot, pos, mv == PreviousRun, progress)
+                    },
+                ));
             }
             PinStart | PinEnd => self.doc.pin(mv == PinEnd, pos)?,
             SelectPins => {
                 let [Some(a), Some(b)] = self.doc.pins() else {
-                    return Err(io::Error::other("Marquez le début et la fin de la plage"));
+                    return Err(io::Error::other(tr(
+                        "Marquez le début et la fin de la plage",
+                    )));
                 };
                 self.cursor.select(a.min(b)..a.max(b) + 1);
             }
@@ -327,7 +335,7 @@ impl Tab {
                 let r = self
                     .cursor
                     .selection(len)
-                    .ok_or_else(|| io::Error::other("Sélectionnez une plage à déplacer"))?;
+                    .ok_or_else(|| io::Error::other(tr("Sélectionnez une plage à déplacer")))?;
                 let width = r.end - r.start;
                 let start = if mv == ShiftBack {
                     r.start.checked_sub(width)
@@ -336,7 +344,7 @@ impl Tab {
                 };
                 let start = start
                     .filter(|&p| p <= len - width)
-                    .ok_or_else(|| io::Error::other("Déplacement hors du document"))?;
+                    .ok_or_else(|| io::Error::other(tr("Déplacement hors du document")))?;
                 let reversed = self.cursor.pos > r.start;
                 self.cursor.select(start..start + width);
                 if reversed {
@@ -347,7 +355,7 @@ impl Tab {
             Word | Line => {
                 let size = if mv == Word { 2 } else { self.grid.cols.max(1) };
                 if pos >= len {
-                    return Err(io::Error::other("Placez le curseur sur un octet"));
+                    return Err(io::Error::other(tr("Placez le curseur sur un octet")));
                 }
                 let start = pos / size * size;
                 self.cursor
@@ -356,9 +364,9 @@ impl Tab {
         }
         self.reason = match mv {
             Field | Parent => Some("Champ du modèle"),
-            PreviousSector | NextSector => Some("Secteur"),
-            PointerLe | PointerBe => Some("Pointeur"),
-            Repeat => Some("Saut relatif"),
+            PreviousSector | NextSector => Some(tr("Secteur")),
+            PointerLe | PointerBe => Some(tr("Pointeur")),
+            Repeat => Some(tr("Saut relatif")),
             ShiftBack | ShiftForward | SelectPins | Word | Line => Some("Sélection"),
             _ => None,
         };
@@ -372,7 +380,7 @@ impl Tab {
             .selection(len)
             .filter(|r| r.end - r.start <= 8 && !self.columns.active())
             .ok_or_else(|| {
-                io::Error::other("Sélectionnez de 1 à 8 octets pour lire une adresse")
+                io::Error::other(tr("Sélectionnez de 1 à 8 octets pour lire une adresse"))
             })?;
         let mut bytes = self.doc.snapshot().slice(r)?;
         if little {
@@ -381,8 +389,8 @@ impl Tab {
         let addr = bytes.iter().fold(0u64, |acc, &v| acc << 8 | u64::from(v));
         let offset = addr.wrapping_sub(self.base.0);
         if offset >= len {
-            return Err(io::Error::other(format!(
-                "Adresse 0x{addr:X} hors du document"
+            return Err(io::Error::other(say!(
+                "Adresse 0x{addr:X} hors du document" => "Address 0x{addr:X} is outside the document"
             )));
         }
         Ok((addr, offset))
@@ -392,10 +400,11 @@ impl Tab {
             self.nav.job = None;
         }
         if let Some(result) = Job::poll(&mut self.nav.job) {
-            let next = result?
-                .ok_or_else(|| io::Error::other("Aucun octet différent dans cette direction"))?;
+            let next = result?.ok_or_else(|| {
+                io::Error::other(tr("Aucun octet différent dans cette direction"))
+            })?;
             self.cursor.go(next, false, self.doc.len());
-            self.reason = Some("Octet différent");
+            self.reason = Some(tr("Octet différent"));
         }
         Ok(())
     }
@@ -406,8 +415,8 @@ pub fn panel(ui: &mut Ui, t: &mut Tab, message: &mut String) {
     let nav = &mut t.nav;
     let mut recent = None;
     ui.horizontal_wrapped(|ui|{
-        if ui.button("×").on_hover_text("Fermer").clicked(){nav.visible=false;}
-        ui.strong("Aller à");
+        if ui.button("×").on_hover_text(tr("Fermer")).clicked(){nav.visible=false;}
+        ui.strong(tr("Aller à"));
         ComboBox::from_id_salt("unit").width(114.).selected_text(nav.unit.label()).show_ui(ui,|ui|{
             for unit in [Unit::Address,Unit::Line,Unit::Sector,Unit::Word]{
                 ui.selectable_value(&mut nav.unit,unit,unit.label());
@@ -418,31 +427,31 @@ pub fn panel(ui: &mut Ui, t: &mut Tab, message: &mut String) {
             go|=response.lost_focus() && ui.input(|i|i.key_pressed(Key::Enter));
             response
         };
-        let start=input(ui,&mut nav.start,159.,if nav.unit==Unit::Address{"0x1000, +32, <16"}else if t.text.visible && nav.unit==Unit::Line{"Ligne depuis 1"}else{"Indice depuis 0"});
+        let start=input(ui,&mut nav.start,159.,if nav.unit==Unit::Address{"0x1000, +32, <16"}else if t.text.visible && nav.unit==Unit::Line{tr("Ligne depuis 1")}else{tr("Indice depuis 0")});
         if std::mem::take(&mut nav.focus){start.request_focus();}
-        start.on_hover_text("Préfixes 0x, 0b, 0o, 0d ou suffixes h, b, o, d\n@ pour un offset physique, + et − depuis le curseur, < depuis la fin");
+        start.on_hover_text(tr("Préfixes 0x, 0b, 0o, 0d ou suffixes h, b, o, d\n@ pour un offset physique, + et − depuis le curseur, < depuis la fin"));
         if nav.unit==Unit::Line || nav.unit==Unit::Sector{
-            input(ui,&mut nav.column,90.,if nav.unit==Unit::Line && t.text.visible{"Col. depuis 1"}else if nav.unit==Unit::Line{"Colonne"}else{"Décalage"});
+            input(ui,&mut nav.column,90.,if nav.unit==Unit::Line && t.text.visible{tr("Col. depuis 1")}else if nav.unit==Unit::Line{tr("Colonne")}else{tr("Décalage")});
         }
-        if nav.unit==Unit::Sector{ui.label("Taille");input(ui,&mut nav.sector,80.,&if nav.sector_default==0 {"512".to_string()} else {nav.sector_default.to_string()});}
-        ComboBox::from_id_salt("range-unit").width(110.).selected_text(if nav.end_mode{"Fin incluse"}else{"Longueur"}).show_ui(ui,|ui|{
-            ui.selectable_value(&mut nav.end_mode,false,"Longueur");
-            ui.selectable_value(&mut nav.end_mode,true,"Fin incluse");
+        if nav.unit==Unit::Sector{ui.label(tr("Taille"));input(ui,&mut nav.sector,80.,&if nav.sector_default==0 {"512".to_string()} else {nav.sector_default.to_string()});}
+        ComboBox::from_id_salt("range-unit").width(110.).selected_text(if nav.end_mode{tr("Fin incluse")}else{tr("Longueur")}).show_ui(ui,|ui|{
+            ui.selectable_value(&mut nav.end_mode,false,tr("Longueur"));
+            ui.selectable_value(&mut nav.end_mode,true,tr("Fin incluse"));
         });
-        input(ui,&mut nav.count,118.,"Facultatif");
-        go|=ui.add(Button::new("Aller").fill(colors().selection)).clicked();
-        ui.menu_button("Récents",|ui|{
-            if nav.recent.is_empty(){ui.label(small("Aucun saut récent"));}
+        input(ui,&mut nav.count,118.,tr("Facultatif"));
+        go|=ui.add(Button::new(tr("Aller")).fill(colors().selection)).clicked();
+        ui.menu_button(tr("Récents"),|ui|{
+            if nav.recent.is_empty(){ui.label(small(tr("Aucun saut récent")));}
             for &offset in &nav.recent{
                 if ui.add_enabled(offset<=t.doc.len(),Button::new(mono(format!("0x{:08X}",t.base.display(offset)),colors().accent))).clicked(){recent=Some(offset);ui.close();}
             }
         });
-        ui.checkbox(&mut nav.pinned,"Garder le focus");
+        ui.checkbox(&mut nav.pinned,tr("Garder le focus"));
     });
     if let Some(offset) = recent {
         t.cursor.go(offset, false, t.doc.len());
         t.nav.remember(offset);
-        t.reason = Some("Saut récent");
+        t.reason = Some(tr("Saut récent"));
         t.nav.visible = t.nav.pinned;
         t.nav.focus = t.nav.pinned;
         message.clear();
@@ -469,7 +478,7 @@ fn range_end(base: Base, input: &str, by_end: bool, start: u64, len: u64) -> io:
         start.checked_add(number(input)?)
     };
     end.filter(|&e| e > start && e <= len)
-        .ok_or_else(|| io::Error::other("Plage vide ou hors du fichier"))
+        .ok_or_else(|| io::Error::other(tr("Plage vide ou hors du fichier")))
 }
 #[cfg(test)]
 mod tests {

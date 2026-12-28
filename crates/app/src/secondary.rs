@@ -259,7 +259,7 @@ pub(crate) fn tool(
         return None;
     }
     let held = held(ctx);
-    let mut window = configure(Window::new(title).id(id).open(open).enabled(enabled));
+    let mut window = configure(Window::new(tr(title)).id(id).open(open).enabled(enabled));
     if held {
         window = beside_tour(ctx, id, window);
     }

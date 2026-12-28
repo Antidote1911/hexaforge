@@ -1,5 +1,6 @@
 use super::{Engine, extra};
 use capstone::{Arch, Capstone, Endian, ExtraMode, Mode, Syntax};
+use hexaforge_core::language::tr;
 use std::io;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -118,7 +119,8 @@ impl Target {
         }
     }
     pub(super) fn open(self) -> io::Result<Engine> {
-        let invalid = || io::Error::other("Combinaison d’architecture, mode ou syntaxe inconnue");
+        let invalid =
+            || io::Error::other(tr("Combinaison d’architecture, mode ou syntaxe inconnue"));
         let f = FAMILIES.get(self.family).ok_or_else(invalid)?;
         let &(_, mode, extra) = f.variants.get(self.mode).ok_or_else(invalid)?;
         if self.syntax >= f.syntaxes().len() {

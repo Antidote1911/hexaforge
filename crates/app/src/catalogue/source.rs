@@ -1,4 +1,6 @@
 use super::*;
+use crate::interface::say;
+use crate::interface::tr;
 use zip::ZipArchive;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -38,7 +40,7 @@ impl Source {
             {
                 let bytes = read_file(path, MAX_MANIFEST)?;
                 let text = std::str::from_utf8(&bytes)
-                    .map_err(|_| invalid("Catalogue XML UTF-8 attendu"))?;
+                    .map_err(|_| invalid(tr("Catalogue XML UTF-8 attendu")))?;
                 let zip = path.with_extension("zip");
                 let archive = zip
                     .symlink_metadata()
@@ -60,7 +62,7 @@ fn examples() -> io::Result<Vec<Entry>> {
             let bytes=include_bytes!(concat!("../../../../examples/",$name));
             let info = Info{
                 version:"1.0".into(),date:"2026-12-27".into(),authors:"HexaForge".into(),
-                category:$category.into(),description:$description.into(),
+                category:tr($category).into(),description:tr($description).into(),
                 $(masks:$masks.into(),signature:$magic.into(),)?
                 ..Info::default()
             };
@@ -208,11 +210,13 @@ pub(super) fn manifest(key: &Key, sha256: &str, info: Info) -> io::Result<String
 fn open_zip(path: &Path) -> io::Result<ZipArchive<fs::File>> {
     let meta = path.symlink_metadata()?;
     if !meta.is_file() || meta.len() > MAX_SOURCE {
-        return Err(invalid("Archive ordinaire de 32 Mio au maximum attendue"));
+        return Err(invalid(tr(
+            "Archive ordinaire de 32 Mio au maximum attendue",
+        )));
     }
     let zip = ZipArchive::new(fs::File::open(path)?)?;
     if zip.len() > MAX_VERSIONS + 1 {
-        return Err(invalid("Trop de fichiers dans l’archive"));
+        return Err(invalid(tr("Trop de fichiers dans l’archive")));
     }
     Ok(zip)
 }
@@ -230,15 +234,15 @@ fn members<R: Read + io::Seek>(
     path: Option<Arc<Path>>,
 ) -> io::Result<Vec<Entry>> {
     if zip.len() > MAX_VERSIONS + 1 {
-        return Err(invalid("Trop de fichiers dans l’archive"));
+        return Err(invalid(tr("Trop de fichiers dans l’archive")));
     }
     let data = read_limited(zip.by_name("catalogue.json")?, MAX_MANIFEST)?;
     let manifest: Manifest = serde_json::from_slice(&data)?;
     if manifest.format != 1 || manifest.resources.is_empty() || manifest.resources.len() > MAX_ITEMS
     {
-        return Err(invalid(
+        return Err(invalid(tr(
             "Version ou nombre de ressources du paquet incorrect",
-        ));
+        )));
     }
     let mut decoded = 0;
     let mut seen = BTreeSet::new();
@@ -257,15 +261,15 @@ fn members<R: Read + io::Seek>(
             || item.sha256.len() != 64
             || !item.sha256.bytes().all(|b| b.is_ascii_hexdigit())
         {
-            return Err(invalid(format!(
-                "Entrée de paquet incorrecte ou en double · {}",
+            return Err(invalid(say!(
+                "Entrée de paquet incorrecte ou en double · {}" => "Invalid or duplicate package entry · {}",
                 key.filename
             )));
         }
         let file = zip.by_name(&member)?;
         if !file.is_file() || file.is_symlink() || file.size() > key.kind.limit() {
-            return Err(invalid(format!(
-                "Ressource incorrecte ou trop grande · {}",
+            return Err(invalid(say!(
+                "Ressource incorrecte ou trop grande · {}" => "Resource is invalid or too large · {}",
                 key.filename
             )));
         }
@@ -284,9 +288,9 @@ fn members<R: Read + io::Seek>(
                 if decoded > 64 << 20
                     || digest(&bytes, Algorithm::Sha256)? != item.sha256.to_ascii_lowercase()
                 {
-                    return Err(invalid(
+                    return Err(invalid(tr(
                         "Empreinte incorrecte ou paquet décompressé supérieur à 64 Mio",
-                    ));
+                    )));
                 }
                 Payload::Attached(bytes.into())
             },
@@ -308,11 +312,15 @@ impl Release {
                 let mut zip = open_zip(path)?;
                 let input = zip.by_name(member)?;
                 if !input.is_file() || input.is_symlink() {
-                    return Err(invalid("Fichier ordinaire requis dans le paquet"));
+                    return Err(invalid(tr("Fichier ordinaire requis dans le paquet")));
                 }
                 read_limited(input, kind.limit())?
             }
-            _ => return Err(invalid("Fichier complet indisponible pour cette version")),
+            _ => {
+                return Err(invalid(tr(
+                    "Fichier complet indisponible pour cette version",
+                )));
+            }
         };
         let alg = if self.digest.len() == 40 {
             Algorithm::Sha1
@@ -320,9 +328,9 @@ impl Release {
             Algorithm::Sha256
         };
         if digest(&bytes, alg)? != self.digest {
-            return Err(invalid(
+            return Err(invalid(tr(
                 "Empreinte différente du manifeste, installation annulée",
-            ));
+            )));
         }
         Ok(bytes)
     }

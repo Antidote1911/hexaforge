@@ -1,3 +1,5 @@
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{Tab, theme::*};
 use eframe::egui::*;
 use hexaforge_editor::{address, number};
@@ -22,7 +24,7 @@ impl Base {
         if offset <= len {
             Ok(offset)
         } else {
-            Err(io::Error::other("Adresse hors du document"))
+            Err(io::Error::other(tr("Adresse hors du document")))
         }
     }
     pub fn max(self, len: u64) -> u64 {
@@ -52,18 +54,18 @@ impl Form {
     }
     pub fn show(&mut self, ui: &mut Ui, t: &Tab) {
         ui.set_width(460.);
-        ui.heading("Adresses affichées");
-        ui.label(small(
+        ui.heading(tr("Adresses affichées"));
+        ui.label(small(tr(
             "Ce réglage s’applique à cet onglet. Le fichier reste inchangé.",
-        ));
+        )));
         ui.add_space(6.);
         let old = self.at_cursor;
         ui.horizontal(|ui| {
-            ui.selectable_value(&mut self.at_cursor, false, "Adresse de base");
+            ui.selectable_value(&mut self.at_cursor, false, tr("Adresse de base"));
             ui.selectable_value(
                 &mut self.at_cursor,
                 true,
-                format!("Octet à l’offset 0x{:X}", self.reference),
+                say!("Octet à l’offset 0x{:X}" => "Byte at offset 0x{:X}", self.reference),
             );
         });
         if old != self.at_cursor {
@@ -76,7 +78,7 @@ impl Form {
                     .font(TextStyle::Monospace)
                     .desired_width(218.),
             );
-            if ui.button("Réinitialiser").clicked() {
+            if ui.button(tr("Réinitialiser")).clicked() {
                 self.at_cursor = false;
                 self.value = "0x0".into();
             }
@@ -88,14 +90,14 @@ impl Form {
                 colors().accent,
             ));
             if base.0.checked_add(t.doc.len()).is_none() {
-                ui.label(small(
+                ui.label(small(tr(
                     "L’adressage sur 64 bits reprend à zéro après 0xFFFFFFFFFFFFFFFF.",
-                ));
+                )));
             }
         }
-        ui.label(small(
+        ui.label(small(tr(
             "Dans « Aller à », le préfixe @ désigne un offset du fichier.",
-        ));
+        )));
     }
 }
 #[cfg(test)]

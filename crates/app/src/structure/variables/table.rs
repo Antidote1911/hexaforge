@@ -1,4 +1,5 @@
 use super::*;
+use crate::interface::tr;
 use hexaforge_models::language::Binding;
 
 const HEADERS: [(&str, f32); 7] = [
@@ -36,10 +37,10 @@ impl Row<'_> {
                 .map(|n| report.variables.sources.location(n).1.to_string())
                 .unwrap_or_default(),
             _ => match self {
-                Row::Local(v) if v.binding == Binding::Input => "Entrée (in)",
-                Row::Local(v) if matches!(v.binding, Binding::Output { .. }) => "Sortie (out)",
-                Row::Local(v) if v.fixed => "Constante",
-                Row::Local(_) => "Locale",
+                Row::Local(v) if v.binding == Binding::Input => tr("Entrée (in)"),
+                Row::Local(v) if matches!(v.binding, Binding::Output { .. }) => tr("Sortie (out)"),
+                Row::Local(v) if v.fixed => tr("Constante"),
+                Row::Local(_) => tr("Locale"),
                 Row::Field(_) => "Document",
             }
             .into(),
@@ -52,9 +53,9 @@ impl Viewer {
         ui.horizontal_wrapped(|ui| {
             let old = self.scope;
             for (scope, label) in [
-                (Scope::All, "Tout"),
-                (Scope::Local, "Locales"),
-                (Scope::Fields, "Champs"),
+                (Scope::All, tr("Tout")),
+                (Scope::Local, tr("Locales")),
+                (Scope::Fields, tr("Champs")),
             ] {
                 ui.selectable_value(&mut self.scope, scope, label);
             }
@@ -63,14 +64,14 @@ impl Viewer {
                     TextEdit::singleline(&mut self.query)
                         .desired_width(176.)
                         .char_limit(128)
-                        .hint_text("Nom, type ou valeur"),
+                        .hint_text(tr("Nom, type ou valeur")),
                 )
                 .changed()
                 || old != self.scope
             {
                 self.selected = 0;
             }
-            containers::menu::MenuButton::new("Colonnes")
+            containers::menu::MenuButton::new(tr("Colonnes"))
                 .config(
                     containers::menu::MenuConfig::default()
                         .close_behavior(PopupCloseBehavior::CloseOnClickOutside),
@@ -78,29 +79,29 @@ impl Viewer {
                 .ui(ui, |ui| {
                     for ((name, _), hidden) in HEADERS.iter().skip(1).zip(&mut self.hidden) {
                         let mut visible = !*hidden;
-                        if ui.checkbox(&mut visible, *name).changed() {
+                        if ui.checkbox(&mut visible, tr(name)).changed() {
                             *hidden = !visible;
                         }
                     }
                 });
             let formats = [
-                (Format::Native, "Modèle"),
-                (Format::Decimal, "Décimal"),
-                (Format::Hex, "Hexadécimal"),
-                (Format::Binary, "Binaire"),
+                (Format::Native, tr("Modèle")),
+                (Format::Decimal, tr("Décimal")),
+                (Format::Hex, tr("Hexadécimal")),
+                (Format::Binary, tr("Binaire")),
                 (Format::Octal, "Octal"),
             ];
             let title = formats.iter().find(|(f, _)| *f == self.format).unwrap().1;
             ComboBox::from_id_salt("variable-format")
-                .selected_text(title)
+                .selected_text(tr(title))
                 .width(119.)
                 .show_ui(ui, |ui| {
                     for (fmt, label) in formats {
-                        ui.selectable_value(&mut self.format, fmt, label);
+                        ui.selectable_value(&mut self.format, fmt, tr(label));
                     }
                 })
                 .response
-                .on_hover_text("Format des valeurs entières");
+                .on_hover_text(tr("Format des valeurs entières"));
         });
     }
     pub(super) fn table(
@@ -128,7 +129,7 @@ impl Viewer {
                     for (_, (name, w)) in &widths {
                         ui.add_sized(
                             [*w, height],
-                            Label::new(small(name.to_uppercase()))
+                            Label::new(small(tr(name).to_uppercase()))
                                 .halign(Align::Min)
                                 .truncate(),
                         );

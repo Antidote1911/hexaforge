@@ -1,3 +1,4 @@
+use crate::interface::tr;
 use crate::{App, documents::Completion, job::Job};
 use hexaforge_core::Output;
 use hexaforge_search::Matches;
@@ -33,7 +34,10 @@ impl Format {
         }
         for i in 0..hits.len() {
             if i % 1024 == 0 && !progress(i, hits.len()) {
-                return Err(io::Error::new(io::ErrorKind::Interrupted, "Export annulé"));
+                return Err(io::Error::new(
+                    io::ErrorKind::Interrupted,
+                    tr("Export annulé"),
+                ));
             }
             let pos = hits.get(i).unwrap();
             let rank = i + 1;
@@ -94,7 +98,7 @@ impl App {
         + 'static,
     ) -> io::Result<()> {
         if self.tabs[self.active].save.is_some() {
-            return Err(io::Error::other("Opération en cours"));
+            return Err(io::Error::other(tr("Opération en cours")));
         }
         let Some(path) = crate::locations::Results
             .dialog()
@@ -107,15 +111,15 @@ impl App {
         if let Ok(p) = path.canonicalize()
             && self.tabs.iter().any(|t| t.source_path() == Some(&p))
         {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Choisissez une destination qui n’est pas déjà ouverte",
-            ));
+            )));
         }
         let output = Output::new(&path)?;
         let backup = self.files.options().backup();
         let preserve = self.files.options().preserve_time;
         self.tabs[self.active].save =
-            Some(Job::blocking("Export des résultats", move |progress| {
+            Some(Job::blocking(tr("Export des résultats"), move |progress| {
                 let backup = output.write(backup.as_ref(), preserve, progress, write)?;
                 Ok(Completion::Exported { path, backup })
             }));
@@ -148,7 +152,10 @@ impl Format {
         };
         for i in 0..total {
             if i % 1024 == 0 && !progress(i as u64, total as u64) {
-                return Err(io::Error::new(io::ErrorKind::Interrupted, "Export annulé"));
+                return Err(io::Error::new(
+                    io::ErrorKind::Interrupted,
+                    tr("Export annulé"),
+                ));
             }
             let row = &report.rows[if matches { i } else { report.differences[i] }];
             let kind = match row.kind {

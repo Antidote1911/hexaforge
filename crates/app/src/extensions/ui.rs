@@ -7,11 +7,11 @@ use std::time::Duration;
 fn kind(f: &Feature) -> &'static str {
     match f {
         Feature::Source(_) => "Source",
-        Feature::Inspector(_) => "Inspecteur",
-        Feature::Command(_) => "Commande",
-        Feature::View(_) => "Vue",
-        Feature::Renderer(_) => "Rendu",
-        Feature::Calculation(_) => "Calcul",
+        Feature::Inspector(_) => tr("Inspecteur"),
+        Feature::Command(_) => tr("Commande"),
+        Feature::View(_) => tr("Vue"),
+        Feature::Renderer(_) => tr("Rendu"),
+        Feature::Calculation(_) => tr("Calcul"),
         Feature::Format(_) => "Format",
     }
 }
@@ -130,8 +130,8 @@ impl Panel {
         if matches!(entry.feature, Feature::Format(_)) {
             ui.horizontal(|ui| {
                 for (choice, label) in [
-                    (Direction::Encode, "Encoder"),
-                    (Direction::Decode, "Décoder"),
+                    (Direction::Encode, tr("Encoder")),
+                    (Direction::Decode, tr("Décoder")),
                 ] {
                     if ui
                         .selectable_value(&mut self.direction, choice, tr(label))

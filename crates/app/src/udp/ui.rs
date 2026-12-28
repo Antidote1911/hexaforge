@@ -1,4 +1,5 @@
 use super::*;
+use crate::interface::tr;
 use crate::{
     App, secondary,
     services::Settings,
@@ -81,7 +82,12 @@ impl Tool {
                 if ui.button(tr("Arrêter")).clicked() {
                     self.stop();
                 }
-            } else if ui.add_enabled(online, Button::new(tr("Écouter"))).clicked()
+            } else if ui
+                .add_enabled(
+                    online,
+                    Button::new(crate::interface::say!("Écouter" => "Listen")),
+                )
+                .clicked()
                 && let Err(e) = self.start(online)
             {
                 self.error = e.to_string();
@@ -142,7 +148,7 @@ impl Tool {
         ui.label(mono(
             format!(
                 "  {:<7} {:<25} {:>9}   {}",
-                "N°",
+                tr("N°"),
                 tr("Réception UTC"),
                 tr("Octets"),
                 tr("Expéditeur")

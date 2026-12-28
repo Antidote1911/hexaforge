@@ -1,3 +1,4 @@
+use crate::interface::tr;
 use crate::{App, addressing::Base};
 use hexaforge_models::{Field, Report};
 use serde::Serialize;
@@ -102,7 +103,7 @@ impl Format {
             if i.is_multiple_of(128) && !progress(i, total) {
                 Err(io::Error::new(
                     io::ErrorKind::Interrupted,
-                    "Export des champs annulé",
+                    tr("Export des champs annulé"),
                 ))
             } else {
                 Ok(())
@@ -122,11 +123,13 @@ impl Format {
             Xml => writeln!(out, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<fields>")?,
             Html => writeln!(
                 out,
-                r#"<!doctype html><html lang="fr"><meta charset="utf-8"><title>Structure binaire</title>
+                "{}",
+                hexaforge_core::say!(r#"<!doctype html><html lang="fr"><meta charset="utf-8"><title>Structure binaire</title>
 <style>body{{margin:2em;background:#101319;color:#dce3ee;font:14px system-ui}}table{{border-collapse:collapse}}td,th{{border:1px solid #364153;padding:.5em .8em;white-space:pre-wrap;text-align:left}}th{{color:#66c4ff}}td:first-child{{font-family:monospace}}tr:nth-child(even){{background:#171b23}}</style>
 <h1>Structure binaire</h1><p>{} · {total} champs</p>
-<table><thead><tr><th>Chemin</th><th>Type</th><th>Valeur</th><th>Adresse</th><th>Octets</th><th>Bit initial</th><th>Bits</th><th>Ordre</th><th>Ligne</th><th>Commentaire</th><th>Diagnostic</th></tr></thead><tbody>"#,
-                report.model.label()
+<table><thead><tr><th>Chemin</th><th>Type</th><th>Valeur</th><th>Adresse</th><th>Octets</th><th>Bit initial</th><th>Bits</th><th>Ordre</th><th>Ligne</th><th>Commentaire</th><th>Diagnostic</th></tr></thead><tbody>"# => "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><title>Binary structure</title>\n<style>body{{margin:2em;background:#101319;color:#dce3ee;font:14px system-ui}}table{{border-collapse:collapse}}td,th{{border:1px solid #364153;padding:.5em .8em;white-space:pre-wrap;text-align:left}}th{{color:#66c4ff}}td:first-child{{font-family:monospace}}tr:nth-child(even){{background:#171b23}}</style>\n<h1>Binary structure</h1><p>{} · {total} fields</p>\n<table><thead><tr><th>Path</th><th>Type</th><th>Value</th><th>Address</th><th>Bytes</th><th>Start bit</th><th>Bits</th><th>Order</th><th>Line</th><th>Comment</th><th>Diagnostics</th></tr></thead><tbody>",
+                    report.model.label()
+                )
             )?,
             Csv => unreachable!(),
         }
@@ -206,7 +209,7 @@ impl App {
             .as_ref()
             .and_then(|a| a.result.as_ref().ok())
             .cloned()
-            .ok_or_else(|| io::Error::other("Aucun résultat de modèle à exporter"))?;
+            .ok_or_else(|| io::Error::other(tr("Aucun résultat de modèle à exporter")))?;
         let base = t.base;
         self.export_file(
             "structure",

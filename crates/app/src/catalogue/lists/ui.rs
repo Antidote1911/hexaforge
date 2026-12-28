@@ -85,9 +85,13 @@ impl Exchange {
             Grid::new("duplicates").spacing([18., 6.]).show(ui, |ui| {
                 let no_files = self.policy.discard_files;
                 for (title, value, enabled) in [
-                    ("Fiches en double", &mut self.policy.replace_records, true),
                     (
-                        "Fichiers déjà présents",
+                        tr("Fiches en double"),
+                        &mut self.policy.replace_records,
+                        true,
+                    ),
+                    (
+                        tr("Fichiers déjà présents"),
                         &mut self.policy.replace_files,
                         !no_files,
                     ),

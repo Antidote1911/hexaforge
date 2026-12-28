@@ -1,3 +1,5 @@
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{
     Tab,
     documents::Completion,
@@ -32,9 +34,9 @@ impl Search {
             .replacement(&self.replacement, big)?;
         if self.pad {
             if bytes.len() as u64 > self.width {
-                return Err(io::Error::other(
+                return Err(io::Error::other(tr(
                     "Le remplacement dépasse la taille du motif",
-                ));
+                )));
             }
             bytes.resize(self.width as usize, 0);
         }
@@ -45,13 +47,13 @@ impl Tab {
     pub fn replace_all(&mut self, cache: Cache, settings: Settings) -> io::Result<()> {
         self.invalidate();
         if self.save.is_some() || !self.doc.capabilities().editable() {
-            return Err(io::Error::other("Modification indisponible"));
+            return Err(io::Error::other(tr("Modification indisponible")));
         }
         let s = &self.search;
         if s.hits.is_empty() || s.hits.len() != s.hits.total() {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Relancez la recherche sans limite de résultats",
-            ));
+            )));
         }
         let value = s.replacement_bytes(self.big)?;
         let width = s.width;
@@ -61,37 +63,40 @@ impl Tab {
         let source = self.doc.snapshot().clone();
         let revision = self.doc.revision();
         settings.validate()?;
-        self.save = Some(Job::blocking("Remplacement des octets", move |progress| {
-            let part = |n: u64, total: u64| ((n as u128 * 50) / total.max(1) as u128) as u64;
-            let plan = Substitutions::selected(
-                &hits,
-                width,
-                value.len() as u64,
-                source.len(),
-                backwards,
-                &choice,
-                |n, total| progress(part(n, total), 100),
-            )?;
-            let block = plan.prepare(
-                &source,
-                value,
-                &cache,
-                settings.limit(),
-                settings.directory.as_deref(),
-                |n, total| progress(50 + part(n, total), 100),
-            )?;
-            if !progress(100, 100) {
-                return Err(io::Error::new(
-                    io::ErrorKind::Interrupted,
-                    "Remplacement annulé",
-                ));
-            }
-            Ok(Completion::Substituted(Prepared {
-                revision,
-                plan: Arc::new(plan),
-                block,
-            }))
-        }));
+        self.save = Some(Job::blocking(
+            tr("Remplacement des octets"),
+            move |progress| {
+                let part = |n: u64, total: u64| ((n as u128 * 50) / total.max(1) as u128) as u64;
+                let plan = Substitutions::selected(
+                    &hits,
+                    width,
+                    value.len() as u64,
+                    source.len(),
+                    backwards,
+                    &choice,
+                    |n, total| progress(part(n, total), 100),
+                )?;
+                let block = plan.prepare(
+                    &source,
+                    value,
+                    &cache,
+                    settings.limit(),
+                    settings.directory.as_deref(),
+                    |n, total| progress(50 + part(n, total), 100),
+                )?;
+                if !progress(100, 100) {
+                    return Err(io::Error::new(
+                        io::ErrorKind::Interrupted,
+                        tr("Remplacement annulé"),
+                    ));
+                }
+                Ok(Completion::Substituted(Prepared {
+                    revision,
+                    plan: Arc::new(plan),
+                    block,
+                }))
+            },
+        ));
         Ok(())
     }
 
@@ -117,14 +122,16 @@ impl Tab {
 impl Prepared {
     pub fn commit(self, t: &mut Tab) -> io::Result<()> {
         if self.revision != t.doc.revision() {
-            return Err(io::Error::other("Document modifié pendant le remplacement"));
+            return Err(io::Error::other(tr(
+                "Document modifié pendant le remplacement",
+            )));
         }
         let original = t.doc.snapshot().clone();
         let plan = self.plan;
         t.doc.replace_mapped(
             plan.range(),
             self.block,
-            "Tout remplacer",
+            tr("Tout remplacer"),
             Some(plan.clone()),
         )?;
         t.invalidate();
@@ -153,13 +160,13 @@ pub fn show(ui: &mut Ui, t: &mut Tab) {
     ui.horizontal_wrapped(|ui| {
         ui.strong("Substitutions");
         ui.label(mono(format!("{}", plan.count()), colors().value));
-        ui.label(small(format!(
-            "{} à {} octets par occurrence",
+        ui.label(small(say!(
+            "{} à {} octets par occurrence" => "{} → {} bytes per match",
             plan.before, plan.after
         )));
         if pages > 1 {
             let mut page = report.page + 1;
-            ui.label("Page");
+            ui.label(tr("Page"));
             ui.add(
                 DragValue::new(&mut page)
                     .range(1..=pages)
@@ -169,7 +176,7 @@ pub fn show(ui: &mut Ui, t: &mut Tab) {
             report.page = page - 1;
         }
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            close = ui.button("Fermer").clicked();
+            close = ui.button(tr("Fermer")).clicked();
         });
     });
     let base = report.page * PAGE;
@@ -183,12 +190,12 @@ pub fn show(ui: &mut Ui, t: &mut Tab) {
     }
     let bytes = |source: &Snapshot, offset, width: u64| {
         if width == 0 {
-            return "Supprimé".to_string();
+            return tr("Supprimé").to_string();
         }
         source
             .slice(offset..offset + width.min(8))
             .map(|data| format!("{}{}", hex_string(&data), if width > 8 { "…" } else { "" }))
-            .unwrap_or_else(|_| "Indisponible".into())
+            .unwrap_or_else(|_| tr("Indisponible").into())
     };
     list.show_rows(ui, height, rows, |ui, visible| {
         for row in visible {
@@ -234,14 +241,16 @@ pub fn pick_all(ui: &mut Ui, picks: &mut hexaforge_search::Selection, total: u64
         format!("{} / {total}", picks.count(total)),
         colors().value,
     ))
-    .on_hover_text("Occurrences retenues avant résolution des chevauchements");
-    if ui.button("Tout cocher").clicked() {
+    .on_hover_text(tr(
+        "Occurrences retenues avant résolution des chevauchements",
+    ));
+    if ui.button(tr("Tout cocher")).clicked() {
         picks.all(true);
     }
-    if ui.button("Décocher").clicked() {
+    if ui.button(tr("Décocher")).clicked() {
         picks.all(false);
     }
-    if ui.button("Inverser").clicked() {
+    if ui.button(tr("Inverser")).clicked() {
         picks.invert();
     }
 }
@@ -249,7 +258,7 @@ pub fn pick(ui: &mut Ui, picks: &mut hexaforge_search::Selection, rank: u64) {
     let mut selected = picks.contains(rank);
     if ui
         .checkbox(&mut selected, "")
-        .on_hover_text("Inclure cette occurrence dans le remplacement")
+        .on_hover_text(tr("Inclure cette occurrence dans le remplacement"))
         .changed()
     {
         picks.toggle(rank);

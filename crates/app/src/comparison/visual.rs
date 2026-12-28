@@ -2,6 +2,8 @@ use super::{
     Comparison, Kind, Report, Row, Tab,
     panel::{bounds, description},
 };
+use crate::interface::say;
+use crate::interface::tr;
 use crate::theme::*;
 use eframe::egui::*;
 use hexaforge_models::{Field, Model};
@@ -282,9 +284,9 @@ impl Views {
         current: Option<usize>,
     ) -> Option<Jump> {
         let Some(list) = &self.cache[k] else {
-            ui.label(small(
+            ui.label(small(tr(
                 "Aucun résultat de modèle. Utilisez Ctrl+T ou exécutez un modèle sur cet onglet.",
-            ));
+            )));
             return None;
         };
         let entries = &list.entries;
@@ -366,7 +368,7 @@ impl Views {
     ) -> Option<Jump> {
         let range = extent(report, k);
         if range.is_empty() {
-            ui.label(small("Plage vide"));
+            ui.label(small(tr("Plage vide")));
             return None;
         }
         let area = ui.available_rect_before_wrap();
@@ -390,7 +392,7 @@ impl Views {
         }
         let end = top.saturating_add(n * columns).min(range.end);
         let Ok(bytes) = t.doc.snapshot().window(top..end) else {
-            ui.label("Lecture indisponible");
+            ui.label(tr("Lecture indisponible"));
             return None;
         };
         let selected = t.cursor.selection(t.doc.len());
@@ -473,7 +475,7 @@ impl Comparison {
         crate::secondary::tool(
             ctx,
             Id::unique("visual-diff"),
-            "Comparaison visuelle",
+            tr("Comparaison visuelle"),
             &mut open,
             parent.is_enabled(),
             |window| {
@@ -485,28 +487,28 @@ impl Comparison {
             |ui| {
                 ui.horizontal_wrapped(|ui| {
                     if ui
-                        .selectable_value(&mut v.stacked, false, "Côte à côte")
+                        .selectable_value(&mut v.stacked, false, tr("Côte à côte"))
                         .changed()
                     {
                         v.reveal = true;
                     }
                     if ui
-                        .selectable_value(&mut v.stacked, true, "Superposés")
+                        .selectable_value(&mut v.stacked, true, tr("Superposés"))
                         .changed()
                     {
                         v.reveal = true;
                     }
                     ui.separator();
                     v.reveal |= ui
-                        .selectable_value(&mut v.models, false, "Octets")
+                        .selectable_value(&mut v.models, false, tr("Octets"))
                         .changed();
                     v.reveal |= ui
-                        .selectable_value(&mut v.models, true, "Modèles")
+                        .selectable_value(&mut v.models, true, tr("Modèles"))
                         .changed();
                     ui.separator();
-                    ui.label(small("SYNCHRONISER"));
-                    ui.checkbox(&mut v.link_files, "Fichiers");
-                    ui.checkbox(&mut v.link_fields, "Résultats de modèles");
+                    ui.label(small(tr("SYNCHRONISER")));
+                    ui.checkbox(&mut v.link_files, tr("Fichiers"));
+                    ui.checkbox(&mut v.link_fields, tr("Résultats de modèles"));
                 });
                 ui.horizontal_wrapped(|ui| {
                     for kind in [Kind::Removed, Kind::Changed, Kind::Added] {
@@ -515,11 +517,17 @@ impl Comparison {
                     }
                     ui.separator();
                     let n = report.differences.len();
-                    ui.label(mono(format!("{n} écarts"), colors().accent));
-                    if ui.add_enabled(n > 0, Button::new("Précédent")).clicked() {
+                    ui.label(mono(
+                        say!("{n} écarts" => "{n} differences"),
+                        colors().accent,
+                    ));
+                    if ui
+                        .add_enabled(n > 0, Button::new(tr("Précédent")))
+                        .clicked()
+                    {
                         navigate = Some(true);
                     }
-                    if ui.add_enabled(n > 0, Button::new("Suivant")).clicked() {
+                    if ui.add_enabled(n > 0, Button::new(tr("Suivant"))).clicked() {
                         navigate = Some(false);
                     }
                     if let Some(row) = current.and_then(|i| report.rows.get(i)) {
@@ -597,7 +605,7 @@ impl Comparison {
                     }
                     tabs[i].clear_columns();
                     tabs[i].cursor.select(at..at + 1);
-                    tabs[i].reason = Some("Comparaison visuelle");
+                    tabs[i].reason = Some(tr("Comparaison visuelle"));
                     self.current = index_at(report, k, at);
                     self.visual.reveal = true;
                     self.scroll = true;
@@ -619,7 +627,7 @@ impl Comparison {
                     self.scroll = true;
                     tabs[pair[k]].clear_columns();
                     tabs[pair[k]].cursor.select(range);
-                    tabs[pair[k]].reason = Some("Comparaison visuelle");
+                    tabs[pair[k]].reason = Some(tr("Comparaison visuelle"));
                     *active = pair[k];
                 }
             }

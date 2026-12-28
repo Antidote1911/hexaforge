@@ -1,3 +1,5 @@
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{config, theme::*};
 use eframe::egui::FontId;
 use hexaforge_editor::text::Encoding;
@@ -42,7 +44,11 @@ pub fn simple(e: Encoding) -> bool {
     }
 }
 pub fn symbol(input: &str) -> io::Result<char> {
-    let bad = || io::Error::other("Saisissez un symbole, U+XXXX, 0xXXXX ou un nombre suivi de ,d");
+    let bad = || {
+        io::Error::other(tr(
+            "Saisissez un symbole, U+XXXX, 0xXXXX ou un nombre suivi de ,d",
+        ))
+    };
     if input.chars().count() == 1 {
         return Ok(input.chars().next().unwrap());
     }
@@ -69,7 +75,7 @@ impl Sheet {
             })
             .collect();
         Self {
-            name: enc.name().into(),
+            name: tr(enc.name()).into(),
             indicator: enc
                 .name()
                 .split(" · ")
@@ -100,9 +106,9 @@ impl Sheet {
                 .any(char::is_control)
             || self.fallback.is_control()
         {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Table invalide. Vérifiez le nom, l’indicateur, le symbole et les 256 valeurs.",
-            ));
+            )));
         }
         Ok(())
     }
@@ -136,8 +142,8 @@ impl Sheet {
         text.chars()
             .map(|c| {
                 codes.get(&c).copied().flatten().ok_or_else(|| {
-                    io::Error::other(format!(
-                        "U+{:04X} absent ou ambigu dans « {} »",
+                    io::Error::other(say!(
+                        "U+{:04X} absent ou ambigu dans « {} »" => "U+{:04X} is missing or ambiguous in “{}”",
                         c as u32, self.name
                     ))
                 })
@@ -168,7 +174,7 @@ impl Sheet {
             .filter(|v| !v.is_empty())
         {
             if n == 256 {
-                return Err(io::Error::other("Plus de 256 valeurs dans la table"));
+                return Err(io::Error::other(tr("Plus de 256 valeurs dans la table")));
             }
             if token != "-1" {
                 let code = if let Some(hex) = token
@@ -180,14 +186,14 @@ impl Sheet {
                     token.parse::<u32>().ok()
                 };
                 symbols[n] = code.and_then(char::from_u32).ok_or_else(|| {
-                    io::Error::other(format!("Code Unicode invalide à l’octet 0x{n:02X}"))
+                    io::Error::other(say!("Code Unicode invalide à l’octet 0x{n:02X}" => "Invalid Unicode code at byte 0x{n:02X}"))
                 })?;
             }
             n += 1;
         }
         if n != 256 {
-            return Err(io::Error::other(format!(
-                "256 valeurs attendues, {n} reçues"
+            return Err(io::Error::other(say!(
+                "256 valeurs attendues, {n} reçues" => "Expected 256 values, got {n}"
             )));
         }
         self.symbols = symbols;
@@ -212,11 +218,13 @@ impl Library {
             });
         }
         if path.metadata()?.len() > 2 << 20 {
-            return Err(io::Error::other("Catalogue de caractères trop volumineux"));
+            return Err(io::Error::other(tr(
+                "Catalogue de caractères trop volumineux",
+            )));
         }
         let mut list: Self = config::load(&path)?;
         if list.items.len() > 128 {
-            return Err(io::Error::other("Catalogue limité à 128 tables"));
+            return Err(io::Error::other(tr("Catalogue limité à 128 tables")));
         }
         for item in &list.items {
             item.validate()?;
@@ -236,7 +244,7 @@ impl Library {
             .iter()
             .any(|e| e.name == item.name && Some(e.name.as_str()) != original)
         {
-            return Err(io::Error::other("Ce nom de table existe déjà"));
+            return Err(io::Error::other(tr("Ce nom de table existe déjà")));
         }
         let name = item.name.clone();
         if let Some(entry) = self
@@ -247,7 +255,7 @@ impl Library {
             *entry = item;
         } else {
             if self.items.len() >= 128 {
-                return Err(io::Error::other("Catalogue limité à 128 tables"));
+                return Err(io::Error::other(tr("Catalogue limité à 128 tables")));
             }
             self.items.push(item);
         }

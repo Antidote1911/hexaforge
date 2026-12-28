@@ -34,7 +34,7 @@ Get the latest version from the **[download page](https://github.com/Antidote191
 
 On **Packarch**, search for `hexaforge` in your package manager, install it, then open **HexaForge** from the applications menu.
 
-The interface starts in French. To switch to English, open **Fenêtre → Réglages des fenêtres…**, select **English**, then click **Apply**. Some tools and the built-in manual are still in French.
+The interface starts in French. To switch to English, open **Fenêtre → Réglages des fenêtres…**, select **English**, then click **Apply**.
 
 ## Try it without opening a file
 
@@ -59,6 +59,6 @@ Something does not work, or you have an idea? [Open an issue](https://github.com
 
 ## To go further
 
-**[Technical documentation (in French)](README.technical.md)**: every tool, the command line, file templates, building from source.
+**[Technical documentation](docs/en/manual.md)**: every tool, the command line, file templates, building from source.
 
 HexaForge is free software, under the [GPL v3](LICENSE) license. It also uses [other libraries](docs/licences.tsv), each under its own license.

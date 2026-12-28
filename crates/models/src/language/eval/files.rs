@@ -2,6 +2,8 @@
 //! can provide inputs and publish a file. No model-supplied path reaches std::fs.
 use super::*;
 use crate::language::{EnvValue, VirtualFile, valid_virtual_name};
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 use std::collections::BTreeSet;
 
 pub(super) const PREFIX: &str = "builtin::std::file::";
@@ -29,7 +31,7 @@ impl Handles {
     fn get(&self, id: u64, line: usize) -> Result<&Handle> {
         self.open
             .get(&id)
-            .ok_or_else(|| Error::new(line, "Fichier virtuel inconnu ou fermé"))
+            .ok_or_else(|| Error::new(line, tr("Fichier virtuel inconnu ou fermé")))
     }
 }
 
@@ -37,7 +39,7 @@ fn bounded(n: u64, max: usize, line: usize) -> Result<usize> {
     if n > max as u64 {
         return Err(Error::new(
             line,
-            format!("Taille ou position limitée à {max} octets"),
+            say!("Taille ou position limitée à {max} octets" => "Size or offset limited to {max} bytes"),
         ));
     }
     Ok(n as usize)
@@ -63,7 +65,7 @@ impl Engine<'_, '_> {
     pub(super) fn mount_resources(&mut self) -> Result<()> {
         let grants = &self.request.resources;
         if grants.files.len() + grants.responses.len() > 64 {
-            return Err(Error::new(1, "Au plus 64 ressources par modèle"));
+            return Err(Error::new(1, tr("Au plus 64 ressources par modèle")));
         }
         for (path, bytes) in &grants.files {
             self.memory.validate_path(path, 1)?;
@@ -76,7 +78,7 @@ impl Engine<'_, '_> {
         }
         for (url, bytes) in &grants.responses {
             if url.is_empty() || url.len() > 2048 || bytes.len() > MAX_STRING {
-                return Err(Error::new(1, "Adresse ou réponse HTTP trop longue"));
+                return Err(Error::new(1, tr("Adresse ou réponse HTTP trop longue")));
             }
             self.budget.charge(1, url.len() + bytes.len() + 64)?;
         }
@@ -85,16 +87,16 @@ impl Engine<'_, '_> {
 
     fn directories(&mut self, path: &str, line: usize) -> Result<()> {
         if !valid_virtual_name(path) {
-            return Err(Error::new(line, "Nom de dossier virtuel invalide"));
+            return Err(Error::new(line, tr("Nom de dossier virtuel invalide")));
         }
         for end in path.match_indices('/').map(|(i, _)| i).chain([path.len()]) {
             let name = &path[..end];
             if self.memory.output.files.contains_key(name) {
-                return Err(Error::new(line, "Un fichier virtuel occupe ce chemin"));
+                return Err(Error::new(line, tr("Un fichier virtuel occupe ce chemin")));
             }
             if self.memory.files.directories.insert(name.into()) {
                 if self.memory.files.directories.len() > 512 {
-                    return Err(Error::new(line, "Au plus 512 dossiers virtuels"));
+                    return Err(Error::new(line, tr("Au plus 512 dossiers virtuels")));
                 }
                 self.budget.charge(line, name.len() + 64)?;
             }
@@ -104,12 +106,15 @@ impl Engine<'_, '_> {
 
     fn open_file(&mut self, path: String, mode: u64, line: usize) -> Result<i128> {
         if !valid_virtual_name(&path) || !(1..=3).contains(&mode) {
-            return Err(Error::new(line, "Nom virtuel ou mode d’ouverture invalide"));
+            return Err(Error::new(
+                line,
+                tr("Nom virtuel ou mode d’ouverture invalide"),
+            ));
         }
         if self.memory.files.open.len() >= 64 {
             return Err(Error::new(
                 line,
-                "Au plus 64 fichiers ouverts simultanément",
+                tr("Au plus 64 fichiers ouverts simultanément"),
             ));
         }
         let exists = self.memory.output.files.contains_key(&path);
@@ -125,7 +130,10 @@ impl Engine<'_, '_> {
                         .keys()
                         .any(|key| key.strip_prefix(parent).is_some_and(|s| s.starts_with('/')))
                 {
-                    return Err(Error::data(line, "Créez d’abord le dossier virtuel parent"));
+                    return Err(Error::data(
+                        line,
+                        tr("Créez d’abord le dossier virtuel parent"),
+                    ));
                 }
                 self.budget.charge(line, path.len() + 160)?;
             }
@@ -136,7 +144,7 @@ impl Engine<'_, '_> {
         } else if !exists {
             return Err(Error::data(
                 line,
-                format!("Fichier virtuel absent « {path} »"),
+                say!("Fichier virtuel absent « {path} »" => "Virtual file not found “{path}”"),
             ));
         }
         self.budget.charge(line, path.len() + 96)?;
@@ -167,7 +175,7 @@ impl Engine<'_, '_> {
                 let bytes = self.request.resources.responses.get(&url).ok_or_else(|| {
                     Error::new(
                         line,
-                        "Réponse non fournie pour cette adresse · utilisez --response ou --fetch",
+                        tr("Réponse non fournie pour cette adresse · utilisez --response ou --fetch"),
                     )
                 })?;
                 self.memory.reserve_copy(bytes.len() as u64, line)?;
@@ -189,7 +197,7 @@ impl Engine<'_, '_> {
             }
             _ => Err(Error::new(
                 line,
-                format!("Arguments incorrects pour {name}"),
+                say!("Arguments incorrects pour {name}" => "Invalid arguments for {name}"),
             )),
         }
     }
@@ -205,7 +213,7 @@ impl Engine<'_, '_> {
         let invalid = || {
             Error::new(
                 line,
-                format!("Fonction ou arguments non pris en charge « {name} »"),
+                say!("Fonction ou arguments non pris en charge « {name} »" => "Unsupported function or arguments “{name}”"),
             )
         };
         let op = &name[PREFIX.len()..];
@@ -229,7 +237,7 @@ impl Engine<'_, '_> {
                     }
                     "remove" => {
                         if !h.writable {
-                            return Err(Error::new(line, "Fichier virtuel en lecture seule"));
+                            return Err(Error::new(line, tr("Fichier virtuel en lecture seule")));
                         }
                         let path = h.path.clone();
                         self.memory.output.files.remove(&path);
@@ -254,7 +262,7 @@ impl Engine<'_, '_> {
                     return Ok(0);
                 }
                 if !h.writable {
-                    return Err(Error::new(line, "Fichier virtuel en lecture seule"));
+                    return Err(Error::new(line, tr("Fichier virtuel en lecture seule")));
                 }
                 let f = self.memory.output.files.get_mut(&h.path).unwrap();
                 let start = h.offset;

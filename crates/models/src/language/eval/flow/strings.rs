@@ -3,6 +3,8 @@ mod guid;
 mod scan;
 use super::*;
 use crate::language::string::Units;
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 
 #[derive(Clone)]
 pub(super) struct LocalString {
@@ -126,7 +128,10 @@ impl Engine<'_, '_> {
                         data: vec![n],
                     }
                 } else {
-                    return Err(Error::new(at.line, format!("Chaîne inconnue « {key} »")));
+                    return Err(Error::new(
+                        at.line,
+                        say!("Chaîne inconnue « {key} »" => "Unknown string “{key}”"),
+                    ));
                 }
             }
             Value::Binary(op, left, right) if op == "+" => {
@@ -185,7 +190,7 @@ impl Engine<'_, '_> {
                 let Exit::Text(text) = self.invoke(name, function, args, parent, at)? else {
                     return Err(Error::new(
                         at.line,
-                        format!("Retour de chaîne attendu dans « {name} »"),
+                        say!("Retour de chaîne attendu dans « {name} »" => "Expected a string return in “{name}”"),
                     ));
                 };
                 text
@@ -194,7 +199,7 @@ impl Engine<'_, '_> {
                 if matches!(name.as_str(), "GUIDToString" | "DisasmOpString") =>
             {
                 let [value] = args.as_slice() else {
-                    return Err(Error::new(at.line, "Un seul champ attendu"));
+                    return Err(Error::new(at.line, tr("Un seul champ attendu")));
                 };
                 let key = self.object_path(value, parent, at)?;
                 if name == "GUIDToString" && self.local_type(&key).is_some() {
@@ -206,7 +211,7 @@ impl Engine<'_, '_> {
                         _ => {
                             return Err(Error::new(
                                 at.line,
-                                format!("Champ incompatible pour {name}"),
+                                say!("Champ incompatible pour {name}" => "Incompatible field for {name}"),
                             ));
                         }
                     };
@@ -217,18 +222,18 @@ impl Engine<'_, '_> {
                 if matches!(name.as_str(), "StringToWString" | "WStringToString") =>
             {
                 let [value] = args.as_slice() else {
-                    return Err(Error::new(at.line, "Une seule chaîne attendue"));
+                    return Err(Error::new(at.line, tr("Une seule chaîne attendue")));
                 };
                 self.string_value(value, parent, at)?
                     .convert(name == "StringToWString")
             }
-            _ => return Err(Error::new(at.line, "Expression de chaîne attendue")),
+            _ => return Err(Error::new(at.line, tr("Expression de chaîne attendue"))),
         };
         self.nesting -= 1;
         if value.data.len() * value.width()
             > self.budget.limits.value_bytes.min(65536) + value.width()
         {
-            return Err(Error::new(at.line, "Chaîne trop longue"));
+            return Err(Error::new(at.line, tr("Chaîne trop longue")));
         }
         self.budget.charge(at.line, 2 * value.data.len())?;
         Ok(value)
@@ -246,7 +251,7 @@ impl Engine<'_, '_> {
         if n > limit + usize::from(capacity.is_none()) || units.data.len() > n {
             return Err(Error::new(
                 line,
-                "Chaîne trop longue pour la capacité prévue",
+                tr("Chaîne trop longue pour la capacité prévue"),
             ));
         }
         self.budget.charge(line, n * 10 + 2)?;
@@ -280,7 +285,7 @@ impl Engine<'_, '_> {
             _ => {
                 return Err(Error::new(
                     at.line,
-                    "Tableau local d’octets, de char, de ushort ou de wchar_t attendu",
+                    tr("Tableau local d’octets, de char, de ushort ou de wchar_t attendu"),
                 ));
             }
         };
@@ -288,7 +293,7 @@ impl Engine<'_, '_> {
             .as_ref()
             .map(|n| {
                 self.value(n, parent, at).and_then(|v| {
-                    usize::try_from(v).map_err(|_| Error::new(at.line, "Capacité invalide"))
+                    usize::try_from(v).map_err(|_| Error::new(at.line, tr("Capacité invalide")))
                 })
             })
             .transpose()?;
@@ -330,7 +335,7 @@ impl Engine<'_, '_> {
         let var = &self.locals[i].strings[key];
         let (slot, capacity, wide) = (var.slot, var.capacity, var.units.wide);
         if i < self.protected_scopes || self.recorded[slot].fixed {
-            return Err(Error::new(at.line, "Chaîne protégée en écriture"));
+            return Err(Error::new(at.line, tr("Chaîne protégée en écriture")));
         }
         let units = self.string_value(expr, parent, at)?.convert(wide);
         self.locals[i].strings.get_mut(key).unwrap().units =

@@ -1,5 +1,7 @@
 use super::*;
 use crate::Presentation;
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 
 pub(super) fn named_color(name: &str) -> Option<i128> {
     Some(match name {
@@ -43,7 +45,7 @@ pub(super) fn palette(name: &str, line: usize) -> Result<Option<[u8; 3]>> {
         _ => {
             return Err(Error::new(
                 line,
-                format!("Style de modèle inconnu « {name} »"),
+                say!("Style de modèle inconnu « {name} »" => "Unknown template style “{name}”"),
             ));
         }
     };
@@ -82,7 +84,10 @@ impl Engine<'_, '_> {
             return Ok(None);
         }
         if !(0..=0xffffff).contains(&value) {
-            return Err(Error::new(at.line, "Couleur attendue entre 0 et 0xFFFFFF"));
+            return Err(Error::new(
+                at.line,
+                tr("Couleur attendue entre 0 et 0xFFFFFF"),
+            ));
         }
         Ok(Some([value as u8, (value >> 8) as u8, (value >> 16) as u8]))
     }
@@ -108,7 +113,7 @@ impl Engine<'_, '_> {
                     (bits.end - bits.start) as u64
                 });
             if !(1..=64).contains(&width) {
-                return Err(Error::new(at.line, "Largeur de format non numérique"));
+                return Err(Error::new(at.line, tr("Largeur de format non numérique")));
             }
             let raw = n as u64 & (u64::MAX >> (64 - width));
             f.value = match format {
@@ -174,7 +179,7 @@ impl Engine<'_, '_> {
             if style.edit.is_some() || style.reader.is_none() {
                 return Err(Error::new(
                     at.line,
-                    "write exige read sur un champ sans autre éditeur",
+                    tr("write exige read sur un champ sans autre éditeur"),
                 ));
             }
             view.writer = Some(Arc::new(self.writer(f, writer, at)?));

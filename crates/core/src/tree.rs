@@ -1,5 +1,6 @@
 //! Persistent piece table. Only paths to edited leaves are copied. The other
 //! subtrees, including the backing files, are shared with searches and history.
+use crate::language::tr;
 use crate::{Cell, Unavailable, storage::Disk};
 use std::{io, ops::Range, sync::Arc};
 mod block;
@@ -73,7 +74,7 @@ impl Snapshot {
 
     pub fn repeated(pattern: Vec<u8>, len: u64) -> io::Result<Self> {
         if pattern.is_empty() || pattern.len() > 1 << 20 {
-            return Err(io::Error::other("Motif attendu de 1 octet à 1 Mio"));
+            return Err(io::Error::other(tr("Motif attendu de 1 octet à 1 Mio")));
         }
         Ok(Self::leaf(Source::Repeat(pattern.into()), 0, len))
     }
@@ -196,7 +197,7 @@ impl Snapshot {
                 .checked_add(insert.len())
                 .is_none()
         {
-            return Err(io::Error::other("Plage d’édition invalide"));
+            return Err(io::Error::other(tr("Plage d’édition invalide")));
         }
         let (left, tail) = self.split(range.start);
         let (_, right) = tail.split(range.end - range.start);
@@ -250,7 +251,7 @@ impl Snapshot {
         if offset > self.len() || buf.len() as u64 > self.len() - offset {
             return Err(io::Error::new(
                 io::ErrorKind::UnexpectedEof,
-                "Lecture hors du document",
+                tr("Lecture hors du document"),
             ));
         }
         if buf.is_empty() {
@@ -302,12 +303,12 @@ impl Snapshot {
     pub fn concat(&self, other: &Self) -> io::Result<Self> {
         self.len()
             .checked_add(other.len())
-            .ok_or_else(|| io::Error::other("Taille du document hors limites"))?;
+            .ok_or_else(|| io::Error::other(tr("Taille du document hors limites")))?;
         Ok(Self::join(self, other))
     }
     pub fn subrange(&self, range: Range<u64>) -> io::Result<Self> {
         if range.start > range.end || range.end > self.len() {
-            return Err(io::Error::other("Plage d’export invalide"));
+            return Err(io::Error::other(tr("Plage d’export invalide")));
         }
         let (_, tail) = self.split(range.start);
         Ok(tail.split(range.end - range.start).0)
@@ -315,7 +316,7 @@ impl Snapshot {
 
     pub fn slice(&self, range: Range<u64>) -> io::Result<Vec<u8>> {
         if range.start > range.end || range.end > self.len() {
-            return Err(io::Error::other("Plage de lecture invalide"));
+            return Err(io::Error::other(tr("Plage de lecture invalide")));
         }
         let len = usize::try_from(range.end - range.start).map_err(io::Error::other)?;
         let mut bytes = Vec::new();
@@ -336,9 +337,9 @@ impl Snapshot {
                 continue;
             }
             if start < tree.len() || start.checked_add(bytes.len() as u64).is_none() {
-                return Err(io::Error::other(
+                return Err(io::Error::other(tr(
                     "Régions superposées ou adresse hors limites",
-                ));
+                )));
             }
             if start != tree.len() {
                 tree = Self::join(
@@ -361,7 +362,7 @@ impl Snapshot {
             .checked_sub(range.start)
             .filter(|_| range.end <= self.len())
             .and_then(|n| usize::try_from(n).ok())
-            .ok_or_else(|| io::Error::other("Fenêtre hors limites"))?;
+            .ok_or_else(|| io::Error::other(tr("Fenêtre hors limites")))?;
         let mut out = Vec::new();
         out.try_reserve_exact(n).map_err(io::Error::other)?;
         let mut buf = vec![0; n.min(65536)];
@@ -412,7 +413,7 @@ impl Snapshot {
     /// Maximal contiguous runs intersecting the requested window.
     pub fn mapped_ranges(&self, range: Range<u64>) -> io::Result<Vec<Range<u64>>> {
         if range.start > range.end || range.end > self.len() {
-            return Err(io::Error::other("Plage de lecture invalide"));
+            return Err(io::Error::other(tr("Plage de lecture invalide")));
         }
         let mut out = Vec::new();
         self.collect_ranges(0, &range, &mut out);

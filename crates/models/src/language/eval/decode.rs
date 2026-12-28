@@ -7,6 +7,8 @@ mod ubjson;
 
 use super::*;
 use crate::language::EnvValue;
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 use hexaforge_editor::text::table::Table;
 use std::collections::BTreeSet;
 
@@ -42,7 +44,7 @@ impl Engine<'_, '_> {
             _ => {
                 return Err(Error::new(
                     line,
-                    format!("Décodeur ou arguments invalides · {format}"),
+                    say!("Décodeur ou arguments invalides · {format}" => "Invalid decoder or arguments · {format}"),
                 ));
             }
         };
@@ -70,12 +72,12 @@ impl Engine<'_, '_> {
             reader.read(field, at.depth, kind)?;
             reader.skip(kind);
             if reader.pos != data.len() {
-                return Err(reader.bad("Données après la valeur"));
+                return Err(reader.bad(tr("Données après la valeur")));
             }
             field.type_name = format;
         } else {
             let EnvValue::Text(definition) = self.pattern_value(&args[1], parent, at)? else {
-                return Err(Error::new(line, "Table de décodage attendue en texte"));
+                return Err(Error::new(line, tr("Table de décodage attendue en texte")));
             };
             self.budget.charge(line, 128 * definition.len())?;
             let table = Table::parse(&definition).map_err(|e| Error::new(line, e.to_string()))?;
@@ -88,14 +90,16 @@ impl Engine<'_, '_> {
                     .page(&input, offset..len)
                     .map_err(|e| Error::new(line, e.to_string()))?;
                 if field.value.len() + page.text.len() > self.budget.limits.value_bytes.min(65536) {
-                    return Err(Error::new(line, "Chaîne décodée trop longue"));
+                    return Err(Error::new(line, tr("Chaîne décodée trop longue")));
                 }
                 field.value.push_str(&page.text);
                 unknown += page.unmapped;
                 offset = page.end;
             }
             if unknown > 0 {
-                field.diagnostic = Some(format!("Octets sans correspondance · {unknown}"));
+                field.diagnostic = Some(
+                    say!("Octets sans correspondance · {unknown}" => "Unmapped bytes · {unknown}"),
+                );
             }
         }
         self.register_decoded(field, line)
@@ -142,7 +146,7 @@ impl<'a> Reader<'a, '_> {
         self.data.get(self.pos).copied()
     }
     fn byte(&mut self) -> Result<u8> {
-        let b = self.peek().ok_or_else(|| self.bad("Valeur tronquée"))?;
+        let b = self.peek().ok_or_else(|| self.bad(tr("Valeur tronquée")))?;
         self.pos += 1;
         Ok(b)
     }
@@ -155,7 +159,7 @@ impl<'a> Reader<'a, '_> {
     }
     fn take(&mut self, n: u64) -> Result<&'a [u8]> {
         if n > (self.data.len() - self.pos) as u64 {
-            return Err(self.bad("Longueur hors du champ source"));
+            return Err(self.bad(tr("Longueur hors du champ source")));
         }
         let start = self.pos;
         self.pos += n as usize;
@@ -163,13 +167,13 @@ impl<'a> Reader<'a, '_> {
     }
     fn bound(&self, n: u64) -> Result<()> {
         if n > self.budget.limits.value_bytes.min(65536) as u64 {
-            return Err(self.limit("Valeur trop longue"));
+            return Err(self.limit(tr("Valeur trop longue")));
         }
         Ok(())
     }
     fn text(&mut self, n: u64) -> Result<&'a str> {
         self.bound(n)?;
-        std::str::from_utf8(self.take(n)?).map_err(|_| self.bad("UTF-8 invalide"))
+        std::str::from_utf8(self.take(n)?).map_err(|_| self.bad(tr("UTF-8 invalide")))
     }
     fn uint(&mut self, width: u8, little: bool) -> Result<u64> {
         let mut bytes = [0; 8];
@@ -227,7 +231,7 @@ impl<'a> Reader<'a, '_> {
     ) -> Result<()> {
         let index = parent.children.len();
         if key.is_none() && index as u64 >= self.array_limit {
-            return Err(self.limit("Nombre d’éléments supérieur à array_limit"));
+            return Err(self.limit(tr("Nombre d’éléments supérieur à array_limit")));
         }
         let (name, suffix) = if let Some(name) = key {
             let simple = name.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
@@ -243,7 +247,7 @@ impl<'a> Reader<'a, '_> {
             (name.clone(), name)
         };
         if parent.path.len() + suffix.len() > 2048 {
-            return Err(self.limit("Chemin de champ trop long"));
+            return Err(self.limit(tr("Chemin de champ trop long")));
         }
         let path = format!("{}{suffix}", parent.path);
         let line = self.at.line;
@@ -251,7 +255,7 @@ impl<'a> Reader<'a, '_> {
         self.budget
             .field(line, depth + 1, &path, start.saturating_sub(self.at.lower))?;
         if !self.keys.insert(path.clone()) {
-            return Err(self.bad("Clé d’objet en double"));
+            return Err(self.bad(tr("Clé d’objet en double")));
         }
         let mut field = Field::new(name, start..start, "", "");
         field.path = path;

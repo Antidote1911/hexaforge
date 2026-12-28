@@ -1,4 +1,5 @@
 use super::*;
+use crate::interface::tr;
 use hexaforge_core::checksum::Extra;
 
 fn normalized(s: &str) -> String {
@@ -10,17 +11,17 @@ fn normalized(s: &str) -> String {
 
 fn group(i: usize) -> &'static str {
     match i {
-        0..=6 => "Sommes",
-        7..=10 | CUSTOM => "CRC et Adler",
+        0..=6 => tr("Sommes"),
+        7..=10 | CUSTOM => tr("CRC et Adler"),
         16..=18 | 21..=23 => "SHA-2",
         24..=27 => "SHA-3",
         28..=32 => "Keccak",
         33..=36 => "BLAKE2",
-        57..=64 => "Avec graine",
+        57..=64 => tr("Avec graine"),
         65..=66 => "SipHash",
-        67..=85 => "Hachages simples",
+        67..=85 => tr("Hachages simples"),
         86.. => "HMAC",
-        _ => "Empreintes historiques",
+        _ => tr("Empreintes historiques"),
     }
 }
 
@@ -52,20 +53,24 @@ impl Checksums {
         ui.horizontal(|ui| {
             ui.add(
                 TextEdit::singleline(&mut self.filter)
-                    .hint_text("Nom ou famille")
+                    .hint_text(tr("Nom ou famille"))
                     .desired_width(228.)
                     .char_limit(64),
             );
-            if ui.button("×").on_hover_text("Effacer le filtre").clicked() {
+            if ui
+                .button("×")
+                .on_hover_text(tr("Effacer le filtre"))
+                .clicked()
+            {
                 self.filter.clear();
             }
         });
         let ids = filtered(&self.filter);
         ui.horizontal(|ui| {
-            for (name, on) in [("Tous", true), ("Aucun", false)] {
+            for (name, on) in [(tr("Tous"), true), (tr("Aucun"), false)] {
                 if ui
                     .button(name)
-                    .on_hover_text("Modifier les calculs visibles")
+                    .on_hover_text(tr("Modifier les calculs visibles"))
                     .clicked()
                 {
                     for &i in &ids {
@@ -74,8 +79,8 @@ impl Checksums {
                 }
             }
             if ui
-                .button("Usuels")
-                .on_hover_text("Rétablir les cinq calculs par défaut")
+                .button(tr("Usuels"))
+                .on_hover_text(tr("Rétablir les cinq calculs par défaut"))
                 .clicked()
             {
                 self.profile.enabled = Profile::default().enabled;
@@ -85,7 +90,7 @@ impl Checksums {
         });
         ui.separator();
         if ids.is_empty() {
-            ui.label("Aucun calcul correspondant");
+            ui.label(tr("Aucun calcul correspondant"));
         }
         let custom = self.profile.enabled[CUSTOM];
         ScrollArea::vertical()
@@ -103,7 +108,7 @@ impl Checksums {
                     }
                     if extra_at(i).is_some_and(Extra::buffered) {
                         ui.checkbox(&mut self.profile.enabled[i], format!("{} ¹", label(i)))
-                            .on_hover_text("Entrée limitée à 16 Mio après exclusions");
+                            .on_hover_text(tr("Entrée limitée à 16 Mio après exclusions"));
                     } else {
                         ui.checkbox(&mut self.profile.enabled[i], label(i));
                     }

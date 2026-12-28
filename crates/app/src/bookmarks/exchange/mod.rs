@@ -2,6 +2,8 @@ mod hexbm;
 mod table;
 
 use super::{Book, Mark};
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{App, addressing::Base};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -32,18 +34,18 @@ impl Format {
     pub const ALL: [Self; 2] = [Self::ImHex, Self::Csv];
     pub fn title(self) -> &'static str {
         match self {
-            Self::ImHex => "Exporter les signets ImHex (.hexbm)…",
-            Self::Csv => "Exporter les signets 010 Editor (.csv)…",
+            Self::ImHex => tr("Exporter les signets ImHex (.hexbm)…"),
+            Self::Csv => tr("Exporter les signets 010 Editor (.csv)…"),
         }
     }
     pub fn description(self) -> &'static str {
         match self {
-            Self::ImHex => {
-                "Conserve les notes, les couleurs, la visibilité, les verrous et la base d’adresse."
-            }
-            Self::Csv => {
-                "Offsets physiques, noms, types et couleurs. Les valeurs sont recalculées à l’ouverture. Aucun commentaire ni verrou."
-            }
+            Self::ImHex => tr(
+                "Conserve les notes, les couleurs, la visibilité, les verrous et la base d’adresse.",
+            ),
+            Self::Csv => tr(
+                "Offsets physiques, noms, types et couleurs. Les valeurs sont recalculées à l’ouverture. Aucun commentaire ni verrou.",
+            ),
         }
     }
     fn write(
@@ -66,14 +68,17 @@ fn span(start: u64, size: u64, len: u64) -> io::Result<Range<u64>> {
         .filter(|&end| size > 0 && end <= len)
         .map(|end| start..end)
         .ok_or_else(|| {
-            io::Error::other(format!(
-                "Plage vide ou hors du document à 0x{start:X} ({size} octets)"
+            io::Error::other(say!(
+                "Plage vide ou hors du document à 0x{start:X} ({size} octets)" => "Range is empty or outside the document at 0x{start:X} ({size} bytes)"
             ))
         })
 }
 fn checkpoint(i: usize, len: usize, progress: &mut dyn FnMut(u64, u64) -> bool) -> io::Result<()> {
     if i.is_multiple_of(256) && !progress(i as u64, len as u64) {
-        return Err(io::Error::new(io::ErrorKind::Interrupted, "Export annulé"));
+        return Err(io::Error::new(
+            io::ErrorKind::Interrupted,
+            tr("Export annulé"),
+        ));
     }
     Ok(())
 }
@@ -91,10 +96,10 @@ impl Book {
         };
         let count = incoming.len();
         if count == 0 {
-            return Err(io::Error::other("Aucun signet à importer"));
+            return Err(io::Error::other(tr("Aucun signet à importer")));
         }
         if self.marks.len() + count > MAX_MARKS {
-            return Err(io::Error::other("L’import dépasserait 50 000 signets"));
+            return Err(io::Error::other(tr("L’import dépasserait 50 000 signets")));
         }
         self.marks.extend(incoming);
         self.filter.clear();
@@ -106,7 +111,7 @@ impl App {
     pub fn import_marks(&mut self) -> io::Result<()> {
         let Some(path) = crate::locations::Bookmarks
             .dialog()
-            .add_filter("Signets et résultats CSV", &["csv", "hexbm"])
+            .add_filter(tr("Signets et résultats CSV"), &["csv", "hexbm"])
             .pick_file()
         else {
             return Ok(());
@@ -116,7 +121,9 @@ impl App {
             .take(MAX_BYTES + 1)
             .read_to_end(&mut bytes)?;
         if bytes.len() as u64 > MAX_BYTES {
-            return Err(io::Error::other("Fichier de signets supérieur à 16 Mio"));
+            return Err(io::Error::other(tr(
+                "Fichier de signets supérieur à 16 Mio",
+            )));
         }
         let t = &mut self.tabs[self.active];
         let count = t.book.append_at(&bytes, t.doc.len(), t.big, t.base)?;
@@ -125,16 +132,16 @@ impl App {
         self.show_marks = true;
         self.history = false;
         self.message = if count == 1 {
-            "1 signet importé".into()
+            tr("1 signet importé").into()
         } else {
-            format!("{count} signets importés")
+            say!("{count} signets importés" => "{count} bookmarks imported")
         };
         Ok(())
     }
     pub fn export_marks(&mut self, format: Format) -> io::Result<()> {
         let t = &self.tabs[self.active];
         if t.book.empty() {
-            return Err(io::Error::other("Aucun signet à exporter"));
+            return Err(io::Error::other(tr("Aucun signet à exporter")));
         }
         let mut marks = t.book.marks.clone();
         let base = t.base;
@@ -143,8 +150,8 @@ impl App {
             m.span = span(at, m.span.end - m.span.start, t.doc.len())?;
         }
         let (label, ext) = match format {
-            Format::ImHex => ("Signets ImHex", "hexbm"),
-            Format::Csv => ("Signets 010 Editor", "csv"),
+            Format::ImHex => (tr("Signets ImHex"), "hexbm"),
+            Format::Csv => (tr("Signets 010 Editor"), "csv"),
         };
         self.export_file("signets", label, ext, move |out, progress| {
             format.write(out, &marks, base, progress)

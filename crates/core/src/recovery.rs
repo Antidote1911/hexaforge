@@ -1,6 +1,7 @@
 //! A journal holds the bytes introduced by edits. Unmodified spans stay on
 //! the original backing file. Journal reads never write back to that file.
 use super::{Access, Binding, Disk, Document, Edit, Snapshot, Version, storage};
+use crate::language::tr;
 use serde::{Deserialize, Serialize};
 use std::{
     fs::File,
@@ -39,10 +40,15 @@ const LABELS: &[&str] = &[
     "Transformation du texte",
 ];
 fn invalid() -> io::Error {
-    io::Error::new(io::ErrorKind::InvalidData, "Journal incomplet ou endommagé")
+    io::Error::new(
+        io::ErrorKind::InvalidData,
+        tr("Journal incomplet ou endommagé"),
+    )
 }
 fn conflict() -> io::Error {
-    io::Error::other("Le fichier d’origine a changé. La restauration est suspendue.")
+    io::Error::other(tr(
+        "Le fichier d’origine a changé. La restauration est suspendue.",
+    ))
 }
 
 #[derive(Clone)]
@@ -144,7 +150,7 @@ impl Document {
 
     pub fn recovery_plan(&self, title: String, cursor: u64, big: bool) -> io::Result<Plan> {
         if self.snapshot().has_gaps() || !self.dirty() {
-            return Err(io::Error::other("Aucune modification à protéger"));
+            return Err(io::Error::other(tr("Aucune modification à protéger")));
         }
         let mut base = self.recovery.clone();
         self.rewind(&mut base);
@@ -212,9 +218,9 @@ impl Plan {
                 .ok_or_else(invalid)?;
         }
         if size > max_bytes {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Journal trop volumineux pour la limite configurée",
-            ));
+            )));
         }
         file.rewind()?;
         file.set_len(0)?;
@@ -223,7 +229,10 @@ impl Plan {
         let mut done = 0;
         let mut write = |bytes: &[u8]| -> io::Result<()> {
             if !progress(done, size) {
-                return Err(io::Error::new(io::ErrorKind::Interrupted, "Journal annulé"));
+                return Err(io::Error::new(
+                    io::ErrorKind::Interrupted,
+                    tr("Journal annulé"),
+                ));
             }
             out.write_all(bytes)?;
             hash.update(bytes);
@@ -271,7 +280,10 @@ impl Plan {
         out.flush()?;
         out.get_ref().sync_all()?;
         if !progress(size, size) {
-            return Err(io::Error::new(io::ErrorKind::Interrupted, "Journal annulé"));
+            return Err(io::Error::new(
+                io::ErrorKind::Interrupted,
+                tr("Journal annulé"),
+            ));
         }
         Ok(())
     }

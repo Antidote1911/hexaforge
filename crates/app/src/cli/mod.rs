@@ -1,3 +1,5 @@
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{App, Tab, addressing::Base, interface::Language};
 use eframe::egui::Context;
 #[cfg(unix)]
@@ -132,10 +134,10 @@ impl Location {
             .checked_add(self.length.unwrap_or(0))
             .filter(|&p| p <= t.doc.len())
             .ok_or_else(|| {
-                io::Error::other(format!("Position ou sélection hors de « {} »", t.title()))
+                io::Error::other(say!("Position ou sélection hors de « {} »" => "Position or selection outside “{}”", t.title()))
             })?;
         t.cursor.select(start..end);
-        t.reason = Some("Ligne de commande");
+        t.reason = Some(tr("Ligne de commande"));
         Ok(())
     }
 }
@@ -166,9 +168,9 @@ impl Process {
         if let Some(name) = path.to_str().filter(|s| Self::valid_name(s)) {
             return Ok(Self::Name(name.to_owned()));
         }
-        Err(io::Error::other(
+        Err(io::Error::other(tr(
             "--process attend un PID positif, un nom publié ou une capture .hfproc",
-        ))
+        )))
     }
 
     pub(crate) fn valid_name(name: &str) -> bool {
@@ -248,8 +250,11 @@ fn parse(input: impl IntoIterator<Item = OsString>) -> io::Result<Option<Args>> 
     while let Some(arg) = iter.next() {
         let text = arg.to_str().unwrap_or("");
         let mut next = || {
-            iter.next()
-                .ok_or_else(|| io::Error::other(format!("Valeur attendue après {text}")))
+            iter.next().ok_or_else(|| {
+                io::Error::other(
+                    say!("Valeur attendue après {text}" => "Expected a value after {text}"),
+                )
+            })
         };
         let mut value = || {
             let v = next()?;
@@ -258,7 +263,7 @@ fn parse(input: impl IntoIterator<Item = OsString>) -> io::Result<Option<Args>> 
         };
         match if positional { "" } else { text } {
             "-h" | "--help" => {
-                println!("{HELP}");
+                println!("{}", tr(HELP));
                 return Ok(None);
             }
             "-V" | "--version" => {
@@ -275,7 +280,7 @@ fn parse(input: impl IntoIterator<Item = OsString>) -> io::Result<Option<Args>> 
             "--project" => args.project(next()?)?,
             s if s == "--process" || s.starts_with("-process:") => {
                 if records {
-                    return Err(io::Error::other("Choisissez --records ou --process"));
+                    return Err(io::Error::other(tr("Choisissez --records ou --process")));
                 }
                 let value = match s.strip_prefix("-process:") {
                     Some(p) => p.into(),
@@ -297,7 +302,7 @@ fn parse(input: impl IntoIterator<Item = OsString>) -> io::Result<Option<Args>> 
             s if s.starts_with("-project:") => args.project(s[9..].into())?,
             "--import" => {
                 if records {
-                    return Err(io::Error::other("Choisissez --records ou --import"));
+                    return Err(io::Error::other(tr("Choisissez --records ou --import")));
                 }
                 let format = next()?;
                 args.import(tools::text(&format)?, next()?, location)?;
@@ -305,7 +310,7 @@ fn parse(input: impl IntoIterator<Item = OsString>) -> io::Result<Option<Args>> 
             }
             s if s.starts_with("-import:") => {
                 if records {
-                    return Err(io::Error::other("Choisissez --records ou -import:"));
+                    return Err(io::Error::other(tr("Choisissez --records ou -import:")));
                 }
                 args.import("auto", s[8..].into(), location)?;
                 needs_file = false;
@@ -324,7 +329,7 @@ fn parse(input: impl IntoIterator<Item = OsString>) -> io::Result<Option<Args>> 
             }
             "--new" => {
                 if records {
-                    return Err(io::Error::other("--records exige un fichier"));
+                    return Err(io::Error::other(tr("--records exige un fichier")));
                 }
                 args.requests.push_back(Request::Blank { new: location });
                 needs_file = false;
@@ -351,7 +356,7 @@ fn parse(input: impl IntoIterator<Item = OsString>) -> io::Result<Option<Args>> 
             }
             "--file-info" => {
                 if args.info.is_some() {
-                    return Err(io::Error::other("--file-info accepte un seul fichier"));
+                    return Err(io::Error::other(tr("--file-info accepte un seul fichier")));
                 }
                 args.info = Some(std::env::current_dir()?.join(next()?));
             }
@@ -363,9 +368,9 @@ fn parse(input: impl IntoIterator<Item = OsString>) -> io::Result<Option<Args>> 
                     Display::X11
                 };
                 if args.display.is_some_and(|existing| existing != display) {
-                    return Err(io::Error::other(
+                    return Err(io::Error::other(tr(
                         "Choisissez une seule option entre --wayland et --x11",
-                    ));
+                    )));
                 }
                 args.display = Some(display);
             }
@@ -387,7 +392,9 @@ fn parse(input: impl IntoIterator<Item = OsString>) -> io::Result<Option<Args>> 
             "--base" => location.base = Some(value()?),
             s if positions::postfix(s) => args.postfix(s)?,
             s if s.starts_with('-') && s != "-" => {
-                return Err(io::Error::other(format!("Option inconnue « {s} »")));
+                return Err(io::Error::other(
+                    say!("Option inconnue « {s} »" => "Unknown option “{s}”"),
+                ));
             }
             _ => {
                 let path = std::env::current_dir()?.join(arg);
@@ -405,12 +412,12 @@ fn parse(input: impl IntoIterator<Item = OsString>) -> io::Result<Option<Args>> 
         args.lock_all()?;
     }
     if needs_file {
-        return Err(io::Error::other(
+        return Err(io::Error::other(tr(
             "Fichier attendu après les options d’ouverture",
-        ));
+        )));
     }
     if args.save_file.is_some() && args.save_editor.is_none() {
-        return Err(io::Error::other("--save-file nécessite --save-editor"));
+        return Err(io::Error::other(tr("--save-file nécessite --save-editor")));
     }
     if args.save_editor.is_some()
         && (args.single
@@ -420,29 +427,29 @@ fn parse(input: impl IntoIterator<Item = OsString>) -> io::Result<Option<Args>> 
             || args.quiet
             || args.log_level.is_some())
     {
-        return Err(io::Error::other(
+        return Err(io::Error::other(tr(
             "--save-editor ouvre une fenêtre dédiée · utilisez --save-file pour les données",
-        ));
+        )));
     }
     if (args.safe || args.quiet) && (args.single || args.info.is_some()) {
-        return Err(io::Error::other(
+        return Err(io::Error::other(tr(
             "--safe-mode et --no-warnings requièrent une nouvelle fenêtre d’édition",
-        ));
+        )));
     }
     if args.log_level.is_some() && (args.single || args.info.is_some()) {
-        return Err(io::Error::other(
+        return Err(io::Error::other(tr(
             "--log-level requiert une nouvelle fenêtre d’édition",
-        ));
+        )));
     }
     if args.single && (args.language.is_some() || args.scaling.is_some() || args.info.is_some()) {
-        return Err(io::Error::other(
+        return Err(io::Error::other(tr(
             "Utilisez --new-instance avec --language, --scaling ou --file-info",
-        ));
+        )));
     }
     if args.info.is_some() && !args.requests.is_empty() {
-        return Err(io::Error::other(
+        return Err(io::Error::other(tr(
             "--file-info ouvre un seul fichier sans onglet supplémentaire",
-        ));
+        )));
     }
     Ok(Some(args))
 }
@@ -499,6 +506,19 @@ impl Startup {
         });
     }
 }
+/// Set for child processes, which share the language of the window that starts them.
+pub(crate) const LANGUAGE: &str = "HEXAFORGE_LANGUAGE";
+
+/// Language of the messages printed before a window opens: `--language`, else the saved one.
+pub fn startup_language() -> Language {
+    let mut args = std::env::args_os().skip(1);
+    args.find(|arg| arg == "--language")
+        .and_then(|_| args.next())
+        .or_else(|| std::env::var_os(LANGUAGE))
+        .and_then(|value| launch::language(&value).ok())
+        .or_else(crate::views::Views::stored_language)
+        .unwrap_or_default()
+}
 pub fn start() -> io::Result<Option<Startup>> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     if maintenance::dispatch(&args)? || tools::dispatch(&args)? {
@@ -547,9 +567,9 @@ pub fn start() -> io::Result<Option<Startup>> {
             startup.channel = Some(channel);
         }
         #[cfg(not(unix))]
-        return Err(io::Error::other(
+        return Err(io::Error::other(tr(
             "Le mode instance unique nécessite un système Unix",
-        ));
+        )));
     }
     Ok(Some(startup))
 }

@@ -23,7 +23,7 @@ pub(super) struct Review {
 }
 
 fn text(bytes: Vec<u8>) -> io::Result<String> {
-    String::from_utf8(bytes).map_err(|_| invalid("La fusion exige des fichiers texte UTF-8"))
+    String::from_utf8(bytes).map_err(|_| invalid(tr("La fusion exige des fichiers texte UTF-8")))
 }
 
 impl Review {
@@ -34,7 +34,7 @@ impl Review {
         if !row.local.allows(Action::Merge, release)
             || Local::inspect(&data.roots, &row.entry) != row.local
         {
-            return Err(invalid("État local modifié, actualisez la liste"));
+            return Err(invalid(tr("État local modifié, actualisez la liste")));
         }
         let current = row.local.receipt.current.as_ref().unwrap();
         let limit = key.kind.limit();
@@ -46,7 +46,7 @@ impl Review {
         let base = text(store::pristine(&dir, &original, limit)?)?;
         let bytes = read_file(row.local.file.as_deref().unwrap(), limit)?;
         if Some(digest(&bytes, Algorithm::Sha256)?) != row.local.sha256 {
-            return Err(invalid("Le fichier local vient de changer"));
+            return Err(invalid(tr("Le fichier local vient de changer")));
         }
         let local = text(bytes)?;
         let incoming = text(release.read(key.kind)?)?;
@@ -85,7 +85,7 @@ impl Review {
         let merged = if action == Action::Merge {
             let result = self.package.resolve(&self.choices)?;
             if result.is_empty() {
-                return Err(invalid("Le fichier fusionné serait vide"));
+                return Err(invalid(tr("Le fichier fusionné serait vide")));
             }
             Some(Arc::from(result))
         } else {
@@ -230,9 +230,9 @@ impl Review {
                     }));
                     for (choice, title) in [
                         (Choice::Local, "Local"),
-                        (Choice::Incoming, "Dépôt"),
+                        (Choice::Incoming, tr("Dépôt")),
                         (Choice::Base, "Base"),
-                        (Choice::Both, "Local puis dépôt"),
+                        (Choice::Both, tr("Local puis dépôt")),
                     ] {
                         ui.selectable_value(&mut self.choices[self.block], Some(choice), tr(title));
                     }

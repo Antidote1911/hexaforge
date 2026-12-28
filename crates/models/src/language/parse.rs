@@ -3,6 +3,8 @@ mod generic;
 mod modules;
 mod pragmas;
 pub(super) use attributes::{Attributes, Edit, NumberFormat, PatternAttributes};
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 use pragmas::{BitOrder, Pragmas};
 mod flow;
 pub mod highlight;
@@ -190,7 +192,7 @@ fn tokens<'a>(
                     i += 1;
                 }
                 if i + 1 >= b.len() {
-                    return Err(Error::new(at, "Commentaire non terminé"));
+                    return Err(Error::new(at, tr("Commentaire non terminé")));
                 }
                 i += 2;
                 continue;
@@ -211,7 +213,7 @@ fn tokens<'a>(
                             i += 2
                         }
                         Some(b'\n' | b'\r') | None => {
-                            return Err(Error::new(line, "Chaîne non terminée"));
+                            return Err(Error::new(line, tr("Chaîne non terminée")));
                         }
                         _ => i += 1,
                     }
@@ -221,7 +223,7 @@ fn tokens<'a>(
                 && let Some(n) = real_end(&b[i..]) =>
             {
                 if n > 128 {
-                    return Err(Error::new(line, "Nombre réel trop long"));
+                    return Err(Error::new(line, tr("Nombre réel trop long")));
                 }
                 i += n;
             }
@@ -231,7 +233,7 @@ fn tokens<'a>(
                     i += 1;
                 }
                 if i - start > 128 {
-                    return Err(Error::new(line, "Identifiant ou nombre trop long"));
+                    return Err(Error::new(line, tr("Identifiant ou nombre trop long")));
                 }
             }
             b'.' if language == Language::Pattern && b[i..].starts_with(b"...") => i += 3,
@@ -247,15 +249,15 @@ fn tokens<'a>(
             _ => {
                 return Err(Error::new(
                     line,
-                    format!(
-                        "Caractère non pris en charge « {} »",
+                    say!(
+                        "Caractère non pris en charge « {} »" => "Unsupported character “{}”",
                         code[start..].chars().next().unwrap()
                     ),
                 ));
             }
         }
         if result.len() >= 65536 {
-            return Err(Error::new(line, "Limite de 65 536 jetons dépassée"));
+            return Err(Error::new(line, tr("Limite de 65 536 jetons dépassée")));
         }
         budget.charge(line, 128 + i - start)?;
         result.push(Token {
@@ -295,10 +297,10 @@ impl<'a> Parser<'a> {
         let here = self.token();
         Error::new(
             here.line,
-            format!(
-                "{msg} · trouvé « {} »",
+            say!(
+                "{msg} · trouvé « {} »" => "{msg} · found “{}”",
                 if here.text.is_empty() {
-                    "fin du modèle"
+                    tr("fin du modèle")
                 } else {
                     here.text
                 }
@@ -309,13 +311,13 @@ impl<'a> Parser<'a> {
         if self.eat(s) {
             Ok(())
         } else {
-            Err(self.error(&format!("« {s} » attendu")))
+            Err(self.error(&say!("« {s} » attendu" => "Expected “{s}”")))
         }
     }
     fn identifier(&mut self) -> Result<String> {
         let name = self.peek();
         if !name.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_') {
-            return Err(self.error("Identifiant attendu"));
+            return Err(self.error(tr("Identifiant attendu")));
         }
         self.i += 1;
         Ok(name.into())
@@ -356,7 +358,7 @@ impl<'a> Parser<'a> {
     fn number(&mut self) -> Result<u64> {
         let token = self.peek();
         let value =
-            hexaforge_editor::number(token).map_err(|_| self.error("Nombre entier attendu"))?;
+            hexaforge_editor::number(token).map_err(|_| self.error(tr("Nombre entier attendu")))?;
         self.i += 1;
         Ok(value)
     }
@@ -377,7 +379,7 @@ impl<'a> Parser<'a> {
                 token.parse::<f64>().ok()
             }
             .filter(|n| n.is_finite())
-            .ok_or_else(|| self.error("Nombre réel non représentable"))?;
+            .ok_or_else(|| self.error(tr("Nombre réel non représentable")))?;
             self.i += 1;
             return Ok(Value::Real(n));
         }
@@ -402,7 +404,7 @@ impl<'a> Parser<'a> {
         let mut name = self.reference(true)?;
         while self.eat(".") {
             if name.len() > 1024 {
-                return Err(self.error("Chemin de champ trop long"));
+                return Err(self.error(tr("Chemin de champ trop long")));
             }
             name.push('.');
             name.push_str(&self.identifier()?);
@@ -412,7 +414,7 @@ impl<'a> Parser<'a> {
     fn width(&mut self) -> Result<usize> {
         let n = self.number()?;
         if !(1..=64).contains(&n) {
-            return Err(self.error("Largeur de champ attendue entre 1 et 64 bits"));
+            return Err(self.error(tr("Largeur de champ attendue entre 1 et 64 bits")));
         }
         Ok(n as usize)
     }
@@ -442,7 +444,7 @@ impl<'a> Parser<'a> {
         ) {
             return Err(Error::new(
                 line,
-                format!("Instruction « {ty} » non prise en charge"),
+                say!("Instruction « {ty} » non prise en charge" => "Unsupported statement “{ty}”"),
             ));
         }
         self.typed_declaration(ty, top, line, big)
@@ -482,9 +484,9 @@ impl<'a> Parser<'a> {
             self.expect(">")?;
         }
         if !pat && self.peek() == "*" {
-            return Err(
-                self.error("Les pointeurs C ne sont pas pris en charge dans les modèles .bt")
-            );
+            return Err(self.error(tr(
+                "Les pointeurs C ne sont pas pris en charge dans les modèles .bt",
+            )));
         }
         let is_pointer = pat && self.eat("*");
         let unnamed = !pat && self.peek() == ":";
@@ -498,7 +500,7 @@ impl<'a> Parser<'a> {
         if !pat && self.eat("(") && !self.eat(")") {
             loop {
                 if args.len() == 16 {
-                    return Err(self.error("Limite de 16 arguments"));
+                    return Err(self.error(tr("Limite de 16 arguments")));
                 }
                 args.push(self.value()?);
                 if self.eat(")") {
@@ -519,7 +521,7 @@ impl<'a> Parser<'a> {
             None
         };
         if !pat && self.peek() == "[" {
-            return Err(self.error("Tableau multidimensionnel direct non pris en charge · utilisez une structure contenant une ligne"));
+            return Err(self.error(tr("Tableau multidimensionnel direct non pris en charge · utilisez une structure contenant une ligne")));
         }
         let bits = if !pat && count.is_none() && self.eat(":") {
             Some(self.width()?)
@@ -555,7 +557,7 @@ impl<'a> Parser<'a> {
         };
         let mut attrs = self.attributes()?;
         if attrs.pointer_base.is_some() && pointer.is_none() {
-            return Err(self.error("pointer_base exige un pointeur typé"));
+            return Err(self.error(tr("pointer_base exige un pointeur typé")));
         }
         if unnamed {
             attrs.hidden = Some(true);
@@ -578,13 +580,13 @@ impl<'a> Parser<'a> {
     }
     fn members(&mut self) -> Result<Vec<Statement>> {
         if self.group_depth >= 20 {
-            return Err(self.error("Imbrication excessive des types"));
+            return Err(self.error(tr("Imbrication excessive des types")));
         }
         self.group_depth += 1;
         let fields = self.block(Scope::Field, 1)?;
         self.group_depth -= 1;
         if fields.is_empty() && self.language == Language::Pattern {
-            return Err(self.error("Structure vide"));
+            return Err(self.error(tr("Structure vide")));
         }
         Ok(fields)
     }
@@ -631,7 +633,7 @@ impl<'a> Parser<'a> {
             });
         }
         if bits.is_empty() {
-            return Err(self.error("Champ de bits vide"));
+            return Err(self.error(tr("Champ de bits vide")));
         }
         Ok(bits)
     }
@@ -647,7 +649,7 @@ impl<'a> Parser<'a> {
         let kind = self.peek();
         if !matches!(kind, "struct" | "union" | "enum" | "bitfield") {
             if !alias {
-                return Err(self.error("Définition attendue"));
+                return Err(self.error(tr("Définition attendue")));
             }
             let ty = self.type_name()?;
             let name = self.identifier()?;
@@ -701,7 +703,9 @@ impl<'a> Parser<'a> {
                 },
                 fields: self.members()?,
             },
-            _ => return Err(self.error("Syntaxe de champ de bits indisponible pour ce langage")),
+            _ => {
+                return Err(self.error(tr("Syntaxe de champ de bits indisponible pour ce langage")));
+            }
         };
         let name = if alias {
             self.identifier()?
@@ -719,13 +723,13 @@ impl<'a> Parser<'a> {
         self.expect("link")?;
         let library = self.peek();
         if !library.starts_with('"') || library.len() <= 2 || library.len() > 1026 {
-            return Err(self.error("Nom de bibliothèque attendu après #link"));
+            return Err(self.error(tr("Nom de bibliothèque attendu après #link")));
         }
         let library = std::sync::Arc::<str>::from(&library[1..library.len() - 1]);
         self.i += 1;
         while !self.eat("#") {
             if self.peek().is_empty() {
-                return Err(self.error("Bloc #link sans #endlink"));
+                return Err(self.error(tr("Bloc #link sans #endlink")));
             }
             let line = self.token().line;
             let mut result = self.type_name()?;
@@ -734,18 +738,21 @@ impl<'a> Parser<'a> {
                 result.push_str("[]");
             }
             if self.peek() == "*" {
-                return Err(self.error("Retour par pointeur C indisponible dans #link"));
+                return Err(self.error(tr("Retour par pointeur C indisponible dans #link")));
             }
             let name = self.identifier()?;
             let args = self.parameter_list(true)?;
             if !self.eat(";") {
-                return Err(self.error("Prototype sans corps attendu dans #link"));
+                return Err(self.error(tr("Prototype sans corps attendu dans #link")));
             }
             if functions.contains_key(&name) || externals.contains_key(&name) {
-                return Err(Error::new(line, format!("Fonction déjà déclarée · {name}")));
+                return Err(Error::new(
+                    line,
+                    say!("Fonction déjà déclarée · {name}" => "Function already declared · {name}"),
+                ));
             }
             if externals.len() >= 1024 {
-                return Err(Error::new(line, "Limite de 1 024 prototypes externes"));
+                return Err(Error::new(line, tr("Limite de 1 024 prototypes externes")));
             }
             let parameters = args
                 .into_iter()
@@ -798,7 +805,7 @@ impl<'a> Parser<'a> {
                     if pat {
                         let name = self.names.define(self.ahead(1), false);
                         if self.generics.has(&name) || types.contains_key(&name) {
-                            return Err(self.error("Type déjà défini"));
+                            return Err(self.error(tr("Type déjà défini")));
                         }
                         if self.ahead(2) == "<" {
                             self.generic(name)?;
@@ -841,7 +848,7 @@ impl<'a> Parser<'a> {
                     {
                         if script {
                             return Err(
-                                self.error("Déclarez la structure du script avant sa variable")
+                                self.error(tr("Déclarez la structure du script avant sa variable"))
                             );
                         }
                         statements.push(Statement::Read(Box::new(self.typed_declaration(
@@ -858,7 +865,7 @@ impl<'a> Parser<'a> {
                     }
                     definitions.insert(name.clone(), line);
                     if types.insert(name, def).is_some() {
-                        return Err(Error::new(line, "Type déjà défini"));
+                        return Err(Error::new(line, tr("Type déjà défini")));
                     }
                 }
                 "#" if pat => self.pragma(&mut pragmas)?,
@@ -874,7 +881,7 @@ impl<'a> Parser<'a> {
                         name
                     };
                     if externals.contains_key(&name) || functions.insert(name, function).is_some() {
-                        return Err(Error::new(line, "Fonction déjà définie"));
+                        return Err(Error::new(line, tr("Fonction déjà définie")));
                     }
                 }
                 _ => {
@@ -892,7 +899,7 @@ impl<'a> Parser<'a> {
                         _ => None,
                     };
                     if pat && name.is_some_and(|name| !names.insert(name.clone())) {
-                        return Err(Error::new(line, "Nom de variable en double"));
+                        return Err(Error::new(line, tr("Nom de variable en double")));
                     }
                     statements.push(s);
                 }
@@ -901,14 +908,14 @@ impl<'a> Parser<'a> {
         }
         let mut constants = BTreeMap::new();
         if !self.names.outer.is_empty() {
-            return Err(self.error("Espace de noms non terminé"));
+            return Err(self.error(tr("Espace de noms non terminé")));
         }
         budget.charge(1, self.generics.work * 128)?;
         styles.append(&mut self.generics.styles);
         for (name, (line, def)) in self.inline {
             definitions.insert(name.clone(), line);
             if types.insert(name, def).is_some() {
-                return Err(Error::new(line, "Type déjà défini"));
+                return Err(Error::new(line, tr("Type déjà défini")));
             }
         }
         if self.language == Language::Pattern {
@@ -927,7 +934,7 @@ impl<'a> Parser<'a> {
                 {
                     return Err(Error::new(
                         line,
-                        format!("Définition manquante ou incompatible pour « {name} »"),
+                        say!("Définition manquante ou incompatible pour « {name} »" => "Missing or incompatible definition for “{name}”"),
                     ));
                 }
             }
@@ -1031,7 +1038,7 @@ pub(super) fn expression(code: &str, language: Language, budget: &mut Budget<'_>
     let mut parser = parser(code, language, budget)?;
     let value = parser.value()?;
     if !parser.peek().is_empty() {
-        return Err(parser.error("Fin de l’expression attendue"));
+        return Err(parser.error(tr("Fin de l’expression attendue")));
     }
     Ok(value)
 }

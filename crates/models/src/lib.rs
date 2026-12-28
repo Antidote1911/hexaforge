@@ -4,6 +4,8 @@ mod controls;
 pub use controls::{Change, Control};
 mod formats;
 pub mod language;
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 use hexaforge_core::{Document, Snapshot};
 use hexaforge_editor::inspector::Kind;
 use std::{io, ops::Range};
@@ -47,7 +49,7 @@ impl Model {
                 ..,
             ] => Ok(Self::Wave),
             [b'P', b'K', 3, 4, ..] | [b'P', b'K', 5, 6, ..] => Ok(Self::Zip),
-            _ => Err(invalid("Aucune signature BMP, WAVE ou ZIP reconnue")),
+            _ => Err(invalid(tr("Aucune signature BMP, WAVE ou ZIP reconnue"))),
         }
     }
 }
@@ -190,7 +192,7 @@ impl Field {
             return;
         }
         let size = span.end - span.start;
-        let mut f = Self::new(name, span, "octets", format!("{size} o"));
+        let mut f = Self::new(tr(name), span, tr("octets"), say!("{size} o" => "{size} B"));
         f.color = [222, 166, 110];
         self.children.push(f);
     }
@@ -206,7 +208,7 @@ pub struct Report {
 impl Report {
     pub fn read(doc: &Document, requested: Model, range: Range<u64>) -> io::Result<Self> {
         if range.start >= range.end || range.end > doc.len() {
-            return Err(invalid("Plage du modèle invalide"));
+            return Err(invalid(tr("Plage du modèle invalide")));
         }
         let src = Reader {
             source: doc.snapshot(),
@@ -226,7 +228,9 @@ impl Report {
             Model::Zip => formats::zip(&src, &mut root)?,
             Model::Auto => unreachable!(),
             Model::Source(_) => {
-                return Err(invalid("Relancez le modèle pour actualiser les résultats"));
+                return Err(invalid(tr(
+                    "Relancez le modèle pour actualiser les résultats",
+                )));
             }
         }
         root.paths("");
@@ -254,7 +258,7 @@ impl Reader<'_> {
     fn checked_end(&self, pos: u64, n: u64) -> io::Result<u64> {
         pos.checked_add(n)
             .filter(|&end| pos >= self.base && end <= self.end)
-            .ok_or_else(|| invalid(&format!("Champ tronqué à 0x{pos:X} ({n} octets attendus)")))
+            .ok_or_else(|| invalid(&say!("Champ tronqué à 0x{pos:X} ({n} octets attendus)" => "Truncated field at 0x{pos:X} ({n} bytes expected)")))
     }
     fn bytes(&self, pos: u64, n: u64) -> io::Result<Vec<u8>> {
         self.source.slice(pos..self.checked_end(pos, n)?)
@@ -267,15 +271,16 @@ impl Reader<'_> {
     ) -> io::Result<Field> {
         let width = fields.iter().map(|(_, ty, _)| ty.width() as u64).sum();
         let data = self.bytes(start, width)?;
-        let mut parent = Field::group(name, start..start + width);
+        let mut parent = Field::group(tr(&name.into()), start..start + width);
         let mut at = 0;
         for &(name, ty, comment) in fields {
+            let (name, comment) = (tr(name), tr(comment));
             let end = at + ty.width();
             let bytes = &data[at..end];
             let kind = ty.kind();
             let value = if let Some(kind) = kind {
                 kind.decode(bytes, false)
-                    .ok_or_else(|| invalid("Valeur non décodable"))?
+                    .ok_or_else(|| invalid(tr("Valeur non décodable")))?
             } else {
                 String::from_utf8_lossy(bytes).into_owned()
             };

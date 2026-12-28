@@ -1,6 +1,7 @@
 //! Rebuild from resource directories and the installation receipts. Never
 //! follow links, recurse into arbitrary trees, or adopt an unmanaged file.
 use super::*;
+use crate::interface::tr;
 
 pub(super) const KINDS: [Kind; 10] = [
     Kind::Model,
@@ -66,7 +67,7 @@ fn collect(dir: &Path, mode: Directory, keys: &mut BTreeSet<Key>) -> io::Result<
         if key.check().is_ok() {
             keys.insert(key);
             if keys.len() > MAX_ITEMS {
-                return Err(invalid("Plus de 4 096 ressources locales"));
+                return Err(invalid(tr("Plus de 4 096 ressources locales")));
             }
         }
     }

@@ -1,4 +1,5 @@
 use super::*;
+use hexaforge_core::language::tr;
 
 impl Parser<'_> {
     pub(super) fn choices(&mut self, scope: Scope, depth: usize) -> Result<Control> {
@@ -7,7 +8,7 @@ impl Parser<'_> {
         let mut subjects = vec![self.value()?];
         while self.eat(",") {
             if subjects.len() >= 16 {
-                return Err(self.error("Limite de 16 valeurs dans match"));
+                return Err(self.error(tr("Limite de 16 valeurs dans match")));
             }
             subjects.push(self.value()?);
         }
@@ -18,7 +19,7 @@ impl Parser<'_> {
         while !self.eat("}") {
             let line = self.token().line;
             if cases.len() >= 256 {
-                return Err(self.error("Limite de 256 cas dans match"));
+                return Err(self.error(tr("Limite de 256 cas dans match")));
             }
             self.expect("(")?;
             let mut tests = Vec::new();
@@ -30,7 +31,7 @@ impl Parser<'_> {
                 if !self.eat("_") {
                     loop {
                         if alternatives.len() >= 64 {
-                            return Err(self.error("Limite de 64 alternatives par valeur"));
+                            return Err(self.error(tr("Limite de 64 alternatives par valeur")));
                         }
                         // Stop at the case separator '|'. Parentheses still allow
                         // a full expression, including a bitwise OR.
@@ -53,7 +54,7 @@ impl Parser<'_> {
             let body = self.body(scope, depth)?;
             if tests.iter().all(Vec::is_empty) {
                 if fallback.replace(body).is_some() {
-                    return Err(Error::new(line, "Cas par défaut en double dans match"));
+                    return Err(Error::new(line, tr("Cas par défaut en double dans match")));
                 }
             } else {
                 cases.push(Case { line, tests, body });

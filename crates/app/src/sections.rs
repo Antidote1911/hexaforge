@@ -1,3 +1,4 @@
+use crate::interface::tr;
 use crate::{App, Tab, addressing::Base, theme::*, timeline::TabId};
 use eframe::egui::*;
 use hexaforge_core::{Access, Document, Snapshot};
@@ -13,7 +14,7 @@ pub struct Source {
 impl Source {
     pub fn show(&self, ui: &mut Ui) -> bool {
         ui.horizontal_wrapped(|ui| {
-            ui.colored_label(colors().accent, "Vue de plage");
+            ui.colored_label(colors().accent, tr("Vue de plage"));
             ui.separator();
             ui.add(Label::new(&self.name).truncate());
             ui.label(mono(
@@ -24,8 +25,8 @@ impl Source {
                 ),
                 colors().text,
             ));
-            ui.label(small("Instantané en lecture seule"));
-            ui.button("Revoir dans la source").clicked()
+            ui.label(small(tr("Instantané en lecture seule")));
+            ui.button(tr("Revoir dans la source")).clicked()
         })
         .inner
     }
@@ -33,7 +34,7 @@ impl Source {
 impl Tab {
     fn section(&self, range: Range<u64>, alias: String) -> io::Result<Tab> {
         if range.is_empty() || range.end > self.doc.len() {
-            return Err(io::Error::other("Plage vide ou hors du document"));
+            return Err(io::Error::other(tr("Plage vide ou hors du document")));
         }
         let source = self.doc.snapshot();
         let data = source.subrange(range.clone())?;
@@ -78,16 +79,16 @@ impl App {
             .tabs
             .iter()
             .position(|t| t.id == source.tab)
-            .ok_or_else(|| io::Error::other("L’onglet source a été fermé"))?;
+            .ok_or_else(|| io::Error::other(tr("L’onglet source a été fermé")))?;
         if !self.tabs[index].doc.snapshot().same_root(&source.snapshot) {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "La source a changé depuis la création de cette vue",
-            ));
+            )));
         }
         let span = source.span.clone();
         let t = &mut self.tabs[index];
         t.cursor.select(span);
-        t.reason = Some("Source de la plage");
+        t.reason = Some(tr("Source de la plage"));
         self.active = index;
         Ok(())
     }

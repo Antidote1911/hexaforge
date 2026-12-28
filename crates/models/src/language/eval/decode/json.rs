@@ -1,10 +1,11 @@
 use super::*;
+use hexaforge_core::language::tr;
 
 impl Reader<'_, '_> {
     fn json_string(&mut self) -> Result<String> {
         let start = self.pos;
         if !self.eat(b'"') {
-            return Err(self.bad("Chaîne JSON attendue"));
+            return Err(self.bad(tr("Chaîne JSON attendue")));
         }
         loop {
             match self.byte()? {
@@ -15,19 +16,19 @@ impl Reader<'_, '_> {
                 _ => {}
             }
             if self.pos - start > 6 * self.budget.limits.value_bytes.min(65536) + 1 {
-                return Err(self.limit("Chaîne JSON trop longue"));
+                return Err(self.limit(tr("Chaîne JSON trop longue")));
             }
         }
         let value: String = serde_json::from_slice(&self.data[start..self.pos])
-            .map_err(|_| self.bad("Chaîne JSON invalide"))?;
+            .map_err(|_| self.bad(tr("Chaîne JSON invalide")))?;
         self.bound(value.len() as u64)?;
         Ok(value)
     }
 
     pub(super) fn number(&self, f: &mut Field, raw: &[u8]) -> Result<()> {
         self.bound(raw.len() as u64)?;
-        let n: serde_json::Number =
-            serde_json::from_slice(raw).map_err(|_| self.bad("Nombre invalide ou hors limites"))?;
+        let n: serde_json::Number = serde_json::from_slice(raw)
+            .map_err(|_| self.bad(tr("Nombre invalide ou hors limites")))?;
         if let Some(i) = n.as_i64() {
             integer(f, i.into());
         } else if let Some(u) = n.as_u64() {
@@ -51,7 +52,7 @@ impl Reader<'_, '_> {
                             let name = self.json_string()?;
                             self.skip(Wire::Json);
                             if !self.eat(b':') {
-                                return Err(self.bad("Séparateur de clé manquant"));
+                                return Err(self.bad(tr("Séparateur de clé manquant")));
                             }
                             self.skip(Wire::Json);
                             Some(name)
@@ -64,7 +65,7 @@ impl Reader<'_, '_> {
                             break;
                         }
                         if !self.eat(b',') {
-                            return Err(self.bad("Virgule ou fin de collection attendue"));
+                            return Err(self.bad(tr("Virgule ou fin de collection attendue")));
                         }
                         self.skip(Wire::Json);
                     }
@@ -85,7 +86,7 @@ impl Reader<'_, '_> {
             Some(b't') if self.take(4)? == b"true" => boolean(f, true),
             Some(b'f') if self.take(5)? == b"false" => boolean(f, false),
             Some(b'n') if self.take(4)? == b"null" => set(f, "null", "null"),
-            _ => return Err(self.bad("Valeur JSON attendue")),
+            _ => return Err(self.bad(tr("Valeur JSON attendue"))),
         }
         Ok(())
     }

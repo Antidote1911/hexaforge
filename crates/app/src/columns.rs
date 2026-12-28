@@ -1,3 +1,5 @@
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{Action, Tab, theme::*};
 use eframe::egui::*;
 use hexaforge_core::Document;
@@ -15,9 +17,9 @@ pub struct Columns {
 }
 pub fn grid_point(at: u64, page: &Range<u64>, cols: u64) -> io::Result<Point> {
     if cols == 0 || !page.contains(&at) {
-        return Err(io::Error::other(
+        return Err(io::Error::other(tr(
             "Sélectionnez des octets dans la page affichée",
-        ));
+        )));
     }
     let rel = at - page.start;
     Ok(Point {
@@ -60,15 +62,19 @@ impl Columns {
         ui.horizontal_wrapped(|ui| {
             if ui
                 .button("×")
-                .on_hover_text("Quitter le mode colonnes · Échap")
+                .on_hover_text(tr("Quitter le mode colonnes · Échap"))
                 .clicked()
             {
                 *action = Some(Action::Rectangle);
             }
-            ui.label(RichText::new("Colonnes").color(colors().accent).strong());
+            ui.label(
+                RichText::new(tr("Colonnes"))
+                    .color(colors().accent)
+                    .strong(),
+            );
             ui.label(mono(
-                format!(
-                    "{} ligne{} · {} octet{}",
+                say!(
+                    "{} ligne{} · {} octet{}" => "{} row{} · {} byte{}",
                     block.rows(),
                     if block.rows() > 1 { "s" } else { "" },
                     block.size(),
@@ -76,20 +82,20 @@ impl Columns {
                 ),
                 colors().value,
             ));
-            if ui.button("Copier").clicked() {
+            if ui.button(tr("Copier")).clicked() {
                 *action = Some(Action::Copy);
             }
             if ui
-                .add_enabled(write, Button::new("Coller par ligne"))
+                .add_enabled(write, Button::new(tr("Coller par ligne")))
                 .clicked()
             {
                 *action = Some(Action::Paste);
             }
             ui.separator();
             ui.label(small(if block.encoding.is_some() {
-                "Saisie commune · une ligne ou une par rangée · Échap pour quitter"
+                tr("Saisie commune · une ligne ou une par rangée · Échap pour quitter")
             } else {
-                "Saisie commune · collage en hexadécimal · Échap pour quitter"
+                tr("Saisie commune · collage en hexadécimal · Échap pour quitter")
             }));
         });
     }
@@ -157,7 +163,7 @@ impl Tab {
     }
     pub fn column_paste(&mut self, text: &str, raw_text: bool) -> io::Result<()> {
         if self.save.is_some() {
-            return Err(io::Error::other("Enregistrement en cours"));
+            return Err(io::Error::other(tr("Enregistrement en cours")));
         }
         let Some(block) = &self.columns.block else {
             return Ok(());
@@ -176,7 +182,7 @@ impl Tab {
     }
     pub fn column_delete(&mut self) -> io::Result<()> {
         if self.save.is_some() {
-            return Err(io::Error::other("Enregistrement en cours"));
+            return Err(io::Error::other(tr("Enregistrement en cours")));
         }
         let Some(block) = &self.columns.block else {
             return Ok(());
@@ -192,7 +198,7 @@ impl Tab {
             return Ok(());
         };
         if self.save.is_some() || !self.doc.capabilities().editable() {
-            return Err(io::Error::other("Saisie indisponible"));
+            return Err(io::Error::other(tr("Saisie indisponible")));
         }
         let bytes = if let Some(enc) = block.encoding {
             enc.bytes(text)?

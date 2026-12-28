@@ -1,5 +1,6 @@
 use super::syntax::Syntax;
 use super::*;
+use crate::interface::say;
 use crate::{interface::tr, theme::*, widgets};
 use eframe::egui::*;
 
@@ -228,26 +229,26 @@ impl Tab {
         v.sync(&self.doc)?;
         let Some(idx) = v.index.clone() else {
             if let Some(job) = v.job.as_ref() {
-                ui.horizontal(|ui| widgets::progress(ui, "Indexation des lignes", job));
+                ui.horizontal(|ui| widgets::progress(ui, tr("Indexation des lignes"), job));
                 ui.ctx()
                     .request_repaint_after(std::time::Duration::from_millis(32));
             } else {
                 ui.colored_label(colors().warning, &v.error);
-                if ui.button("Réessayer").clicked() {
+                if ui.button(tr("Réessayer")).clicked() {
                     v.pending = None;
                 }
             }
             return Ok(());
         };
         if v.resolve_line(&idx, &mut self.cursor)? {
-            self.reason = Some("Ligne de commande");
+            self.reason = Some(tr("Ligne de commande"));
         }
         v.tree.sync(ui.ctx(), &idx, syntax, &mut v.code);
         if let Some(range) = v.tree.panel(ui, syntax, self.cursor.selected_or_byte(len)) {
             self.columns = Default::default();
             self.cursor.select(range);
             v.selection = None;
-            self.reason = Some("Arbre syntaxique");
+            self.reason = Some(tr("Arbre syntaxique"));
         }
         let active = idx.locate(v.caret(&self.cursor, len))?;
         let horizontal = idx.max_width > width;
@@ -566,7 +567,7 @@ impl Tab {
                                 painter.text(
                                     pos2(x0 + row.width as f32 * cell_width + 14., mid.y),
                                     Align2::LEFT_CENTER,
-                                    format!("…  {n} ligne{}", if n > 1 { "s" } else { "" }),
+                                    say!("…  {n} ligne{}" => "…  {n} line{}", if n > 1 { "s" } else { "" }),
                                     text_font(12.),
                                     colors().muted,
                                 );
@@ -718,20 +719,20 @@ impl Tab {
         let detected = self.detected_syntax();
         let v = &mut self.text;
         let old = v.layout();
-        ui.menu_button(mono(v.encoding.name(), colors().muted), |ui| {
-            ui.label(small("Interprétation des octets"));
+        ui.menu_button(mono(tr(v.encoding.name()), colors().muted), |ui| {
+            ui.label(small(tr("Interprétation des octets")));
             if let Some(e) = crate::encodings::menu(ui, Some(v.encoding), &Encoding::ALL) {
                 v.encoding = e;
             }
         });
         let name = v.syntax.unwrap_or(detected).name();
         ui.menu_button(mono(name, colors().value), |ui| {
-            ui.label(small("Coloration syntaxique"));
+            ui.label(small(tr("Coloration syntaxique")));
             if ui
                 .selectable_value(
                     &mut v.syntax,
                     None,
-                    format!("Automatique · {}", detected.name()),
+                    say!("Automatique · {}" => "Automatic · {}", detected.name()),
                 )
                 .clicked()
             {
@@ -758,9 +759,9 @@ impl Tab {
         {
             let preferred = idx.preferred();
             let current = match idx.breaks.iter().filter(|&&n| n > 0).count() {
-                0 => "Sans fin",
+                0 => tr("Sans fin"),
                 1 => end_label(preferred),
-                _ => "Mixtes",
+                _ => tr("Mixtes"),
             };
             let label = if v.new_line == Ending::Keep {
                 current.to_owned()
@@ -768,12 +769,12 @@ impl Tab {
                 format!("{current} → {}", end_label(v.new_line))
             };
             ui.menu_button(mono(label, colors().muted), |ui| {
-                ui.label(small("Fin de ligne insérée par Entrée"));
+                ui.label(small(tr("Fin de ligne insérée par Entrée")));
                 if ui
                     .selectable_value(
                         &mut v.new_line,
                         Ending::Keep,
-                        format!("Automatique · {}", end_label(preferred)),
+                        say!("Automatique · {}" => "Automatic · {}", end_label(preferred)),
                     )
                     .clicked()
                 {
@@ -794,7 +795,7 @@ impl Tab {
                 if ui
                     .add_enabled(
                         self.doc.capabilities().overwrite && self.save.is_none(),
-                        Button::new("Convertir le texte existant…"),
+                        Button::new(tr("Convertir le texte existant…")),
                     )
                     .clicked()
                 {
@@ -804,8 +805,12 @@ impl Tab {
             });
         }
         ui.menu_button(mono(format!("Tab {}", v.tab), colors().muted), |ui| {
-            ui.label(small("Largeur des tabulations"));
-            ui.add(DragValue::new(&mut v.tab).range(1..=16).suffix(" colonnes"));
+            ui.label(small(tr("Largeur des tabulations")));
+            ui.add(
+                DragValue::new(&mut v.tab)
+                    .range(1..=16)
+                    .suffix(tr(" colonnes")),
+            );
             ui.horizontal(|ui| {
                 for n in [2, 4, 8] {
                     if ui.selectable_value(&mut v.tab, n, n.to_string()).clicked() {

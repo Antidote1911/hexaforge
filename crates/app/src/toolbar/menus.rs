@@ -125,10 +125,10 @@ impl Menu {
     }
     fn edit(&mut self, ui: &mut Ui, keys: &Keys, height: f32) {
         ui.horizontal_wrapped(|ui| {
-            ui.label(small("Emplacement"));
+            ui.label(small(tr("Emplacement")));
             ComboBox::from_id_salt("place")
                 .width(166.)
-                .selected_text(self.place.label())
+                .selected_text(tr(self.place.label()))
                 .show_ui(ui, |ui| {
                     for p in [
                         Place::Editor,
@@ -141,16 +141,16 @@ impl Menu {
                         Place::Display,
                         Place::Tools,
                     ] {
-                        ui.selectable_value(&mut self.place, p, p.label());
+                        ui.selectable_value(&mut self.place, p, tr(p.label()));
                     }
                 });
-            ui.label(small("Nom"));
+            ui.label(small(tr("Nom")));
             ui.add(
                 TextEdit::singleline(&mut self.name)
                     .char_limit(48)
                     .desired_width(159.),
             );
-            ui.menu_button("Ajouter…", |ui| {
+            ui.menu_button(tr("Ajouter…"), |ui| {
                 ui.set_width(300.);
                 let mut commands = keys.catalog().collect::<Vec<_>>();
                 commands.sort_by_key(|(_, name, _)| name.to_lowercase());
@@ -172,7 +172,7 @@ impl Menu {
                 });
             });
         });
-        ui.label(small("Donnez le même nom de sous-menu aux commandes à regrouper. Un champ vide conserve le libellé ou le niveau d’origine."));
+        ui.label(small(tr("Donnez le même nom de sous-menu aux commandes à regrouper. Un champ vide conserve le libellé ou le niveau d’origine.")));
         ui.separator();
         let mut movement = None;
         let mut remove = None;
@@ -188,7 +188,7 @@ impl Menu {
                     .striped(true)
                     .show(ui, |ui| {
                         for name in ["COMMANDE", "LIBELLÉ", "SOUS-MENU", "ORDRE"] {
-                            ui.label(small(name));
+                            ui.label(small(tr(name)));
                         }
                         ui.end_row();
                         for (i, entry) in self.items.iter_mut().enumerate() {
@@ -205,7 +205,8 @@ impl Menu {
                                 Layout::left_to_right(Align::Center),
                                 |ui| {
                                     ui.set_width(164.);
-                                    ui.add(Label::new(name).truncate()).on_hover_text(name);
+                                    ui.add(Label::new(crate::interface::command(name)).truncate())
+                                        .on_hover_text(crate::interface::command(name));
                                 },
                             );
                             ui.add_enabled(
@@ -223,13 +224,16 @@ impl Menu {
                                     .char_limit(48),
                             );
                             ui.horizontal(|ui| {
-                                if ui.add_enabled(i > 0, Button::new("Haut")).clicked() {
+                                if ui.add_enabled(i > 0, Button::new(tr("Haut"))).clicked() {
                                     movement = Some((i, i - 1));
                                 }
-                                if ui.add_enabled(i + 1 < count, Button::new("Bas")).clicked() {
+                                if ui
+                                    .add_enabled(i + 1 < count, Button::new(tr("Bas")))
+                                    .clicked()
+                                {
                                     movement = Some((i, i + 1));
                                 }
-                                if ui.button("×").on_hover_text("Retirer").clicked() {
+                                if ui.button("×").on_hover_text(tr("Retirer")).clicked() {
                                     remove = Some(i);
                                 }
                             });
@@ -237,7 +241,7 @@ impl Menu {
                         }
                     });
                 if count == 0 {
-                    ui.label(small("Utilisez Ajouter pour choisir une commande."));
+                    ui.label(small(tr("Utilisez Ajouter pour choisir une commande.")));
                 }
             });
         if let Some((a, b)) = movement {
@@ -382,7 +386,9 @@ impl Menus {
         let mut names = std::collections::BTreeSet::new();
         for m in &self.0 {
             if m.name.trim().is_empty() || !names.insert(m.name.trim().to_lowercase()) {
-                return Err(io::Error::other("Chaque menu doit avoir un nom distinct"));
+                return Err(io::Error::other(tr(
+                    "Chaque menu doit avoir un nom distinct",
+                )));
             }
         }
         Ok(())
@@ -399,7 +405,7 @@ impl Menus {
                         }
                     });
             }
-            if ui.button("Nouveau menu").clicked() {
+            if ui.button(tr("Nouveau menu")).clicked() {
                 *index = self.0.len();
                 let mut n = *index + 1;
                 while self.0.iter().any(|m| m.name == format!("Menu {n}")) {
@@ -411,19 +417,22 @@ impl Menus {
                     items: Vec::new(),
                 });
             }
-            if ui.add_enabled(*index > 0, Button::new("Haut")).clicked() {
+            if ui
+                .add_enabled(*index > 0, Button::new(tr("Haut")))
+                .clicked()
+            {
                 self.0.swap(*index, *index - 1);
                 *index -= 1;
             }
             if ui
-                .add_enabled(*index + 1 < self.0.len(), Button::new("Bas"))
+                .add_enabled(*index + 1 < self.0.len(), Button::new(tr("Bas")))
                 .clicked()
             {
                 self.0.swap(*index, *index + 1);
                 *index += 1;
             }
             if ui
-                .add_enabled(!self.0.is_empty(), Button::new("Supprimer"))
+                .add_enabled(!self.0.is_empty(), Button::new(tr("Supprimer")))
                 .clicked()
             {
                 self.0.remove(*index);

@@ -1,4 +1,6 @@
 use super::*;
+use crate::interface::say;
+use crate::interface::tr;
 use hexaforge_models::language::highlight::{self, Program, Span, Tint};
 use std::{
     fs::File,
@@ -32,9 +34,9 @@ fn color(tint: Tint) -> Color32 {
 }
 fn load(path: &Path) -> io::Result<String> {
     if !path.metadata()?.is_file() {
-        return Err(io::Error::other(
+        return Err(io::Error::other(tr(
             "Choisissez un fichier de modèle ordinaire",
-        ));
+        )));
     }
     let mut text = String::new();
     File::open(path)?
@@ -85,7 +87,7 @@ impl Highlighter {
             self.due = None;
             let source = Arc::clone(idx);
             let rules = Arc::clone(program);
-            self.job = Some(Job::named("Coloration par modèle", move |progress| {
+            self.job = Some(Job::named(tr("Coloration par modèle"), move |progress| {
                 rules.paint(
                     &source.source,
                     source.layout.encoding,
@@ -106,29 +108,30 @@ impl Highlighter {
     }
     pub fn controls(&mut self, ui: &mut Ui) {
         ui.separator();
-        ui.label(small("COLORATION PAR MODÈLE"));
+        ui.label(small(tr("COLORATION PAR MODÈLE")));
         ui.horizontal_wrapped(|ui| {
             if ui
-                .button("Charger un modèle…")
-                .on_hover_text("Modèle de syntaxe UTF-8 avec HighlightLineRealtime")
+                .button(tr("Charger un modèle…"))
+                .on_hover_text(tr("Modèle de syntaxe UTF-8 avec HighlightLineRealtime"))
                 .clicked()
                 && let Some(file) = crate::locations::Syntax
                     .dialog()
-                    .add_filter("Modèles de coloration", &["bt"])
+                    .add_filter(tr("Modèles de coloration"), &["bt"])
                     .pick_file()
             {
                 self.select(Some(file));
                 ui.ctx().request_repaint();
             }
-            if ui.button("Exemple · journal").clicked() {
+            if ui.button(tr("Exemple · journal")).clicked() {
                 self.select(None);
                 ui.ctx().request_repaint();
             }
-            if self.path.is_some() && ui.button("Relire").clicked() {
+            if self.path.is_some() && ui.button(tr("Relire")).clicked() {
                 self.select(self.path.clone());
                 ui.ctx().request_repaint();
             }
-            if (self.program.is_some() || self.path.is_some()) && ui.button("Retirer").clicked() {
+            if (self.program.is_some() || self.path.is_some()) && ui.button(tr("Retirer")).clicked()
+            {
                 *self = Default::default();
             }
         });
@@ -141,8 +144,8 @@ impl Highlighter {
                 .unwrap_or("journal.bt");
             ui.horizontal_wrapped(|ui| {
                 ui.label(mono(name, colors().accent));
-                ui.label(small(format!(
-                    "{} règles   ·   {} plages",
+                ui.label(small(say!(
+                    "{} règles   ·   {} plages" => "{} rules   ·   {} ranges",
                     p.count(),
                     self.ranges.len()
                 )));
@@ -154,7 +157,7 @@ impl Highlighter {
         if !self.error.is_empty() {
             ui.colored_label(colors().warning, &self.error);
         } else if self.program.is_none() {
-            ui.label(small("Les règles HighlightLineRealtime colorent le texte de cette vue sans modifier ses octets."));
+            ui.label(small(tr("Les règles HighlightLineRealtime colorent le texte de cette vue sans modifier ses octets.")));
         }
     }
 }

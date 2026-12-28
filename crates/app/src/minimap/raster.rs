@@ -1,4 +1,5 @@
 use super::options::{Mode, Palette, Settings};
+use crate::interface::tr;
 use eframe::egui::{Color32, ColorImage};
 use hexaforge_core::Snapshot;
 use std::{io, ops::Range};
@@ -192,7 +193,7 @@ pub fn render(
         if i % 64 == 0 && !progress(i as u64, count) {
             return Err(io::Error::new(
                 io::ErrorKind::Interrupted,
-                "Mini-carte annulée",
+                tr("Mini-carte annulée"),
             ));
         }
         let start = g.at(i);

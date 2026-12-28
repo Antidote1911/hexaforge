@@ -1,5 +1,6 @@
 //! Sampled byte relationships. The file is never flattened, including across unmapped runs.
 use crate::Snapshot;
+use crate::language::tr;
 use std::{io, ops::Range};
 
 #[derive(Default, Clone, Copy)]
@@ -38,7 +39,7 @@ impl Relations {
         let runs = source.mapped_ranges(range)?;
         let total: u64 = runs.iter().map(|r| r.end - r.start).sum();
         if total == 0 {
-            return Err(io::Error::other("Aucun octet lisible à analyser"));
+            return Err(io::Error::other(tr("Aucun octet lisible à analyser")));
         }
         let sampled = if limit == 0 { total } else { limit.min(total) };
         let windows = if sampled == total {
@@ -69,7 +70,7 @@ impl Relations {
                 if !progress(done, sampled) {
                     return Err(io::Error::new(
                         io::ErrorKind::Interrupted,
-                        "Analyse des paires annulée",
+                        tr("Analyse des paires annulée"),
                     ));
                 }
                 while index - base >= runs[region].end - runs[region].start {

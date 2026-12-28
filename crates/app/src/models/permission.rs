@@ -1,4 +1,5 @@
 use super::*;
+use crate::interface::say;
 mod native;
 pub(super) use native::Native;
 pub(super) mod policy;
@@ -81,17 +82,19 @@ pub(crate) fn load_source(base: &Path, relative: &Path, files: &mut Sources) -> 
     let file = open_relative(base, relative)?;
     let metadata = file.metadata()?;
     if !metadata.is_file() {
-        return Err(io::Error::other("L’inclusion exige un fichier ordinaire"));
+        return Err(io::Error::other(tr(
+            "L’inclusion exige un fichier ordinaire",
+        )));
     }
     let remaining =
         language::MAX_SOURCE.saturating_sub(files.values().map(String::len).sum::<usize>());
     if metadata.len() > remaining as u64 {
-        return Err(io::Error::other("Inclusions limitées à 1 Mio"));
+        return Err(io::Error::other(tr("Inclusions limitées à 1 Mio")));
     }
     let mut text = String::new();
     file.take(remaining as u64 + 1).read_to_string(&mut text)?;
     if text.len() > remaining {
-        return Err(io::Error::other("Inclusions limitées à 1 Mio"));
+        return Err(io::Error::other(tr("Inclusions limitées à 1 Mio")));
     }
     files.insert(relative.to_path_buf(), text);
     Ok(())
@@ -119,7 +122,7 @@ pub(super) fn open_relative(base: &Path, relative: &Path) -> io::Result<File> {
             .components()
             .any(|c| !matches!(c, Component::Normal(_)))
     {
-        return Err(io::Error::other("Chemin d’inclusion interdit"));
+        return Err(io::Error::other(tr("Chemin d’inclusion interdit")));
     }
     #[cfg(unix)]
     {
@@ -148,9 +151,9 @@ pub(super) fn open_relative(base: &Path, relative: &Path) -> io::Result<File> {
         for c in relative.components() {
             path.push(c);
             if std::fs::symlink_metadata(&path)?.is_symlink() {
-                return Err(io::Error::other(
+                return Err(io::Error::other(tr(
                     "Lien symbolique interdit pour une inclusion",
-                ));
+                )));
             }
         }
         File::open(path)
@@ -179,7 +182,7 @@ impl Input {
         let destinations = self.destinations.clone();
         let warnings = self.warnings;
         Job::classified(
-            "Évaluation du modèle",
+            tr("Évaluation du modèle"),
             |step| match step {
                 Step::Evaluate(Ok(_)) => crate::job::Outcome::Success,
                 Step::Evaluate(Err(e)) => crate::job::Outcome::Failed(e.to_string()),
@@ -189,9 +192,9 @@ impl Input {
                 source.check_sources()?;
                 data.check_sources()?;
                 let code = String::from_utf8(source.slice(0..source.len())?)
-                    .map_err(|_| io::Error::other("Le modèle doit être encodé en UTF-8"))?;
+                    .map_err(|_| io::Error::other(tr("Le modèle doit être encodé en UTF-8")))?;
                 if !progress(0, 1) {
-                    return Err(io::Error::other("Évaluation interrompue"));
+                    return Err(io::Error::other(tr("Évaluation interrompue")));
                 }
                 let files = approved
                     .map(PendingRead::read)
@@ -202,11 +205,13 @@ impl Input {
                     Err(include::Issue::Invalid(e)) => return Ok(Step::Evaluate(Err(e))),
                     Err(include::Issue::Include(request)) => {
                         let main = path.ok_or_else(|| {
-                            io::Error::other("Enregistrez le modèle pour résoudre ses inclusions")
+                            io::Error::other(tr(
+                                "Enregistrez le modèle pour résoudre ses inclusions",
+                            ))
                         })?;
                         let base = main
                             .parent()
-                            .ok_or_else(|| io::Error::other("Dossier du modèle introuvable"))?
+                            .ok_or_else(|| io::Error::other(tr("Dossier du modèle introuvable")))?
                             .to_owned();
                         return Ok(Step::Permission(PendingRead {
                             main,
@@ -248,8 +253,8 @@ impl Input {
                         .find(|t| t.index == index)
                         .cloned()
                         .ok_or_else(|| {
-                            io::Error::other(format!(
-                                "FPrintf · onglet {index} indisponible ou protégé"
+                            io::Error::other(say!(
+                                "FPrintf · onglet {index} indisponible ou protégé" => "FPrintf · tab {index} unavailable or protected"
                             ))
                         })?;
                     return Ok(Step::Write(Box::new(PendingWrite {
@@ -258,7 +263,9 @@ impl Input {
                         text,
                         report: Arc::new(result.unwrap()),
                         fingerprint: gate
-                            .ok_or_else(|| io::Error::other("FPrintf · autorisation indisponible"))?
+                            .ok_or_else(|| {
+                                io::Error::other(tr("FPrintf · autorisation indisponible"))
+                            })?
                             .fingerprint,
                         answer: None,
                         remember: false,
@@ -274,9 +281,9 @@ impl Runner {
         let last = self
             .last
             .as_ref()
-            .ok_or_else(|| io::Error::other("Modèle arrêté"))?;
+            .ok_or_else(|| io::Error::other(tr("Modèle arrêté")))?;
         if !last.same(&self.capture(tabs)?) {
-            return Err(io::Error::other("Modèle ou données modifiés"));
+            return Err(io::Error::other(tr("Modèle ou données modifiés")));
         }
         last.data.check_sources()?;
         if let Some((_, source)) = &last.source {
@@ -329,7 +336,7 @@ impl Runner {
         if let Err(e) = self.verify_inputs(tabs) {
             self.debug = None;
             self.log(
-                format!("Source ou cible modifiée · lecture annulée · {e}"),
+                say!("Source ou cible modifiée · lecture annulée · {e}" => "Source or target changed · read canceled · {e}"),
                 true,
             );
             return;
@@ -344,7 +351,10 @@ impl Runner {
                 Decision::Deny
             };
             if let Err(e) = self.policy.remember(pending.key(), decision) {
-                self.log(format!("Décision non enregistrée · {e}"), true);
+                self.log(
+                    say!("Décision non enregistrée · {e}" => "Decision not saved · {e}"),
+                    true,
+                );
                 self.debug = None;
                 return;
             }
@@ -353,7 +363,7 @@ impl Runner {
             self.debug = None;
             self.line = Some(pending.request.root_line);
             self.log(
-                format!("Lecture refusée · {}", pending.request.file.display()),
+                say!("Lecture refusée · {}" => "Read denied · {}", pending.request.file.display()),
                 true,
             );
             return;
@@ -407,14 +417,14 @@ impl Runner {
                 ui.label(small(tr("MODÈLE EN COURS")));
                 ui.label(mono(pending.main.display().to_string(), colors().text));
                 if !pending.request.from.as_os_str().is_empty() {
-                    ui.label(format!(
-                        "Demandé par {} à la ligne {}",
+                    ui.label(say!(
+                        "Demandé par {} à la ligne {}" => "Requested by {} at line {}",
                         pending.request.from.display(),
                         pending.request.line
                     ));
                 } else {
-                    ui.label(format!(
-                        "Inclusion ou import à la ligne {}",
+                    ui.label(say!(
+                        "Inclusion ou import à la ligne {}" => "Include or import at line {}",
                         pending.request.line
                     ));
                 }

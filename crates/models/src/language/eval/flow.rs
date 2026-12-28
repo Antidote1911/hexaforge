@@ -13,6 +13,8 @@ mod insert;
 mod library;
 mod lines;
 use crate::language::{Binding, EnvValue, api, arithmetic::binary};
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 mod math;
 mod memory;
 mod numeric;
@@ -109,7 +111,10 @@ impl Engine<'_, '_> {
     fn tick(&mut self, at: Place) -> Result<()> {
         self.steps += 1;
         if self.steps > 250_000 {
-            return Err(Error::new(at.line, "Limite de 250 000 opérations atteinte"));
+            return Err(Error::new(
+                at.line,
+                tr("Limite de 250 000 opérations atteinte"),
+            ));
         }
         if self.steps.is_multiple_of(128) {
             self.budget
@@ -122,7 +127,7 @@ impl Engine<'_, '_> {
         if self.nesting >= self.program.pragmas.depth.min(48) {
             return Err(Error::new(
                 at.line,
-                "Imbrication excessive des calculs et appels",
+                tr("Imbrication excessive des calculs et appels"),
             ));
         }
         self.nesting += 1;
@@ -149,7 +154,7 @@ impl Engine<'_, '_> {
                 if !signed && v < 0 {
                     return Err(Error::new(
                         line,
-                        "Valeur u128 hors de la plage de calcul i128",
+                        tr("Valeur u128 hors de la plage de calcul i128"),
                     ));
                 }
                 return Ok(v);
@@ -164,7 +169,7 @@ impl Engine<'_, '_> {
             _ => {
                 return Err(Error::new(
                     line,
-                    format!("Type entier ou fonction inconnue « {ty} »"),
+                    say!("Type entier ou fonction inconnue « {ty} »" => "Unknown integer type or function “{ty}”"),
                 ));
             }
         };
@@ -272,7 +277,7 @@ impl Engine<'_, '_> {
         if scope.ty(name).is_some() {
             return Err(Error::new(
                 line,
-                format!("Variable « {name} » déjà définie"),
+                say!("Variable « {name} » déjà définie" => "Variable “{name}” already defined"),
             ));
         }
         self.budget.charge(line, 144 + ty.len() + name.len())?;
@@ -315,7 +320,7 @@ impl Engine<'_, '_> {
         if let Some((list, member)) = self.list_member(name) {
             return list
                 .count(member)
-                .ok_or_else(|| Error::new(line, "Compteur TFileList attendu"));
+                .ok_or_else(|| Error::new(line, tr("Compteur TFileList attendu")));
         }
         if let Some(i) = self.local_scope(name) {
             return self
@@ -325,7 +330,7 @@ impl Engine<'_, '_> {
         if self.request.language == Language::Pattern && self.passed(name).is_some() {
             return Err(Error::new(
                 line,
-                format!("Argument entier attendu · {name}"),
+                say!("Argument entier attendu · {name}" => "Expected an integer argument · {name}"),
             ));
         }
         if self.request.language == Language::Template {
@@ -345,7 +350,7 @@ impl Engine<'_, '_> {
             if let Some(path) = self.explicit_path(name, parent) {
                 return self
                     .field_value(&path, line)?
-                    .ok_or_else(|| Error::new(line, format!("Membre entier inconnu « {name} »")));
+                    .ok_or_else(|| Error::new(line, say!("Membre entier inconnu « {name} »" => "Unknown integer member “{name}”")));
             }
         }
         for key in (!parent.is_empty())
@@ -360,19 +365,20 @@ impl Engine<'_, '_> {
             if self.memory.wide.contains_key(key) {
                 return Err(Error::new(
                     line,
-                    format!("Valeur u128 hors de la plage de calcul i128 · {key}"),
+                    say!("Valeur u128 hors de la plage de calcul i128 · {key}" => "u128 value outside the i128 calculation range · {key}"),
                 ));
             }
         }
-        self.program
-            .constants
-            .get(name)
-            .copied()
-            .ok_or_else(|| Error::new(line, format!("Valeur entière inconnue « {name} »")))
+        self.program.constants.get(name).copied().ok_or_else(|| {
+            Error::new(
+                line,
+                say!("Valeur entière inconnue « {name} »" => "Unknown integer value “{name}”"),
+            )
+        })
     }
     pub(super) fn value(&mut self, expr: &Value, parent: &str, at: Place) -> Result<u64> {
         u64::try_from(self.calculate(expr, parent, at)?)
-            .map_err(|_| Error::new(at.line, "Longueur ou position hors limites"))
+            .map_err(|_| Error::new(at.line, tr("Longueur ou position hors limites")))
     }
     pub(super) fn calculate(&mut self, expr: &Value, parent: &str, at: Place) -> Result<i128> {
         self.numeric(expr, parent, at)?.integer(at.line)
@@ -389,7 +395,10 @@ impl Engine<'_, '_> {
             Value::Real(v) => return Numeric::real(*v, at.line),
             Value::Character(n, _) => i128::from(*n),
             Value::Text(_) | Value::Literal(_) => {
-                return Err(Error::new(at.line, "Entier attendu à la place du texte"));
+                return Err(Error::new(
+                    at.line,
+                    tr("Entier attendu à la place du texte"),
+                ));
             }
             Value::Number(v) => i128::from(*v),
             Value::Position => i128::from(at.pos - self.base(at)),
@@ -405,7 +414,7 @@ impl Engine<'_, '_> {
                     let i = self.value(index, parent, at)?;
                     path.push_str(&format!("[{i}]{suffix}"));
                     if path.len() > 2048 {
-                        return Err(Error::new(at.line, "Chemin de champ trop long"));
+                        return Err(Error::new(at.line, tr("Chemin de champ trop long")));
                     }
                 }
                 return self.lookup_numeric(&path, parent, at.line);
@@ -423,7 +432,7 @@ impl Engine<'_, '_> {
                     _ => {
                         return Err(Error::new(
                             at.line,
-                            "Deux textes attendus pour la comparaison",
+                            tr("Deux textes attendus pour la comparaison"),
                         ));
                     }
                 }
@@ -472,7 +481,7 @@ impl Engine<'_, '_> {
                 if self.request.language == Language::Template && name == "SwapBytes" =>
             {
                 let [value] = args.as_slice() else {
-                    return Err(Error::new(at.line, "SwapBytes attend une valeur"));
+                    return Err(Error::new(at.line, tr("SwapBytes attend une valeur")));
                 };
                 return self.typed_numeric(value, parent, at, true).map(|(_, n)| n);
             }
@@ -486,7 +495,10 @@ impl Engine<'_, '_> {
                     EnvValue::Float(v) => Numeric::real(v, at.line),
                     EnvValue::Integer(n) => Ok(Numeric::Int(n)),
                     EnvValue::Boolean(flag) => Ok(Numeric::Int(flag.into())),
-                    _ => Err(Error::new(at.line, "Variable de modèle numérique attendue")),
+                    _ => Err(Error::new(
+                        at.line,
+                        tr("Variable de modèle numérique attendue"),
+                    )),
                 };
             }
             Value::Call(name, args)
@@ -494,7 +506,7 @@ impl Engine<'_, '_> {
                     && matches!(name.as_str(), "Strlen" | "WStrlen") =>
             {
                 let [expr] = args.as_slice() else {
-                    return Err(Error::new(at.line, "Une chaîne attendue"));
+                    return Err(Error::new(at.line, tr("Une chaîne attendue")));
                 };
                 self.string_value(expr, parent, at)?
                     .convert(name == "WStrlen")
@@ -529,13 +541,13 @@ impl Engine<'_, '_> {
                     && matches!(name.as_str(), "Atoi" | "Atoi64") =>
             {
                 let [value] = args.as_slice() else {
-                    return Err(Error::new(at.line, "Une chaîne attendue pour Atoi"));
+                    return Err(Error::new(at.line, tr("Une chaîne attendue pour Atoi")));
                 };
                 self.string_value(value, parent, at)?
                     .string()
                     .trim()
                     .parse::<i128>()
-                    .map_err(|_| Error::new(at.line, "Nombre entier invalide"))?
+                    .map_err(|_| Error::new(at.line, tr("Nombre entier invalide")))?
             }
             Value::Call(name, args)
                 if self.request.language == Language::Template
@@ -632,7 +644,7 @@ impl Engine<'_, '_> {
             Value::Call(name, args) if name == "builtin::hex::prv::get_information" => {
                 let crate::language::EnvValue::Integer(n) = self.provider_info(args, at.line)?
                 else {
-                    return Err(Error::new(at.line, "Métadonnée entière attendue"));
+                    return Err(Error::new(at.line, tr("Métadonnée entière attendue")));
                 };
                 n
             }
@@ -656,13 +668,13 @@ impl Engine<'_, '_> {
                 if args.len() != external.parameters.len() {
                     return Err(Error::new(
                         at.line,
-                        format!("Nombre d’arguments incorrect · {name}"),
+                        say!("Nombre d’arguments incorrect · {name}" => "Wrong number of arguments · {name}"),
                     ));
                 }
                 let Some(consent) = self.budget.consent.as_mut() else {
                     return Err(Error::new(
                         at.line,
-                        "Appel natif réservé à une évaluation manuelle autorisée",
+                        tr("Appel natif réservé à une évaluation manuelle autorisée"),
                     ));
                 };
                 let done = at.pos.saturating_sub(self.request.range.start);
@@ -675,7 +687,7 @@ impl Engine<'_, '_> {
                 if !allowed {
                     return Err(Error::new(
                         at.line,
-                        format!("Appel natif refusé · {} · {name}", binding.library()),
+                        say!("Appel natif refusé · {} · {name}" => "Native call denied · {} · {name}", binding.library()),
                     ));
                 }
                 let result = match binding {
@@ -684,7 +696,9 @@ impl Engine<'_, '_> {
                         let n = usize::try_from(self.calculate(&args[0], parent, at)?)
                             .ok()
                             .filter(|n| *n <= isize::MAX as usize)
-                            .ok_or_else(|| Error::new(at.line, "Taille Zstandard hors limites"))?;
+                            .ok_or_else(|| {
+                                Error::new(at.line, tr("Taille Zstandard hors limites"))
+                            })?;
                         zstd::compress_bound(n) as i128
                     }
                 };
@@ -692,8 +706,8 @@ impl Engine<'_, '_> {
             }
             return Err(Error::new(
                 at.line,
-                format!(
-                    "Fonction externe « {name} » de « {} » indisponible · aucune bibliothèque native chargée",
+                say!(
+                    "Fonction externe « {name} » de « {} » indisponible · aucune bibliothèque native chargée" => "External function “{name}” from “{}” unavailable · no native library loaded",
                     external.library
                 ),
             ));
@@ -712,13 +726,13 @@ impl Engine<'_, '_> {
                 if let Some(reason) = api::restriction(name) {
                     return Err(Error::new(
                         at.line,
-                        format!("Fonction « {name} » indisponible. {reason}"),
+                        say!("Fonction « {name} » indisponible. {reason}" => "Function “{name}” unavailable. {reason}"),
                     ));
                 }
                 if self.script.is_none() && api::script_profile(name).is_some() {
                     return Err(Error::new(
                         at.line,
-                        format!("Fonction « {name} » réservée aux scripts .1sc"),
+                        say!("Fonction « {name} » réservée aux scripts .1sc" => "Function “{name}” is reserved for .1sc scripts"),
                     ));
                 }
             }
@@ -731,12 +745,15 @@ impl Engine<'_, '_> {
             {
                 return Ok(Numeric::Int(result));
             }
-            return Err(Error::new(at.line, format!("Fonction inconnue « {name} »")));
+            return Err(Error::new(
+                at.line,
+                say!("Fonction inconnue « {name} »" => "Unknown function “{name}”"),
+            ));
         };
         let exit = self.invoke(name, f, args, parent, at)?;
         match (exit, f.result.as_deref()) {
             (Exit::Return(Some(_)) | Exit::Real(_) | Exit::Wide(_), Some("void")) => Err(
-                Error::new(at.line, "Une fonction void ne renvoie pas de valeur"),
+                Error::new(at.line, tr("Une fonction void ne renvoie pas de valeur")),
             ),
             (Exit::Return(Some(n)), ty) => {
                 self.convert(ty.unwrap_or("auto"), Numeric::Int(n), at.line)
@@ -746,7 +763,7 @@ impl Engine<'_, '_> {
             (Exit::Next | Exit::Return(None), Some("void") | None) => Ok(Numeric::Int(0)),
             _ => Err(Error::new(
                 at.line,
-                format!("Retour manquant dans « {name} »"),
+                say!("Retour manquant dans « {name} »" => "Missing return in “{name}”"),
             )),
         }
     }
@@ -811,7 +828,10 @@ impl Engine<'_, '_> {
     }
     pub(super) fn group(&mut self, list: &[Statement], frame: &mut Frame) -> Result<()> {
         if self.scoped(list, frame)? != Exit::Next {
-            return Err(Error::new(frame.at.line, "Sortie de structure inattendue"));
+            return Err(Error::new(
+                frame.at.line,
+                tr("Sortie de structure inattendue"),
+            ));
         }
         Ok(())
     }
@@ -895,7 +915,7 @@ impl Engine<'_, '_> {
         });
         self.budget.start += before.elapsed();
         if !resume {
-            return Err(Error::new(line, "Débogage interrompu"));
+            return Err(Error::new(line, tr("Débogage interrompu")));
         }
         self.budget.check(line, done)
     }
@@ -934,7 +954,7 @@ impl Engine<'_, '_> {
                 }
                 let count = frame.counts.entry(d.name.clone()).or_default();
                 if *count != 0 && frame.loops == 0 && !d.repeated {
-                    return Err(Error::new(d.line, "Nom de champ en double"));
+                    return Err(Error::new(d.line, tr("Nom de champ en double")));
                 }
                 let name = if frame.loops == 0 && !d.repeated {
                     d.name.clone()
@@ -959,7 +979,7 @@ impl Engine<'_, '_> {
                         .checked_add(offset)
                         .filter(|&p| p >= place.lower && p <= place.upper)
                         .ok_or_else(|| {
-                            Error::new(d.line, "Position du champ hors de la plage analysée")
+                            Error::new(d.line, tr("Position du champ hors de la plage analysée"))
                         })?;
                     let bits = self.bits;
                     self.bits.reset_shift();
@@ -1026,7 +1046,7 @@ impl Engine<'_, '_> {
                     _ => {
                         return Err(Error::new(
                             line,
-                            "Paramètre in/out entier, char ou bool attendu",
+                            tr("Paramètre in/out entier, char ou bool attendu"),
                         ));
                     }
                 };
@@ -1037,7 +1057,7 @@ impl Engine<'_, '_> {
                         Some(_) => {
                             return Err(Error::new(
                                 line,
-                                format!("Entrée « {name} » entière ou booléenne attendue"),
+                                say!("Entrée « {name} » entière ou booléenne attendue" => "Expected an integer or Boolean for input “{name}”"),
                             ));
                         }
                         None => match default {
@@ -1077,7 +1097,7 @@ impl Engine<'_, '_> {
                             .texts
                             .insert(name.clone(), (value, slot));
                     } else if ty == "str" {
-                        return Err(Error::new(line, "Texte attendu pour str"));
+                        return Err(Error::new(line, tr("Texte attendu pour str")));
                     } else {
                         let n = match value {
                             EnvValue::Integer(v) => Numeric::Int(v),
@@ -1130,7 +1150,7 @@ impl Engine<'_, '_> {
                 if !local && self.script.is_none() {
                     return Err(Error::new(
                         line,
-                        "L’écriture dans un champ indexé requiert un script",
+                        tr("L’écriture dans un champ indexé requiert un script"),
                     ));
                 }
                 let n = if op == "=" {
@@ -1158,12 +1178,12 @@ impl Engine<'_, '_> {
                     && let Some(&(_, slot)) = self.locals[i].texts.get(key)
                 {
                     if i < self.protected_scopes || self.recorded[slot].fixed {
-                        return Err(Error::new(line, "Chaîne protégée en écriture"));
+                        return Err(Error::new(line, tr("Chaîne protégée en écriture")));
                     }
                     let text = self.pattern_value(expr, parent, at)?;
                     let preview = text
                         .preview()
-                        .ok_or_else(|| Error::new(line, "Chaîne attendue"))?;
+                        .ok_or_else(|| Error::new(line, tr("Chaîne attendue")))?;
                     self.budget
                         .charge(line, text.bytes().unwrap().len() + preview.len() + 64)?;
                     self.recorded[slot].text = Some(preview);
@@ -1182,27 +1202,27 @@ impl Engine<'_, '_> {
                 let (i, key) = self.target(key).ok_or_else(|| {
                     Error::new(
                         line,
-                        format!("Seules les variables locales peuvent être modifiées · {key}"),
+                        say!("Seules les variables locales peuvent être modifiées · {key}" => "Only local variables can be modified · {key}"),
                     )
                 })?;
                 if i < self.protected_scopes {
                     return Err(Error::new(
                         line,
-                        "Une lecture différée ne peut pas modifier une variable extérieure",
+                        tr("Une lecture différée ne peut pas modifier une variable extérieure"),
                     ));
                 }
                 let var = &self.locals[i].numbers[&key];
                 if var.fixed {
                     return Err(Error::new(
                         line,
-                        format!("Constante « {key} » non modifiable"),
+                        say!("Constante « {key} » non modifiable" => "Constant “{key}” cannot be modified"),
                     ));
                 }
                 let ty = var.ty.clone();
                 let n = self.numeric(expr, parent, at)?;
                 let converted = self.convert(&ty, n, line)?;
                 if self.writing && i == 0 && key == "this" && n != converted {
-                    return Err(Error::new(line, "Valeur hors limites pour le champ"));
+                    return Err(Error::new(line, tr("Valeur hors limites pour le champ")));
                 }
                 let n = converted;
                 let var = self.locals[i].numbers.get_mut(&key).unwrap();
@@ -1213,7 +1233,7 @@ impl Engine<'_, '_> {
                 if self.script.is_some() && name == "Exit" =>
             {
                 let [value] = args.as_slice() else {
-                    return Err(Error::new(line, "Code de sortie attendu"));
+                    return Err(Error::new(line, tr("Code de sortie attendu")));
                 };
                 let code = self.calculate(value, parent, at)?;
                 self.script.as_mut().unwrap().exit = Some(code);
@@ -1291,8 +1311,8 @@ impl Engine<'_, '_> {
                     if let Some((earlier, _)) = selected {
                         return Err(Error::new(
                             case.line,
-                            format!(
-                                "Choix match ambigu · cas des lignes {earlier} et {}",
+                            say!(
+                                "Choix match ambigu · cas des lignes {earlier} et {}" => "Ambiguous match · cases on lines {earlier} and {}",
                                 case.line
                             ),
                         ));
@@ -1329,7 +1349,7 @@ impl Engine<'_, '_> {
                     if iterations >= self.program.pragmas.loops {
                         return Err(Error::new(
                             line,
-                            "Nombre d’itérations supérieur à loop_limit",
+                            tr("Nombre d’itérations supérieur à loop_limit"),
                         ));
                     }
                     iterations += 1;
@@ -1375,7 +1395,7 @@ impl Engine<'_, '_> {
             }
             Control::Continue | Control::Break => {
                 if frame.loops == 0 {
-                    return Err(Error::new(line, "Instruction hors d’une boucle"));
+                    return Err(Error::new(line, tr("Instruction hors d’une boucle")));
                 }
                 return Ok(if matches!(control, Control::Break) {
                     Exit::Break

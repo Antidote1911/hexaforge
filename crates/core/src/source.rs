@@ -1,4 +1,5 @@
 use crate::Document;
+use crate::language::tr;
 use std::io;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -18,17 +19,17 @@ pub enum Unavailable {
 impl Unavailable {
     pub(crate) fn error(self) -> io::Error {
         match self {
-            Self::Gap => io::Error::other("Plage non mappée"),
+            Self::Gap => io::Error::other(tr("Plage non mappée")),
             Self::Denied => io::Error::new(
                 io::ErrorKind::PermissionDenied,
-                "Accès interdit à cette plage",
+                tr("Accès interdit à cette plage"),
             ),
-            Self::ReadError => io::Error::other("Erreur de lecture dans cette plage"),
+            Self::ReadError => io::Error::other(tr("Erreur de lecture dans cette plage")),
         }
     }
     pub fn label(self) -> &'static str {
         match self {
-            Self::Gap => "Plage non mappée",
+            Self::Gap => tr("Plage non mappée"),
             Self::Denied => "Lecture interdite",
             Self::ReadError => "Erreur de lecture",
         }
@@ -77,9 +78,9 @@ impl Document {
     pub fn follow(&mut self, active: bool) -> io::Result<()> {
         if active {
             if !self.can_follow() {
-                return Err(io::Error::other(
+                return Err(io::Error::other(tr(
                     "Le suivi exige un fichier ouvert sans historique d’édition",
-                ));
+                )));
             }
             self.refresh_source()?;
         }
@@ -99,10 +100,10 @@ impl Document {
         }
         let path = self
             .path()
-            .ok_or_else(|| io::Error::other("Fichier indisponible"))?;
+            .ok_or_else(|| io::Error::other(tr("Fichier indisponible")))?;
         let mut next = Self::open(path)?;
         if next.changed_on_disk() {
-            return Err(io::Error::other("Fichier en cours de modification"));
+            return Err(io::Error::other(tr("Fichier en cours de modification")));
         }
         next.live = self.live;
         next.locked = self.locked;
@@ -113,7 +114,7 @@ impl Document {
         next.next_revision = self
             .next_revision
             .checked_add(1)
-            .ok_or_else(|| io::Error::other("Trop de révisions"))?;
+            .ok_or_else(|| io::Error::other(tr("Trop de révisions")))?;
         *self = next;
         Ok(true)
     }

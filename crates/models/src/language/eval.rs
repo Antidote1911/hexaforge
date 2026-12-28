@@ -21,6 +21,8 @@ use super::{Budget, Error, Field, Language, Request, Result, parse::*};
 use flow::{Exit, Frame, Locals};
 use formats::Format;
 use hexaforge_core::Snapshot;
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 use hexaforge_editor::inspector::Kind;
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -181,7 +183,7 @@ impl Engine<'_, '_> {
             .ok_or_else(|| {
                 Error::data(
                     at.line,
-                    format!("Lecture tronquée à 0x{:X} · {n} octets demandés", at.pos),
+                    say!("Lecture tronquée à 0x{:X} · {n} octets demandés" => "Truncated read at 0x{:X} · {n} bytes requested", at.pos),
                 )
             })
     }
@@ -193,8 +195,8 @@ impl Engine<'_, '_> {
             .ok_or_else(|| {
                 Error::data(
                     at.line,
-                    format!(
-                        "Position 0x{offset:X} hors de la plage de {} octets",
+                    say!(
+                        "Position 0x{offset:X} hors de la plage de {} octets" => "Offset 0x{offset:X} outside the {}-byte range",
                         at.upper - at.lower
                     ),
                 )
@@ -219,7 +221,7 @@ impl Engine<'_, '_> {
         }
         Err(Error::new(
             line,
-            "Cycle ou profondeur excessive dans les alias",
+            tr("Cycle ou profondeur excessive dans les alias"),
         ))
     }
     fn new_field(&mut self, name: &str, ty: &str, parent: &str, at: Place) -> Result<Field> {
@@ -255,7 +257,7 @@ impl Engine<'_, '_> {
         field.kind = Some(kind);
         field.value = kind
             .decode(&data, at.big)
-            .ok_or_else(|| Error::new(at.line, "Nombre non représentable"))?;
+            .ok_or_else(|| Error::new(at.line, tr("Nombre non représentable")))?;
         if let Kind::Float(_) = kind {
             field.color = [202, 166, 255];
             let n = flow::decoded_real(kind, &data, at.big, at.line)?;
@@ -265,7 +267,7 @@ impl Engine<'_, '_> {
         let value = field
             .value
             .parse::<i128>()
-            .map_err(|_| Error::new(at.line, "Nombre invalide"))?;
+            .map_err(|_| Error::new(at.line, tr("Nombre invalide")))?;
         field.integer = Some(value);
         self.values.insert(field.path.clone(), value);
         Ok(value)
@@ -342,7 +344,7 @@ impl Engine<'_, '_> {
         if style.size.is_some() && d.bits.is_some() {
             return Err(Error::new(
                 at.line,
-                "size incompatible avec les champs de bits",
+                tr("size incompatible avec les champs de bits"),
             ));
         }
         let declared = style.size.is_some();
@@ -352,7 +354,7 @@ impl Engine<'_, '_> {
             if d.count.is_some() || declared {
                 return Err(Error::new(
                     at.line,
-                    "Le décodeur utilise la taille du champ source",
+                    tr("Le décodeur utilise la taille du champ source"),
                 ));
             }
             *packing = None;
@@ -371,7 +373,7 @@ impl Engine<'_, '_> {
         {
             return Err(Error::new(
                 d.line,
-                "Arguments attendus sur une structure ou union sans taille différée",
+                tr("Arguments attendus sur une structure ou union sans taille différée"),
             ));
         }
         if let Some(width) = d.bits {
@@ -399,7 +401,7 @@ impl Engine<'_, '_> {
         if !opcode && style.disasm.is_some() {
             return Err(Error::new(
                 at.line,
-                "L’attribut disasm exige un champ Opcode",
+                tr("L’attribut disasm exige un champ Opcode"),
             ));
         }
         if opcode {
@@ -408,7 +410,7 @@ impl Engine<'_, '_> {
                 Some(Count::UntilNull) => {
                     return Err(Error::new(
                         at.line,
-                        "Longueur en octets attendue pour Opcode",
+                        tr("Longueur en octets attendue pour Opcode"),
                     ));
                 }
                 None => None,
@@ -425,7 +427,7 @@ impl Engine<'_, '_> {
             if n.is_some_and(|n| n > self.program.pragmas.array) {
                 return Err(Error::new(
                     at.line,
-                    "Nombre d’éléments supérieur à array_limit",
+                    tr("Nombre d’éléments supérieur à array_limit"),
                 ));
             }
             f.type_name = format!(
@@ -438,13 +440,13 @@ impl Engine<'_, '_> {
                 Some(Scalar::WideChar) => self.text(&mut f, at, n, true, false)?,
                 Some(Scalar::Padding) => {
                     let n =
-                        n.ok_or_else(|| Error::new(at.line, "Taille du remplissage attendue"))?;
+                        n.ok_or_else(|| Error::new(at.line, tr("Taille du remplissage attendue")))?;
                     f.range.end = self.checked(at, n)?;
                     f.value = format!("{n} o");
                 }
                 _ => {
                     let n = n.ok_or_else(|| {
-                        Error::new(at.line, "Taille explicite attendue pour ce tableau")
+                        Error::new(at.line, tr("Taille explicite attendue pour ce tableau"))
                     })?;
                     if !color_array
                         && let Some(stride) =
@@ -465,7 +467,7 @@ impl Engine<'_, '_> {
                     {
                         return Err(Error::new(
                             at.line,
-                            "Nombre maximal de champs dépassé par le tableau",
+                            tr("Nombre maximal de champs dépassé par le tableau"),
                         ));
                     }
                     f.color = [114, 211, 183];
@@ -543,7 +545,7 @@ impl Engine<'_, '_> {
                 Scalar::Wide(width, signed) => self.wide_number(f, width, signed, at)?,
                 Scalar::Format(kind) => self.formatted(f, kind, at)?,
                 Scalar::Opcode => {
-                    return Err(Error::new(at.line, "Mode de décodage Opcode manquant"));
+                    return Err(Error::new(at.line, tr("Mode de décodage Opcode manquant")));
                 }
                 Scalar::Char => self.text(f, at, Some(1), false, true)?,
                 Scalar::WideChar => self.text(f, at, Some(1), true, true)?,
@@ -552,17 +554,18 @@ impl Engine<'_, '_> {
                 Scalar::Padding => {
                     return Err(Error::new(
                         at.line,
-                        "Indiquez le nombre d’octets de remplissage",
+                        tr("Indiquez le nombre d’octets de remplissage"),
                     ));
                 }
             }
             return Ok(());
         }
-        let def = self
-            .program
-            .types
-            .get(ty)
-            .ok_or_else(|| Error::new(at.line, format!("Type inconnu « {ty} »")))?;
+        let def = self.program.types.get(ty).ok_or_else(|| {
+            Error::new(
+                at.line,
+                say!("Type inconnu « {ty} »" => "Unknown type “{ty}”"),
+            )
+        })?;
         f.color = [114, 211, 183];
         match def {
             Definition::Alias(_) => unreachable!(),
@@ -576,7 +579,7 @@ impl Engine<'_, '_> {
                     _ => {
                         return Err(Error::new(
                             at.line,
-                            "Type entier attendu pour une énumération",
+                            tr("Type entier attendu pour une énumération"),
                         ));
                     }
                 }
@@ -730,7 +733,7 @@ pub(super) fn read(
                 .chars()
                 .all(|c| c.is_ascii_alphanumeric() || c == '_')
         {
-            return Err(Error::new(1, "Nom de type invalide"));
+            return Err(Error::new(1, tr("Nom de type invalide")));
         }
         let d = Declaration {
             pointer: None,
@@ -761,7 +764,10 @@ pub(super) fn read(
             error
         })?;
     if matches!(exit, Exit::Break | Exit::Continue) {
-        return Err(Error::new(frame.at.line, "Instruction hors d’une boucle"));
+        return Err(Error::new(
+            frame.at.line,
+            tr("Instruction hors d’une boucle"),
+        ));
     }
     root.children = frame.fields;
     if root.children.is_empty()
@@ -775,7 +781,7 @@ pub(super) fn read(
         && engine.output.warnings.is_empty()
         && engine.output.status.is_none()
     {
-        return Err(Error::new(1, "Aucune variable à lire dans les données"));
+        return Err(Error::new(1, tr("Aucune variable à lire dans les données")));
     }
     Ok(engine.visible(root))
 }

@@ -1,6 +1,7 @@
 //! Binary Template strings keep their original code units, even if a UTF-8
 //! sequence or a UTF-16 surrogate pair is invalid. Only the preview is lossy.
 use super::{Error, Result};
+use hexaforge_core::language::tr;
 
 #[derive(Clone, Default, PartialEq, Eq)]
 pub(super) struct Units {
@@ -75,7 +76,10 @@ impl Units {
                     let base = if hex { 16 } else { 8 };
                     let mut n = c.to_digit(base).unwrap_or(0);
                     if hex && !chars.peek().is_some_and(|c| c.is_ascii_hexdigit()) {
-                        return Err(Error::new(line, "Chiffre hexadécimal attendu après \\x"));
+                        return Err(Error::new(
+                            line,
+                            tr("Chiffre hexadécimal attendu après \\x"),
+                        ));
                     }
                     for _ in 0..2 {
                         let Some(d) = chars.peek().and_then(|c| c.to_digit(base)) else {
@@ -85,11 +89,14 @@ impl Units {
                         chars.next();
                     }
                     if !wide && n > 255 {
-                        return Err(Error::new(line, "Échappement hors de la plage d’un octet"));
+                        return Err(Error::new(
+                            line,
+                            tr("Échappement hors de la plage d’un octet"),
+                        ));
                     }
                     n as u16
                 }
-                _ => return Err(Error::new(line, "Échappement de chaîne inconnu")),
+                _ => return Err(Error::new(line, tr("Échappement de chaîne inconnu"))),
             };
             data.push(unit);
         }

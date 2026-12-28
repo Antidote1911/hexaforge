@@ -1,4 +1,6 @@
 use super::{code::Language, uu};
+use crate::interface::say;
+use crate::interface::tr;
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use hexaforge_core::Snapshot;
 use serde::{Deserialize, Serialize};
@@ -44,6 +46,7 @@ impl Format {
         Code(Language::C),
         Code(Language::Java),
     ];
+    /// Also the key of the saved styles: translate it only when displaying it.
     pub fn label(self) -> &'static str {
         match self {
             Hex => "Hexadécimal",
@@ -81,7 +84,9 @@ impl Format {
         matches!(self, Hex | Decimal | Binary | Dump | Html | Rtf | Code(_))
     }
     pub fn decode(self, text: &str) -> io::Result<Vec<u8>> {
-        let invalid = || io::Error::other(format!("Données {} invalides", self.label()));
+        let invalid = || {
+            io::Error::other(say!("Données {} invalides" => "Invalid {} data", tr(self.label())))
+        };
         match self {
             Utf8 => Ok(text.as_bytes().to_vec()),
             Base64 => STANDARD
@@ -182,12 +187,12 @@ impl Render {
             return write!(out, "0x{:08X}", self.start);
         }
         if source.has_gaps() {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Choisissez une plage sans trou d’adressage",
-            ));
+            )));
         }
         if n == 0 && matches!(self.format, Code(_)) {
-            return Err(io::Error::other("Sélectionnez au moins un octet"));
+            return Err(io::Error::other(tr("Sélectionnez au moins un octet")));
         }
         let nl = if self.style.crlf { "\r\n" } else { "\n" };
         let wrap=match self.format{
@@ -222,7 +227,10 @@ impl Render {
         let mut offset = 0;
         while offset < n {
             if !progress(offset, n) {
-                return Err(io::Error::new(io::ErrorKind::Interrupted, "Export annulé"));
+                return Err(io::Error::new(
+                    io::ErrorKind::Interrupted,
+                    tr("Export annulé"),
+                ));
             }
             let amount = (n - offset).min(count as u64) as usize;
             source.read(offset, &mut buf[..amount])?;
@@ -239,7 +247,7 @@ impl Render {
                                 .unwrap()
                                 .decode_to_string(row, &mut line, end == n);
                         if read != row.len() || result != encoding_rs::CoderResult::InputEmpty {
-                            return Err(io::Error::other("Décodage de texte incomplet"));
+                            return Err(io::Error::other(tr("Décodage de texte incomplet")));
                         }
                     }
                     Escaped => {

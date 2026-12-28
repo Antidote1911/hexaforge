@@ -1,4 +1,5 @@
 use super::*;
+use crate::interface::tr;
 use hexaforge_models::language::Description;
 use serde::Serialize;
 
@@ -19,7 +20,7 @@ fn patterns(opt: &Options) -> io::Result<Vec<PathBuf>> {
         let path = entry.path();
         if Language::from_path(&path) == Some(Language::Pattern) && entry.file_type()?.is_file() {
             if paths.len() >= 256 {
-                return Err(io::Error::other("Dossier limité à 256 modèles"));
+                return Err(io::Error::other(tr("Dossier limité à 256 modèles")));
             }
             paths.push(path);
         }
@@ -57,7 +58,11 @@ fn markdown(out: &mut dyn Write, entry: &Entry, brief: bool) -> io::Result<()> {
             if let Some(path) = &s.source {
                 write!(out, "{} · ", literal(&path.to_string_lossy()))?;
             }
-            writeln!(out, "Ligne {}\n", s.line)?;
+            writeln!(
+                out,
+                "{}",
+                hexaforge_core::say!("Ligne {}\n" => "Line {}\n", s.line)
+            )?;
             for m in &s.members {
                 writeln!(
                     out,
@@ -75,9 +80,9 @@ fn markdown(out: &mut dyn Write, entry: &Entry, brief: bool) -> io::Result<()> {
 pub(super) fn write(cmd: &str, opt: &Options, out: &mut dyn Write) -> io::Result<()> {
     let format = opt.formatter.as_deref().unwrap_or("pretty");
     if !matches!(format, "pretty" | "json") {
-        return Err(io::Error::other(
+        return Err(io::Error::other(tr(
             "Format attendu pour info · pretty ou json",
-        ));
+        )));
     }
     let mut entries = Vec::new();
     let mut bytes = 0;
@@ -85,7 +90,7 @@ pub(super) fn write(cmd: &str, opt: &Options, out: &mut dyn Write) -> io::Result
         let code = prepare(&path, opt.include.as_deref())?;
         bytes += code.code.len();
         if bytes > 8 << 20 {
-            return Err(io::Error::other("Dossier de modèles limité à 8 Mio"));
+            return Err(io::Error::other(tr("Dossier de modèles limité à 8 Mio")));
         }
         let file = path
             .file_name()

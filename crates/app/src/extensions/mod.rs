@@ -30,7 +30,7 @@ impl Target {
             return Ok(None);
         }
         if t.external || t.loading || t.doc.following() {
-            return Err(invalid("Document indisponible"));
+            return Err(invalid(tr("Document indisponible")));
         }
         if t.columns.active() {
             return Err(invalid("Choisissez une sélection continue"));
@@ -199,14 +199,14 @@ impl App {
         }
         match action {
             Action::Select(range) => {
-                let target = current.ok_or_else(|| invalid("Cible absente"))?;
+                let target = current.ok_or_else(|| invalid(tr("Cible absente")))?;
                 target.select(&mut self.tabs[self.active], feature, range)?;
             }
             Action::Open => {
                 let (data, text) = match panel.execution.result.as_ref() {
                     Some(Output::Bytes(data)) => (data.clone(), false),
                     Some(Output::Text(s)) => (s.as_bytes().to_vec(), true),
-                    _ => return Err(invalid("Aucun résultat à ouvrir")),
+                    _ => return Err(invalid(tr("Aucun résultat à ouvrir"))),
                 };
                 let title = tr(panel.entry().label).to_owned();
                 self.comparison.close();

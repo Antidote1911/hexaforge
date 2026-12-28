@@ -1,6 +1,8 @@
 //! Typed 010 operations use the width of the declared value. Subscripts and
 //! calls can have side effects, so type discovery must not re-evaluate them.
 use super::*;
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 use std::ops::Range;
 
 // Keep a mapped array as a range. A conversion of its first number only
@@ -12,7 +14,7 @@ pub(super) enum Buffer {
 
 impl Buffer {
     pub(super) fn prefix(self, len: usize, at: Place) -> Result<Vec<u8>> {
-        let short = || Error::new(at.line, "Tampon d’octets trop court");
+        let short = || Error::new(at.line, tr("Tampon d’octets trop court"));
         match self {
             Self::Local(data) => Ok(data
                 .get(..len)
@@ -36,11 +38,19 @@ impl Engine<'_, '_> {
         parent: &str,
         at: Place,
     ) -> Result<()> {
-        let bad = || Error::new(at.line, format!("Arguments incorrects pour {name}"));
+        let bad = || {
+            Error::new(
+                at.line,
+                say!("Arguments incorrects pour {name}" => "Invalid arguments for {name}"),
+            )
+        };
         let length = |e: &mut Self, arg: &Value| {
             let len = e.value(arg, parent, at)?;
             if len > 65536 {
-                return Err(Error::new(at.line, "Écriture limitée à 64 Kio par appel"));
+                return Err(Error::new(
+                    at.line,
+                    tr("Écriture limitée à 64 Kio par appel"),
+                ));
             }
             Ok(len as usize)
         };
@@ -60,8 +70,9 @@ impl Engine<'_, '_> {
                 let p = self.read_location(pos, parent, at)?;
                 let n = length(self, len)?;
                 let value = match rest.first() {
-                    Some(arg) => u8::try_from(self.calculate(arg, parent, at)?)
-                        .map_err(|_| Error::new(at.line, "Octet de remplissage hors limites"))?,
+                    Some(arg) => u8::try_from(self.calculate(arg, parent, at)?).map_err(|_| {
+                        Error::new(at.line, tr("Octet de remplissage hors limites"))
+                    })?,
                     None => 0,
                 };
                 if name == "InsertBytes" {
@@ -112,7 +123,7 @@ impl Engine<'_, '_> {
     }
 
     pub(super) fn byte_buffer(&mut self, arg: &Value, parent: &str, at: Place) -> Result<Buffer> {
-        let bad = || Error::new(at.line, "Tableau d’octets attendu");
+        let bad = || Error::new(at.line, tr("Tableau d’octets attendu"));
         let units = if matches!(arg, Value::Name(_) | Value::Member(..) | Value::Indexed(..)) {
             let key = self.object_path(arg, parent, at)?;
             if self.local_type(&key).is_none() {
@@ -195,7 +206,7 @@ impl Engine<'_, '_> {
             Some(Scalar::Char) => Kind::Uint(1),
             Some(Scalar::WideChar) => Kind::Uint(2),
             _ => {
-                return Err(Error::new(at.line, "Type numérique simple attendu"));
+                return Err(Error::new(at.line, tr("Type numérique simple attendu")));
             }
         };
         Ok((kind, n))
@@ -212,7 +223,7 @@ impl Engine<'_, '_> {
             && name == "SwapBytes"
         {
             let [value] = args.as_slice() else {
-                return Err(Error::new(at.line, "SwapBytes attend une valeur"));
+                return Err(Error::new(at.line, tr("SwapBytes attend une valeur")));
             };
             self.tick(at)?;
             arg = value;
@@ -230,7 +241,7 @@ impl Engine<'_, '_> {
         {
             Numeric::Int(v)
         } else {
-            return Err(Error::new(at.line, "Largeur de SwapBytes invalide"));
+            return Err(Error::new(at.line, tr("Largeur de SwapBytes invalide")));
         };
         Ok((kind, value))
     }

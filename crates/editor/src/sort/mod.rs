@@ -6,6 +6,7 @@ pub use binary::{Binary, KeyType};
 pub use lines::{Delimited, Lines};
 
 use crate::text::Encoding;
+use hexaforge_core::language::tr;
 use hexaforge_core::{Document, PositionMap, Snapshot, scratch::Cache};
 use std::{
     cmp::Ordering,
@@ -34,7 +35,7 @@ fn check(progress: Progress<'_>, done: u64, total: u64) -> io::Result<()> {
     if progress(done, total) {
         Ok(())
     } else {
-        Err(io::Error::new(io::ErrorKind::Interrupted, "Tri annulé"))
+        Err(io::Error::new(io::ErrorKind::Interrupted, tr("Tri annulé")))
     }
 }
 
@@ -69,7 +70,7 @@ impl Key {
             Self::Text(s) => s.chars().take(60).flat_map(char::escape_debug).collect(),
             Self::Number(n) => n
                 .as_ref()
-                .map_or_else(|| "Sans nombre".into(), number::Number::display),
+                .map_or_else(|| tr("Sans nombre").into(), number::Number::display),
         }
     }
     fn size(&self) -> usize {
@@ -95,9 +96,9 @@ impl Rows {
     fn push(&mut self, data: Range<u64>, key: Key) -> io::Result<()> {
         self.key_bytes += key.size();
         if self.key_bytes > MAX_KEYS {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Les clés de tri dépassent 64 Mio. Réduisez la sélection.",
-            ));
+            )));
         }
         self.items.push(Item { data, key });
         Ok(())
@@ -180,7 +181,9 @@ impl Plan {
             || scope.end > source.len()
             || source.subrange(scope.clone())?.has_gaps()
         {
-            return Err(io::Error::other("Choisissez une plage continue non vide"));
+            return Err(io::Error::other(tr(
+                "Choisissez une plage continue non vide",
+            )));
         }
         source.check_sources()?;
         let (mut rows, dedup) = match settings.mode {
@@ -301,14 +304,14 @@ pub struct Prepared {
 impl Prepared {
     pub fn apply(self, doc: &mut Document) -> io::Result<Range<u64>> {
         if !doc.snapshot().same_root(&self.source) {
-            return Err(io::Error::other("Le document a changé pendant le tri"));
+            return Err(io::Error::other(tr("Le document a changé pendant le tri")));
         }
         self.source.check_sources()?;
         let r = self.order.scope.start..self.order.end;
         doc.replace_mapped(
             self.order.scope.clone(),
             self.block,
-            "Tri",
+            tr("Tri"),
             Some(self.order),
         )?;
         Ok(r)

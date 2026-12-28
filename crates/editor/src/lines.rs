@@ -1,6 +1,7 @@
 //! Index clairsemé des lignes logiques et des retours visuels.
 use crate::text::{Decoder, Encoding, Ending};
 use hexaforge_core::Snapshot;
+use hexaforge_core::language::tr;
 use std::{collections::VecDeque, io};
 use unicode_width::UnicodeWidthChar;
 
@@ -218,9 +219,9 @@ impl Index {
             || !(2..=65536).contains(&layout.columns)
             || source.has_gaps()
         {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Paramètres de texte invalides ou données discontinues",
-            ));
+            )));
         }
         let bom = layout.encoding.bom();
         let start = if source.len() >= bom.len() as u64 && source.slice(0..bom.len() as u64)? == bom
@@ -258,7 +259,7 @@ impl Index {
                 if !progress(h.offset, source.len()) {
                     return Err(io::Error::new(
                         io::ErrorKind::Interrupted,
-                        "Indexation interrompue",
+                        tr("Indexation interrompue"),
                     ));
                 }
                 result.anchors.push(h);
@@ -434,7 +435,7 @@ impl Index {
     pub fn row(&self, i: u64) -> io::Result<Row> {
         self.page(i.min(self.rows - 1), 1)?
             .pop()
-            .ok_or_else(|| io::Error::other("Ligne introuvable"))
+            .ok_or_else(|| io::Error::other(tr("Ligne introuvable")))
     }
     pub fn locate(&self, offset: u64) -> io::Result<Row> {
         let at = self
@@ -453,7 +454,7 @@ impl Index {
     /// Coordonnées utilisateur à partir de 1. Une cellule large occupe plusieurs colonnes.
     pub fn address(&self, line: u64, column: u64) -> io::Result<u64> {
         if line == 0 || line > self.lines || column == 0 {
-            return Err(io::Error::other("Ligne ou colonne hors limites"));
+            return Err(io::Error::other(tr("Ligne ou colonne hors limites")));
         }
         let col = column - 1;
         let at = self
@@ -470,7 +471,7 @@ impl Index {
                 return Ok(row.byte_at(col - row.column));
             }
             if row.ending != Ending::Keep || row.end == self.source.len() {
-                return Err(io::Error::other("Colonne hors de cette ligne"));
+                return Err(io::Error::other(tr("Colonne hors de cette ligne")));
             }
         }
     }

@@ -5,6 +5,8 @@ mod process;
 #[cfg(test)]
 mod tests;
 mod ui;
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{Tab, job::Job, programs::command::hidden, timeline::TabId};
 use hexaforge_core::{Access, Document, Snapshot};
 use process::Call;
@@ -42,20 +44,20 @@ impl Draft {
     fn prepare(&self) -> io::Result<Plan> {
         let name = self.name.trim();
         if name.is_empty() || name.chars().count() > 80 || self.name.chars().any(hidden) {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Nom de source requis, 80 caractères au maximum",
-            ));
+            )));
         }
         let parse = |i: usize, addr, sz| {
             if self.commands[i].trim().is_empty() {
-                return Err(io::Error::other(format!(
-                    "{} · commande requise",
-                    LABELS[i]
+                return Err(io::Error::other(say!(
+                    "{} · commande requise" => "{} · command required",
+                    tr(LABELS[i])
                 )));
             }
             let line = format!("{} {}", self.program, self.commands[i]);
             Call::parse(&line, addr, sz)
-                .map_err(|e| io::Error::other(format!("{} · {e}", LABELS[i])))
+                .map_err(|e| io::Error::other(format!("{} · {e}", tr(LABELS[i]))))
         };
         let optional = |i: usize, addr, sz| {
             (!self.commands[i].trim().is_empty())
@@ -68,9 +70,9 @@ impl Draft {
         let resize = optional(3, false, true)?;
         let save = optional(4, false, false)?;
         if write.is_none() && (resize.is_some() || save.is_some()) {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Précisez la commande d’écriture avant le redimensionnement ou la sauvegarde.",
-            ));
+            )));
         }
         Ok(Plan {
             name: name.into(),
@@ -86,14 +88,14 @@ impl Draft {
 fn parse_size(data: &[u8]) -> io::Result<u64> {
     let s = std::str::from_utf8(data).unwrap_or_default().trim_ascii();
     if s.is_empty() || !s.bytes().all(|c| c.is_ascii_digit()) {
-        return Err(io::Error::other(
+        return Err(io::Error::other(tr(
             "La commande de taille doit renvoyer un entier décimal.",
-        ));
+        )));
     }
     s.parse::<u64>()
         .ok()
         .filter(|n| *n <= LIMIT)
-        .ok_or_else(|| io::Error::other("Source limitée à 64 Mio"))
+        .ok_or_else(|| io::Error::other(tr("Source limitée à 64 Mio")))
 }
 
 impl Plan {
@@ -129,9 +131,9 @@ impl Plan {
         progress: &mut Progress<'_>,
     ) -> io::Result<()> {
         let stale = || {
-            io::Error::other(
+            io::Error::other(tr(
                 "La source externe ne correspond plus à la version attendue. Ouvrez-la dans un nouvel onglet.",
-            )
+            ))
         };
         let len = self.length(&mut || progress(0, 1))?;
         if expected.is_some_and(|s| s.len() != len) {
@@ -146,8 +148,8 @@ impl Plan {
                     progress(start, len)
                 })?;
             if block.len() != count as usize {
-                return Err(io::Error::other(format!(
-                    "Lecture incomplète à {start} · {} / {count} octets",
+                return Err(io::Error::other(say!(
+                    "Lecture incomplète à {start} · {} / {count} octets" => "Incomplete read at {start} · {} / {count} bytes",
                     block.len()
                 )));
             }
@@ -180,10 +182,10 @@ impl Plan {
         let write = self
             .write
             .as_ref()
-            .ok_or_else(|| io::Error::other("Source en lecture seule"))?;
+            .ok_or_else(|| io::Error::other(tr("Source en lecture seule")))?;
         let size = new.len();
         if size > LIMIT {
-            return Err(io::Error::other("Source limitée à 64 Mio"));
+            return Err(io::Error::other(tr("Source limitée à 64 Mio")));
         }
         self.access().capabilities().check_edit(old.len(), size)?;
         for cmd in self.calls().into_iter().flatten() {
@@ -198,7 +200,7 @@ impl Plan {
             let resize = |active: &mut dyn FnMut() -> bool| -> io::Result<()> {
                 self.resize
                     .as_ref()
-                    .ok_or_else(|| io::Error::other("Commande de redimensionnement absente"))?
+                    .ok_or_else(|| io::Error::other(tr("Commande de redimensionnement absente")))?
                     .run(0, size, vec![], 0, active)?;
                 Ok(())
             };
@@ -233,7 +235,7 @@ impl Plan {
             })?;
             new.check_sources()
         };
-        submit().map_err(|e|io::Error::new(e.kind(),format!("{e} · L’état externe est à vérifier. Les écritures déjà effectuées ne sont pas annulées.")))
+        submit().map_err(|e|io::Error::new(e.kind(),say!("{e} · L’état externe est à vérifier. Les écritures déjà effectuées ne sont pas annulées." => "{e} · Check the external state. Writes already made are not undone.")))
     }
 }
 
@@ -278,18 +280,18 @@ impl Tool {
         let plan = tab
             .provider
             .clone()
-            .ok_or_else(|| io::Error::other("Aucune commande associée"))?;
+            .ok_or_else(|| io::Error::other(tr("Aucune commande associée")))?;
         if self.job.is_some() || tab.save.is_some() {
-            return Err(io::Error::other("Une opération est déjà en cours"));
+            return Err(io::Error::other(tr("Une opération est déjà en cours")));
         }
         if !tab.doc.capabilities().save {
-            return Err(io::Error::other("Écriture interdite sur cette source"));
+            return Err(io::Error::other(tr("Écriture interdite sur cette source")));
         }
         if !tab.doc.dirty() {
-            return Err(io::Error::other("Aucune modification à transmettre"));
+            return Err(io::Error::other(tr("Aucune modification à transmettre")));
         }
         if tab.doc.len() > LIMIT {
-            return Err(io::Error::other("Source limitée à 64 Mio"));
+            return Err(io::Error::other(tr("Source limitée à 64 Mio")));
         }
         self.error.clear();
         self.open = true;
@@ -311,9 +313,9 @@ impl Tool {
                 || !tab.doc.capabilities().save
                 || !tab.provider.as_ref().is_some_and(|p| Arc::ptr_eq(p, &plan))
             {
-                return Err(io::Error::other(
+                return Err(io::Error::other(tr(
                     "Onglet ou données modifiés. Vérifiez à nouveau l’envoi.",
-                ));
+                )));
             }
             let old = tab.doc.saved().clone();
             let data = tab.doc.snapshot().clone();

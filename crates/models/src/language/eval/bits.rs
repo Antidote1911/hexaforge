@@ -1,4 +1,5 @@
 use super::*;
+use hexaforge_core::language::tr;
 
 #[derive(Default, Clone, Copy)]
 pub(super) struct Settings {
@@ -107,14 +108,14 @@ impl Engine<'_, '_> {
             _ => {
                 return Err(Error::new(
                     at.line,
-                    "Type entier ou énumération attendu avant le champ de bits",
+                    tr("Type entier ou énumération attendu avant le champ de bits"),
                 ));
             }
         };
         if width > size * 8 {
             return Err(Error::new(
                 at.line,
-                "Champ plus large que son type de stockage",
+                tr("Champ plus large que son type de stockage"),
             ));
         }
         let left = self.bits.left.unwrap_or(at.big);
@@ -172,14 +173,14 @@ impl Engine<'_, '_> {
         let mut field = self.new_field(name, &format!("{} : {width}", d.ty), parent, loc)?;
         self.bit(&mut field, loc, first, width, signed)?;
         let order = if left {
-            "Gauche → droite"
+            tr("Gauche → droite")
         } else {
-            "Droite → gauche"
+            tr("Droite → gauche")
         };
         let mode = if self.bits.unpadded {
-            "sans bourrage"
+            tr("sans bourrage")
         } else {
-            "avec bourrage"
+            tr("avec bourrage")
         };
         field.comment = format!("{order} · {mode}");
         if let Some(Definition::Enum { names, .. }) = self.program.types.get(&ty)

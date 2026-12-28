@@ -1,4 +1,5 @@
 use super::*;
+use hexaforge_core::language::tr;
 use hexaforge_editor::inspector::time::guid;
 
 fn parse(text: &str) -> Option<[u8; 16]> {
@@ -32,7 +33,7 @@ impl Engine<'_, '_> {
         let [source, dest @ Value::Name(name)] = args else {
             return Err(Error::new(
                 at.line,
-                "StringToGUID attend une chaîne et un GUID local",
+                tr("StringToGUID attend une chaîne et un GUID local"),
             ));
         };
         let bytes = parse(&self.string_value(source, parent, at)?.string());
@@ -45,7 +46,7 @@ impl Engine<'_, '_> {
             {
                 return Err(Error::new(
                     at.line,
-                    "Tampon modifiable de seize octets attendu",
+                    tr("Tampon modifiable de seize octets attendu"),
                 ));
             }
             let Some(mut bytes) = bytes else {
@@ -71,7 +72,7 @@ impl Engine<'_, '_> {
     }
 
     pub(super) fn local_guid(&self, name: &str, at: Place) -> Result<Units> {
-        let bad = || Error::new(at.line, "GUID ou tableau de seize octets attendu");
+        let bad = || Error::new(at.line, tr("GUID ou tableau de seize octets attendu"));
         let (bytes, big) = if let Some(scope) = self.string_scope(name) {
             let item = &self.locals[scope].strings[name];
             if item.capacity != Some(16) || item.units.wide {

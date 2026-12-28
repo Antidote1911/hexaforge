@@ -1,6 +1,8 @@
 //! An explicit, finite set of command-line inputs. Only the spelled-out --fetch
 //! arguments can make a network request. Patterns receive no network client.
 use super::*;
+use crate::interface::say;
+use crate::interface::tr;
 use std::collections::BTreeMap;
 
 #[derive(Default)]
@@ -15,17 +17,17 @@ const MAX_TOTAL: usize = 32 << 20;
 
 fn read(path: &Path, limit: u64) -> io::Result<Vec<u8>> {
     if !path.metadata()?.is_file() {
-        return Err(io::Error::other("Fichier ordinaire attendu"));
+        return Err(io::Error::other(tr("Fichier ordinaire attendu")));
     }
     let input = File::open(path)?;
     if !input.metadata()?.is_file() {
-        return Err(io::Error::other("Fichier ordinaire attendu"));
+        return Err(io::Error::other(tr("Fichier ordinaire attendu")));
     }
     let mut bytes = Vec::new();
     input.take(limit + 1).read_to_end(&mut bytes)?;
     if bytes.len() as u64 > limit {
-        return Err(io::Error::other(format!(
-            "Ressource limitée à {limit} octets"
+        return Err(io::Error::other(say!(
+            "Ressource limitée à {limit} octets" => "Resource limited to {limit} bytes"
         )));
     }
     Ok(bytes)
@@ -34,7 +36,7 @@ fn read(path: &Path, limit: u64) -> io::Result<Vec<u8>> {
 impl Plan {
     fn check(&self) -> io::Result<()> {
         if self.files.len() + self.responses.len() >= 64 {
-            return Err(io::Error::other("Au plus 64 ressources"));
+            return Err(io::Error::other(tr("Au plus 64 ressources")));
         }
         Ok(())
     }
@@ -48,9 +50,9 @@ impl Plan {
                     || name.starts_with(&format!("{key}/"))
             })
         {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Nom de fichier virtuel incorrect ou déjà occupé",
-            ));
+            )));
         }
         self.files.insert(name.into(), path);
         Ok(())
@@ -58,8 +60,11 @@ impl Plan {
 
     pub fn response(&mut self, url: &str, path: Option<PathBuf>) -> io::Result<()> {
         self.check()?;
-        let invalid =
-            || io::Error::other("URL HTTPS absolue attendue, sans identifiant ni fragment");
+        let invalid = || {
+            io::Error::other(tr(
+                "URL HTTPS absolue attendue, sans identifiant ni fragment",
+            ))
+        };
         if url.len() > 2048
             || url.contains(['#', '\\'])
             || url.chars().any(|c| c.is_control() || c.is_whitespace())
@@ -75,9 +80,9 @@ impl Plan {
             return Err(invalid());
         }
         if self.responses.contains_key(url) {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Réponse fournie en double pour la même URL",
-            ));
+            )));
         }
         self.responses.insert(url.into(), path);
         Ok(())
@@ -92,7 +97,7 @@ impl Plan {
         let mut add = |bytes: Vec<u8>| -> io::Result<Arc<[u8]>> {
             remaining = remaining
                 .checked_sub(bytes.len())
-                .ok_or_else(|| io::Error::other("Ressources limitées à 32 Mio au total"))?;
+                .ok_or_else(|| io::Error::other(tr("Ressources limitées à 32 Mio au total")))?;
             Ok(bytes.into())
         };
         for (name, path) in self.files {
@@ -112,7 +117,7 @@ impl Plan {
         for url in pending {
             let bytes = fetch(&url, MAX_RESPONSE)?;
             if bytes.len() as u64 > MAX_RESPONSE {
-                return Err(io::Error::other("Réponse limitée à 64 Kio"));
+                return Err(io::Error::other(tr("Réponse limitée à 64 Kio")));
             }
             result.responses.insert(url, add(bytes)?);
         }

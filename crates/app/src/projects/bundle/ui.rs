@@ -1,4 +1,6 @@
 use super::*;
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{App, job::Job, theme::*, widgets};
 use eframe::egui::*;
 use std::time::Duration;
@@ -20,7 +22,7 @@ impl App {
         let path = s.path.clone();
         let problems = blocked(&self.tabs);
         self.projects.export = Some(Export {
-            scan: Some(Job::named("Inventaire du projet", move |progress| {
+            scan: Some(Job::named(tr("Inventaire du projet"), move |progress| {
                 Plan::prepare(data, &path, problems, progress)
             })),
             ..Default::default()
@@ -43,7 +45,7 @@ impl App {
         if let Some(result) = Job::poll(&mut export.copy) {
             match result {
                 Ok(path) => {
-                    self.message = format!("Copie autonome créée · {}", path.display());
+                    self.message = say!("Copie autonome créée · {}" => "Standalone copy created · {}", path.display());
                     return;
                 }
                 Err(e) => export.error = e.to_string(),
@@ -55,15 +57,15 @@ impl App {
         let modal = crate::secondary::modal(
             ctx,
             Id::unique("project-export"),
-            "Copie autonome du projet",
+            tr("Copie autonome du projet"),
             |ui| {
                 ui.set_width((ctx.content_rect().width() - 72.).clamp(280., 710.));
-                ui.heading("Copie autonome du projet");
+                ui.heading(tr("Copie autonome du projet"));
                 ui.separator();
                 if let Some(job) = &export.scan {
-                    ui.horizontal(|ui| widgets::progress(ui, "Inventaire", job));
+                    ui.horizontal(|ui| widgets::progress(ui, tr("Inventaire"), job));
                 } else if let Some(job) = &export.copy {
-                    ui.horizontal(|ui| widgets::progress(ui, "Copie des sources", job));
+                    ui.horizontal(|ui| widgets::progress(ui, tr("Copie des sources"), job));
                 } else if let Some(plan) = &export.plan {
                     preview(ui, plan, &mut export.filter, &mut export.rows);
                 }
@@ -73,12 +75,12 @@ impl App {
                 if export.copy.is_none() && export.scan.is_none() {
                     ui.separator();
                     ui.horizontal(|ui| {
-                        close = ui.button("Fermer").clicked();
+                        close = ui.button(tr("Fermer")).clicked();
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                             if export.plan.is_some() {
-                                choose = ui.button("Choisir un dossier vide…").clicked();
+                                choose = ui.button(tr("Choisir un dossier vide…")).clicked();
                             } else {
-                                retry = ui.button("Vérifier à nouveau").clicked();
+                                retry = ui.button(tr("Vérifier à nouveau")).clicked();
                             }
                         });
                     });
@@ -103,19 +105,22 @@ impl App {
         if choose
             && let Some(path) = crate::locations::Bundle
                 .dialog()
-                .set_title("Dossier vide de la copie autonome")
+                .set_title(tr("Dossier vide de la copie autonome"))
                 .pick_folder()
             && let Some(plan) = export.plan.take()
         {
             let current = blocked(&self.tabs);
-            export.copy = Some(Job::blocking("Copie autonome du projet", move |progress| {
-                for entry in &plan.files {
-                    if let Some(reason) = current.get(&entry.source) {
-                        return Err(problem(&entry.source, reason));
+            export.copy = Some(Job::blocking(
+                tr("Copie autonome du projet"),
+                move |progress| {
+                    for entry in &plan.files {
+                        if let Some(reason) = current.get(&entry.source) {
+                            return Err(problem(&entry.source, reason));
+                        }
                     }
-                }
-                plan.write(&path, progress)
-            }));
+                    plan.write(&path, progress)
+                },
+            ));
         }
         self.projects.export = Some(export);
     }
@@ -125,20 +130,22 @@ fn preview(ui: &mut Ui, plan: &Plan, filter: &mut String, rows: &mut Vec<usize>)
     let count = |n: u64, unit: &str| format!("{n} {unit}{}", if n > 1 { "s" } else { "" });
     ui.horizontal_wrapped(|ui| {
         let files = count(plan.files.len() as u64, "fichier");
-        let bytes = count(plan.total, "octet");
+        let bytes = count(plan.total, tr("octet"));
         ui.colored_label(colors().accent, format!("{files}   ·   {bytes}"));
         let members = count(plan.data.members.len() as u64, "source");
         let n = plan.directories.len();
         let kind = if n > 1 {
-            "dossiers synchronisés"
+            tr("dossiers synchronisés")
         } else {
-            "dossier synchronisé"
+            tr("dossier synchronisé")
         };
         ui.label(small(format!("{members}   ·   {n} {kind}")));
     });
-    ui.label("Vérifiez les fichiers inclus. Les chemins seront relatifs dans la copie.");
+    ui.label(tr(
+        "Vérifiez les fichiers inclus. Les chemins seront relatifs dans la copie.",
+    ));
     let input = TextEdit::singleline(filter)
-        .hint_text("Filtrer les chemins à vérifier")
+        .hint_text(tr("Filtrer les chemins à vérifier"))
         .desired_width(f32::INFINITY)
         .char_limit(180);
     if ui.add(input).changed() {
@@ -154,8 +161,8 @@ fn preview(ui: &mut Ui, plan: &Plan, filter: &mut String, rows: &mut Vec<usize>)
         }));
     }
     let shown = count(rows.len() as u64, "fichier");
-    ui.label(small(format!(
-        "{shown} dans la liste    ·    le filtre ne change pas le contenu exporté"
+    ui.label(small(say!(
+        "{shown} dans la liste    ·    le filtre ne change pas le contenu exporté" => "{shown} in the list    ·    the filter does not change the exported content"
     )));
     Frame::new()
         .fill(colors().background)
@@ -184,5 +191,5 @@ fn preview(ui: &mut Ui, plan: &Plan, filter: &mut String, rows: &mut Vec<usize>)
                 },
             );
         });
-    ui.label(small("Choisissez un dossier vide pour hexaforge.hfproj et ses sources. Le projet en cours reste ouvert."));
+    ui.label(small(tr("Choisissez un dossier vide pour hexaforge.hfproj et ses sources. Le projet en cours reste ouvert.")));
 }

@@ -2,6 +2,8 @@
 //! connection to the desktop clipboard, including for slot zero.
 use super::*;
 use crate::language::string::Units;
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 use hexaforge_editor::text::{Decoder, Encoding};
 
 #[derive(Default)]
@@ -41,19 +43,27 @@ impl Engine<'_, '_> {
         parent: &str,
         at: Place,
     ) -> Result<i128> {
-        let bad = || Error::new(at.line, format!("Arguments incorrects pour {name}"));
+        let bad = || {
+            Error::new(
+                at.line,
+                say!("Arguments incorrects pour {name}" => "Invalid arguments for {name}"),
+            )
+        };
         let size = |n: u64| {
             usize::try_from(n)
                 .ok()
                 .filter(|&n| n <= 65536)
                 .ok_or_else(|| {
-                    Error::new(at.line, "Presse-papiers limité à 64 Kio par emplacement")
+                    Error::new(
+                        at.line,
+                        tr("Presse-papiers limité à 64 Kio par emplacement"),
+                    )
                 })
         };
         if self.protected_scopes != 0 || self.writing {
             return Err(Error::new(
                 at.line,
-                "Presse-papiers privé indisponible dans cette évaluation",
+                tr("Presse-papiers privé indisponible dans cette évaluation"),
             ));
         }
         let (bytes, enc) = match (name, args) {
@@ -107,7 +117,10 @@ impl Engine<'_, '_> {
             ("GetClipboardBytes", [dest @ Value::Name(key), max]) => {
                 let max = size(self.value(max, parent, at)?)?;
                 if self.string_size(key).is_none_or(|n| n < max) {
-                    return Err(Error::new(at.line, "Tampon du presse-papiers trop court"));
+                    return Err(Error::new(
+                        at.line,
+                        tr("Tampon du presse-papiers trop court"),
+                    ));
                 }
                 let clip = self.clipboard();
                 let Some((source, _)) = &clip.entries[clip.index] else {

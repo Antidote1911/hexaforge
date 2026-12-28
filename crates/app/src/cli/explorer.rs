@@ -1,26 +1,27 @@
 //! Optional per-user Explorer verb. No automatic registration on launch.
+use crate::interface::tr;
 use std::io::{self, Write};
 
 pub(super) fn dispatch(action: &str, _out: &mut dyn Write) -> io::Result<()> {
     if !matches!(action, "install" | "remove" | "status") {
-        return Err(io::Error::other(
+        return Err(io::Error::other(tr(
             "--context-menu attend status, install ou remove",
-        ));
+        )));
     }
     #[cfg(windows)]
     return registry::run(action, _out);
     #[cfg(not(windows))]
-    Err(io::Error::other(
+    Err(io::Error::other(tr(
         "Le menu de l’Explorateur nécessite Windows",
-    ))
+    )))
 }
 
 #[cfg(any(test, windows))]
 fn values(path: &str) -> io::Result<(String, String)> {
     if path.is_empty() || path.contains(['"', '%']) || path.chars().any(char::is_control) {
-        return Err(io::Error::other(
+        return Err(io::Error::other(tr(
             "Chemin incompatible avec le menu de l’Explorateur",
-        ));
+        )));
     }
     Ok((format!(r#""{path}",0"#), format!(r#""{path}" -- "%1""#)))
 }
@@ -40,7 +41,9 @@ mod registry {
     const COMMAND: &str = "command";
 
     fn conflict() -> io::Error {
-        io::Error::other("Entrée de menu différente ou personnalisée. Aucune modification.")
+        io::Error::other(tr(
+            "Entrée de menu différente ou personnalisée. Aucune modification.",
+        ))
     }
 
     fn owned(root: &RegKey, icon: &str, command: &str) -> io::Result<bool> {
@@ -98,7 +101,7 @@ mod registry {
         let path = std::env::current_exe()?;
         let path = path
             .to_str()
-            .ok_or_else(|| io::Error::other("Chemin Windows invalide"))?;
+            .ok_or_else(|| io::Error::other(tr("Chemin Windows invalide")))?;
         let (icon, command) = values(path)?;
         let root = RegKey::predef(HKEY_CURRENT_USER);
         let installed = owned(&root, &icon, &command)?;
@@ -112,7 +115,7 @@ mod registry {
                 return writeln!(
                     out,
                     "{} · {command}",
-                    if installed { "Présent" } else { "Absent" }
+                    if installed { tr("Présent") } else { "Absent" }
                 );
             }
         }
@@ -131,7 +134,7 @@ mod registry {
             if action == "install" {
                 "Installé"
             } else {
-                "Retiré"
+                tr("Retiré")
             }
         )
     }

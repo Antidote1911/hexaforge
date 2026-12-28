@@ -2,6 +2,8 @@ mod editor;
 mod files;
 mod scale;
 use crate::config;
+use crate::interface::say;
+use crate::interface::tr;
 pub(crate) use editor::swatches;
 use eframe::egui::*;
 use serde::{Deserialize, Serialize};
@@ -236,11 +238,11 @@ const LIMITS: [(u8, u8); 4] = [(11, 19), (10, 22), (10, 28), (10, 28)];
 impl ThemeFile {
     fn validate(&self) -> io::Result<()> {
         if self.corners > 12 {
-            return Err(io::Error::other("Arrondi hors limites"));
+            return Err(io::Error::other(tr("Arrondi hors limites")));
         }
         for (size, (min, max)) in self.sizes.into_iter().zip(LIMITS) {
             if !(min..=max).contains(&size) {
-                return Err(io::Error::other("Taille de police invalide"));
+                return Err(io::Error::other(tr("Taille de police invalide")));
             }
         }
         Ok(())
@@ -384,27 +386,27 @@ const MAX_FONT: u64 = 32 << 20;
 fn read_font(path: &Path, mono: bool) -> io::Result<(FontData, f32)> {
     let mut bytes = Vec::new();
     if !path.is_file() {
-        return Err(io::Error::other("Fichier de police requis"));
+        return Err(io::Error::other(tr("Fichier de police requis")));
     }
     fs::File::open(path)?
         .take(MAX_FONT + 1)
         .read_to_end(&mut bytes)?;
     if bytes.len() as u64 > MAX_FONT {
-        return Err(io::Error::other("Police de plus de 32 Mio"));
+        return Err(io::Error::other(tr("Police de plus de 32 Mio")));
     }
     let face = ttf_parser::Face::parse(&bytes, 0)
-        .map_err(|_| io::Error::other("Police TTF ou OTF illisible"))?;
+        .map_err(|_| io::Error::other(tr("Police TTF ou OTF illisible")))?;
     let advance = |c| {
         face.glyph_index(c)
             .and_then(|id| face.glyph_hor_advance(id))
     };
     let zero = advance('0')
         .filter(|&v| v > 0)
-        .ok_or_else(|| io::Error::other("Aucun chiffre dans la police"))?;
+        .ok_or_else(|| io::Error::other(tr("Aucun chiffre dans la police")))?;
     if mono && !(' '..='~').all(|c| advance(c) == Some(zero)) {
-        return Err(io::Error::other(
+        return Err(io::Error::other(tr(
             "Choisissez une police à chasse fixe avec les caractères ASCII",
-        ));
+        )));
     }
     let factor = zero as f32 / face.units_per_em() as f32 / 0.60;
     Ok((FontData::from_owned(bytes), factor.clamp(0.8, 2.0)))
@@ -421,10 +423,10 @@ impl Settings {
         self.theme.validate()?;
         self.editor.validate()?;
         if self.max_fps != 0 && !(30..=240).contains(&self.max_fps) {
-            return Err(io::Error::other("Fréquence hors limites"));
+            return Err(io::Error::other(tr("Fréquence hors limites")));
         }
         if !(75..=200).contains(&self.zoom) {
-            return Err(io::Error::other("Zoom hors limites"));
+            return Err(io::Error::other(tr("Zoom hors limites")));
         }
         let mut metrics = Metrics {
             colors: self.theme.palette.into(),
@@ -476,7 +478,7 @@ impl Default for DocumentFont {
 impl DocumentFont {
     pub fn check(&self) -> io::Result<()> {
         if !(10..=28).contains(&self.grid) || !(10..=28).contains(&self.text) {
-            return Err(io::Error::other("Taille de police hors limites"));
+            return Err(io::Error::other(tr("Taille de police hors limites")));
         }
         if let Some(path) = &self.path {
             read_font(path, true)?;
@@ -594,14 +596,14 @@ impl Appearance {
         let mut skipped = Vec::new();
         for (i, path) in settings.fonts.iter_mut().enumerate() {
             if path.as_ref().is_some_and(|p| read_font(p, i != 0).is_err()) {
-                skipped.push(NAMES[i]);
+                skipped.push(tr(NAMES[i]));
                 *path = None;
             }
         }
         self.apply(ctx, settings, false)?;
         if !skipped.is_empty() {
-            return Err(io::Error::other(format!(
-                "Police intégrée rétablie pour {}",
+            return Err(io::Error::other(say!(
+                "Police intégrée rétablie pour {}" => "Built-in font restored for {}",
                 skipped.join(", ")
             )));
         }

@@ -1,4 +1,5 @@
 use super::*;
+use crate::interface::tr;
 use std::io::Read;
 
 const LIMIT: usize = HEADER + 1 + PAYLOAD;
@@ -13,11 +14,11 @@ fn receive(mut input: impl Read, progress: &mut Progress<'_>) -> io::Result<Vec<
             return Ok(bytes);
         }
         if bytes.len() + n > LIMIT {
-            return Err(invalid("Capture trop volumineuse"));
+            return Err(invalid(tr("Capture trop volumineuse")));
         }
         bytes.extend_from_slice(&buf[..n]);
         if bytes.len() > HEADER && bytes.len() - n <= HEADER && !bytes[..=HEADER].contains(&b'\n') {
-            return Err(invalid("En-tête de capture trop long"));
+            return Err(invalid(tr("En-tête de capture trop long")));
         }
     }
 }
@@ -27,7 +28,7 @@ pub(super) fn load(source: Process, progress: &mut Progress<'_>) -> io::Result<C
         Process::Pid(_) | Process::Name(_) => return published(source, progress),
         Process::Capture(path) => {
             if !path.is_file() {
-                return Err(invalid("Fichier de capture ordinaire attendu"));
+                return Err(invalid(tr("Fichier de capture ordinaire attendu")));
             }
             let mut opts = std::fs::File::options();
             opts.read(true);
@@ -39,7 +40,9 @@ pub(super) fn load(source: Process, progress: &mut Progress<'_>) -> io::Result<C
             let file = opts.open(path)?;
             let meta = file.metadata()?;
             if !meta.is_file() || meta.len() > LIMIT as u64 {
-                return Err(invalid("Fichier de capture invalide ou trop volumineux"));
+                return Err(invalid(tr(
+                    "Fichier de capture invalide ou trop volumineux",
+                )));
             }
             receive(file, progress)?
         }
@@ -51,7 +54,9 @@ pub(super) fn load(source: Process, progress: &mut Progress<'_>) -> io::Result<C
 fn published(_: Process, _: &mut Progress<'_>) -> io::Result<Capture> {
     Err(io::Error::new(
         io::ErrorKind::Unsupported,
-        "Ouverture par PID ou par nom disponible sous Linux. Ouvrez une capture .hfproc sur ce système.",
+        tr(
+            "Ouverture par PID ou par nom disponible sous Linux. Ouvrez une capture .hfproc sur ce système.",
+        ),
     ))
 }
 
@@ -59,12 +64,12 @@ fn published(_: Process, _: &mut Progress<'_>) -> io::Result<Capture> {
 fn published(source: Process, progress: &mut Progress<'_>) -> io::Result<Capture> {
     let root = dirs::runtime_dir()
         .or_else(dirs::data_local_dir)
-        .ok_or_else(|| io::Error::other("Dossier utilisateur indisponible"))?;
+        .ok_or_else(|| io::Error::other(tr("Dossier utilisateur indisponible")))?;
     from_dir(&root.join("hexaforge/processes"), source, progress).map_err(|e| {
         if e.kind() == io::ErrorKind::NotFound {
             io::Error::new(
                 e.kind(),
-                "Aucune publication HexaForge pour ce PID ou ce nom",
+                tr("Aucune publication HexaForge pour ce PID ou ce nom"),
             )
         } else {
             e
@@ -90,16 +95,16 @@ pub(super) fn from_dir(
                 .filter(|&n| {
                     n > 0 && n <= i32::MAX as u32 && alias == Path::new(&format!("{n}.sock"))
                 })
-                .ok_or_else(|| invalid("Nom de publication incorrect"))?
+                .ok_or_else(|| invalid(tr("Nom de publication incorrect")))?
         }
-        _ => return Err(invalid("Publication de processus incorrecte")),
+        _ => return Err(invalid(tr("Publication de processus incorrecte"))),
     };
     let bytes = request(dir, pid, progress)?;
     let mut capture = decode(Process::Pid(pid), &bytes, progress)?;
     if let Process::Name(name) = &source
         && name != &capture.map.header.name
     {
-        return Err(invalid("Le nom publié ne correspond pas à la demande"));
+        return Err(invalid(tr("Le nom publié ne correspond pas à la demande")));
     }
     capture.map.source = source;
     Ok(capture)
@@ -121,7 +126,7 @@ pub(super) fn request(dir: &Path, pid: u32, progress: &mut Progress<'_>) -> io::
     let denied = || {
         io::Error::new(
             io::ErrorKind::PermissionDenied,
-            "Publication privée du même utilisateur et du PID demandé requise",
+            tr("Publication privée du même utilisateur et du PID demandé requise"),
         )
     };
     let meta = dir.symlink_metadata()?;
@@ -158,7 +163,7 @@ pub(super) fn request(dir: &Path, pid: u32, progress: &mut Progress<'_>) -> io::
     if start.elapsed() >= Duration::from_secs(5) {
         return Err(io::Error::new(
             io::ErrorKind::TimedOut,
-            "Délai de capture dépassé",
+            tr("Délai de capture dépassé"),
         ));
     }
     result

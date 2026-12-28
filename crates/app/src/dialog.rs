@@ -1,3 +1,5 @@
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{tab::Tab, theme::*};
 use eframe::egui::*;
 use hexaforge_editor::inspector::Kind;
@@ -34,22 +36,22 @@ pub enum Dialog {
 impl Dialog {
     fn title(&self) -> &'static str {
         match self {
-            Self::Edit { .. } | Self::Cell(_) => "Modifier la valeur",
-            Self::Close => "Enregistrer les modifications ?",
-            Self::Bookmark(_) => "Signet",
-            Self::ClearBookmarks => "Effacer les signets",
-            Self::Base(_) => "Adresse de base",
+            Self::Edit { .. } | Self::Cell(_) => tr("Modifier la valeur"),
+            Self::Close => tr("Enregistrer les modifications ?"),
+            Self::Bookmark(_) => tr("Signet"),
+            Self::ClearBookmarks => tr("Effacer les signets"),
+            Self::Base(_) => tr("Adresse de base"),
             Self::Conversion(_) => "Conversion",
-            Self::Operations(_) => "Opérations",
-            Self::Sort(_) => "Trier",
-            Self::Format(_) => "Formater le texte",
-            Self::InsertFormatted(_) => "Date, heure et couleur",
-            Self::Patch(_) => "Appliquer un correctif",
-            Self::RangeEdit(_) => "Modifier la plage",
-            Self::Rename(_) => "Renommer l’onglet",
-            Self::DiskFile(_) => "Fichier sur disque",
-            Self::Reload => "Recharger depuis le disque",
-            Self::Properties(_) => "Propriétés du document",
+            Self::Operations(_) => tr("Opérations"),
+            Self::Sort(_) => tr("Trier"),
+            Self::Format(_) => tr("Formater le texte"),
+            Self::InsertFormatted(_) => tr("Date, heure et couleur"),
+            Self::Patch(_) => tr("Appliquer un correctif"),
+            Self::RangeEdit(_) => tr("Modifier la plage"),
+            Self::Rename(_) => tr("Renommer l’onglet"),
+            Self::DiskFile(_) => tr("Fichier sur disque"),
+            Self::Reload => tr("Recharger depuis le disque"),
+            Self::Properties(_) => tr("Propriétés du document"),
         }
     }
 }
@@ -96,7 +98,7 @@ impl Prompt {
                     big,
                     ..
                 } => {
-                    ui.heading(format!("Modifier {name}"));
+                    ui.heading(say!("Modifier {name}" => "Edit {name}"));
                     ui.label(mono(
                         format!(
                             "0x{:08X}   ·   {width} o   ·   {}",
@@ -114,30 +116,32 @@ impl Prompt {
                         input.request_focus();
                     }
                     allow_enter = true;
-                    accept = "Appliquer";
+                    accept = tr("Appliquer");
                 }
                 Dialog::Cell(edit) => {
                     edit.show(ui, tab, self.first);
-                    accept = "Appliquer";
+                    accept = tr("Appliquer");
                     allow_enter = !Popup::is_any_open(ctx);
                 }
                 Dialog::Bookmark(form) => {
                     allow_enter = form.show(ui, self.first);
-                    accept = "Appliquer";
+                    accept = tr("Appliquer");
                 }
                 Dialog::ClearBookmarks => {
-                    ui.heading("Effacer les signets ?");
-                    ui.label("Tous les signets non verrouillés de cet onglet seront supprimés.");
-                    accept = "Effacer";
+                    ui.heading(tr("Effacer les signets ?"));
+                    ui.label(tr(
+                        "Tous les signets non verrouillés de cet onglet seront supprimés.",
+                    ));
+                    accept = tr("Effacer");
                 }
                 Dialog::Base(form) => {
                     form.show(ui, tab);
-                    accept = "Appliquer";
+                    accept = tr("Appliquer");
                     allow_enter = true;
                 }
                 Dialog::Conversion(form) => {
                     enabled = form.show(ui, tab);
-                    accept = "Convertir";
+                    accept = tr("Convertir");
                 }
                 Dialog::InsertFormatted(form) => {
                     enabled = form.show(ui, tab);
@@ -145,46 +149,46 @@ impl Prompt {
                 }
                 Dialog::Format(form) => {
                     enabled = form.show(ui, tab);
-                    accept = "Formater";
+                    accept = tr("Formater");
                 }
                 Dialog::Sort(form) => {
                     enabled = form.show(ui, tab);
-                    accept = "Trier";
+                    accept = tr("Trier");
                 }
                 Dialog::Operations(form) => {
                     enabled = form.show(ui, tab);
-                    accept = "Appliquer";
+                    accept = tr("Appliquer");
                 }
                 Dialog::Patch(form) => {
                     enabled = form.show(ui, tab);
-                    accept = "Appliquer";
+                    accept = tr("Appliquer");
                 }
                 Dialog::RangeEdit(form) => {
                     form.show(ui, tab);
-                    accept = "Appliquer";
+                    accept = tr("Appliquer");
                     allow_enter = true;
                 }
                 Dialog::Properties(info) => {
                     info.show(ui);
-                    accept = "Fermer";
+                    accept = tr("Fermer");
                     allow_enter = true;
                 }
                 Dialog::Close => {
                     ui.set_width(540.);
-                    ui.heading("Enregistrer les modifications ?");
-                    ui.label(format!("Les modifications de « {} » seront perdues si vous fermez sans enregistrer.",tab.title()));
+                    ui.heading(tr("Enregistrer les modifications ?"));
+                    ui.label(say!("Les modifications de « {} » seront perdues si vous fermez sans enregistrer." => "Changes to “{}” will be lost if you close without saving.",tab.title()));
                     accept = if tab.doc.capabilities().save {
-                        "Enregistrer"
+                        tr("Enregistrer")
                     } else {
-                        "Enregistrer sous…"
+                        tr("Enregistrer sous…")
                     };
                 }
                 Dialog::DiskFile(file) => {
                     (accept, enabled, allow_enter) = file.show(ui, self.first);
                 }
                 Dialog::Rename(name) => {
-                    ui.heading("Renommer l’onglet");
-                    ui.label(small("Ce nom s’applique à l’onglet ouvert. Le fichier sur disque conserve son nom."));
+                    ui.heading(tr("Renommer l’onglet"));
+                    ui.label(small(tr("Ce nom s’applique à l’onglet ouvert. Le fichier sur disque conserve son nom.")));
                     let input = ui.add(
                         TextEdit::singleline(name)
                             .hint_text(tab.source_name())
@@ -194,16 +198,16 @@ impl Prompt {
                     if self.first {
                         input.request_focus();
                     }
-                    if ui.button("Rétablir le nom d’origine").clicked() {
+                    if ui.button(tr("Rétablir le nom d’origine")).clicked() {
                         name.clear();
                     }
                     allow_enter = true;
-                    accept = "Appliquer";
+                    accept = tr("Appliquer");
                 }
                 Dialog::Reload => {
-                    ui.heading("Recharger depuis le disque ?");
-                    ui.label(format!("Cette opération supprimera les modifications locales et l’historique de « {} ».",tab.title()));
-                    accept = "Recharger";
+                    ui.heading(tr("Recharger depuis le disque ?"));
+                    ui.label(say!("Cette opération supprimera les modifications locales et l’historique de « {} »." => "This will discard local changes and the history of “{}”.",tab.title()));
+                    accept = tr("Recharger");
                 }
             }
             if !self.error.is_empty() {
@@ -211,20 +215,22 @@ impl Prompt {
             }
             ui.add_space(12.);
             ui.horizontal(|ui| {
-                if !matches!(self.dialog, Dialog::Properties(_)) && ui.button("Annuler").clicked() {
+                if !matches!(self.dialog, Dialog::Properties(_))
+                    && ui.button(tr("Annuler")).clicked()
+                {
                     answer = Answer::Cancel;
                 }
                 if matches!(self.dialog, Dialog::Close) {
-                    if ui.button("Fermer sans enregistrer").clicked() {
+                    if ui.button(tr("Fermer sans enregistrer")).clicked() {
                         answer = Answer::Discard;
                     }
-                    if ui.button("Garder pour plus tard").clicked() {
+                    if ui.button(tr("Garder pour plus tard")).clicked() {
                         answer = Answer::Keep;
                     }
                 }
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                     if ui
-                        .add_enabled(enabled, Button::new(accept).fill(colors().selection))
+                        .add_enabled(enabled, Button::new(tr(accept)).fill(colors().selection))
                         .clicked()
                         || (allow_enter && !self.first && ui.input(|i| i.key_pressed(Key::Enter)))
                     {
@@ -269,13 +275,13 @@ impl Prompt {
                         || tab.save.is_some()
                         || !tab.doc.capabilities().overwrite
                     {
-                        return Err(io::Error::other(
+                        return Err(io::Error::other(tr(
                             "Document modifié ou indisponible · relancez le modèle",
-                        ));
+                        )));
                     }
                     let data = writer.encode(value).map_err(io::Error::other)?;
                     if data.len() != *width {
-                        return Err(io::Error::other("Taille de conversion incompatible"));
+                        return Err(io::Error::other(tr("Taille de conversion incompatible")));
                     }
                     data
                 } else {

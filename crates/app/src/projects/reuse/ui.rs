@@ -1,4 +1,6 @@
 use super::*;
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{theme::*, widgets};
 use eframe::egui::*;
 
@@ -36,7 +38,7 @@ impl Transfer {
             return;
         };
         if let Origin::Member(i) = self.origin {
-            ui.label(small("Source du projet"));
+            ui.label(small(tr("Source du projet")));
             let path = s.data.members[i].path.display().to_string();
             ui.add(Label::new(mono(&path, colors().accent)).truncate())
                 .on_hover_text(path);
@@ -49,40 +51,42 @@ impl Transfer {
                 if let Some(at) = anchor {
                     let len = at.abs_diff(offset).saturating_add(1);
                     ui.label(small(if len == 1 {
-                        "Sélection de 1 octet".into()
+                        tr("Sélection de 1 octet").into()
                     } else {
-                        format!("Sélection de {len} octets")
+                        say!("Sélection de {len} octets" => "{len} bytes selected")
                     }));
                 }
                 if locked {
-                    ui.label(small("Lecture seule"));
+                    ui.label(small(tr("Lecture seule")));
                 }
                 if !a.group.is_empty() {
-                    ui.label(small(format!("Groupe   {}", a.group)));
+                    ui.label(small(say!("Groupe   {}" => "Group   {}", a.group)));
                 }
             });
         }
         if let Some((i, model)) = a.peer {
             let kind = if model {
-                "Cible associée"
+                tr("Cible associée")
             } else {
-                "Modèle associé"
+                tr("Modèle associé")
             };
             let path = s.data.members[i].path.display();
             ui.label(small(format!("{kind}   {path}")));
-            ui.label(small("Le modèle attendra une exécution explicite par F5."));
+            ui.label(small(tr(
+                "Le modèle attendra une exécution explicite par F5.",
+            )));
         }
         ui.separator();
         let same = self.original;
         if !same {
-            ui.strong("Fichier cible");
+            ui.strong(tr("Fichier cible"));
             ui.horizontal_wrapped(|ui| {
-                if ui.button("Choisir un fichier…").clicked()
+                if ui.button(tr("Choisir un fichier…")).clicked()
                     && let Some(path) = crate::locations::Target.dialog().pick_file()
                 {
                     self.choose(path);
                 }
-                ui.menu_button("Sources du projet", |ui| {
+                ui.menu_button(tr("Sources du projet"), |ui| {
                     ScrollArea::vertical().max_height(240.).show(ui, |ui| {
                         let mut any = false;
                         for (i, m) in s.data.members.iter().enumerate() {
@@ -104,7 +108,7 @@ impl Transfer {
                             }
                         }
                         if !any {
-                            ui.label(small("Aucune autre source compatible"));
+                            ui.label(small(tr("Aucune autre source compatible")));
                         }
                     });
                 });
@@ -116,45 +120,47 @@ impl Transfer {
             }
             ui.checkbox(
                 &mut self.copy,
-                "Copier d’abord le fichier cible dans le dossier du projet",
+                tr("Copier d’abord le fichier cible dans le dossier du projet"),
             );
         }
         if self.copy {
             let folder = s.path.parent().unwrap_or(Path::new(""));
-            ui.label(small(format!("Nom de la copie dans {}", folder.display())));
+            ui.label(small(
+                say!("Nom de la copie dans {}" => "Name of the copy in {}", folder.display()),
+            ));
             ui.add(
                 TextEdit::singleline(&mut self.name)
                     .char_limit(255)
                     .desired_width(f32::INFINITY)
-                    .hint_text("Nom de fichier libre"),
+                    .hint_text(tr("Nom de fichier libre")),
             );
-            ui.label(small(
+            ui.label(small(tr(
                 "La copie sera ajoutée au projet. Le fichier original restera à son emplacement.",
-            ));
+            )));
         } else if let Some(path) = &self.target
             && s.data.find(path, a.mapped).is_some()
         {
             ui.colored_label(
                 colors().warning,
-                "La vue actuelle de cette source sera remplacée. Ses octets resteront intacts.",
+                tr("La vue actuelle de cette source sera remplacée. Ses octets resteront intacts."),
             );
         }
         if matches!(self.origin, Origin::Detached(_)) {
             ui.separator();
             ui.checkbox(
                 &mut self.keep,
-                "Conserver aussi l’analyse détachée pour la réutiliser",
+                tr("Conserver aussi l’analyse détachée pour la réutiliser"),
             );
         }
     }
     fn submit(&self, ui: &mut Ui) -> bool {
         ui.separator();
         let label = if self.original {
-            "Copier et ouvrir"
+            tr("Copier et ouvrir")
         } else if matches!(self.origin, Origin::Detached(_)) && !self.keep {
-            "Réassocier l’analyse"
+            tr("Réassocier l’analyse")
         } else {
-            "Appliquer l’analyse"
+            tr("Appliquer l’analyse")
         };
         let ready = self.target.is_some() && (!self.copy || !self.name.trim().is_empty());
         ui.add_enabled(ready, Button::new(label)).clicked()
@@ -180,21 +186,21 @@ impl App {
         let modal = crate::secondary::modal(
             ctx,
             Id::unique("project-reuse"),
-            "Réutiliser une analyse",
+            tr("Réutiliser une analyse"),
             |ui| {
                 ui.set_width((ctx.content_rect().width() - 72.).clamp(340., 575.));
                 ui.set_max_height((ctx.content_rect().height() - 60.).max(250.));
                 ui.horizontal(|ui| {
                     ui.heading(match transfer.origin {
-                        Origin::Detached(_) => "Analyses détachées",
+                        Origin::Detached(_) => tr("Analyses détachées"),
                         Origin::Member(_) if transfer.original => {
-                            "Copier le fichier dans le projet"
+                            tr("Copier le fichier dans le projet")
                         }
-                        Origin::Member(_) => "Appliquer l’analyse à un autre fichier",
+                        Origin::Member(_) => tr("Appliquer l’analyse à un autre fichier"),
                     });
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         if ui
-                            .add_enabled(transfer.job.is_none(), Button::new("Fermer"))
+                            .add_enabled(transfer.job.is_none(), Button::new(tr("Fermer")))
                             .clicked()
                         {
                             close = true;
@@ -203,7 +209,7 @@ impl App {
                 });
                 ui.separator();
                 if let Some(job) = &transfer.job {
-                    ui.horizontal(|ui| widgets::progress(ui, "Préparation de la cible", job));
+                    ui.horizontal(|ui| widgets::progress(ui, tr("Préparation de la cible"), job));
                     ctx.request_repaint_after(Duration::from_millis(40));
                 } else {
                     ScrollArea::vertical()
@@ -229,7 +235,7 @@ impl App {
                 Ok(plan) => {
                     transfer.error.clear();
                     transfer.job = Some(Job::blocking(
-                        "Réutilisation de l’analyse",
+                        tr("Réutilisation de l’analyse"),
                         move |progress| plan.read(progress),
                     ));
                 }

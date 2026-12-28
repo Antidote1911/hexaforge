@@ -1,3 +1,5 @@
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{config, theme::*};
 use chrono::{DateTime, Utc};
 use eframe::egui::*;
@@ -50,7 +52,7 @@ fn load<T: serde::de::DeserializeOwned>(path: &Path) -> io::Result<Option<T>> {
         Err(e) => return Err(e),
     };
     if !metadata.is_file() || metadata.len() > 8192 {
-        return Err(io::Error::other("Diagnostic local non valide"));
+        return Err(io::Error::other(tr("Diagnostic local non valide")));
     }
     let input = fs::File::open(path)?.take(8193);
     Ok(Some(serde_json::from_reader(input)?))
@@ -72,15 +74,15 @@ impl Diagnostic {
     fn summary(&self) -> String {
         let when = DateTime::<Utc>::from_timestamp_micros(self.time)
             .map(|date| date.format("%d/%m/%Y %H:%M:%S UTC").to_string())
-            .unwrap_or_else(|| "Date inconnue".into());
+            .unwrap_or_else(|| tr("Date inconnue").into());
         let kind = if self.primary {
-            "Fil principal"
+            tr("Fil principal")
         } else {
-            "Fil secondaire"
+            tr("Fil secondaire")
         };
         let source = self.location.as_ref().map_or_else(
-            || "Emplacement inconnu".to_owned(),
-            |(name, line, col)| format!("{name} · ligne {line} · colonne {col}"),
+            || tr("Emplacement inconnu").to_owned(),
+            |(name, line, col)| say!("{name} · ligne {line} · colonne {col}" => "{name} · line {line} · column {col}"),
         );
         format!(
             "{when}   ·   HexaForge {}   ·   {}\n{kind}   ·   {source}",
@@ -96,9 +98,9 @@ impl Diagnostic {
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.horizontal_wrapped(|ui| {
-                    ui.colored_label(colors().warning, "Dernier incident enregistré");
+                    ui.colored_label(colors().warning, tr("Dernier incident enregistré"));
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if ui.button("Copier le diagnostic").clicked() {
+                        if ui.button(tr("Copier le diagnostic")).clicked() {
                             ui.ctx().copy_text(report.clone());
                         }
                     });

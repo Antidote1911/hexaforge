@@ -1,4 +1,6 @@
 use super::*;
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 
 struct Parser<'a> {
     input: &'a str,
@@ -16,7 +18,7 @@ pub(super) fn parse(
     exact: bool,
 ) -> Result<Formula> {
     if text.len() > 4096 {
-        return Err(Error::other("Expression trop longue"));
+        return Err(Error::other(tr("Expression trop longue")));
     }
     let mut p = Parser {
         input: text,
@@ -50,7 +52,7 @@ pub(super) fn parse(
             break;
         }
         if p.formula.variables.len() >= 64 {
-            return Err(Error::other("Limite de 64 affectations"));
+            return Err(Error::other(tr("Limite de 64 affectations")));
         }
         let old = p
             .formula
@@ -60,7 +62,7 @@ pub(super) fn parse(
             .find(|(n, _, _)| n == name)
             .map(|v| v.1);
         if ty.is_some() && old.is_some() {
-            return Err(Error::other("Variable déjà déclarée"));
+            return Err(Error::other(tr("Variable déjà déclarée")));
         }
         let rhs = p.expr(1, 0)?;
         p.formula
@@ -83,14 +85,14 @@ impl<'a> Parser<'a> {
             self.expect("}")?;
         }
         if !self.input.trim().is_empty() {
-            return Err(Error::other("Opérateur ou fin d’expression attendu"));
+            return Err(Error::other(tr("Opérateur ou fin d’expression attendu")));
         }
         Ok(self.formula)
     }
     fn node(&mut self, expr: Expr) -> Result<usize> {
         let id = self.formula.nodes.len();
         if id >= 384 {
-            return Err(Error::other("Expression trop complexe"));
+            return Err(Error::other(tr("Expression trop complexe")));
         }
         self.formula.nodes.push(expr);
         Ok(id)
@@ -108,7 +110,7 @@ impl<'a> Parser<'a> {
         if self.take(s) {
             Ok(())
         } else {
-            Err(Error::other(format!("« {s} » attendu")))
+            Err(Error::other(say!("« {s} » attendu" => "Expected “{s}”")))
         }
     }
     fn word(&mut self) -> &'a str {
@@ -154,9 +156,9 @@ impl<'a> Parser<'a> {
             || self.functions.contains(&name)
             || Math::find(name).is_some()
         {
-            return Err(Error::other(
+            return Err(Error::other(tr(
                 "Fonction déjà définie ou limite de 16 fonctions atteinte",
-            ));
+            )));
         }
         let mut types = vec![];
         if !self.take(")") {
@@ -164,7 +166,9 @@ impl<'a> Parser<'a> {
                 let ty = self.ty().unwrap_or(Type::Auto);
                 let param = self.word();
                 if param.is_empty() || self.params.contains(&param) || types.len() >= 4 {
-                    return Err(Error::other("Un à quatre paramètres distincts attendus"));
+                    return Err(Error::other(tr(
+                        "Un à quatre paramètres distincts attendus",
+                    )));
                 }
                 types.push(ty);
                 self.params.push(param);
@@ -176,7 +180,7 @@ impl<'a> Parser<'a> {
         }
         self.expect("{")?;
         if !self.take_word("return") {
-            return Err(Error::other("La fonction doit contenir un return"));
+            return Err(Error::other(tr("La fonction doit contenir un return")));
         }
         let body = self.expr(1, 0)?;
         self.expect(";")?;
@@ -193,7 +197,7 @@ impl<'a> Parser<'a> {
     }
     fn expr(&mut self, min: u8, depth: usize) -> Result<usize> {
         if depth >= 40 {
-            return Err(Error::other("Expression trop imbriquée"));
+            return Err(Error::other(tr("Expression trop imbriquée")));
         }
         let mut a = if self.take("(") {
             let v = self.expr(1, depth + 1)?;
@@ -259,7 +263,7 @@ impl<'a> Parser<'a> {
             if !self.take(")") {
                 loop {
                     if args.len() >= 4 {
-                        return Err(Error::other("Quatre arguments au maximum"));
+                        return Err(Error::other(tr("Quatre arguments au maximum")));
                     }
                     args.push(self.expr(1, depth + 1)?);
                     if self.take(")") {
@@ -277,8 +281,8 @@ impl<'a> Parser<'a> {
             {
                 return self.node(Expr::Call(i, args));
             }
-            return Err(Error::other(format!(
-                "Fonction ou nombre d’arguments inconnu · {id}"
+            return Err(Error::other(say!(
+                "Fonction ou nombre d’arguments inconnu · {id}" => "Unknown function or wrong number of arguments · {id}"
             )));
         }
         if let Some(i) = self.params.iter().position(|&n| n == id) {
@@ -305,8 +309,12 @@ impl<'a> Parser<'a> {
             "ans" => self
                 .previous
                 .or(self.vars.previous.map(Int))
-                .ok_or_else(|| Error::other("Aucun résultat précédent"))?,
-            _ => return Err(Error::other(format!("Variable inconnue · {id}"))),
+                .ok_or_else(|| Error::other(tr("Aucun résultat précédent")))?,
+            _ => {
+                return Err(Error::other(
+                    say!("Variable inconnue · {id}" => "Unknown variable · {id}"),
+                ));
+            }
         };
         self.node(Expr::Constant(val))
     }
@@ -326,7 +334,7 @@ impl<'a> Parser<'a> {
             end = i + 1;
         }
         if end == 0 {
-            return Err(Error::other("Nombre ou variable attendu"));
+            return Err(Error::other(tr("Nombre ou variable attendu")));
         }
         self.input = &s[end..];
         let token = &s[..end];
@@ -337,7 +345,7 @@ impl<'a> Parser<'a> {
         {
             return i128::from_str_radix(token, 8)
                 .map(Int)
-                .map_err(|_| Error::other("Valeur octale invalide"));
+                .map_err(|_| Error::other(tr("Valeur octale invalide")));
         }
         if let Ok(n) = crate::number(token) {
             return Ok(Int(n.into()));
@@ -349,6 +357,10 @@ impl<'a> Parser<'a> {
                 .map(Int)
                 .map_err(|_| overflow());
         }
-        finite(token.parse().map_err(|_| Error::other("Nombre invalide"))?)
+        finite(
+            token
+                .parse()
+                .map_err(|_| Error::other(tr("Nombre invalide")))?,
+        )
     }
 }

@@ -2,6 +2,8 @@
 //! Le modèle n’a accès qu’aux caractères décodés et aux couleurs de la ligne.
 mod paint;
 use super::{Budget, Error, Language, Parser, Result, tokens};
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 pub use paint::Span;
 use std::{collections::BTreeMap, sync::Arc, time::Instant};
 
@@ -81,7 +83,7 @@ impl Parser<'_> {
         self.eat("L");
         let text = self.peek();
         let Some(raw) = text.strip_prefix('"').and_then(|s| s.strip_suffix('"')) else {
-            return Err(self.error("Chaîne littérale attendue"));
+            return Err(self.error(tr("Chaîne littérale attendue")));
         };
         let mut result = String::new();
         let mut chars = raw.chars();
@@ -90,14 +92,16 @@ impl Parser<'_> {
                 result.push(match chars.next() {
                     Some(ch @ ('\\' | '"' | '\'')) => ch,
                     Some('t') => '\t',
-                    _ => return Err(self.error("Échappement non pris en charge")),
+                    _ => return Err(self.error(tr("Échappement non pris en charge"))),
                 });
             } else {
                 result.push(c);
             }
         }
         if result.is_empty() || result.chars().count() > 128 {
-            return Err(self.error("Une chaîne de règle doit contenir de 1 à 128 caractères"));
+            return Err(self.error(tr(
+                "Une chaîne de règle doit contenir de 1 à 128 caractères",
+            )));
         }
         self.i += 1;
         Ok(result)
@@ -110,7 +114,7 @@ impl Parser<'_> {
                 "HIGHLIGHT_WHOLEWORD" => value.word = true,
                 "HIGHLIGHT_IGNORECASE" => value.ignore_case = true,
                 "HIGHLIGHT_CSTRING" => value.escaped = true,
-                _ => return Err(self.error("Option de coloration inconnue")),
+                _ => return Err(self.error(tr("Option de coloration inconnue"))),
             }
             self.i += 1;
             if !self.eat("|") {
@@ -126,7 +130,7 @@ impl Parser<'_> {
         }
         let rgb = self.number()?;
         if rgb > 0xffffff {
-            return Err(self.error("Couleur attendue entre 0 et 0xFFFFFF"));
+            return Err(self.error(tr("Couleur attendue entre 0 et 0xFFFFFF")));
         }
         Ok(Some(Tint::Bgr(rgb as u32)))
     }
@@ -155,7 +159,7 @@ impl Parser<'_> {
         let foreground = fg.or(colors[2]).or(colors[0]);
         let background = colors[3].or(colors[1]);
         if foreground.is_none() && background.is_none() {
-            return Err(self.error(&format!("Style inconnu sans couleur de repli · {name}")));
+            return Err(self.error(&say!("Style inconnu sans couleur de repli · {name}" => "Unknown style without a fallback color · {name}")));
         }
         Ok(Style {
             foreground,
@@ -168,7 +172,7 @@ impl Parser<'_> {
             if self.eat("HighlightAllowInstanceSharing") {
                 self.expect("(")?;
                 if !matches!(self.peek(), "0" | "1" | "true" | "false") {
-                    return Err(self.error("Booléen attendu"));
+                    return Err(self.error(tr("Booléen attendu")));
                 }
                 self.i += 1;
                 self.sequence_tokens(&[")", ";"])?;
@@ -182,7 +186,7 @@ impl Parser<'_> {
             }
             let key = self.identifier()?;
             if g.lists.contains_key(&key) || g.styles.contains_key(&key) {
-                return Err(self.error("Déclaration en double"));
+                return Err(self.error(tr("Déclaration en double")));
             }
             self.expect("=")?;
             if list {
@@ -192,11 +196,11 @@ impl Parser<'_> {
                 while self.eat(",") {
                     terms.push(self.literal()?.chars().collect());
                     if terms.len() > 512 {
-                        return Err(self.error("Liste limitée à 512 mots"));
+                        return Err(self.error(tr("Liste limitée à 512 mots")));
                     }
                 }
                 if terms.is_empty() {
-                    return Err(self.error("Liste de mots vide"));
+                    return Err(self.error(tr("Liste de mots vide")));
                 }
                 self.expect(")")?;
                 g.lists.insert(key, Arc::new(Words { flags, terms }));
@@ -239,7 +243,7 @@ impl Parser<'_> {
             .styles
             .get(self.peek())
             .copied()
-            .ok_or_else(|| self.error("Style non déclaré"))?;
+            .ok_or_else(|| self.error(tr("Style non déclaré")))?;
         self.i += 1;
         Ok(value)
     }
@@ -255,7 +259,7 @@ impl Parser<'_> {
                     .lists
                     .get(self.peek())
                     .cloned()
-                    .ok_or_else(|| self.error("Liste de mots non déclarée"))?;
+                    .ok_or_else(|| self.error(tr("Liste de mots non déclarée")))?;
                 self.i += 1;
                 options = list.flags;
                 Pattern::Words(list)
@@ -270,13 +274,17 @@ impl Parser<'_> {
                     multi: func == "HighlightCheckMultiLineRule",
                 }
             }
-            _ => return Err(self.error(&format!("Règle non prise en charge · {func}"))),
+            _ => {
+                return Err(self.error(
+                    &say!("Règle non prise en charge · {func}" => "Unsupported rule · {func}"),
+                ));
+            }
         };
         self.sequence_tokens(&[",", pos, ","])?;
         if let Pattern::Pair { multi: true, .. } = pattern {
             self.sequence_tokens(&[&n.flags, ",", "0", ","])?;
             if !(1..=65535).contains(&self.number()?) {
-                return Err(self.error("État multiligne hors limites"));
+                return Err(self.error(tr("État multiligne hors limites")));
             }
             self.expect(",")?;
         }
@@ -350,7 +358,7 @@ impl Parser<'_> {
             "if" | "HighlightApplyStyle" | "HighlightApplyColor"
         ) {
             if apply.len() >= 64 {
-                return Err(self.error("64 applications de style au maximum"));
+                return Err(self.error(tr("64 applications de style au maximum")));
             }
             apply.push(self.apply_style(&params, &globals)?);
         }
@@ -372,7 +380,7 @@ impl Parser<'_> {
             ])?;
             while self.peek() == "if" {
                 if rules.len() >= 64 {
-                    return Err(self.error("64 règles au maximum"));
+                    return Err(self.error(tr("64 règles au maximum")));
                 }
                 rules.push(self.rule(&params, &globals, &pos)?);
             }
@@ -384,11 +392,11 @@ impl Parser<'_> {
             self.sequence_tokens(&[";", "}", "}"])?;
         }
         if rules.is_empty() && apply.is_empty() {
-            return Err(self.error("Aucune règle de coloration"));
+            return Err(self.error(tr("Aucune règle de coloration")));
         }
         self.eat(";");
         if !self.peek().is_empty() {
-            return Err(self.error("Instructions supplémentaires non prises en charge"));
+            return Err(self.error(tr("Instructions supplémentaires non prises en charge")));
         }
         Ok(Program { rules, apply })
     }
@@ -396,7 +404,7 @@ impl Parser<'_> {
 impl Program {
     pub fn parse(code: &str) -> Result<Self> {
         if code.len() > MAX_TEMPLATE {
-            return Err(Error::new(1, "Modèle de coloration limité à 64 Kio"));
+            return Err(Error::new(1, tr("Modèle de coloration limité à 64 Kio")));
         }
         let mut budget = Budget {
             consent: None,

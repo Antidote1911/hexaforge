@@ -75,9 +75,11 @@ impl Listener {
         socket.set_read_timeout(Some(WAIT))?;
         let stop = Arc::new(AtomicBool::new(false));
         let flag = stop.clone();
+        let language = crate::interface::Language::current();
         let worker = thread::Builder::new()
             .name("hexaforge-udp".into())
             .spawn(move || {
+                let _scope = language.enter();
                 let mut buffer = vec![0; 65536];
                 while !flag.load(Ordering::Acquire) {
                     match socket.recv_from(&mut buffer) {

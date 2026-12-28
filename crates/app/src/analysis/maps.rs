@@ -93,7 +93,7 @@ impl Maps {
                     .load_texture(name, render(cells, opts.brightness), filter)
             };
             [
-                load("paires", &data.pairs),
+                load(tr("paires"), &data.pairs),
                 load("distribution", &data.layers),
             ]
         });

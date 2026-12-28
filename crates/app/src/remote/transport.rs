@@ -1,4 +1,6 @@
 use super::*;
+use crate::interface::say;
+use crate::interface::tr;
 use std::{
     io::{BufRead, BufReader, Read},
     process::{Child, Command, Stdio},
@@ -30,12 +32,12 @@ impl Endpoint {
             || host.len() > 253
             || !(simple(host) || host.parse::<std::net::Ipv6Addr>().is_ok())
         {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Nom d’hôte, adresse IP ou alias OpenSSH attendu",
-            ));
+            )));
         }
         if !simple(user) || user.len() > 128 {
-            return Err(io::Error::other("Nom d’utilisateur incorrect"));
+            return Err(io::Error::other(tr("Nom d’utilisateur incorrect")));
         }
         check_path(action.path())?;
         let mut cmd = Command::new("ssh");
@@ -66,7 +68,7 @@ impl Endpoint {
                 .port
                 .trim()
                 .parse::<std::num::NonZeroU16>()
-                .map_err(|_| io::Error::other("Port de 1 à 65 535 attendu"))?;
+                .map_err(|_| io::Error::other(tr("Port de 1 à 65 535 attendu")))?;
             cmd.arg("-p").arg(port.to_string());
         }
         if matches!(action, Action::Open(_, Mode::Direct)) {
@@ -91,10 +93,10 @@ fn direct(
     if (&mut output).take(64).read_line(&mut line)? == 0 {
         return Err(io::Error::new(
             io::ErrorKind::UnexpectedEof,
-            "Réponse SSH absente",
+            tr("Réponse SSH absente"),
         ));
     }
-    let invalid = || io::Error::other("Taille de la réponse SSH incorrecte");
+    let invalid = || io::Error::other(tr("Taille de la réponse SSH incorrecte"));
     if !line.ends_with('\n') {
         return Err(invalid());
     }
@@ -148,7 +150,7 @@ pub(super) fn transfer(
     action: Action,
     progress: &mut dyn FnMut(u64, u64) -> bool,
 ) -> io::Result<Reply> {
-    let canceled = || io::Error::new(io::ErrorKind::Interrupted, "Lecture distante annulée");
+    let canceled = || io::Error::new(io::ErrorKind::Interrupted, tr("Lecture distante annulée"));
     if !progress(0, 1) {
         return Err(canceled());
     }
@@ -159,16 +161,24 @@ pub(super) fn transfer(
             .stderr(Stdio::piped())
             .spawn()
             .map_err(|e| {
-                io::Error::new(e.kind(), format!("Démarrage d’OpenSSH impossible · {e}"))
+                io::Error::new(
+                    e.kind(),
+                    say!("Démarrage d’OpenSSH impossible · {e}" => "Unable to start OpenSSH · {e}"),
+                )
             })?,
     );
     let stdin = child.0.stdin.take().unwrap();
     let stdout = child.0.stdout.take().unwrap();
     let stderr = child.0.stderr.take().unwrap();
-    let errors = thread::Builder::new().spawn(move || diagnostic(stderr))?;
+    let language = crate::interface::Language::current();
+    let errors = thread::Builder::new().spawn(move || {
+        let _scope = language.enter();
+        diagnostic(stderr)
+    })?;
     let state = Arc::new((AtomicU64::new(0), AtomicU64::new(1)));
     let updates = state.clone();
     let worker = thread::Builder::new().spawn(move || {
+        let _scope = language.enter();
         let mut update = |n, total| {
             updates.1.store(total, Ordering::Relaxed);
             updates.0.store(n, Ordering::Relaxed);
@@ -204,13 +214,13 @@ pub(super) fn transfer(
         {
             let result = worker
                 .join()
-                .map_err(|_| io::Error::other("Lecture distante interrompue"))?;
+                .map_err(|_| io::Error::other(tr("Lecture distante interrompue")))?;
             let details = errors.join().unwrap_or_default();
             if !status.success() {
                 if status.code() == Some(44) {
-                    return Err(io::Error::other(
+                    return Err(io::Error::other(tr(
                         "Fichier SSH absent, inaccessible ou non ordinaire",
-                    ));
+                    )));
                 }
                 // Closing the pipes on a local refusal (e.g. the size limit)
                 // can also make ssh exit with an error.
@@ -218,7 +228,7 @@ pub(super) fn transfer(
                     return result;
                 }
                 return Err(io::Error::other(if details.is_empty() {
-                    format!("Échec d’OpenSSH · {status}")
+                    say!("Échec d’OpenSSH · {status}" => "OpenSSH failed · {status}")
                 } else {
                     format!("OpenSSH · {details}")
                 }));
@@ -228,7 +238,7 @@ pub(super) fn transfer(
         if last.1.elapsed() >= Duration::from_secs(30) {
             return Err(io::Error::new(
                 io::ErrorKind::TimedOut,
-                "Aucune progression SSH depuis 30 secondes",
+                tr("Aucune progression SSH depuis 30 secondes"),
             ));
         }
         thread::sleep(Duration::from_millis(40));

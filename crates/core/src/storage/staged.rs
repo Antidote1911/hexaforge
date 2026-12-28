@@ -2,6 +2,7 @@
 //! reads, and a generated export cannot always be replayed.
 use super::{Stamp, conflict};
 use crate::Snapshot;
+use crate::language::tr;
 use sha2::{Digest, Sha256};
 use std::{
     fs::File,
@@ -66,7 +67,7 @@ impl StagedFile {
         if stamp.len != self.len {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,
-                "Taille écrite incorrecte",
+                tr("Taille écrite incorrecte"),
             ));
         }
         let mut hash = Sha256::new();
@@ -82,7 +83,7 @@ impl StagedFile {
         if hash.finalize() != self.hash.finalize() {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,
-                "Le contenu relu diffère des données à enregistrer",
+                tr("Le contenu relu diffère des données à enregistrer"),
             ));
         }
         // Also detect a replacement or a write to an already verified block.
@@ -111,7 +112,7 @@ fn check_progress(proceed: bool) -> io::Result<()> {
     } else {
         Err(io::Error::new(
             io::ErrorKind::Interrupted,
-            "Enregistrement annulé",
+            tr("Enregistrement annulé"),
         ))
     }
 }

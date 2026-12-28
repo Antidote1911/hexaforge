@@ -1,5 +1,7 @@
 //! Local simulation only. The generator is never shared between executions.
 use super::*;
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 use rand::{RngExt, SeedableRng, rngs::SmallRng};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -21,7 +23,7 @@ fn distribution(
     line: usize,
 ) -> Result<Numeric> {
     use rand_distr::*;
-    let bad = || Error::data(line, "Loi ou paramètres de tirage invalides");
+    let bad = || Error::data(line, tr("Loi ou paramètres de tirage invalides"));
     macro_rules! draw {
         ($dist:expr) => {
             $dist.map_err(|_| bad())?.sample(rng)
@@ -119,7 +121,7 @@ impl Engine<'_, '_> {
                     .ok()
                     .filter(|&n| n > 0)
                     .ok_or_else(|| {
-                        Error::data(at.line, "Random attend un maximum entier positif")
+                        Error::data(at.line, tr("Random attend un maximum entier positif"))
                     })?;
                 Ok(Numeric::Int(self.generator().random_range(0..max).into()))
             }
@@ -131,7 +133,7 @@ impl Engine<'_, '_> {
             }
             _ => Err(Error::new(
                 at.line,
-                format!("Nombre d’arguments incorrect pour {name}"),
+                say!("Nombre d’arguments incorrect pour {name}" => "Wrong number of arguments for {name}"),
             )),
         }
     }

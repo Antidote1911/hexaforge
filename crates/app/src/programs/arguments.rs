@@ -1,5 +1,7 @@
 use super::Program;
 use crate::Tab;
+use crate::interface::say;
+use crate::interface::tr;
 use std::{
     ffi::OsString,
     io,
@@ -28,7 +30,7 @@ impl Program {
         while let Some((before, after)) = rest.split_once('%') {
             result.push(before);
             let Some(token) = after.chars().next() else {
-                return Err(io::Error::other("Utilisez %% pour un signe % littéral"));
+                return Err(io::Error::other(tr("Utilisez %% pour un signe % littéral")));
             };
             rest = &after[token.len_utf8()..];
             match token {
@@ -40,9 +42,9 @@ impl Program {
                 }
                 'c' => result.push(address(tab.cursor.pos)),
                 's' | 'z' if tab.columns.active() => {
-                    return Err(io::Error::other(
+                    return Err(io::Error::other(tr(
                         "Sélectionnez une plage continue pour %s et %z",
-                    ));
+                    )));
                 }
                 's' => {
                     if let Some(range) = &selection {
@@ -51,8 +53,8 @@ impl Program {
                 }
                 'z' => result.push(number(selection.as_ref().map_or(0, |r| r.end - r.start))),
                 _ => {
-                    return Err(io::Error::other(format!(
-                        "Code d’argument inconnu — %{token}"
+                    return Err(io::Error::other(say!(
+                        "Code d’argument inconnu — %{token}" => "Unknown argument code — %{token}"
                     )));
                 }
             }

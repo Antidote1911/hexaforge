@@ -1,15 +1,17 @@
 //! Native position options apply to subsequent documents. The colon forms
 //! used by 010 apply only to the document immediately preceding them.
 use super::*;
+use crate::interface::say;
+use crate::interface::tr;
 
 impl Location {
     pub(super) fn at_line(&mut self, value: &str) -> io::Result<()> {
         let (row, col) = value.split_once(':').unwrap_or((value, "1"));
         let (row, col) = (number(row)?, number(col)?);
         if row == 0 || col == 0 {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Ligne et colonne numérotées à partir de 1",
-            ));
+            )));
         }
         self.line = Some((row, col));
         self.text = Some(true);
@@ -46,9 +48,9 @@ impl Args {
     pub(super) fn project(&mut self, name: OsString) -> io::Result<()> {
         let project = std::env::current_dir()?.join(name);
         if !crate::projects::is_project(&project) && !crate::workspace::is_layout(&project) {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Projet .hfproj, .hexproj, .1pj, .1wk ou disposition .hexlyt attendu",
-            ));
+            )));
         }
         self.requests.push_back(Request::Project { project });
         Ok(())
@@ -61,9 +63,9 @@ impl Args {
             applied = true;
         }
         if !applied {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "--read-only-all exige au moins un document",
-            ));
+            )));
         }
         Ok(())
     }
@@ -73,7 +75,11 @@ impl Args {
             .requests
             .back_mut()
             .and_then(Request::position)
-            .ok_or_else(|| io::Error::other(format!("Précisez le document avant {s}")))?;
+            .ok_or_else(|| {
+                io::Error::other(
+                    say!("Précisez le document avant {s}" => "Specify the document before {s}"),
+                )
+            })?;
         if let Some(value) = s.strip_prefix("-line:") {
             target.at_line(value)?;
         } else if let Some(value) = s.strip_prefix("-goto:") {
@@ -82,7 +88,7 @@ impl Args {
             target.base = Some(number(value)?);
         } else if let Some(value) = s.strip_prefix("-select:") {
             let (start, length) = value.split_once(':').ok_or_else(|| {
-                io::Error::other("Sélection attendue sous la forme -select:début:taille")
+                io::Error::other(tr("Sélection attendue sous la forme -select:début:taille"))
             })?;
             if !start.is_empty() {
                 target.at_offset(number(start)?);

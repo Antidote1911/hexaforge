@@ -1,4 +1,6 @@
 use super::{Progress, check};
+use crate::interface::say;
+use crate::interface::tr;
 use serde::{
     Deserialize, Deserializer,
     de::{Error, MapAccess, Visitor},
@@ -24,13 +26,13 @@ fn unique_addresses<'de, D: Deserializer<'de>>(
     impl<'de> Visitor<'de> for Addresses {
         type Value = BTreeMap<String, serde_json::Value>;
         fn expecting(&self, out: &mut std::fmt::Formatter) -> std::fmt::Result {
-            out.write_str("une table d’adresses uniques")
+            out.write_str(tr("une table d’adresses uniques"))
         }
         fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
             let mut values = BTreeMap::new();
             while let Some((address, value)) = map.next_entry()? {
                 if values.insert(address, value).is_some() {
-                    return Err(A::Error::custom("adresse de correctif en double"));
+                    return Err(A::Error::custom(tr("adresse de correctif en double")));
                 }
             }
             Ok(values)
@@ -48,12 +50,12 @@ pub(super) fn apply(
 ) -> io::Result<(String, bool)> {
     if bytes.len() > 2 << 20 {
         return Ok((
-            "Correctifs non appliqués · liste supérieure à 2 Mio".into(),
+            tr("Correctifs non appliqués · liste supérieure à 2 Mio").into(),
             true,
         ));
     }
     let Ok(changes) = serde_json::from_slice::<Changes>(bytes) else {
-        return Ok(("Correctifs non appliqués · liste invalide".into(), true));
+        return Ok((tr("Correctifs non appliqués · liste invalide").into(), true));
     };
     let mut file = OpenOptions::new().write(true).open(copy)?;
     let len = file.metadata()?.len();
@@ -71,9 +73,10 @@ pub(super) fn apply(
         } else {
             ignored += 1;
             if examples.len() < 3 {
-                examples.push(
-                    address.map_or_else(|| "adresse invalide".to_string(), |a| format!("0x{a:X}")),
-                );
+                examples.push(address.map_or_else(
+                    || tr("adresse invalide").to_string(),
+                    |a| format!("0x{a:X}"),
+                ));
             }
         }
     }
@@ -92,10 +95,10 @@ pub(super) fn apply(
     }
     out.flush()?;
     out.get_ref().sync_all()?;
-    let mut label = format!("Correctifs appliqués · {count}");
+    let mut label = say!("Correctifs appliqués · {count}" => "Patches applied · {count}");
     if ignored != 0 {
-        label.push_str(&format!(
-            "    Non repris · {ignored} ({})",
+        label.push_str(&say!(
+            "    Non repris · {ignored} ({})" => "    Skipped · {ignored} ({})",
             examples.join(", ")
         ));
     }

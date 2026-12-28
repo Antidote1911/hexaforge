@@ -1,4 +1,6 @@
 use super::*;
+use crate::interface::say;
+use crate::interface::tr;
 use eframe::egui::{
     ecolor::Hsva,
     widgets::color_picker::{self, Alpha},
@@ -14,17 +16,19 @@ pub(super) fn commit(
     change: Change,
 ) -> io::Result<bool> {
     if doc.revision() != revision {
-        return Err(io::Error::other("Résultats périmés, relancez le modèle"));
+        return Err(io::Error::other(tr(
+            "Résultats périmés, relancez le modèle",
+        )));
     }
     if saving || !doc.capabilities().overwrite || field.read_only {
-        return Err(io::Error::other("Édition du champ désactivée"));
+        return Err(io::Error::other(tr("Édition du champ désactivée")));
     }
     let old = doc.snapshot().slice(field.range.clone())?;
     let data = field.encode_change(change, &old)?;
     if data == old {
         return Ok(false);
     }
-    doc.replace(field.range.clone(), data, "Modifier un champ du modèle")?;
+    doc.replace(field.range.clone(), data, tr("Modifier un champ du modèle"))?;
     Ok(true)
 }
 
@@ -44,7 +48,10 @@ fn flags(
         .show(|ui| {
             ui.set_width(239.);
             let mut value = ui.data_mut(|d| d.get_temp::<u64>(id)).unwrap_or(original);
-            ui.label(mono(format!("Drapeaux   0x{value:X}"), colors().value));
+            ui.label(mono(
+                say!("Drapeaux   0x{value:X}" => "Flags   0x{value:X}"),
+                colors().value,
+            ));
             ui.separator();
             ScrollArea::vertical().max_height(280.).show(ui, |ui| {
                 for (&mask, name) in names {
@@ -74,7 +81,9 @@ fn flags(
                 .keys()
                 .fold(value, |rest, &mask| rest & !(mask as u64));
             if other != 0 {
-                ui.label(small(format!("Bits conservés   0x{other:X}")));
+                ui.label(small(
+                    say!("Bits conservés   0x{other:X}" => "Bits kept   0x{other:X}"),
+                ));
             }
             ui.data_mut(|d| d.insert_temp(id, value));
             if apply(ui, value != original) {
@@ -86,8 +95,10 @@ fn flags(
 
 fn apply(ui: &mut Ui, changed: bool) -> bool {
     ui.horizontal(|ui| {
-        let ok = ui.add_enabled(changed, Button::new("Appliquer")).clicked();
-        if ui.button("Annuler").clicked() || ok {
+        let ok = ui
+            .add_enabled(changed, Button::new(tr("Appliquer")))
+            .clicked();
+        if ui.button(tr("Annuler")).clicked() || ok {
             ui.close();
         }
         ok
@@ -128,7 +139,7 @@ fn control(ui: &mut Ui, f: &Field, control: &Control) -> Option<Change> {
     match control {
         Control::Check(value) => {
             let mut checked = *value;
-            ui.checkbox(&mut checked, if *value { "Oui" } else { "Non" })
+            ui.checkbox(&mut checked, if *value { tr("Oui") } else { tr("Non") })
                 .changed()
                 .then_some(Change::Check(checked))
         }

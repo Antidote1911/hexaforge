@@ -1,4 +1,6 @@
 use super::*;
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 use std::ops::Range;
 
 #[derive(Clone)]
@@ -94,24 +96,29 @@ impl Engine<'_, '_> {
             }
             Value::Call(name, args) if name == "parentof" => {
                 let [value] = args.as_slice() else {
-                    return Err(Error::new(at.line, "parentof attend une variable"));
+                    return Err(Error::new(at.line, tr("parentof attend une variable")));
                 };
                 let child = self.object_path(value, parent, at)?;
                 if !self.objects.contains_key(&child) && self.local_type(&child).is_none() {
-                    return Err(Error::new(at.line, "Variable inconnue pour parentof"));
+                    return Err(Error::new(at.line, tr("Variable inconnue pour parentof")));
                 }
                 child
                     .rsplit_once('.')
                     .map(|(p, _)| p.to_owned())
                     .filter(|p| self.objects.contains_key(p) || self.local_type(p).is_some())
                     .ok_or_else(|| {
-                        Error::new(at.line, format!("« {child} » n’a pas de structure parente"))
+                        Error::new(at.line, say!("« {child} » n’a pas de structure parente" => "“{child}” has no parent structure"))
                     })?
             }
-            _ => return Err(Error::new(at.line, "Nom de variable ou de type attendu")),
+            _ => {
+                return Err(Error::new(
+                    at.line,
+                    tr("Nom de variable ou de type attendu"),
+                ));
+            }
         };
         if path.len() > 2048 {
-            return Err(Error::new(at.line, "Chemin de champ trop long"));
+            return Err(Error::new(at.line, tr("Chemin de champ trop long")));
         }
         if !self.objects.contains_key(&path) && !self.pending.is_empty() {
             self.field_value(&path, at.line)?;
@@ -127,11 +134,14 @@ impl Engine<'_, '_> {
         at: Place,
     ) -> Result<i128> {
         let [expr] = args else {
-            return Err(Error::new(at.line, format!("{name} attend un argument")));
+            return Err(Error::new(
+                at.line,
+                say!("{name} attend un argument" => "{name} expects one argument"),
+            ));
         };
         if name == "function_exists" {
             let Value::Name(key) = expr else {
-                return Err(Error::new(at.line, "Nom de fonction attendu"));
+                return Err(Error::new(at.line, tr("Nom de fonction attendu")));
             };
             return Ok(i128::from(
                 self.program.functions.contains_key(key)
@@ -150,7 +160,7 @@ impl Engine<'_, '_> {
         if name == "parentof" {
             return Err(Error::new(
                 at.line,
-                "Choisissez un membre de la structure retournée par parentof",
+                tr("Choisissez un membre de la structure retournée par parentof"),
             ));
         }
         if let Some(n) = self.integer_size(&path) {
@@ -159,7 +169,7 @@ impl Engine<'_, '_> {
                 "sizeof" => Ok(n as i128),
                 _ => Err(Error::new(
                     at.line,
-                    "Tableau local sans adresse dans le document",
+                    tr("Tableau local sans adresse dans le document"),
                 )),
             };
         }
@@ -170,7 +180,7 @@ impl Engine<'_, '_> {
                 _ => pos
                     .map(|p| i128::from(p - self.request.range.start))
                     .ok_or_else(|| {
-                        Error::new(at.line, "Chaîne locale sans adresse dans le document")
+                        Error::new(at.line, tr("Chaîne locale sans adresse dans le document"))
                     }),
             };
         }
@@ -198,12 +208,12 @@ impl Engine<'_, '_> {
             }
             return Err(Error::new(
                 at.line,
-                format!("Taille inconnue ou variable pour « {ty} »"),
+                say!("Taille inconnue ou variable pour « {ty} »" => "Unknown or variable size for “{ty}”"),
             ));
         }
         Err(Error::new(
             at.line,
-            format!("« {path} » n’a pas d’adresse dans le document"),
+            say!("« {path} » n’a pas d’adresse dans le document" => "“{path}” has no address in the document"),
         ))
     }
 }

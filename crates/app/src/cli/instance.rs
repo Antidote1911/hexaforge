@@ -1,4 +1,5 @@
 use super::Request;
+use crate::interface::tr;
 use std::{
     collections::VecDeque,
     fs::{self, File, TryLockError},
@@ -34,7 +35,7 @@ impl Channel {
         }
         let root = dirs::runtime_dir()
             .or_else(dirs::data_local_dir)
-            .ok_or_else(|| io::Error::other("Aucun dossier utilisateur pour l’instance"))?;
+            .ok_or_else(|| io::Error::other(tr("Aucun dossier utilisateur pour l’instance")))?;
         Self::at(&root.join("hexaforge").join(instance), requests)
     }
     fn at(dir: &Path, requests: &VecDeque<Request>) -> io::Result<Option<Self>> {
@@ -44,7 +45,9 @@ impl Channel {
             .create(dir)?;
         let meta = dir.symlink_metadata()?;
         if !meta.is_dir() || meta.permissions().mode() & 0o077 != 0 {
-            return Err(io::Error::other("Le dossier d’instance doit être privé"));
+            return Err(io::Error::other(tr(
+                "Le dossier d’instance doit être privé",
+            )));
         }
         let path = dir.join("open.sock");
         let lock = File::options()
@@ -59,9 +62,9 @@ impl Channel {
                 Ok(()) => {
                     if let Ok(meta) = path.symlink_metadata() {
                         if !meta.file_type().is_socket() {
-                            return Err(io::Error::other(
+                            return Err(io::Error::other(tr(
                                 "L’emplacement du canal de communication est occupé",
-                            ));
+                            )));
                         }
                         fs::remove_file(&path)?;
                     }
@@ -75,9 +78,9 @@ impl Channel {
             if packet.is_none() {
                 let data = serde_json::to_vec(requests)?;
                 if data.len() > MAX_PACKET {
-                    return Err(io::Error::other(
+                    return Err(io::Error::other(tr(
                         "Requête supérieure à 64 Kio, utilisez --new-instance",
-                    ));
+                    )));
                 }
                 let sender = UnixDatagram::unbound()?;
                 sender.set_write_timeout(Some(Duration::from_secs(2)))?;
@@ -108,7 +111,7 @@ impl Channel {
             Ok(n) if n <= MAX_PACKET => Ok(Some(serde_json::from_slice(&buf[..n])?)),
             Err(e) if e.kind() == io::ErrorKind::WouldBlock => Ok(None),
             Err(e) => Err(e),
-            _ => Err(io::Error::other("Requête trop grande")),
+            _ => Err(io::Error::other(tr("Requête trop grande"))),
         }
     }
 }

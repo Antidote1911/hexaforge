@@ -1,4 +1,6 @@
 use super::*;
+use crate::interface::say;
+use crate::interface::tr;
 use std::fs;
 
 #[derive(Default, Serialize, Deserialize)]
@@ -33,7 +35,7 @@ impl Projects {
             return Ok(false);
         }
         if fs::metadata(path)?.len() > 16 << 20 {
-            return Err(io::Error::other("Session supérieure à 16 Mio"));
+            return Err(io::Error::other(tr("Session supérieure à 16 Mio")));
         }
         let Previous { mut data, project } = config::load(path)?;
         for member in &mut data.members {
@@ -43,23 +45,26 @@ impl Projects {
         if data.members.is_empty() && project.is_none() {
             return Ok(false);
         }
-        self.loading = Some(Job::named("Restauration de la session", move |progress| {
-            let mut warning = None;
-            let project = project.and_then(|path| match storage::read(&path) {
+        self.loading = Some(Job::named(
+            tr("Restauration de la session"),
+            move |progress| {
+                let mut warning = None;
+                let project = project.and_then(|path| match storage::read(&path) {
                 Ok((data, version)) => Some(Session::new(path, data, version)),
                 Err(e) => {
-                    warning = Some(format!("Projet non restauré · {} — {e}", path.display()));
+                    warning = Some(say!("Projet non restauré · {} — {e}" => "Project not restored · {} — {e}", path.display()));
                     None
                 }
             });
-            let sources = load_members(&mut data, progress)?;
-            Ok(Loaded {
-                resume: Some(data),
-                project,
-                sources,
-                warning,
-            })
-        }));
+                let sources = load_members(&mut data, progress)?;
+                Ok(Loaded {
+                    resume: Some(data),
+                    project,
+                    sources,
+                    warning,
+                })
+            },
+        ));
         Ok(true)
     }
 }

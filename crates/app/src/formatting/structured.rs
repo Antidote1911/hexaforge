@@ -1,11 +1,13 @@
 use super::{MAX_OUTPUT, Style};
+use crate::interface::say;
+use crate::interface::tr;
 use std::io;
 
 fn newline(out: &mut String, unit: &str, depth: usize, eol: &str) -> io::Result<()> {
     if depth > 256 || out.len() + eol.len() + depth * unit.len() > MAX_OUTPUT {
-        return Err(io::Error::other(
+        return Err(io::Error::other(tr(
             "Indentation trop profonde ou résultat supérieur à 8 Mio",
-        ));
+        )));
     }
     out.push_str(eol);
     for _ in 0..depth {
@@ -64,7 +66,9 @@ fn end_tag(s: &str) -> io::Result<usize> {
             return tail
                 .find(close)
                 .map(|pos| open.len() + pos + close.len())
-                .ok_or_else(|| io::Error::other(format!("{open} sans terminaison")));
+                .ok_or_else(|| {
+                    io::Error::other(say!("{open} sans terminaison" => "Unterminated {open}"))
+                });
         }
     }
     let mut quote = None;
@@ -80,7 +84,7 @@ fn end_tag(s: &str) -> io::Result<usize> {
             }
         }
     }
-    Err(io::Error::other("Balise incomplète"))
+    Err(io::Error::other(tr("Balise incomplète")))
 }
 fn block(name: &str) -> bool {
     matches!(
@@ -165,7 +169,9 @@ fn raw_end(s: &str, name: &str) -> io::Result<usize> {
                 && s[end..].starts_with(['>', ' ', '\t', '\r', '\n']))
             .then_some(i)
         })
-        .ok_or_else(|| io::Error::other(format!("Balise </{name}> attendue")))
+        .ok_or_else(|| {
+            io::Error::other(say!("Balise </{name}> attendue" => "Expected tag </{name}>"))
+        })
 }
 #[derive(Default)]
 struct Group {
@@ -206,9 +212,9 @@ pub(super) fn markup(source: &str, style: Style, html: bool, eol: &str) -> io::R
     while let Some(delta) = source[pos..].find('<') {
         count += 1;
         if count > 150_000 || stack.len() > 257 {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Trop de balises ou profondeur supérieure à 256",
-            ));
+            )));
         }
         let at = pos + delta;
         let end = at + end_tag(&source[at..])?;
@@ -221,7 +227,7 @@ pub(super) fn markup(source: &str, style: Style, html: bool, eol: &str) -> io::R
             .next()
             .unwrap_or_default();
         if raw.is_empty() {
-            return Err(io::Error::other("Nom de balise manquant"));
+            return Err(io::Error::other(tr("Nom de balise manquant")));
         }
         let name = if html {
             raw.to_ascii_lowercase()
@@ -238,7 +244,9 @@ pub(super) fn markup(source: &str, style: Style, html: bool, eol: &str) -> io::R
             group.mixed = true;
         }
         if close && (parent == 0 || group.name != name) {
-            return Err(io::Error::other(format!("Fermeture inattendue {tag}")));
+            return Err(io::Error::other(
+                say!("Fermeture inattendue {tag}" => "Unexpected closing tag {tag}"),
+            ));
         }
         if (!close && (parent != 0 || group.children > 0)) || (close && group.children > 0) {
             gaps.push(Gap {
@@ -273,13 +281,13 @@ pub(super) fn markup(source: &str, style: Style, html: bool, eol: &str) -> io::R
         });
     }
     if stack.len() != 1 {
-        return Err(io::Error::other(format!(
-            "Balise </{}> attendue",
+        return Err(io::Error::other(say!(
+            "Balise </{}> attendue" => "Expected tag </{}>",
             groups[*stack.last().unwrap()].name
         )));
     }
     if groups[0].children == 0 {
-        return Err(io::Error::other("Aucune balise à formater"));
+        return Err(io::Error::other(tr("Aucune balise à formater")));
     }
     if !blank(&source[pos..]) {
         groups[0].mixed = true;

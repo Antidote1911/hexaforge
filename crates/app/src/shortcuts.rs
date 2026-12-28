@@ -1,3 +1,5 @@
+use crate::interface::say;
+use crate::interface::tr;
 use crate::interface::{command, shortcut};
 use crate::{
     Action::{self, *},
@@ -343,8 +345,8 @@ impl Map {
                     continue;
                 }
                 if combination.is_empty() || !valid(combination) || !used.insert(combination) {
-                    return Err(io::Error::other(format!(
-                        "Raccourci invalide ou utilisé deux fois — {combination} ({})",
+                    return Err(io::Error::other(say!(
+                        "Raccourci invalide ou utilisé deux fois — {combination} ({})" => "Shortcut invalid or used twice — {combination} ({})",
                         row.label
                     )));
                 }
@@ -354,9 +356,9 @@ impl Map {
     }
     fn assign(&mut self, index: usize, slot: usize, key: Key, mods: Modifiers) -> io::Result<()> {
         if !allowed(key, mods) {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Utilisez Ctrl, Alt, une touche de fonction ou Inser.",
-            ));
+            )));
         }
         let combo = combo(key, mods);
         if let Some((_, existing)) = self.0.iter().enumerate().find(|(i, e)| {
@@ -365,8 +367,8 @@ impl Map {
                 .enumerate()
                 .any(|(s, c)| (*i != index || slot != s) && c == combo)
         }) {
-            return Err(io::Error::other(format!(
-                "{combo} est déjà affecté à « {} ».",
+            return Err(io::Error::other(say!(
+                "{combo} est déjà affecté à « {} »." => "{combo} is already assigned to “{}”.",
                 existing.label
             )));
         }
@@ -513,11 +515,11 @@ impl Keys {
                 }
 
                 ui.set_width(crate::settings::width(ctx));
-                ui.heading("Raccourcis clavier");
+                ui.heading(tr("Raccourcis clavier"));
                 ui.add_space(6.);
-                ui.label(small(
+                ui.label(small(tr(
                     "Les raccourcis de grille sont inactifs dans les champs de saisie.",
-                ));
+                )));
                 ui.add_space(5.);
                 let modified = edit
                     .draft
@@ -529,10 +531,13 @@ impl Keys {
                     ui.add_enabled(
                         edit.capture.is_none(),
                         TextEdit::singleline(&mut edit.filter)
-                            .hint_text("Commande ou raccourci")
+                            .hint_text(tr("Commande ou raccourci"))
                             .desired_width(330.),
                     );
-                    ui.checkbox(&mut edit.changed_only, format!("Modifiés ({modified})"));
+                    ui.checkbox(
+                        &mut edit.changed_only,
+                        say!("Modifiés ({modified})" => "Modified ({modified})"),
+                    );
                 });
                 let filter = edit.filter.to_lowercase();
                 ui.separator();
@@ -576,9 +581,9 @@ impl Keys {
                                                     Label::new(RichText::new(label).color(tint))
                                                         .truncate(),
                                                 )
-                                                .on_hover_text(format!(
-                                                    "{}\nPar défaut · {}",
-                                                    entry.label,
+                                                .on_hover_text(say!(
+                                                    "{}\nPar défaut · {}" => "{}\nDefault · {}",
+                                                    command(entry.label),
                                                     entry.factory.display()
                                                 ));
                                             },
@@ -586,7 +591,7 @@ impl Keys {
                                         let shortcut =
                                             entry.setting.combos().nth(slot).unwrap_or_default();
                                         let label = if active {
-                                            "Saisir les touches…"
+                                            tr("Saisir les touches…")
                                         } else if shortcut.is_empty() {
                                             "—"
                                         } else {
@@ -608,7 +613,7 @@ impl Keys {
                                                 slot < n && !shortcut.is_empty(),
                                                 Button::new("×"),
                                             )
-                                            .on_hover_text("Retirer ce raccourci")
+                                            .on_hover_text(tr("Retirer ce raccourci"))
                                             .clicked()
                                         {
                                             remove = Some(slot);
@@ -616,7 +621,7 @@ impl Keys {
                                         if slot == 0 {
                                             if ui
                                                 .button("+")
-                                                .on_hover_text("Ajouter une autre combinaison")
+                                                .on_hover_text(tr("Ajouter une autre combinaison"))
                                                 .clicked()
                                             {
                                                 edit.capture = Some((
@@ -634,9 +639,10 @@ impl Keys {
                                             ui.selectable_value(
                                                 &mut entry.setting.grid,
                                                 true,
-                                                "Grille",
+                                                tr("Grille"),
                                             );
-                                            if changed && ui.small_button("Rétablir").clicked() {
+                                            if changed && ui.small_button(tr("Rétablir")).clicked()
+                                            {
                                                 reset = true;
                                             }
                                         }
@@ -659,12 +665,12 @@ impl Keys {
                 if !edit.error.is_empty() {
                     ui.colored_label(colors().warning, &edit.error);
                 } else if edit.capture.is_some() {
-                    ui.label(small(
+                    ui.label(small(tr(
                         "Appuyez sur la combinaison souhaitée. Échap annule la saisie.",
-                    ));
+                    )));
                 }
                 ui.horizontal(|ui| {
-                    if ui.button("Réinitialiser").clicked() {
+                    if ui.button(tr("Réinitialiser")).clicked() {
                         edit = Editor::default();
                     }
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {

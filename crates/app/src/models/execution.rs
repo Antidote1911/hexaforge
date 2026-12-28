@@ -1,4 +1,6 @@
 use super::*;
+use crate::interface::say;
+use crate::interface::tr;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, Debug)]
@@ -58,20 +60,24 @@ impl Default for Execution {
 }
 impl Execution {
     pub(crate) fn show(&mut self, ui: &mut Ui) {
-        ui.strong("Préparation du modèle");
+        ui.strong(tr("Préparation du modèle"));
         ui.horizontal_wrapped(|ui| {
-            ui.label("Avertissements #warning");
-            ui.selectable_value(&mut self.warnings, Warnings::Show, "Afficher");
-            ui.selectable_value(&mut self.warnings, Warnings::Hide, "Masquer");
-            ui.selectable_value(&mut self.warnings, Warnings::Deny, "Traiter comme erreurs");
+            ui.label(tr("Avertissements #warning"));
+            ui.selectable_value(&mut self.warnings, Warnings::Show, tr("Afficher"));
+            ui.selectable_value(&mut self.warnings, Warnings::Hide, tr("Masquer"));
+            ui.selectable_value(
+                &mut self.warnings,
+                Warnings::Deny,
+                tr("Traiter comme erreurs"),
+            );
         });
-        ui.label(small(
+        ui.label(small(tr(
             "Les erreurs et les messages émis par Warning() pendant l’exécution restent visibles.",
-        ));
+        )));
         ui.add_space(5.);
         let roots = crate::locations::includes();
-        ui.label(format!(
-            "Dossiers d’inclusion · {} en plus du dossier du modèle",
+        ui.label(say!(
+            "Dossiers d’inclusion · {} en plus du dossier du modèle" => "Include folders · {} in addition to the template folder",
             roots.len()
         ));
         for path in roots {
@@ -79,16 +85,16 @@ impl Execution {
             ui.add(Label::new(mono(&path, colors().muted)).truncate())
                 .on_hover_text(path);
         }
-        ui.label(small("Modèles → Réglages donne accès aux dossiers d’inclusion et aux autorisations de lecture, d’écriture et d’appel natif."));
+        ui.label(small(tr("Modèles → Réglages donne accès aux dossiers d’inclusion et aux autorisations de lecture, d’écriture et d’appel natif.")));
         ui.separator();
-        ui.strong("À la fin de l’analyse");
+        ui.strong(tr("À la fin de l’analyse"));
         ui.horizontal_wrapped(|ui| {
-            ui.label("Ouvrir la fenêtre de sortie");
+            ui.label(tr("Ouvrir la fenêtre de sortie"));
             let choices = [
-                (Automatic::Never, "Manuellement"),
-                (Automatic::Error, "En cas d’erreur"),
-                (Automatic::Message, "Si le modèle émet un message"),
-                (Automatic::Always, "Toujours"),
+                (Automatic::Never, tr("Manuellement")),
+                (Automatic::Error, tr("En cas d’erreur")),
+                (Automatic::Message, tr("Si le modèle émet un message")),
+                (Automatic::Always, tr("Toujours")),
             ];
             ComboBox::from_id_salt("model-output-option")
                 .width(240.)
@@ -101,19 +107,19 @@ impl Execution {
         });
         ui.checkbox(
             &mut self.return_target,
-            "Après une exécution réussie, revenir au document cible",
+            tr("Après une exécution réussie, revenir au document cible"),
         );
         ui.separator();
-        ui.strong("En cas d’erreur");
+        ui.strong(tr("En cas d’erreur"));
         ui.checkbox(
             &mut self.locate_error,
-            "Ouvrir la source à la ligne du diagnostic",
+            tr("Ouvrir la source à la ligne du diagnostic"),
         );
         ui.checkbox(
             &mut self.stop_auto,
-            "Désactiver la relance automatique après une erreur",
+            tr("Désactiver la relance automatique après une erreur"),
         );
-        ui.label(small("Seules les exécutions manuelles peuvent changer d’onglet. La console reste accessible dans le panneau Modèles."));
+        ui.label(small(tr("Seules les exécutions manuelles peuvent changer d’onglet. La console reste accessible dans le panneau Modèles.")));
     }
 }
 
@@ -154,7 +160,7 @@ impl App {
             && let Err(e) = self.open_origin(i, true)
         {
             self.models
-                .log(format!("Source du diagnostic indisponible · {e}"), true);
+                .log(say!("Source du diagnostic indisponible · {e}" => "Diagnostic source unavailable · {e}"), true);
         }
     }
     pub(crate) fn model_output(&mut self, ctx: &Context, enabled: bool) {
@@ -167,7 +173,7 @@ impl App {
         crate::secondary::tool(
             ctx,
             Id::unique("model-output"),
-            "Sortie des modèles",
+            tr("Sortie des modèles"),
             &mut self.models.output_open,
             enabled,
             |window| {
@@ -179,10 +185,10 @@ impl App {
             |ui| {
                 ui.horizontal_wrapped(|ui| {
                     copy = ui
-                        .add_enabled(!console.is_empty(), Button::new("Copier"))
+                        .add_enabled(!console.is_empty(), Button::new(tr("Copier")))
                         .clicked();
                     if ui
-                        .add_enabled(!console.is_empty(), Button::new("Effacer"))
+                        .add_enabled(!console.is_empty(), Button::new(tr("Effacer")))
                         .clicked()
                     {
                         console.clear();
@@ -195,7 +201,7 @@ impl App {
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
                         if console.is_empty() {
-                            ui.label(small("Aucun message."));
+                            ui.label(small(tr("Aucun message.")));
                         }
                         for (text, error) in console.iter() {
                             ui.add(

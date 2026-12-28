@@ -1,3 +1,4 @@
+use crate::interface::say;
 use crate::interface::tr;
 mod service;
 use crate::{Action, App, toolbar};
@@ -162,7 +163,7 @@ impl Desktop {
             .spawn(move || {
                 if let Err(e) = service::serve(window, data, updates, send.clone(), ctx.clone()) {
                     let _ =
-                        send.try_send(Message::Error(format!("Menu du bureau indisponible — {e}")));
+                        send.try_send(Message::Error(say!("Menu du bureau indisponible — {e}" => "Desktop menu unavailable — {e}")));
                     ctx.request_repaint();
                 }
             })

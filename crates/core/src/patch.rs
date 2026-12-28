@@ -1,5 +1,6 @@
 //! Correctifs IPS et IPS32. La lecture prépare un instantané indépendant et
 //! valide la totalité du flux avant de proposer une modification du document.
+use crate::language::tr;
 use crate::{Document, Snapshot};
 use std::{
     io::{self, Write},
@@ -42,9 +43,9 @@ impl Format {
     }
     fn address(self, n: u64, out: &mut dyn Write) -> io::Result<()> {
         if n >= self.limit() {
-            return Err(invalid(
+            return Err(invalid(tr(
                 "Adresse ou taille non représentable dans ce format",
-            ));
+            )));
         }
         out.write_all(&n.to_be_bytes()[8 - self.width()..])
     }
@@ -58,13 +59,13 @@ fn check(ok: bool) -> io::Result<()> {
     } else {
         Err(io::Error::new(
             io::ErrorKind::Interrupted,
-            "Opération annulée",
+            tr("Opération annulée"),
         ))
     }
 }
 fn continuous(s: &Snapshot) -> io::Result<()> {
     if s.has_gaps() {
-        return Err(invalid("Les correctifs exigent des données continues"));
+        return Err(invalid(tr("Les correctifs exigent des données continues")));
     }
     Ok(())
 }
@@ -81,7 +82,7 @@ impl Reader<'_> {
         self.pos = start
             .checked_add(n)
             .filter(|&v| v <= self.patch.len())
-            .ok_or_else(|| invalid("Correctif tronqué ou marqueur final absent"))?;
+            .ok_or_else(|| invalid(tr("Correctif tronqué ou marqueur final absent")))?;
         Ok(start..self.pos)
     }
     fn number(&mut self, width: usize) -> io::Result<u64> {
@@ -129,7 +130,7 @@ impl Plan {
         let format = [Format::Ips, Format::Ips32]
             .into_iter()
             .find(|f| f.header() == magic)
-            .ok_or_else(|| invalid("Signature IPS ou IPS32 attendue"))?;
+            .ok_or_else(|| invalid(tr("Signature IPS ou IPS32 attendue")))?;
         let mut result = source.clone();
         let mut ranges = Vec::new();
         let width = format.width();
@@ -141,13 +142,15 @@ impl Plan {
                 break;
             }
             if ranges.len() >= MAX_RANGES {
-                return Err(invalid("Plus de 250 000 enregistrements dans le correctif"));
+                return Err(invalid(tr(
+                    "Plus de 250 000 enregistrements dans le correctif",
+                )));
             }
             let n = rd.number(2)?;
             let bytes = if n == 0 {
                 let count = rd.number(2)?;
                 if count == 0 {
-                    return Err(invalid("Répétition de longueur nulle"));
+                    return Err(invalid(tr("Répétition de longueur nulle")));
                 }
                 let value = rd.number(1)? as u8;
                 Snapshot::repeated(vec![value], count)?
@@ -156,9 +159,9 @@ impl Plan {
             };
             let end = at + bytes.len();
             if end > format.limit() {
-                return Err(invalid(
+                return Err(invalid(tr(
                     "Un enregistrement dépasse la plage d’adresses du format",
-                ));
+                )));
             }
             if at > result.len() {
                 result = result.concat(&Snapshot::repeated(vec![0], at - result.len())?)?;
@@ -169,7 +172,7 @@ impl Plan {
         let records = ranges.len();
         if rd.pos != patch.len() {
             if patch.len() - rd.pos != width as u64 {
-                return Err(invalid("Données inattendues après le marqueur final"));
+                return Err(invalid(tr("Données inattendues après le marqueur final")));
             }
             let size = rd.number(width)?;
             result = if size > result.len() {
@@ -214,15 +217,15 @@ impl Plan {
         progress: &mut dyn FnMut(u64, u64) -> bool,
     ) -> io::Result<Self> {
         if modified.len() != source.len() {
-            return Err(invalid(
+            return Err(invalid(tr(
                 "Le fichier modifié doit avoir la même taille que le document actif",
-            ));
+            )));
         }
         let mut result = source.clone();
         let mut ranges = Vec::new();
         differences(source, modified, 0, progress, |r, _| {
             if ranges.len() >= MAX_RANGES {
-                return Err(invalid("Plus de 250 000 plages différentes"));
+                return Err(invalid(tr("Plus de 250 000 plages différentes")));
             }
             result = result.replace(r.clone(), modified.subrange(r.clone())?)?;
             ranges.push(r);
@@ -247,7 +250,7 @@ impl Plan {
     }
     pub fn validate(&self, doc: &Document) -> io::Result<()> {
         if !self.original.same_root(doc.snapshot()) {
-            return Err(io::Error::other("Le document a changé depuis l’aperçu"));
+            return Err(io::Error::other(tr("Le document a changé depuis l’aperçu")));
         }
         if let Some((a, b)) = self.envelope() {
             doc.capabilities()
@@ -349,7 +352,9 @@ pub fn encode(
     progress: &mut dyn FnMut(u64, u64) -> bool,
 ) -> io::Result<()> {
     if source.len() != target.len() && target.len() > format.limit() {
-        return Err(invalid("La nouvelle taille dépasse la limite du format"));
+        return Err(invalid(tr(
+            "La nouvelle taille dépasse la limite du format",
+        )));
     }
     check(progress(0, target.len()))?;
     out.write_all(format.header())?;
@@ -367,14 +372,16 @@ pub fn encode(
         &mut scan,
         |r, callback| {
             if r.end > format.limit() {
-                return Err(invalid("Décalage hors limites pour ce format de correctif"));
+                return Err(invalid(tr(
+                    "Décalage hors limites pour ce format de correctif",
+                )));
             }
             let mut pos = r.start;
             while pos < r.end {
                 check(callback(pos, target.len()))?;
                 records += 1;
                 if records > MAX_RANGES {
-                    return Err(invalid("Plus de 250 000 enregistrements requis"));
+                    return Err(invalid(tr("Plus de 250 000 enregistrements requis")));
                 }
                 // Une adresse identique au marqueur de fin doit commencer un octet plus tôt.
                 let start = if pos == reserved { pos - 1 } else { pos };

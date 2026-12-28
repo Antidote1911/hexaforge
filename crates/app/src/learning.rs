@@ -6,6 +6,7 @@ mod steps;
 mod tests;
 mod ui;
 
+use crate::interface::say;
 use crate::{
     Action, App, Tab, config, home::Page, interface::tr, shortcuts::Keys, text_view::Syntax,
     theme::*, timeline::TabId, toolbar, workspace::Kind,
@@ -418,7 +419,7 @@ impl App {
 
     pub(crate) fn show_tour(&mut self, ctx: &Context, action: &mut Option<Action>) {
         if let Err(e) = self.learning.save() {
-            self.message = format!("Mode simplifié — {e}");
+            self.message = say!("Mode simplifié — {e}" => "Simple mode — {e}");
         }
         let Some(tour) = &self.learning.tour else {
             return;

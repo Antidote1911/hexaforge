@@ -1,5 +1,7 @@
 use super::*;
 use crate::language::string::Units;
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 use hexaforge_editor::text::{Decoder, Encoding};
 
 impl Engine<'_, '_> {
@@ -15,7 +17,7 @@ impl Engine<'_, '_> {
         };
         let bytes = if let Some(n) = count {
             if n > cap {
-                return Err(Error::new(at.line, "Chaîne trop longue"));
+                return Err(Error::new(at.line, tr("Chaîne trop longue")));
             }
             self.bytes(at, n)?
         } else {
@@ -25,7 +27,7 @@ impl Engine<'_, '_> {
                 if offset + width > self.program.pragmas.array {
                     return Err(Error::new(
                         at.line,
-                        "Nombre d’éléments supérieur à array_limit",
+                        tr("Nombre d’éléments supérieur à array_limit"),
                     ));
                 }
                 if offset.is_multiple_of(256) {
@@ -38,7 +40,7 @@ impl Engine<'_, '_> {
                 if !last && offset + width > cap {
                     return Err(Error::new(
                         at.line,
-                        "Chaîne sans terminaison dans la limite autorisée",
+                        tr("Chaîne sans terminaison dans la limite autorisée"),
                     ));
                 }
                 bytes.extend_from_slice(&unit);
@@ -90,7 +92,7 @@ impl Engine<'_, '_> {
         };
         if let Some(n) = count {
             if n > cap / width {
-                return Err(Error::new(at.line, "Chaîne trop longue"));
+                return Err(Error::new(at.line, tr("Chaîne trop longue")));
             }
             let bytes = self.bytes(at, n * width)?;
             units
@@ -109,7 +111,7 @@ impl Engine<'_, '_> {
                 if v != 0 && i == cap / width {
                     return Err(Error::new(
                         at.line,
-                        "Chaîne sans terminaison dans la limite autorisée",
+                        tr("Chaîne sans terminaison dans la limite autorisée"),
                     ));
                 }
                 units.data.push(v);
@@ -147,7 +149,7 @@ impl Engine<'_, '_> {
             .base(at)
             .checked_add(relative)
             .filter(|&p| p >= at.lower && p <= at.upper)
-            .ok_or_else(|| Error::new(at.line, "Adresse de lecture hors limites"))?;
+            .ok_or_else(|| Error::new(at.line, tr("Adresse de lecture hors limites")))?;
         Ok(Place { pos, ..at })
     }
 
@@ -166,7 +168,7 @@ impl Engine<'_, '_> {
         if args.is_empty() || args.len() > if name == "ReadLine" { 3 } else { 2 } {
             return Err(Error::new(
                 at.line,
-                format!("Arguments incorrects pour {name}"),
+                say!("Arguments incorrects pour {name}" => "Invalid arguments for {name}"),
             ));
         }
         let mut loc = self.read_location(&args[0], parent, at)?;
@@ -176,9 +178,8 @@ impl Engine<'_, '_> {
             .transpose()?
         {
             None | Some(-1) => u64::MAX,
-            Some(n) => {
-                u64::try_from(n).map_err(|_| Error::new(at.line, "Longueur de lecture invalide"))?
-            }
+            Some(n) => u64::try_from(n)
+                .map_err(|_| Error::new(at.line, tr("Longueur de lecture invalide")))?,
         };
         let include = match args.get(2) {
             Some(arg) => self.calculate(arg, parent, at)? != 0,
@@ -217,7 +218,7 @@ impl Engine<'_, '_> {
             if i >= cap {
                 return Err(Error::new(
                     at.line,
-                    "Chaîne trop longue pour la limite de lecture",
+                    tr("Chaîne trop longue pour la limite de lecture"),
                 ));
             }
             units.data.push(unit);

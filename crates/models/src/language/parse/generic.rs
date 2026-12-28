@@ -1,6 +1,7 @@
 //! Reuse the original token positions when specializing a declaration. Each
 //! specialization has its own bindings and a canonical name used by layout.
 use super::*;
+use hexaforge_core::language::tr;
 use std::sync::Arc;
 
 struct Template {
@@ -67,7 +68,7 @@ fn constant(expr: &Value, line: usize) -> Result<i128> {
         }
         _ => Err(Error::new(
             line,
-            "Le paramètre auto attend un entier constant",
+            tr("Le paramètre auto attend un entier constant"),
         )),
     }
 }
@@ -79,7 +80,7 @@ impl Parser<'_> {
             "using" => "using",
             "struct" => "struct",
             "union" => "union",
-            _ => return Err(self.error("Paramètres attendus sur using, struct ou union")),
+            _ => return Err(self.error(tr("Paramètres attendus sur using, struct ou union"))),
         };
         self.i += 1;
         self.identifier()?;
@@ -90,7 +91,7 @@ impl Parser<'_> {
             let number = self.eat("auto");
             let parameter = self.identifier()?;
             if !used.insert(parameter.clone()) || params.len() == 16 {
-                return Err(self.error("Paramètre répété ou limite de 16 paramètres dépassée"));
+                return Err(self.error(tr("Paramètre répété ou limite de 16 paramètres dépassée")));
             }
             params.push((parameter, number));
             if self.eat(">") {
@@ -111,7 +112,7 @@ impl Parser<'_> {
                 "}" => {
                     depth = depth
                         .checked_sub(1)
-                        .ok_or_else(|| self.error("Accolade en trop"))?
+                        .ok_or_else(|| self.error(tr("Accolade en trop")))?
                 }
                 ";" if depth == 0 => break,
                 _ => {}
@@ -133,7 +134,7 @@ impl Parser<'_> {
             .insert(name, Arc::new(template))
             .is_some()
         {
-            return Err(Error::new(line, "Type paramétré déjà défini"));
+            return Err(Error::new(line, tr("Type paramétré déjà défini")));
         }
         Ok(())
     }
@@ -144,7 +145,7 @@ impl Parser<'_> {
             return match binding {
                 Argument::Ty(ty) => Ok(ty.clone()),
                 Argument::Number(_) => {
-                    Err(self.error("Type attendu à la place du paramètre entier"))
+                    Err(self.error(tr("Type attendu à la place du paramètre entier")))
                 }
             };
         }
@@ -153,7 +154,7 @@ impl Parser<'_> {
             return Ok(name);
         };
         if self.generics.depth >= 12 {
-            return Err(self.error("Types paramétrés imbriqués sur plus de 12 niveaux"));
+            return Err(self.error(tr("Types paramétrés imbriqués sur plus de 12 niveaux")));
         }
         self.generics.depth += 1;
         let ty = self.specialize(&name, &t)?;
@@ -174,7 +175,7 @@ impl Parser<'_> {
                 let line = self.token().line;
                 let expr = self.expression(9, 0, self.i)?;
                 let n = u64::try_from(constant(&expr, line)?)
-                    .map_err(|_| Error::new(line, "Paramètre entier hors limites"))?;
+                    .map_err(|_| Error::new(line, tr("Paramètre entier hors limites")))?;
                 label.push_str(&n.to_string());
                 Argument::Number(n)
             } else {
@@ -183,7 +184,7 @@ impl Parser<'_> {
                 Argument::Ty(ty)
             };
             if label.len() > 512 {
-                return Err(self.error("Nom du type paramétré trop long"));
+                return Err(self.error(tr("Nom du type paramétré trop long")));
             }
             bindings.insert(key.clone(), argument);
         }
@@ -201,7 +202,9 @@ impl Parser<'_> {
         }
         self.generics.work += t.end - t.start;
         if self.generics.work > 32768 || self.generics.instances.len() > 256 {
-            return Err(self.error("Limite de 256 spécialisations ou 32 768 jetons atteinte"));
+            return Err(self.error(tr(
+                "Limite de 256 spécialisations ou 32 768 jetons atteinte",
+            )));
         }
 
         let resume = std::mem::replace(&mut self.i, t.start);
@@ -224,7 +227,7 @@ impl Parser<'_> {
         }
         self.expect(";")?;
         if self.i != t.end {
-            return Err(self.error("Fin du type paramétré inattendue"));
+            return Err(self.error(tr("Fin du type paramétré inattendue")));
         }
         self.inline.insert(label.clone(), (t.line, def));
         self.i = resume;

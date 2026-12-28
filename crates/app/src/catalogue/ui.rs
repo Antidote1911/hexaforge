@@ -17,7 +17,7 @@ impl Catalogue {
             if ui.button(tr("Parcourir…")).clicked()
                 && let Some(path) = locations::CatalogueFile
                     .dialog()
-                    .add_filter("Catalogue", &["hfpkg", "zip", "xml", "hflist"])
+                    .add_filter(tr("Catalogue"), &["hfpkg", "zip", "xml", "hflist"])
                     .pick_file()
             {
                 self.file = path.to_string_lossy().into_owned();
@@ -74,8 +74,8 @@ impl Catalogue {
                     }
                 });
             for (id, field, title) in [
-                (0, &mut f.category, "Catégories"),
-                (1, &mut f.author, "Auteurs"),
+                (0, &mut f.category, tr("Catégories")),
+                (1, &mut f.author, tr("Auteurs")),
             ] {
                 ComboBox::from_id_salt(("criteria", id))
                     .width(118.)
@@ -286,13 +286,13 @@ impl Catalogue {
             ui.label(&info.description);
         }
         for (title, value) in [
-            ("Auteurs", &info.authors),
-            ("Catégorie", &info.category),
-            ("Version requise", &info.requires),
-            ("Masques", &info.masks),
+            (tr("Auteurs"), &info.authors),
+            (tr("Catégorie"), &info.category),
+            (tr("Version requise"), &info.requires),
+            (tr("Masques"), &info.masks),
             ("Signature", &info.signature),
-            ("Modification", &info.changes),
-            ("Par", &info.change_by),
+            (tr("Modification"), &info.changes),
+            (tr("Par"), &info.change_by),
         ] {
             if !value.is_empty() {
                 ui.label(format!("{} · {value}", tr(title)));

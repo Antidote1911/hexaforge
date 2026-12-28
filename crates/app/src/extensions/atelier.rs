@@ -1,4 +1,5 @@
 //! One example module built entirely against the public interface.
+use crate::interface::tr;
 use hexaforge_extensions::v1::*;
 use std::{fmt::Write, io, sync::Arc};
 
@@ -88,7 +89,7 @@ impl Source for Sequence {
             .checked_add(dest.len() as u64)
             .is_none_or(|end| end > self.0)
         {
-            return Err(error("Lecture au-delà de la rampe"));
+            return Err(error(tr("Lecture au-delà de la rampe")));
         }
         for (i, b) in dest.iter_mut().enumerate() {
             *b = (offset + i as u64) as u8;
@@ -126,7 +127,7 @@ struct Longest;
 impl Command for Longest {
     fn execute(&self, input: &mut Input<'_>) -> io::Result<Effect> {
         if input.bytes.is_empty() {
-            return Err(error("Plage vide"));
+            return Err(error(tr("Plage vide")));
         }
         let mut best = 0..1;
         let mut start = 0;

@@ -1,4 +1,6 @@
 use super::{menus::Menus, *};
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{config, shortcuts::Keys};
 use std::collections::BTreeSet;
 
@@ -41,7 +43,9 @@ impl Configuration {
         let mut names = BTreeSet::new();
         for p in self.bars() {
             if p.name.trim().is_empty() || !names.insert(p.name.trim().to_lowercase()) {
-                return Err(io::Error::other("Chaque barre doit avoir un nom distinct"));
+                return Err(io::Error::other(tr(
+                    "Chaque barre doit avoir un nom distinct",
+                )));
             }
         }
         self.menus.validate()
@@ -73,7 +77,7 @@ impl Configuration {
         };
         let mut num = 2;
         loop {
-            let name = format!("Barre {num}");
+            let name = say!("Barre {num}" => "Toolbar {num}");
             if self.bars().all(|b| !b.name.eq_ignore_ascii_case(&name)) {
                 bar.name = name;
                 break;
@@ -113,26 +117,26 @@ impl Draft {
                         ui.selectable_value(i, j, &p.name);
                     }
                 });
-            if ui.button("Nouvelle").clicked() {
+            if ui.button(tr("Nouvelle")).clicked() {
                 *i = s.append(None);
                 self.filter.clear();
             }
-            if ui.button("Dupliquer").clicked() {
+            if ui.button(tr("Dupliquer")).clicked() {
                 *i = s.append(Some(*i));
             }
-            if ui.add_enabled(*i > 0, Button::new("Haut")).clicked() {
+            if ui.add_enabled(*i > 0, Button::new(tr("Haut"))).clicked() {
                 s.swap(*i, *i - 1);
                 *i -= 1;
             }
             if ui
-                .add_enabled(*i < s.additional.len(), Button::new("Bas"))
+                .add_enabled(*i < s.additional.len(), Button::new(tr("Bas")))
                 .clicked()
             {
                 s.swap(*i, *i + 1);
                 *i += 1;
             }
             if ui
-                .add_enabled(!s.additional.is_empty(), Button::new("Supprimer"))
+                .add_enabled(!s.additional.is_empty(), Button::new(tr("Supprimer")))
                 .clicked()
             {
                 s.remove(*i);
@@ -141,35 +145,35 @@ impl Draft {
         });
         let p = s.at(*i);
         ui.horizontal_wrapped(|ui| {
-            ui.label(small("Nom"));
+            ui.label(small(tr("Nom")));
             ui.add(
                 TextEdit::singleline(&mut p.name)
                     .char_limit(48)
                     .desired_width(174.),
             );
-            ui.checkbox(&mut p.visible, "Afficher");
+            ui.checkbox(&mut p.visible, tr("Afficher"));
             ui.separator();
-            ui.label(small("Icônes"));
+            ui.label(small(tr("Icônes")));
             for size in [16, 18, 22] {
                 ui.selectable_value(&mut p.size, size, size.to_string());
             }
         });
         ui.horizontal_wrapped(|ui| {
-            ui.selectable_value(&mut p.labels, false, "Icônes seules");
-            ui.selectable_value(&mut p.labels, true, "Icônes et texte");
+            ui.selectable_value(&mut p.labels, false, tr("Icônes seules"));
+            ui.selectable_value(&mut p.labels, true, tr("Icônes et texte"));
             ui.separator();
             ui.add(
                 TextEdit::singleline(&mut self.filter)
                     .desired_width(175.)
-                    .hint_text("Filtrer les commandes"),
+                    .hint_text(tr("Filtrer les commandes")),
             );
-            if ui.button("Effacer").clicked() {
+            if ui.button(tr("Effacer")).clicked() {
                 self.filter.clear();
             }
         });
-        ui.label(small(
+        ui.label(small(tr(
             "Cochez les boutons à afficher. Déplacez-les par la poignée ou avec les flèches.",
-        ));
+        )));
         ui.separator();
         ScrollArea::vertical()
             .id_salt(("commands", *i, &self.filter))
@@ -191,10 +195,10 @@ impl Toolbar {
         let result = crate::settings::modal(ctx, crate::settings::Page::Toolbars, modified, |ui| {
             ui.set_width(crate::settings::width(ctx));
             ui.horizontal_wrapped(|ui| {
-                ui.heading("Personnaliser");
+                ui.heading(tr("Personnaliser"));
                 ui.separator();
-                ui.selectable_value(&mut draft.menus, false, "Barres d’outils");
-                ui.selectable_value(&mut draft.menus, true, "Menus et clic droit");
+                ui.selectable_value(&mut draft.menus, false, tr("Barres d’outils"));
+                ui.selectable_value(&mut draft.menus, true, tr("Menus et clic droit"));
             });
             ui.separator();
             let height = (ctx.content_rect().height() - 347.).clamp(90., 380.);
@@ -209,11 +213,11 @@ impl Toolbar {
             }
             ui.horizontal(|ui| {
                 if draft.menus {
-                    if ui.button("Menus par défaut").clicked() {
+                    if ui.button(tr("Menus par défaut")).clicked() {
                         draft.settings.menus = Default::default();
                         draft.menu = 0;
                     }
-                } else if ui.button("Réinitialiser la barre").clicked() {
+                } else if ui.button(tr("Réinitialiser la barre")).clicked() {
                     let p = draft.settings.at(draft.bar);
                     *p = Preferences {
                         name: p.name.clone(),
@@ -233,7 +237,7 @@ impl Toolbar {
                 let path = self
                     .path
                     .as_deref()
-                    .ok_or_else(|| io::Error::other("Dossier de configuration introuvable"))?;
+                    .ok_or_else(|| io::Error::other(tr("Dossier de configuration introuvable")))?;
                 config::save(path, &draft.settings)
             });
             match result {

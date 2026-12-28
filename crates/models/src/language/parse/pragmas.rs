@@ -1,4 +1,6 @@
 use super::*;
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 use hexaforge_editor::text::Encoding;
 
 pub(in crate::language) struct Pragmas {
@@ -65,10 +67,15 @@ impl Parser<'_> {
         if self.token().line != line || self.peek().is_empty() {
             return Err(Error::new(
                 line,
-                format!("Valeur manquante pour #pragma {kind}"),
+                say!("Valeur manquante pour #pragma {kind}" => "Missing value for #pragma {kind}"),
             ));
         }
-        let invalid = || Error::new(line, format!("Valeur invalide pour #pragma {kind}"));
+        let invalid = || {
+            Error::new(
+                line,
+                say!("Valeur invalide pour #pragma {kind}" => "Invalid value for #pragma {kind}"),
+            )
+        };
         match kind.as_str() {
             "endian" => {
                 settings.endian = Some(match self.peek() {
@@ -100,10 +107,12 @@ impl Parser<'_> {
                     .strip_prefix('"')
                     .and_then(|n| n.strip_suffix('"'))
                     .unwrap_or(&name);
-                settings.encoding = Some(
-                    encoding(name)
-                        .ok_or_else(|| Error::new(line, format!("Encodage inconnu · {name}")))?,
-                );
+                settings.encoding = Some(encoding(name).ok_or_else(|| {
+                    Error::new(
+                        line,
+                        say!("Encodage inconnu · {name}" => "Unknown encoding · {name}"),
+                    )
+                })?);
             }
             "eval_depth" | "array_limit" | "pattern_limit" | "loop_limit" => {
                 let n = self.number().map_err(|_| invalid())?;
@@ -120,7 +129,7 @@ impl Parser<'_> {
             _ => {
                 return Err(Error::new(
                     line,
-                    format!("Directive #pragma inconnue · {kind}"),
+                    say!("Directive #pragma inconnue · {kind}" => "Unknown #pragma directive · {kind}"),
                 ));
             }
         }
@@ -141,13 +150,13 @@ impl Parser<'_> {
         let most_first = match self.number()? {
             0 => true,
             1 => false,
-            _ => return Err(Error::new(line, "Ordre des bits attendu · 0 ou 1")),
+            _ => return Err(Error::new(line, tr("Ordre des bits attendu · 0 ou 1"))),
         };
         self.expect(",")?;
         let size = usize::try_from(self.number()?)
-            .map_err(|_| Error::new(line, "Taille du champ de bits excessive"))?;
+            .map_err(|_| Error::new(line, tr("Taille du champ de bits excessive")))?;
         if size < bits.iter().map(|b| b.width).sum() {
-            return Err(Error::new(line, "Taille du champ de bits insuffisante"));
+            return Err(Error::new(line, tr("Taille du champ de bits insuffisante")));
         }
         self.expect(")")?;
         self.expect("]")?;

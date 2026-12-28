@@ -2,6 +2,7 @@
 mod tests;
 mod ui;
 
+use crate::interface::tr;
 use crate::theme::*;
 use eframe::egui::Color32;
 use std::{cmp::Ordering, io, ops::Range, path::Path};
@@ -33,12 +34,12 @@ impl Format {
             Self::Text => "Texte",
             Self::Decimal => "Décimal",
             Self::Hex => "Hexadécimal",
-            Self::Byte => "Hex. sur 2 chiffres",
+            Self::Byte => tr("Hex. sur 2 chiffres"),
             Self::Address => "Adresse",
             Self::Octal => "Octal",
             Self::Binary => "Binaire",
-            Self::Percent => "2 décimales",
-            Self::Precise => "5 décimales",
+            Self::Percent => tr("2 décimales"),
+            Self::Precise => tr("5 décimales"),
         }
     }
 }
@@ -261,14 +262,14 @@ impl Table {
         let visible = self.visible();
         let (rows, columns) = self
             .region(part, &visible)
-            .ok_or_else(|| io::Error::other("Choisissez une cellule"))?;
+            .ok_or_else(|| io::Error::other(tr("Choisissez une cellule")))?;
         let columns = &visible[columns];
         let mut out = csv::WriterBuilder::new()
             .terminator(csv::Terminator::CRLF)
             .from_writer(Vec::new());
         let mut text = Vec::new();
         if csv {
-            out.write_record(columns.iter().map(|&i| data.columns()[i].name))?;
+            out.write_record(columns.iter().map(|&i| tr(data.columns()[i].name)))?;
         }
         for (i, rank) in rows.enumerate() {
             let row = self.sorted[rank];
@@ -289,13 +290,13 @@ impl Table {
                 }
             }
             if out.get_ref().len().max(text.len()) > 64 << 20 {
-                return Err(io::Error::other("Tableau supérieur à 64 Mio"));
+                return Err(io::Error::other(tr("Tableau supérieur à 64 Mio")));
             }
         }
         if csv {
             text = out.into_inner().map_err(|e| e.into_error())?;
             if text.len() > 64 << 20 {
-                return Err(io::Error::other("Tableau supérieur à 64 Mio"));
+                return Err(io::Error::other(tr("Tableau supérieur à 64 Mio")));
             }
         }
         Ok(text)
@@ -309,7 +310,7 @@ impl Table {
         file.as_file().sync_all()?;
         file.persist_noclobber(path).map_err(|e| {
             if e.error.kind() == io::ErrorKind::AlreadyExists {
-                io::Error::other("Choisissez un nouveau nom de fichier")
+                io::Error::other(tr("Choisissez un nouveau nom de fichier"))
             } else {
                 e.error
             }

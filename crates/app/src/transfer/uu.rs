@@ -1,3 +1,4 @@
+use crate::interface::tr;
 use std::io;
 
 pub fn encode(bytes: &[u8], out: &mut String) {
@@ -22,7 +23,7 @@ pub fn encode(bytes: &[u8], out: &mut String) {
 }
 
 pub fn decode(text: &str) -> io::Result<Vec<u8>> {
-    let invalid = || io::Error::other("Bloc UUencode invalide ou incomplet");
+    let invalid = || io::Error::other(tr("Bloc UUencode invalide ou incomplet"));
     let mut lines = text.lines();
     let mut header = lines.next().ok_or_else(invalid)?.splitn(3, ' ');
     if header.next() != Some("begin")

@@ -2,6 +2,7 @@
 mod restrictions;
 pub use restrictions::restriction;
 mod usage;
+use hexaforge_core::language::tr;
 use std::sync::LazyLock;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -23,9 +24,9 @@ impl Group {
     pub fn label(self) -> &'static str {
         match self {
             Self::Interface => "Interface",
-            Self::Io => "Entrées et sorties",
-            Self::Math => "Mathématiques",
-            Self::Strings => "Chaînes",
+            Self::Io => tr("Entrées et sorties"),
+            Self::Math => tr("Mathématiques"),
+            Self::Strings => tr("Chaînes"),
             Self::Tools => "Outils",
         }
     }
@@ -445,42 +446,44 @@ pub fn supported(name: &str) -> bool {
 }
 pub fn script_profile(name: &str) -> Option<&'static str> {
     Some(match name {
-        "ReplaceAll" => {
-            "Remplace dans l’aperçu du script. Entrée et résultat limités à 64 Kio. Le remplacement est littéral et le remplissage par zéros est facultatif."
+        "ReplaceAll" => tr(
+            "Remplace dans l’aperçu du script. Entrée et résultat limités à 64 Kio. Le remplacement est littéral et le remplissage par zéros est facultatif.",
+        ),
+        "HexOperation" => tr(
+            "Opérations HEXOP_* sur 64 Kio au plus dans l’aperçu du script. Le type de l’opérande fixe la largeur et le signe.",
+        ),
+        "SortLines" | "SortRecords" => tr(
+            "Tri stable de 64 Kio au plus dans la plage du script. Les lignes suivent l’encodage de la vue texte et les clés numériques l’ordre des octets courant.",
+        ),
+        "CutToClipboard" | "PasteFromClipboard" => tr(
+            "Coupe ou colle dans l’aperçu du script avec le presse-papiers privé. Un changement de taille exige une cible redimensionnable.",
+        ),
+        "DisasmOpSizeFromBuffer" | "DisasmOpStringFromBuffer" => tr(
+            "Extension HexaForge · tampon d’octets, décalage et adresse d’instruction facultatifs.",
+        ),
+        "RunTemplate" => tr(
+            "Évalue uniquement le modèle .bt choisi dans la fenêtre du script. Le nom vide désigne le même modèle.",
+        ),
+        "Exit" => {
+            tr("Termine le script, y compris depuis une fonction, et indique le code de sortie.")
         }
-        "HexOperation" => {
-            "Opérations HEXOP_* sur 64 Kio au plus dans l’aperçu du script. Le type de l’opérande fixe la largeur et le signe."
-        }
-        "SortLines" | "SortRecords" => {
-            "Tri stable de 64 Kio au plus dans la plage du script. Les lignes suivent l’encodage de la vue texte et les clés numériques l’ordre des octets courant."
-        }
-        "CutToClipboard" | "PasteFromClipboard" => {
-            "Coupe ou colle dans l’aperçu du script avec le presse-papiers privé. Un changement de taille exige une cible redimensionnable."
-        }
-        "DisasmOpSizeFromBuffer" | "DisasmOpStringFromBuffer" => {
-            "Extension HexaForge · tampon d’octets, décalage et adresse d’instruction facultatifs."
-        }
-        "RunTemplate" => {
-            "Évalue uniquement le modèle .bt choisi dans la fenêtre du script. Le nom vide désigne le même modèle."
-        }
-        "Exit" => "Termine le script, y compris depuis une fonction, et indique le code de sortie.",
-        "TextWriteLine" | "TextWriteLineW" => {
-            "Vue texte uniquement. Le dernier argument vaut true pour remplacer la fin de ligne avec le texte, false pour la conserver."
-        }
-        "InsertBytes" | "DeleteBytes" => {
-            "Insertion ou suppression dans la plage autorisée sur une cible redimensionnable, au plus 64 Kio par appel. Relancez RunTemplate après un changement de taille."
-        }
-        "WriteString" | "WriteWString" => {
-            "Écriture jusqu’au premier zéro, sans le terminateur. La variante large utilise UTF-16 dans l’ordre courant."
-        }
-        "OverwriteBytes" | "WriteBytes" => {
-            "Remplacement dans la plage du script, au plus 64 Kio par appel. Les zéros du tampon sont conservés."
-        }
+        "TextWriteLine" | "TextWriteLineW" => tr(
+            "Vue texte uniquement. Le dernier argument vaut true pour remplacer la fin de ligne avec le texte, false pour la conserver.",
+        ),
+        "InsertBytes" | "DeleteBytes" => tr(
+            "Insertion ou suppression dans la plage autorisée sur une cible redimensionnable, au plus 64 Kio par appel. Relancez RunTemplate après un changement de taille.",
+        ),
+        "WriteString" | "WriteWString" => tr(
+            "Écriture jusqu’au premier zéro, sans le terminateur. La variante large utilise UTF-16 dans l’ordre courant.",
+        ),
+        "OverwriteBytes" | "WriteBytes" => tr(
+            "Remplacement dans la plage du script, au plus 64 Kio par appel. Les zéros du tampon sont conservés.",
+        ),
         "WriteByte" | "WriteUByte" | "WriteShort" | "WriteUShort" | "WriteInt" | "WriteUInt"
         | "WriteInt64" | "WriteUInt64" | "WriteQuad" | "WriteUQuad" | "WriteHFloat"
-        | "WriteFloat" | "WriteDouble" => {
-            "Adresse relative à la plage du script. L’écriture reste dans l’aperçu jusqu’à confirmation."
-        }
+        | "WriteFloat" | "WriteDouble" => tr(
+            "Adresse relative à la plage du script. L’écriture reste dans l’aperçu jusqu’à confirmation.",
+        ),
         _ => return None,
     })
 }
@@ -499,63 +502,63 @@ impl Entry {
             return None;
         }
         Some(match self.name {
-            "FindFirst" | "FindNext" | "FindAll" => {
-                "Plage locale de 4 Mio au plus. Recherche de texte, d’octets ou de nombres typés. Jokers et expressions régulières sur chaînes étroites. Une écriture invalide FindNext."
-            }
-            "FindStrings" => {
-                "Chaînes ASCII ou UTF-16 selon l’ordre courant, alignées sur le début de la plage. Renvoie un TFindStringsResults local de 100 000 résultats au plus."
-            }
-            "Histogram" => {
-                "Comptage des octets lisibles dans les 256 premières cases d’un tableau int64 local modifiable. Une taille nulle met les compteurs à zéro."
-            }
-            n if n.starts_with("Process") => {
-                "Régions lisibles de la capture dans la plage analysée, indexées à partir de zéro. Une adresse ou un indice invalide donne −1, ou une chaîne large vide pour le module."
-            }
-            n if checksum(n) => {
-                "Plage locale ou tableau d’octets. Constantes CHECKSUM_*, exclusions inclusives et paramètres CRC facultatifs. Résultat dans un tampon local ou une chaîne hexadécimale."
-            }
-            n if clipboard(n) || n == "GetClipboardString" => {
-                "Dix emplacements privés par exécution, initialement vides. Aucun accès au presse-papiers du système. OutputPaneCopy remplit l’emplacement 0."
-            }
-            "FindOpenFile" | "FindOpenFileW" => {
-                "Compare le chemin exact de la cible. Les chemins des autres onglets restent privés."
-            }
+            "FindFirst" | "FindNext" | "FindAll" => tr(
+                "Plage locale de 4 Mio au plus. Recherche de texte, d’octets ou de nombres typés. Jokers et expressions régulières sur chaînes étroites. Une écriture invalide FindNext.",
+            ),
+            "FindStrings" => tr(
+                "Chaînes ASCII ou UTF-16 selon l’ordre courant, alignées sur le début de la plage. Renvoie un TFindStringsResults local de 100 000 résultats au plus.",
+            ),
+            "Histogram" => tr(
+                "Comptage des octets lisibles dans les 256 premières cases d’un tableau int64 local modifiable. Une taille nulle met les compteurs à zéro.",
+            ),
+            n if n.starts_with("Process") => tr(
+                "Régions lisibles de la capture dans la plage analysée, indexées à partir de zéro. Une adresse ou un indice invalide donne −1, ou une chaîne large vide pour le module.",
+            ),
+            n if checksum(n) => tr(
+                "Plage locale ou tableau d’octets. Constantes CHECKSUM_*, exclusions inclusives et paramètres CRC facultatifs. Résultat dans un tampon local ou une chaîne hexadécimale.",
+            ),
+            n if clipboard(n) || n == "GetClipboardString" => tr(
+                "Dix emplacements privés par exécution, initialement vides. Aucun accès au presse-papiers du système. OutputPaneCopy remplit l’emplacement 0.",
+            ),
+            "FindOpenFile" | "FindOpenFileW" => tr(
+                "Compare le chemin exact de la cible. Les chemins des autres onglets restent privés.",
+            ),
             "SetReadOnly" => {
-                "Verrou local à l’exécution. Une cible fournie en lecture seule reste protégée."
+                tr("Verrou local à l’exécution. Une cible fournie en lecture seule reste protégée.")
             }
-            n if editor_control(n) => {
-                "La modification concerne uniquement la vue privée du modèle ou du script. Elle ne modifie ni l’onglet ni les préférences de l’application."
-            }
-            "GetEnv" | "SetEnv" => {
-                "Variables privées du modèle. Seules les valeurs fournies à l’onglet sont accessibles et une modification disparaît à la fin de l’exécution."
-            }
-            "RequiresVersion" => {
-                "Compare la version demandée à celle du catalogue de référence 010 Editor 17.0.3. Vérifiez séparément chaque fonction avec function_exists."
-            }
-            "RequiresFile" => {
-                "Un script sans document cible s’arrête avec un diagnostic. Un onglet vide explicitement créé compte comme un document."
-            }
-            "GetFileAttributesUnix" | "GetFileAttributesWin" => {
-                "Métadonnées enregistrées avec le document au lancement. FILEATTR_INVALID si le système ou les attributs ne correspondent pas."
-            }
-            "OffsetGetStart" | "OffsetGetLimitSize" => {
-                "Début de la plage dans le fichier et longueur en octets. La limite vaut zéro si la plage va jusqu’à la fin du document."
-            }
+            n if editor_control(n) => tr(
+                "La modification concerne uniquement la vue privée du modèle ou du script. Elle ne modifie ni l’onglet ni les préférences de l’application.",
+            ),
+            "GetEnv" | "SetEnv" => tr(
+                "Variables privées du modèle. Seules les valeurs fournies à l’onglet sont accessibles et une modification disparaît à la fin de l’exécution.",
+            ),
+            "RequiresVersion" => tr(
+                "Compare la version demandée à celle du catalogue de référence 010 Editor 17.0.3. Vérifiez séparément chaque fonction avec function_exists.",
+            ),
+            "RequiresFile" => tr(
+                "Un script sans document cible s’arrête avec un diagnostic. Un onglet vide explicitement créé compte comme un document.",
+            ),
+            "GetFileAttributesUnix" | "GetFileAttributesWin" => tr(
+                "Métadonnées enregistrées avec le document au lancement. FILEATTR_INVALID si le système ou les attributs ne correspondent pas.",
+            ),
+            "OffsetGetStart" | "OffsetGetLimitSize" => tr(
+                "Début de la plage dans le fichier et longueur en octets. La limite vaut zéro si la plage va jusqu’à la fin du document.",
+            ),
             "Assert" => {
-                "Si le test échoue, l’analyse s’arrête avec le message et le numéro de ligne."
+                tr("Si le test échoue, l’analyse s’arrête avec le message et le numéro de ligne.")
             }
-            "FPrintf" => {
-                "Modèle manuel uniquement. Propose du texte UTF-8 dans un autre onglet de données, à son curseur. Une destination, 64 Kio et aucune sauvegarde sur disque."
-            }
-            "Printf" | "OutputPaneClear" => {
-                "Sortie de l’exécution courante, limitée à 64 Kio. Les messages sont visibles après une analyse réussie."
-            }
-            "Warning" | "StatusMessage" => {
-                "La console du modèle présente les avertissements et le dernier état à la fin de l’analyse."
-            }
-            "FindFiles" => {
-                "Initialise une variable locale TFileList. Les masques * et ? filtrent les fichiers du dossier virtuel. Les sous-dossiers sont listés séparément."
-            }
+            "FPrintf" => tr(
+                "Modèle manuel uniquement. Propose du texte UTF-8 dans un autre onglet de données, à son curseur. Une destination, 64 Kio et aucune sauvegarde sur disque.",
+            ),
+            "Printf" | "OutputPaneClear" => tr(
+                "Sortie de l’exécution courante, limitée à 64 Kio. Les messages sont visibles après une analyse réussie.",
+            ),
+            "Warning" | "StatusMessage" => tr(
+                "La console du modèle présente les avertissements et le dernier état à la fin de l’analyse.",
+            ),
+            "FindFiles" => tr(
+                "Initialise une variable locale TFileList. Les masques * et ? filtrent les fichiers du dossier virtuel. Les sous-dossiers sont listés séparément.",
+            ),
             "DirectoryExists"
             | "MakeDir"
             | "FileExists"
@@ -566,114 +569,116 @@ impl Entry {
             | "GetTempDirectory"
             | "GetTempFileName"
             | "RenameFile"
-            | "DeleteFile" => {
-                "Dossier virtuel privé de cette exécution. Le mode lot peut fournir une liste de noms par --list-directory. Aucun changement sur le disque."
-            }
-            n if display_function(n) => {
-                "Réglages propres aux champs du modèle courant. Les attributs explicites du champ ont priorité. Les couleurs utilisent la notation 0xBBGGRR."
-            }
-            n if calendar_input(n) => {
-                "Date ou heure dans le format indiqué. Renvoie zéro si la variable locale a été remplie, -1 si la conversion échoue. Les horodatages stockés sont en UTC."
-            }
-            n if calendar_output(n) => {
-                "Horloge locale pour GetCurrent, UTC pour les horodatages enregistrés. Les formats par défaut sont MM/dd/yyyy et hh:mm:ss. Les noms de jours et de mois sont en anglais."
-            }
-            "SScanf" => {
-                "Variables locales modifiables sans &. Entiers, réels, caractères, mots et ensembles %[…]. Renvoie le nombre de valeurs affectées avant la première différence."
-            }
-            "EnumFlagsToString" | "EnumStringToFlags" => {
-                "Les drapeaux sont séparés par |. Les bits sans nom restent en hexadécimal. Les noms inconnus sont signalés."
-            }
-            "StringToGUID" | "GUIDToString" => {
-                "GUID entre accolades. La lecture accepte aussi un champ du document. La destination doit être un GUID local ou un tableau local de seize octets."
-            }
-            "ConvertString" => {
-                "Jeux de caractères de la vue texte, nommés par CHARSET_*. Utilisez StringToWString pour UTF-16. Johab et les jeux personnalisés sont indisponibles."
-            }
+            | "DeleteFile" => tr(
+                "Dossier virtuel privé de cette exécution. Le mode lot peut fournir une liste de noms par --list-directory. Aucun changement sur le disque.",
+            ),
+            n if display_function(n) => tr(
+                "Réglages propres aux champs du modèle courant. Les attributs explicites du champ ont priorité. Les couleurs utilisent la notation 0xBBGGRR.",
+            ),
+            n if calendar_input(n) => tr(
+                "Date ou heure dans le format indiqué. Renvoie zéro si la variable locale a été remplie, -1 si la conversion échoue. Les horodatages stockés sont en UTC.",
+            ),
+            n if calendar_output(n) => tr(
+                "Horloge locale pour GetCurrent, UTC pour les horodatages enregistrés. Les formats par défaut sont MM/dd/yyyy et hh:mm:ss. Les noms de jours et de mois sont en anglais.",
+            ),
+            "SScanf" => tr(
+                "Variables locales modifiables sans &. Entiers, réels, caractères, mots et ensembles %[…]. Renvoie le nombre de valeurs affectées avant la première différence.",
+            ),
+            "EnumFlagsToString" | "EnumStringToFlags" => tr(
+                "Les drapeaux sont séparés par |. Les bits sans nom restent en hexadécimal. Les noms inconnus sont signalés.",
+            ),
+            "StringToGUID" | "GUIDToString" => tr(
+                "GUID entre accolades. La lecture accepte aussi un champ du document. La destination doit être un GUID local ou un tableau local de seize octets.",
+            ),
+            "ConvertString" => tr(
+                "Jeux de caractères de la vue texte, nommés par CHARSET_*. Utilisez StringToWString pour UTF-16. Johab et les jeux personnalisés sont indisponibles.",
+            ),
             "ConvertASCIIToUNICODE"
             | "ConvertASCIIToUNICODEW"
             | "ConvertUNICODEToASCII"
-            | "ConvertUNICODEToASCIIW" => {
-                "Longueur en caractères, zéros compris. Tableau de destination local. W utilise des mots de seize bits, les autres variantes des octets en petit-boutiste par défaut."
-            }
-            "GetFileCharSet" | "GetFileInterface" => {
-                "Vue et jeu de caractères au lancement du modèle. En mode hexadécimal, les résultats sont Hex et CHARSET_ASCII."
-            }
-            n if editor_text(n) || editor_number(n) => {
-                "Valeur figée au lancement du modèle. Les positions sont relatives à la plage analysée."
-            }
-            n if text_query(n) => {
-                "Vue texte de la plage analysée. Les lignes et les colonnes commencent à zéro. Une position invalide ou la vue hexadécimale donne -1."
-            }
-            "TextReadLine" | "TextReadLineW" => {
-                "Tampon local. Limite en octets ou unités UTF-16 pour W. Les fins de ligne sont incluses par défaut."
-            }
-            "ConvertDataToBytes" => {
-                "Valeur numérique simple et tableau local d’octets. La largeur suit le type et l’ordre des octets suit BigEndian ou LittleEndian."
-            }
-            "ConvertBytesToDouble" | "ConvertBytesToFloat" | "ConvertBytesToHFloat" => {
-                "Lit 8, 4 ou 2 octets du tampon dans l’ordre courant. Le résultat doit être fini."
-            }
-            n if writes_buffer(n) => {
-                "Destination locale modifiable uniquement. Le modèle ne peut pas écrire dans les octets du document."
-            }
-            "WMemcmp" => {
-                "Le moteur renvoie un entier de comparaison, comme Memcmp. Le prototype 010 indique void."
-            }
+            | "ConvertUNICODEToASCIIW" => tr(
+                "Longueur en caractères, zéros compris. Tableau de destination local. W utilise des mots de seize bits, les autres variantes des octets en petit-boutiste par défaut.",
+            ),
+            "GetFileCharSet" | "GetFileInterface" => tr(
+                "Vue et jeu de caractères au lancement du modèle. En mode hexadécimal, les résultats sont Hex et CHARSET_ASCII.",
+            ),
+            n if editor_text(n) || editor_number(n) => tr(
+                "Valeur figée au lancement du modèle. Les positions sont relatives à la plage analysée.",
+            ),
+            n if text_query(n) => tr(
+                "Vue texte de la plage analysée. Les lignes et les colonnes commencent à zéro. Une position invalide ou la vue hexadécimale donne -1.",
+            ),
+            "TextReadLine" | "TextReadLineW" => tr(
+                "Tampon local. Limite en octets ou unités UTF-16 pour W. Les fins de ligne sont incluses par défaut.",
+            ),
+            "ConvertDataToBytes" => tr(
+                "Valeur numérique simple et tableau local d’octets. La largeur suit le type et l’ordre des octets suit BigEndian ou LittleEndian.",
+            ),
+            "ConvertBytesToDouble" | "ConvertBytesToFloat" | "ConvertBytesToHFloat" => tr(
+                "Lit 8, 4 ou 2 octets du tampon dans l’ordre courant. Le résultat doit être fini.",
+            ),
+            n if writes_buffer(n) => tr(
+                "Destination locale modifiable uniquement. Le modèle ne peut pas écrire dans les octets du document.",
+            ),
+            "WMemcmp" => tr(
+                "Le moteur renvoie un entier de comparaison, comme Memcmp. Le prototype 010 indique void.",
+            ),
             n if n.starts_with("IsChar")
                 || n.starts_with("ToLower")
                 || n.starts_with("ToUpper") =>
             {
-                "ASCII sur un octet ou un caractère représentable sur une unité UTF-16 pour le suffixe W."
+                tr(
+                    "ASCII sur un octet ou un caractère représentable sur une unité UTF-16 pour le suffixe W.",
+                )
             }
-            "RegExMatch" | "RegExMatchW" | "RegExSearch" | "RegExSearchW" => {
-                "Syntaxe du moteur regex de Rust. Les positions comptent les octets ou les unités UTF-16."
-            }
+            "RegExMatch" | "RegExMatchW" | "RegExSearch" | "RegExSearchW" => tr(
+                "Syntaxe du moteur regex de Rust. Les positions comptent les octets ou les unités UTF-16.",
+            ),
             "StringToUTF8" | "WStringToUTF8" => {
-                "Un seul argument. Les chaînes étroites du modèle sont en UTF-8."
+                tr("Un seul argument. Les chaînes étroites du modèle sont en UTF-8.")
             }
             "IntToBinaryStr" => {
-                "Un à huit groupes de huit bits. Les groupes sont séparés par défaut."
+                tr("Un à huit groupes de huit bits. Les groupes sont séparés par défaut.")
             }
-            "FSkip" => {
-                "Instruction au niveau principal. Un déplacement hors de la plage interrompt le modèle."
-            }
-            "FSeek" => {
-                "Instruction au niveau principal. Adresse relative au début de la plage analysée."
-            }
-            "BigEndian" | "LittleEndian" => "Instruction dans le modèle ou dans une structure.",
+            "FSkip" => tr(
+                "Instruction au niveau principal. Un déplacement hors de la plage interrompt le modèle.",
+            ),
+            "FSeek" => tr(
+                "Instruction au niveau principal. Adresse relative au début de la plage analysée.",
+            ),
+            "BigEndian" | "LittleEndian" => tr("Instruction dans le modèle ou dans une structure."),
             "StringToWString" | "WStringToString" => {
-                "Un argument. Conversion entre UTF-8 et UTF-16."
+                tr("Un argument. Conversion entre UTF-8 et UTF-16.")
             }
-            "Str" => {
-                "Entiers, réels (%f, %e, %E), caractères et chaînes. La limite du modèle s’applique, avec un maximum de 64 Kio."
-            }
-            "Atoi" => "Entier décimal. Une chaîne invalide interrompt le modèle.",
-            "Random" => {
-                "Entier de zéro inclus au maximum exclu. La borne doit être strictement positive."
-            }
-            "SRand" => "Répète une suite de tirages au sein de cette version d’HexaForge.",
-            "SwapBytes" => {
-                "Inverse les octets selon la largeur de la variable ou du type indiqué par une conversion."
-            }
-            "Atof" => "Nombre réel décimal, zéro si la chaîne ne représente pas un nombre.",
-            n if real_function(n) && !n.starts_with("Read") => {
-                "Calcul en double précision. Un résultat non fini produit une erreur à la ligne de l’appel."
-            }
-            "DisasmSetMode" => "Modes x86 16, 32 et 64 bits, ARM, Thumb et AArch64.",
-            "ReadStringLength" | "ReadWStringLength" => {
-                "Compte aussi le terminateur si présent. La lecture respecte la limite de taille des chaînes."
-            }
-            "ReadLine" | "ReadWLine" | "ReadString" | "ReadWString" => {
-                "Adresse relative à la plage. La limite de taille des chaînes s’applique aussi sans longueur explicite."
-            }
-            "DisasmOpSizeFromFile" | "DisasmOpStringFromFile" => {
-                "Requiert DisasmSetMode. Une instruction invalide donne zéro ou une chaîne vide."
-            }
-            n if n.starts_with("Read") => {
-                "Adresse relative à la plage, par défaut FTell(). La lecture conserve la position."
-            }
-            _ => "Disponible dans les Binary Templates d’HexaForge.",
+            "Str" => tr(
+                "Entiers, réels (%f, %e, %E), caractères et chaînes. La limite du modèle s’applique, avec un maximum de 64 Kio.",
+            ),
+            "Atoi" => tr("Entier décimal. Une chaîne invalide interrompt le modèle."),
+            "Random" => tr(
+                "Entier de zéro inclus au maximum exclu. La borne doit être strictement positive.",
+            ),
+            "SRand" => tr("Répète une suite de tirages au sein de cette version d’HexaForge."),
+            "SwapBytes" => tr(
+                "Inverse les octets selon la largeur de la variable ou du type indiqué par une conversion.",
+            ),
+            "Atof" => tr("Nombre réel décimal, zéro si la chaîne ne représente pas un nombre."),
+            n if real_function(n) && !n.starts_with("Read") => tr(
+                "Calcul en double précision. Un résultat non fini produit une erreur à la ligne de l’appel.",
+            ),
+            "DisasmSetMode" => tr("Modes x86 16, 32 et 64 bits, ARM, Thumb et AArch64."),
+            "ReadStringLength" | "ReadWStringLength" => tr(
+                "Compte aussi le terminateur si présent. La lecture respecte la limite de taille des chaînes.",
+            ),
+            "ReadLine" | "ReadWLine" | "ReadString" | "ReadWString" => tr(
+                "Adresse relative à la plage. La limite de taille des chaînes s’applique aussi sans longueur explicite.",
+            ),
+            "DisasmOpSizeFromFile" | "DisasmOpStringFromFile" => tr(
+                "Requiert DisasmSetMode. Une instruction invalide donne zéro ou une chaîne vide.",
+            ),
+            n if n.starts_with("Read") => tr(
+                "Adresse relative à la plage, par défaut FTell(). La lecture conserve la position.",
+            ),
+            _ => tr("Disponible dans les Binary Templates d’HexaForge."),
         })
     }
 

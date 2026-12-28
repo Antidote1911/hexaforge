@@ -1,4 +1,5 @@
 use super::*;
+use crate::interface::tr;
 
 const CONTROLS: [&str; 33] = [
     "NUL", "SOH", "STX", "ETX", "EOT", "ENQ", "ACK", "BEL", "BS", "HT", "LF", "VT", "FF", "CR",
@@ -44,15 +45,15 @@ impl AsciiTable {
             }
         });
         if self.error {
-            warning(ui, "Octet absent ou hors ASCII.");
+            warning(ui, tr("Octet absent ou hors ASCII."));
         }
         let code = self.code;
         ui.horizontal_wrapped(|ui| {
             ui.label(mono(label(code), colors().accent).strong());
             for (name, value) in [
-                ("Décimal", code.to_string()),
+                (tr("Décimal"), code.to_string()),
                 ("Hex", format!("0x{code:02X}")),
-                ("Binaire", format!("{code:08b}")),
+                (tr("Binaire"), format!("{code:08b}")),
                 ("Octal", format!("{code:03o}")),
             ] {
                 if name == "Octal" && !self.octal {

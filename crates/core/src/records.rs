@@ -1,6 +1,8 @@
 //! Strict text record import. Data occupies its declared address. Unspecified
 //! addresses do not become zeroes, and conflicting records are rejected.
 mod export;
+use crate::language::tr;
+use crate::say;
 use crate::{Access, Document, Snapshot};
 pub use export::{Export, ExportOptions, Variant};
 use serde::{Deserialize, Serialize};
@@ -72,15 +74,15 @@ impl Parser {
         let at = at * unit;
         let end = at + data.len() as u64;
         if end > unit << 32 {
-            return Err(invalid("Adresse au-delà de 32 bits"));
+            return Err(invalid(tr("Adresse au-delà de 32 bits")));
         }
         if self.regions.range(at..end).next().is_some() {
-            return Err(invalid("Données superposées"));
+            return Err(invalid(tr("Données superposées")));
         }
         if let Some((&start, prev)) = self.regions.range_mut(..at).next_back() {
             let prev_end = start + prev.len() as u64;
             if prev_end > at {
-                return Err(invalid("Données superposées"));
+                return Err(invalid(tr("Données superposées")));
             }
             if prev_end == at {
                 prev.extend_from_slice(data);
@@ -96,29 +98,29 @@ impl Parser {
             return Ok(());
         }
         if self.ended {
-            return Err(invalid("Données après la fin des enregistrements"));
+            return Err(invalid(tr("Données après la fin des enregistrements")));
         }
         let (format, kind, hex) = match line {
             [b':', rest @ ..] => (Format::Intel, 0, rest),
             [b'S', n @ b'0'..=b'9', rest @ ..] => (Format::Motorola, n - b'0', rest),
             _ => {
-                return Err(invalid(
+                return Err(invalid(tr(
                     "Enregistrement Intel HEX ou Motorola S-Record attendu",
-                ));
+                )));
             }
         };
         if *self.format.get_or_insert(format) != format {
-            return Err(invalid("Formats mélangés"));
+            return Err(invalid(tr("Formats mélangés")));
         }
         if !hex.len().is_multiple_of(2) || hex.is_empty() {
-            return Err(invalid("Nombre de chiffres incorrect"));
+            return Err(invalid(tr("Nombre de chiffres incorrect")));
         }
         let mut bytes = Vec::with_capacity(hex.len() / 2);
         for &[a, b] in hex.as_chunks::<2>().0 {
             let digit = |b: u8| {
                 (b as char)
                     .to_digit(16)
-                    .ok_or_else(|| invalid("Caractère non hexadécimal"))
+                    .ok_or_else(|| invalid(tr("Caractère non hexadécimal")))
             };
             bytes.push(((digit(a)? << 4) | digit(b)?) as u8);
         }
@@ -128,7 +130,7 @@ impl Parser {
             Format::Motorola => 255,
         };
         if sum != expected {
-            return Err(invalid("Somme de contrôle incorrecte"));
+            return Err(invalid(tr("Somme de contrôle incorrecte")));
         }
         match format {
             Format::Intel => self.intel(&bytes),
@@ -137,7 +139,7 @@ impl Parser {
     }
     fn intel(&mut self, b: &[u8]) -> io::Result<()> {
         if b.len() != b[0] as usize + 5 {
-            return Err(invalid("Longueur Intel HEX incorrecte"));
+            return Err(invalid(tr("Longueur Intel HEX incorrecte")));
         }
         let offset = u16::from_be_bytes([b[1], b[2]]) as u64;
         let payload = &b[4..b.len() - 1];
@@ -148,7 +150,7 @@ impl Parser {
                 self.base = (u16::from_be_bytes([*a, *b]) as u64) << if t == 2 { 4 } else { 16 };
             }
             (3 | 5, 0, [_, _, _, _]) => {} // Execution addresses are metadata.
-            _ => return Err(invalid("Type, adresse ou longueur Intel HEX invalide")),
+            _ => return Err(invalid(tr("Type, adresse ou longueur Intel HEX invalide"))),
         }
         Ok(())
     }
@@ -157,10 +159,10 @@ impl Parser {
             0 | 1 | 5 | 9 => 2,
             2 | 6 | 8 => 3,
             3 | 7 => 4,
-            _ => return Err(invalid("Type S-Record inconnu")),
+            _ => return Err(invalid(tr("Type S-Record inconnu"))),
         };
         if b.len() != b[0] as usize + 1 || b.len() < width + 2 {
-            return Err(invalid("Longueur S-Record incorrecte"));
+            return Err(invalid(tr("Longueur S-Record incorrecte")));
         }
         let at = b[1..=width]
             .iter()
@@ -169,9 +171,9 @@ impl Parser {
         match kind {
             0 => {}
             1..=3 => self.add(at, payload)?,
-            _ if !payload.is_empty() => return Err(invalid("Données inattendues")),
+            _ if !payload.is_empty() => return Err(invalid(tr("Données inattendues"))),
             5 | 6 if at != self.count => {
-                return Err(invalid("Nombre de lignes de données incorrect"));
+                return Err(invalid(tr("Nombre de lignes de données incorrect")));
             }
             7..=9 => self.ended = true,
             _ => {}
@@ -179,12 +181,12 @@ impl Parser {
         Ok(())
     }
     fn finish(self) -> io::Result<Image> {
-        let format = self.format.ok_or_else(|| invalid("Fichier vide"))?;
+        let format = self.format.ok_or_else(|| invalid(tr("Fichier vide")))?;
         if format == Format::Intel && !self.ended {
-            return Err(invalid("Fin de fichier Intel HEX manquante"));
+            return Err(invalid(tr("Fin de fichier Intel HEX manquante")));
         }
         if self.regions.is_empty() {
-            return Err(invalid("Aucune donnée à importer"));
+            return Err(invalid(tr("Aucune donnée à importer")));
         }
         let base = if self.options.rebase {
             *self.regions.first_key_value().unwrap().0
@@ -227,7 +229,7 @@ pub fn open_with(
     progress: impl FnMut(u64, u64) -> bool,
 ) -> io::Result<Image> {
     if !path.metadata()?.is_file() {
-        return Err(invalid("Fichier ordinaire attendu"));
+        return Err(invalid(tr("Fichier ordinaire attendu")));
     }
     let file = File::open(path)?;
     let size = file.metadata()?.len();
@@ -255,7 +257,10 @@ pub fn parse_with(
     let mut number = 0;
     loop {
         if number % 1024 == 0 && !progress(done, size) {
-            return Err(io::Error::new(io::ErrorKind::Interrupted, "Import annulé"));
+            return Err(io::Error::new(
+                io::ErrorKind::Interrupted,
+                tr("Import annulé"),
+            ));
         }
         line.clear();
         // Maximum Intel HEX record is 521 ASCII bytes, plus CR/LF.
@@ -265,12 +270,14 @@ pub fn parse_with(
         }
         number += 1;
         if n >= 524 {
-            return Err(invalid(&format!("Ligne {number} trop longue")));
+            return Err(invalid(
+                &say!("Ligne {number} trop longue" => "Line {number} is too long"),
+            ));
         }
         done += n as u64;
         parser
             .line(&line)
-            .map_err(|e| invalid(&format!("Ligne {number} — {e}")))?;
+            .map_err(|e| invalid(&say!("Ligne {number} — {e}" => "Line {number} — {e}")))?;
     }
     parser.finish()
 }

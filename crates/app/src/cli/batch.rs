@@ -4,6 +4,8 @@ mod compare;
 mod models;
 mod parse;
 mod replace;
+use crate::interface::say;
+use crate::interface::tr;
 use hexaforge_core::{Document, SavePlan, Snapshot, scratch::Cache};
 use std::{
     ffi::OsString,
@@ -81,13 +83,13 @@ impl Batch {
         self.docs
             .get(self.active)
             .map(|w| &w.doc)
-            .ok_or_else(|| io::Error::other("Aucun document actif"))
+            .ok_or_else(|| io::Error::other(tr("Aucun document actif")))
     }
     fn open(&mut self, path: PathBuf, read_only: bool) -> io::Result<()> {
         let mut doc = Document::open(&path)?;
         if self.docs.iter().any(|d| d.doc.path() == doc.path()) {
-            return Err(io::Error::other(format!(
-                "Fichier déjà ouvert · {}",
+            return Err(io::Error::other(say!(
+                "Fichier déjà ouvert · {}" => "File already open · {}",
                 path.display()
             )));
         }
@@ -104,9 +106,9 @@ impl Batch {
     }
     fn close(&mut self, discard: bool) -> io::Result<()> {
         if self.current()?.dirty() && !discard {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Modifications en attente · utilisez --save, --save-as ou --discard",
-            ));
+            )));
         }
         self.docs.remove(self.active);
         self.active = self.active.min(self.docs.len().saturating_sub(1));
@@ -118,15 +120,17 @@ impl Batch {
         doc.finish_save(saved);
         writeln!(
             out,
-            "Enregistré · {} · {} octets",
-            doc.path().unwrap().display(),
-            doc.len()
+            "{}",
+            hexaforge_core::say!("Enregistré · {} · {} octets" => "Saved · {} · {} bytes",
+                doc.path().unwrap().display(),
+                doc.len()
+            )
         )
     }
     fn plan(doc: &Document) -> io::Result<SavePlan> {
         let path = doc
             .path()
-            .ok_or_else(|| io::Error::other("Document sans nom · utilisez --save-as"))?;
+            .ok_or_else(|| io::Error::other(tr("Document sans nom · utilisez --save-as")))?;
         doc.save_plan(path)
     }
     fn save_all(&mut self, out: &mut dyn Write) -> io::Result<()> {
@@ -155,13 +159,13 @@ impl Batch {
             Condition::Always => true,
             Condition::Equal(want) => {
                 self.equal
-                    .ok_or_else(|| io::Error::other("Comparaison préalable requise"))?
+                    .ok_or_else(|| io::Error::other(tr("Comparaison préalable requise")))?
                     == want
             }
             Condition::Zero(want) => {
                 (self
                     .code
-                    .ok_or_else(|| io::Error::other("Script préalable requis"))?
+                    .ok_or_else(|| io::Error::other(tr("Script préalable requis")))?
                     == 0)
                     == want
             }
@@ -177,14 +181,16 @@ impl Batch {
             }
             Step::Use(n) => {
                 if !(1..=self.docs.len()).contains(&n) {
-                    return Err(io::Error::other(format!("Document {n} absent")));
+                    return Err(io::Error::other(
+                        say!("Document {n} absent" => "Document {n} does not exist"),
+                    ));
                 }
                 self.active = n - 1;
             }
             Step::Text(enabled) => {
                 self.docs
                     .get_mut(self.active)
-                    .ok_or_else(|| io::Error::other("Aucun document actif"))?
+                    .ok_or_else(|| io::Error::other(tr("Aucun document actif")))?
                     .text = enabled;
             }
             Step::Model(call) => self.invoke(call, out)?,
@@ -192,7 +198,7 @@ impl Batch {
             Step::Compare(pair) => self.equal = Some(self.compare(pair, out)?),
             Step::RequireEqual => {
                 if !self.condition(Condition::Equal(true))? {
-                    return Err(io::Error::other("Les données comparées diffèrent"));
+                    return Err(io::Error::other(tr("Les données comparées diffèrent")));
                 }
             }
             Step::Save(target) => {
@@ -214,23 +220,23 @@ impl Batch {
 
 pub(super) fn dispatch(args: &[OsString], out: &mut dyn Write) -> io::Result<()> {
     if args.is_empty() || matches!(args,[a] if a=="--help"||a=="-h") {
-        return writeln!(out, "{HELP}");
+        return writeln!(out, "{}", crate::interface::tr(HELP));
     }
     let steps = parse::steps(args)?;
     let mut batch = Batch::default();
     for (i, step) in steps.into_iter().enumerate() {
-        let stop = batch
-            .step(step, out)
-            .map_err(|e| io::Error::new(e.kind(), format!("Étape {} · {e}", i + 1)))?;
+        let stop = batch.step(step, out).map_err(|e| {
+            io::Error::new(e.kind(), say!("Étape {} · {e}" => "Step {} · {e}", i + 1))
+        })?;
         out.flush()?;
         if stop {
             return Ok(());
         }
     }
     if batch.docs.iter().any(|w| w.doc.dirty()) {
-        return Err(io::Error::other(
+        return Err(io::Error::other(tr(
             "Lot terminé avec des modifications non enregistrées · utilisez --save, --save-as, --save-all ou --discard",
-        ));
+        )));
     }
     Ok(())
 }

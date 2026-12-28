@@ -1,6 +1,8 @@
 //! User-entered, one-shot launches. Nothing from the active document, a
 //! project, the clipboard or an autocomplete result is substituted here.
 use super::*;
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{programs::Programs, services::Settings};
 use std::{io, path::PathBuf};
 use url::Url;
@@ -72,7 +74,7 @@ impl Launch {
                     resolved,
                 })
             }
-            _ => Err(io::Error::other("Mode de palette incorrect")),
+            _ => Err(io::Error::other(tr("Mode de palette incorrect"))),
         }
     }
 
@@ -124,8 +126,11 @@ impl Launch {
                     .show(ui, |ui| {
                         for (i, argument) in arguments.iter().enumerate() {
                             ui.add(
-                                Label::new(mono(format!("{}  «{argument}»", i + 1), colors().text))
-                                    .wrap(),
+                                Label::new(mono(
+                                    say!("{}  «{argument}»" => "{}  “{argument}”", i + 1),
+                                    colors().text,
+                                ))
+                                .wrap(),
                             );
                         }
                     });

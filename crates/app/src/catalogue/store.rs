@@ -1,4 +1,6 @@
 use super::*;
+use crate::interface::say;
+use crate::interface::tr;
 use std::io::Write;
 
 #[derive(Clone, Debug)]
@@ -62,8 +64,8 @@ impl Roots {
 fn check_dir(dir: &Path, create: bool) -> io::Result<()> {
     match dir.symlink_metadata() {
         Ok(meta) if meta.is_dir() => Ok(()),
-        Ok(_) => Err(invalid(format!(
-            "Dossier ordinaire requis · {}",
+        Ok(_) => Err(invalid(say!(
+            "Dossier ordinaire requis · {}" => "Expected a regular folder · {}",
             dir.display()
         ))),
         Err(e) if e.kind() == io::ErrorKind::NotFound => {
@@ -175,7 +177,7 @@ impl Local {
                     } else {
                         Status::Installed
                     };
-                    local.detail = format!("Version locale {}", stamp.version);
+                    local.detail = say!("Version locale {}" => "Local version {}", stamp.version);
                 } else {
                     local.status = Status::Local;
                     let old = if entry.releases[0].digest.len() == 40 {
@@ -184,18 +186,18 @@ impl Local {
                         sha
                     };
                     local.detail = match entry.releases.iter().find(|r| r.digest == old) {
-                        Some(r) => format!(
-                            "Version {} · fichier non géré, conservé en place",
+                        Some(r) => say!(
+                            "Version {} · fichier non géré, conservé en place" => "Version {} · unmanaged file, left in place",
                             r.info.version
                         ),
-                        None => "Fichier non géré, conservé en place".into(),
+                        None => tr("Fichier non géré, conservé en place").into(),
                     };
                 }
             }
             Err(e) if e.kind() == io::ErrorKind::NotFound => {
                 if local.receipt.current.is_some() {
                     local.status = Status::Modified;
-                    local.detail = "Fichier installé introuvable".into();
+                    local.detail = tr("Fichier installé introuvable").into();
                 } else if let Some((path, system)) = roots.lookup(key) {
                     let bytes = read_file(&path, key.kind.limit())?;
                     local.sha256 = Some(digest(&bytes, Algorithm::Sha256)?);
@@ -278,7 +280,7 @@ impl Action {
             Self::Merge => "Appliquer la fusion",
             Self::Replace => "Remplacer par la version du dépôt",
             Self::Remove => "Désinstaller",
-            Self::Restore => "Restaurer",
+            Self::Restore => tr("Restaurer"),
         }
     }
 }
@@ -292,11 +294,11 @@ pub(super) fn create_file(path: &Path, data: &[u8]) -> io::Result<()> {
 }
 pub(super) fn pristine(dir: &Path, stamp: &Stamp, limit: u64) -> io::Result<Vec<u8>> {
     if stamp.hash.len() != 64 || !stamp.hash.bytes().all(|b| b.is_ascii_hexdigit()) {
-        return Err(invalid("Empreinte de sauvegarde incorrecte"));
+        return Err(invalid(tr("Empreinte de sauvegarde incorrecte")));
     }
     let bytes = read_file(&dir.join(&stamp.hash), limit)?;
     if digest(&bytes, Algorithm::Sha256)? != stamp.hash {
-        return Err(invalid("La sauvegarde a changé"));
+        return Err(invalid(tr("La sauvegarde a changé")));
     }
     Ok(bytes)
 }
@@ -315,7 +317,7 @@ pub(super) struct Lock(pub(super) fs::File);
 impl Lock {
     pub(super) fn acquire(path: &Path) -> io::Result<Self> {
         if path.symlink_metadata().is_ok_and(|m| !m.is_file()) {
-            return Err(invalid("Verrou de ressource invalide"));
+            return Err(invalid(tr("Verrou de ressource invalide")));
         }
         let file = fs::File::options()
             .write(true)
@@ -323,7 +325,7 @@ impl Lock {
             .truncate(false)
             .open(path)?;
         file.try_lock()
-            .map_err(|_| invalid("Installation déjà en cours pour cette ressource"))?;
+            .map_err(|_| invalid(tr("Installation déjà en cours pour cette ressource")))?;
         Ok(Self(file))
     }
 }
@@ -348,12 +350,12 @@ pub(super) fn apply(
     let release = entry
         .releases
         .get(index)
-        .ok_or_else(|| invalid("Version inconnue"))?;
+        .ok_or_else(|| invalid(tr("Version inconnue")))?;
     if !expected.allows(action, release) || (action == Action::Update && index != 0) {
-        return Err(invalid("Opération indisponible pour cette ressource"));
+        return Err(invalid(tr("Opération indisponible pour cette ressource")));
     }
     if &Local::scan(roots, entry)? != expected {
-        return Err(invalid("État local modifié, actualisez la liste"));
+        return Err(invalid(tr("État local modifié, actualisez la liste")));
     }
     let path = roots.profile.join(key.relative());
     // Validate the source before creating any installation files.
@@ -386,7 +388,7 @@ pub(super) fn apply(
         if action == Action::Merge {
             let text = merged
                 .filter(|s| !s.is_empty() && s.len() as u64 <= limit && !s.contains('\0'))
-                .ok_or_else(|| invalid("Résultat de fusion vide ou trop volumineux"))?;
+                .ok_or_else(|| invalid(tr("Résultat de fusion vide ou trop volumineux")))?;
             *bytes = text.as_bytes().to_vec();
             let hash = digest(bytes, Algorithm::Sha256)?;
             if hash != stamp.hash {
@@ -399,7 +401,9 @@ pub(super) fn apply(
         let bytes = read_file(&path, limit)?;
         let hash = digest(&bytes, Algorithm::Sha256)?;
         if expected.sha256.as_ref() != Some(&hash) {
-            return Err(invalid("Fichier local modifié, recommencez la comparaison"));
+            return Err(invalid(tr(
+                "Fichier local modifié, recommencez la comparaison",
+            )));
         }
         let base = stamp.base.take().unwrap_or_else(|| stamp.hash.clone());
         stamp.base = (base != hash).then_some(base);
@@ -421,7 +425,7 @@ pub(super) fn apply(
     };
     // A changed file is never silently replaced, including after a long import.
     if &Local::scan(roots, entry)? != expected {
-        return Err(invalid("La ressource a changé pendant la vérification"));
+        return Err(invalid(tr("La ressource a changé pendant la vérification")));
     }
     if let Some((_, bytes)) = &replacement {
         if old.is_some() {
@@ -437,8 +441,8 @@ pub(super) fn apply(
             (Some((stamp, _)), prior) => {
                 let disk = read_file(&path, key.kind.limit())?;
                 if digest(&disk, Algorithm::Sha256)? != stamp.hash {
-                    return Err(invalid(format!(
-                        "{error} · modification simultanée, sauvegarde dans {}",
+                    return Err(invalid(say!(
+                        "{error} · modification simultanée, sauvegarde dans {}" => "{error} · concurrent change, backup in {}",
                         dir.display()
                     )));
                 }
@@ -453,8 +457,8 @@ pub(super) fn apply(
         };
         return match result {
             Ok(()) => Err(error),
-            Err(e) => Err(invalid(format!(
-                "{error} · restauration impossible ({e}), sauvegarde dans {}",
+            Err(e) => Err(invalid(say!(
+                "{error} · restauration impossible ({e}), sauvegarde dans {}" => "{error} · unable to restore ({e}), backup in {}",
                 dir.display()
             ))),
         };

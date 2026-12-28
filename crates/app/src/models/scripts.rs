@@ -1,6 +1,7 @@
 //! Scripts can see only their own tab, the selected target and an optional
 //! template tab. The result remains private until the user applies its preview.
 use super::*;
+use crate::interface::say;
 use crate::{interface::tr, secondary};
 use language::{include, script};
 use std::sync::Arc;
@@ -66,8 +67,8 @@ struct Version {
 impl Version {
     fn capture(t: &Tab) -> io::Result<Self> {
         if t.external || t.loading || t.save.is_some() || t.doc.following() {
-            return Err(io::Error::other(format!(
-                "Onglet indisponible ou en cours de modification · {}",
+            return Err(io::Error::other(say!(
+                "Onglet indisponible ou en cours de modification · {}" => "Tab unavailable or being modified · {}",
                 t.title()
             )));
         }
@@ -83,14 +84,14 @@ impl Version {
 
     fn verify(&self, tabs: &[Tab]) -> io::Result<usize> {
         let i = find(tabs, Some(self.id))
-            .ok_or_else(|| io::Error::other("Un onglet du script a été fermé"))?;
+            .ok_or_else(|| io::Error::other(tr("Un onglet du script a été fermé")))?;
         let current = Self::capture(&tabs[i])?;
         if self.revision != current.revision
             || !self.snapshot.same_root(&current.snapshot)
             || self.name != current.name
         {
-            return Err(io::Error::other(format!(
-                "Onglet modifié · {} · Relancez le script",
+            return Err(io::Error::other(say!(
+                "Onglet modifié · {} · Relancez le script" => "Tab changed · {} · Run the script again",
                 self.name
             )));
         }
@@ -100,11 +101,11 @@ impl Version {
 
     fn prepare(&self, script: bool) -> io::Result<include::Expanded> {
         if self.snapshot.len() > language::MAX_SOURCE as u64 {
-            return Err(io::Error::other("Source limitée à 1 Mio"));
+            return Err(io::Error::other(tr("Source limitée à 1 Mio")));
         }
         let bytes = self.snapshot.slice(0..self.snapshot.len())?;
         let code = std::str::from_utf8(&bytes)
-            .map_err(|_| io::Error::other("Source UTF-8 attendue"))?
+            .map_err(|_| io::Error::other(tr("Source UTF-8 attendue")))?
             .trim_start_matches('\u{feff}');
         let files = include::Sources::new();
         if script {
@@ -114,8 +115,8 @@ impl Version {
         }
         .map_err(|e| match e {
             include::Issue::Invalid(e) => io::Error::other(e.to_string()),
-            include::Issue::Include(m) => io::Error::other(format!(
-                "Ligne {} · inclusion non fournie au script · {}",
+            include::Issue::Include(m) => io::Error::other(say!(
+                "Ligne {} · inclusion non fournie au script · {}" => "Line {} · include not provided to the script · {}",
                 m.line,
                 m.file.display()
             )),
@@ -172,13 +173,15 @@ impl Review {
             .as_ref()
             .map_err(|e| io::Error::other(e.to_string()))?;
         let Some(first) = result.changes.first() else {
-            return Err(io::Error::other("Aucune modification à appliquer"));
+            return Err(io::Error::other(tr("Aucune modification à appliquer")));
         };
         let t = &mut tabs[target];
         if self.applied || t.big != self.launch.request.big {
-            return Err(io::Error::other("Relancez le script avant de l’appliquer"));
+            return Err(io::Error::other(tr(
+                "Relancez le script avant de l’appliquer",
+            )));
         }
-        result.apply(&mut t.doc, "Script 010")?;
+        result.apply(&mut t.doc, tr("Script 010"))?;
         t.cursor.select(first.after.clone());
         t.invalidate();
         self.applied = true;
@@ -199,9 +202,9 @@ impl Scripts {
                 !r.applied && r.outcome.as_ref().is_ok_and(|o| !o.changes.is_empty())
             })
         {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Terminez d’abord l’aperçu du script en cours",
-            ));
+            )));
         }
         self.review = None;
         self.script = Some(script);
@@ -255,19 +258,21 @@ impl Scripts {
     }
 
     fn capture(&self, tabs: &[Tab]) -> io::Result<Launch> {
-        let t = find(tabs, self.target).ok_or_else(|| io::Error::other("Choisissez une cible"))?;
-        let s = find(tabs, self.script).ok_or_else(|| io::Error::other("Ouvrez un script .1sc"))?;
+        let t =
+            find(tabs, self.target).ok_or_else(|| io::Error::other(tr("Choisissez une cible")))?;
+        let s =
+            find(tabs, self.script).ok_or_else(|| io::Error::other(tr("Ouvrez un script .1sc")))?;
         let target = &tabs[t];
         if !tabs[s].is_script() || target.is_script() || target.language.is_some() || t == s {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Onglets du script et de la cible incorrects",
-            ));
+            )));
         }
         let range = if self.selection {
             target
                 .cursor
                 .selection(target.doc.len())
-                .ok_or_else(|| io::Error::other("Sélection vide dans la cible"))?
+                .ok_or_else(|| io::Error::other(tr("Sélection vide dans la cible")))?
         } else {
             0..target.doc.len()
         };
@@ -284,7 +289,7 @@ impl Scripts {
                 let model = tabs
                     .iter()
                     .find(|t| t.id == id && t.language == Some(Language::Template))
-                    .ok_or_else(|| io::Error::other("Modèle indisponible"))?;
+                    .ok_or_else(|| io::Error::other(tr("Modèle indisponible")))?;
                 Version::capture(model)
             })
             .transpose()?;

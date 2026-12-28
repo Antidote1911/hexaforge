@@ -1,3 +1,5 @@
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{Tab, config, theme::*};
 use eframe::egui::*;
 use hexaforge_editor::{Cursor, parse_bytes};
@@ -28,9 +30,9 @@ impl Format {
         match self {
             Self::Hex => "Hex",
             Self::Chars => "ASCII",
-            Self::Binary => "Binaire",
+            Self::Binary => tr("Binaire"),
             Self::Octal => "Octal",
-            Self::Decimal => "Décimal",
+            Self::Decimal => tr("Décimal"),
             Self::HexII => "HexII",
         }
     }
@@ -78,12 +80,15 @@ impl Format {
             .split(|c: char| c.is_whitespace() || c == ',')
             .filter(|s| !s.is_empty())
             .map(|s| {
-                u8::from_str_radix(s, radix)
-                    .map_err(|_| io::Error::other(format!("Octet invalide en base {radix}")))
+                u8::from_str_radix(s, radix).map_err(|_| {
+                    io::Error::other(
+                        say!("Octet invalide en base {radix}" => "Invalid byte in base {radix}"),
+                    )
+                })
             })
             .collect::<io::Result<Vec<_>>>()?;
         if data.is_empty() {
-            return Err(io::Error::other("Aucun octet à coller"));
+            return Err(io::Error::other(tr("Aucun octet à coller")));
         }
         Ok(data)
     }
@@ -183,7 +188,7 @@ impl LayoutOptions {
     }
     pub fn menu(&mut self, ui: &mut Ui) {
         ui.set_min_width(248.);
-        ui.label(small("Octets par ligne"));
+        ui.label(small(tr("Octets par ligne")));
         ui.horizontal(|ui| {
             for n in [0, 8, 16, 24, 32, 64] {
                 ui.selectable_value(
@@ -194,26 +199,27 @@ impl LayoutOptions {
             }
         });
         ui.horizontal(|ui| {
-            ui.label(small("Groupes"));
+            ui.label(small(tr("Groupes")));
             for n in [1, 2, 4, 8] {
                 ui.selectable_value(&mut self.group, n, n.to_string());
             }
         });
         ui.separator();
-        ui.menu_button(format!("Gauche   ·   {}", self.left.label()), |ui| {
-            format_menu(ui, &mut self.left)
-        });
         ui.menu_button(
-            format!(
-                "Droite     ·   {}",
+            say!("Gauche   ·   {}" => "Left   ·   {}", self.left.label()),
+            |ui| format_menu(ui, &mut self.left),
+        );
+        ui.menu_button(
+            say!(
+                "Droite     ·   {}" => "Right   ·   {}",
                 if self.two {
                     self.right.label()
                 } else {
-                    "Masquée"
+                    tr("Masquée")
                 }
             ),
             |ui| {
-                if ui.selectable_label(!self.two, "Masquer").clicked() {
+                if ui.selectable_label(!self.two, tr("Masquer")).clicked() {
                     self.two = false;
                     ui.close();
                 }
@@ -231,35 +237,38 @@ impl LayoutOptions {
             },
         );
         super::cells::Cells::menu(ui, &mut self.cells);
-        ui.checkbox(&mut self.utf8, "Colonne de décodage UTF-8");
-        ui.checkbox(&mut self.reverse, "Inverser les groupes en little endian")
-            .on_hover_text(
-                "Inverse uniquement l’ordre visuel de la zone gauche en mode little endian.",
-            );
-        ui.menu_button("Règle et adresses", |ui| self.ruler.menu(ui));
-        ui.menu_button("Saisie et caractères", |ui| {
-            ui.checkbox(&mut self.warn_insert, "Signaler les insertions dans la barre d’état");
-            ui.checkbox(&mut self.overwrite_delete, "Autoriser la suppression en écrasement")
-                .on_hover_text("Contrôle Suppr et Retour arrière dans la grille, y compris les sélections rectangulaires.");
-            ui.checkbox(&mut self.wide_chars, "Élargir la colonne UTF-8 pour les caractères larges");
+        ui.checkbox(&mut self.utf8, tr("Colonne de décodage UTF-8"));
+        ui.checkbox(
+            &mut self.reverse,
+            tr("Inverser les groupes en little endian"),
+        )
+        .on_hover_text(tr(
+            "Inverse uniquement l’ordre visuel de la zone gauche en mode little endian.",
+        ));
+        ui.menu_button(tr("Règle et adresses"), |ui| self.ruler.menu(ui));
+        ui.menu_button(tr("Saisie et caractères"), |ui| {
+            ui.checkbox(&mut self.warn_insert, tr("Signaler les insertions dans la barre d’état"));
+            ui.checkbox(&mut self.overwrite_delete, tr("Autoriser la suppression en écrasement"))
+                .on_hover_text(tr("Contrôle Suppr et Retour arrière dans la grille, y compris les sélections rectangulaires."));
+            ui.checkbox(&mut self.wide_chars, tr("Élargir la colonne UTF-8 pour les caractères larges"));
         });
-        ui.menu_button("Défilement", |ui| self.scrolling.menu(ui));
-        ui.menu_button("Aspect de la grille", |ui| {
-            ui.checkbox(&mut self.lower, "Hexadécimal en minuscules");
-            ui.checkbox(&mut self.controls, "Codes de contrôle en notation ^");
-            ui.checkbox(&mut self.zeros, "Griser les zéros");
+        ui.menu_button(tr("Défilement"), |ui| self.scrolling.menu(ui));
+        ui.menu_button(tr("Aspect de la grille"), |ui| {
+            ui.checkbox(&mut self.lower, tr("Hexadécimal en minuscules"));
+            ui.checkbox(&mut self.controls, tr("Codes de contrôle en notation ^"));
+            ui.checkbox(&mut self.zeros, tr("Griser les zéros"));
             ui.separator();
             ui.add(slider(
-                Slider::new(&mut self.gap, 0..=32).text("Espacement"),
+                Slider::new(&mut self.gap, 0..=32).text(tr("Espacement")),
             ));
-            ui.checkbox(&mut self.separators, "Séparer les groupes par un trait");
+            ui.checkbox(&mut self.separators, tr("Séparer les groupes par un trait"));
             ui.separator();
-            ui.checkbox(&mut self.cursor, "Surligner le curseur");
-            ui.checkbox(&mut self.line, "Surligner la ligne active");
-            ui.checkbox(&mut self.changes, "Signaler les octets modifiés");
+            ui.checkbox(&mut self.cursor, tr("Surligner le curseur"));
+            ui.checkbox(&mut self.line, tr("Surligner la ligne active"));
+            ui.checkbox(&mut self.changes, tr("Signaler les octets modifiés"));
         });
         ui.separator();
-        if ui.button("Réinitialiser la grille").clicked() {
+        if ui.button(tr("Réinitialiser la grille")).clicked() {
             *self = Self::default();
             ui.close();
         }

@@ -2,6 +2,8 @@
 mod imports;
 mod preprocessor;
 use super::{Error, Language, MAX_SOURCE};
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 use preprocessor::{Context, Output, Processor};
 use std::{
     collections::BTreeMap,
@@ -97,7 +99,7 @@ impl Expanded {
         } else {
             error.line = m.root_line;
             error.included = Some((m.file.clone(), line));
-            error.message = format!("{} · ligne {line} — {}", m.file.display(), error.message);
+            error.message = say!("{} · ligne {line} — {}" => "{} · line {line} — {}", m.file.display(), error.message);
         }
         error
     }
@@ -152,14 +154,14 @@ fn include_path(line: &str) -> Result<Option<PathBuf>, &'static str> {
     let end = match rest.as_bytes().first() {
         Some(b'"') => '"',
         Some(b'<') => '>',
-        _ => return Err("Nom de fichier attendu entre guillemets ou chevrons"),
+        _ => return Err(tr("Nom de fichier attendu entre guillemets ou chevrons")),
     };
     let (name, tail) = rest[1..]
         .split_once(end)
-        .ok_or("Nom d’inclusion non terminé")?;
+        .ok_or(tr("Nom d’inclusion non terminé"))?;
     let tail = tail.trim();
     if !tail.is_empty() && !tail.starts_with("//") {
-        return Err("Fin de directive d’inclusion inattendue");
+        return Err(tr("Fin de directive d’inclusion inattendue"));
     }
     normalized(name).map(Some)
 }
@@ -172,7 +174,7 @@ fn normalized(name: &str) -> Result<PathBuf, &'static str> {
             .chars()
             .any(|c| c.is_control() || matches!(c,'\u{202a}'..='\u{202e}'|'\u{2066}'..='\u{2069}'))
     {
-        return Err("Nom d’inclusion invalide");
+        return Err(tr("Nom d’inclusion invalide"));
     }
     let path = PathBuf::from(name.replace('\\', "/"));
     if path
@@ -180,7 +182,7 @@ fn normalized(name: &str) -> Result<PathBuf, &'static str> {
         .any(|c| !matches!(c, Component::Normal(_) | Component::CurDir))
         || path.file_name().is_none()
     {
-        return Err("L’inclusion doit rester dans le dossier du modèle");
+        return Err(tr("L’inclusion doit rester dans le dossier du modèle"));
     }
     Ok(path
         .components()
@@ -210,7 +212,7 @@ impl Builder<'_> {
         if self.bytes > MAX_SOURCE {
             return Err(Issue::Invalid(Error::new(
                 root_line.max(1),
-                "Sources cumulées limitées à 1 Mio",
+                tr("Sources cumulées limitées à 1 Mio"),
             )));
         }
         self.out.mark(file, 1, root_line);
@@ -229,7 +231,7 @@ impl Builder<'_> {
                     if root_line == 0 {
                         msg.into()
                     } else {
-                        format!("{} · ligne {at} — {msg}", file.display())
+                        say!("{} · ligne {at} — {msg}" => "{} · line {at} — {msg}", file.display())
                     },
                 );
                 if root_line != 0 {
@@ -252,7 +254,7 @@ impl Builder<'_> {
                 {
                     while logical.ends_with('\\') {
                         let Some((j, continuation)) = lines.next() else {
-                            return Err(invalid("Définition multiligne inachevée"));
+                            return Err(invalid(tr("Définition multiligne inachevée")));
                         };
                         last = j + 1;
                         logical.to_mut().pop();
@@ -272,13 +274,14 @@ impl Builder<'_> {
                     }
                     Output::Warning(message) => {
                         if self.out.first_warning.is_none()
-                            && let Issue::Invalid(error) =
-                                invalid(&format!("Avertissement traité comme erreur · {message}"))
+                            && let Issue::Invalid(error) = invalid(
+                                &say!("Avertissement traité comme erreur · {message}" => "Warning treated as an error · {message}"),
+                            )
                         {
                             self.out.first_warning = Some(Box::new(error));
                         }
                         if self.out.warnings.len() >= 40 {
-                            return Err(invalid("Plus de 40 avertissements du préprocesseur"));
+                            return Err(invalid(tr("Plus de 40 avertissements du préprocesseur")));
                         }
                         let origin = if root_line == 0 {
                             String::new()
@@ -287,7 +290,7 @@ impl Builder<'_> {
                         };
                         self.out
                             .warnings
-                            .push(format!("{origin}Ligne {at} · {message}"));
+                            .push(say!("{origin}Ligne {at} · {message}" => "{origin}Line {at} · {message}"));
                         String::new()
                     }
                     Output::Blank => String::new(),
@@ -311,14 +314,16 @@ impl Builder<'_> {
             if let Some(path) = path {
                 self.count += 1;
                 if self.count > 32 || self.stack.len() >= 12 {
-                    return Err(invalid("Limite de 32 inclusions ou de 12 niveaux atteinte"));
+                    return Err(invalid(tr(
+                        "Limite de 32 inclusions ou de 12 niveaux atteinte",
+                    )));
                 }
                 let child = file.parent().unwrap_or(Path::new("")).join(path);
                 if child.as_os_str().len() > 1024 {
-                    return Err(invalid("Chemin d’inclusion trop long"));
+                    return Err(invalid(tr("Chemin d’inclusion trop long")));
                 }
                 if self.processor.is_none() && self.stack.contains(&child) {
-                    return Err(invalid("Cycle entre les fichiers inclus"));
+                    return Err(invalid(tr("Cycle entre les fichiers inclus")));
                 }
                 let outer = self.scope.len();
                 let namespace = alias.as_deref().unwrap_or_default();
@@ -365,17 +370,17 @@ impl Builder<'_> {
                     self.out.code.push('\n');
                 }
                 if self.out.code.len() > MAX_SOURCE {
-                    return Err(invalid("Source développée limitée à 1 Mio"));
+                    return Err(invalid(tr("Source développée limitée à 1 Mio")));
                 }
                 self.out.lines += last - at + 1;
             }
         }
         if let Some(line) = context.unclosed() {
-            let mut e = Error::new(line, "Condition sans #endif");
+            let mut e = Error::new(line, tr("Condition sans #endif"));
             if root_line != 0 {
                 e.included = Some((file.to_owned(), line));
                 e.line = root_line;
-                e.message = format!("{} · ligne {line} — {}", file.display(), e.message);
+                e.message = say!("{} · ligne {line} — {}" => "{} · line {line} — {}", file.display(), e.message);
             }
             return Err(Issue::Invalid(e));
         }
@@ -386,7 +391,7 @@ impl Builder<'_> {
                 } else {
                     root_line
                 },
-                "Commentaire non terminé dans la source",
+                tr("Commentaire non terminé dans la source"),
             )));
         }
         Ok(())

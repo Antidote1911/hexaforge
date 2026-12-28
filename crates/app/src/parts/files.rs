@@ -1,4 +1,5 @@
 //! Publish only complete results. A failed or cancelled run leaves the inputs intact.
+use crate::interface::tr;
 use hexaforge_core::Snapshot;
 use std::{
     fs::File,
@@ -22,7 +23,7 @@ impl Input {
     pub fn open(path: PathBuf) -> io::Result<Self> {
         let meta = path.metadata().map_err(|e| at(&path, e))?;
         if !meta.is_file() {
-            return Err(at(&path, io::Error::other("Fichier ordinaire attendu")));
+            return Err(at(&path, io::Error::other(tr("Fichier ordinaire attendu"))));
         }
         Ok(Self {
             path,
@@ -35,7 +36,7 @@ impl Input {
         if now.size != self.size || now.modified != self.modified {
             return Err(at(
                 &self.path,
-                io::Error::other("Fichier modifié depuis sa sélection"),
+                io::Error::other(tr("Fichier modifié depuis sa sélection")),
             ));
         }
         Ok(())
@@ -50,11 +51,11 @@ fn destination(path: &Path) -> io::Result<&Path> {
     let dir = path
         .parent()
         .filter(|_| path.file_name().is_some())
-        .ok_or_else(|| io::Error::other("Nom de destination attendu"))?;
+        .ok_or_else(|| io::Error::other(tr("Nom de destination attendu")))?;
     match path.symlink_metadata() {
         Ok(_) => Err(at(
             path,
-            io::Error::new(io::ErrorKind::AlreadyExists, "Destination déjà occupée"),
+            io::Error::new(io::ErrorKind::AlreadyExists, tr("Destination déjà occupée")),
         )),
         Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(if dir.as_os_str().is_empty() {
             Path::new(".")
@@ -67,26 +68,28 @@ fn destination(path: &Path) -> io::Result<&Path> {
 
 pub(super) fn count(size: u64, step: u64) -> io::Result<usize> {
     if size == 0 || step == 0 {
-        return Err(io::Error::other(
+        return Err(io::Error::other(tr(
             "Le document et la taille des parties doivent être non nuls",
-        ));
+        )));
     }
     let count = size.div_ceil(step);
     if count > MAX_PARTS as u64 {
-        return Err(io::Error::other(
+        return Err(io::Error::other(tr(
             "Plus de 10 000 parties. Augmentez la taille choisie.",
-        ));
+        )));
     }
     Ok(count as usize)
 }
 
 pub(super) fn total(parts: &[Input]) -> io::Result<u64> {
     if !(1..=MAX_PARTS).contains(&parts.len()) {
-        return Err(io::Error::other("Choisissez entre 1 et 10 000 fichiers"));
+        return Err(io::Error::other(tr(
+            "Choisissez entre 1 et 10 000 fichiers",
+        )));
     }
     parts.iter().try_fold(0u64, |sum, p| {
         sum.checked_add(p.size)
-            .ok_or_else(|| io::Error::other("Taille cumulée trop grande"))
+            .ok_or_else(|| io::Error::other(tr("Taille cumulée trop grande")))
     })
 }
 
@@ -118,7 +121,7 @@ impl<'a> Writer<'a> {
         } else {
             Err(io::Error::new(
                 io::ErrorKind::Interrupted,
-                "Opération annulée",
+                tr("Opération annulée"),
             ))
         }
     }
@@ -152,9 +155,9 @@ pub(super) fn split(
     let size = source.len();
     let n = count(size, step)?;
     if source.has_gaps() {
-        return Err(io::Error::other(
+        return Err(io::Error::other(tr(
             "Choisissez une source sans trou d’adressage",
-        ));
+        )));
     }
     let parent = destination(&directory)?;
     source.check_sources()?;
@@ -210,7 +213,7 @@ pub(super) fn combine(
         if source.len() != part.size {
             return Err(at(
                 &part.path,
-                io::Error::other("Taille du fichier modifiée"),
+                io::Error::other(tr("Taille du fichier modifiée")),
             ));
         }
         writer.copy(&source, 0, part.size, tmp.as_file_mut())?;

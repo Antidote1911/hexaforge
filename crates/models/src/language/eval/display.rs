@@ -1,6 +1,8 @@
 //! Defaults are captured when a field is declared. Its own attributes and
 //! those of its typedef remain authoritative even inside nested structures.
 use super::*;
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 
 const STYLES: &[&str] = &[
     "sHeading1",
@@ -82,7 +84,7 @@ fn color(v: i128, line: usize) -> Result<Option<u32>> {
         0..=0xffffff => Ok(Some(v as u32)),
         _ => Err(Error::new(
             line,
-            "Couleur attendue entre 0 et 0xFFFFFF ou cNone",
+            tr("Couleur attendue entre 0 et 0xFFFFFF ou cNone"),
         )),
     }
 }
@@ -92,7 +94,7 @@ fn style(v: i128, line: usize) -> Result<(Option<usize>, Option<u32>)> {
         return Ok((None, None));
     }
     let Some(i) = usize::try_from(v).ok().filter(|&i| i < STYLES.len()) else {
-        return Err(Error::new(line, "Style de modèle inconnu"));
+        return Err(Error::new(line, tr("Style de modèle inconnu")));
     };
     let rgb = presentation::palette(STYLES[i], line)?;
     Ok((
@@ -110,7 +112,12 @@ impl Engine<'_, '_> {
         at: Place,
     ) -> Result<i128> {
         let line = at.line;
-        let bad = || Error::new(line, format!("Arguments incorrects pour {name}"));
+        let bad = || {
+            Error::new(
+                line,
+                say!("Arguments incorrects pour {name}" => "Invalid arguments for {name}"),
+            )
+        };
         let raw = |c: Option<u32>| c.map_or(-1, i128::from);
         match (name, args) {
             ("DisplayFormatBinary", []) => self.display.format = Some(NumberFormat::Binary),

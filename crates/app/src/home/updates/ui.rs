@@ -1,4 +1,5 @@
 use super::*;
+use crate::interface::tr;
 use crate::theme::*;
 use eframe::egui::*;
 
@@ -130,9 +131,9 @@ impl Updates {
         if let Some(url) = item.url() {
             ui.horizontal_wrapped(|ui| {
                 let action = match (self.selected, status) {
-                    (0, Status::Newer) => "Voir la mise à jour sur GitHub",
-                    (0, Status::StableReturn) => "Voir la version stable sur GitHub",
-                    _ => "Voir cette version sur GitHub",
+                    (0, Status::Newer) => tr("Voir la mise à jour sur GitHub"),
+                    (0, Status::StableReturn) => tr("Voir la version stable sur GitHub"),
+                    _ => tr("Voir cette version sur GitHub"),
                 };
                 if ui
                     .add_enabled(online && self.browser.is_none(), Button::new(tr(action)))

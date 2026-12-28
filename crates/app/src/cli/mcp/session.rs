@@ -1,4 +1,5 @@
 use super::{Tool, Value, json};
+use crate::interface::tr;
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use hexaforge_core::Snapshot;
 use hexaforge_models::language::{self, Language, Request};
@@ -32,12 +33,12 @@ impl Source {
     fn execute(&mut self, code: &str) -> io::Result<Value> {
         self.last = None;
         if !self.patterns {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Exécution de modèles non autorisée sur cette source",
-            ));
+            )));
         }
         if code.len() > language::MAX_SOURCE {
-            return Err(io::Error::other("Modèle limité à 1 Mio"));
+            return Err(io::Error::other(tr("Modèle limité à 1 Mio")));
         }
         let mut request = Request::new(Language::Pattern, 0..self.data.len());
         request.limits.fields = 4096;
@@ -53,15 +54,15 @@ impl Source {
                 }
                 console.push_str(&v.output.text);
                 if report.has_pages() {
-                    return Err(io::Error::other(
+                    return Err(io::Error::other(tr(
                         "Le résultat contient des tableaux différés. Réduisez le modèle.",
-                    ));
+                    )));
                 }
                 let fields = crate::cli::pl::object(&report.root)?.to_string();
                 if fields.len() > MAX_REPORT {
-                    return Err(io::Error::other(
+                    return Err(io::Error::other(tr(
                         "Résultat limité à 1 Mio. Réduisez le modèle.",
-                    ));
+                    )));
                 }
                 Some(fields)
             }
@@ -82,7 +83,7 @@ impl Source {
         };
         if console.len() > MAX_CONSOLE {
             console.truncate(console.floor_char_boundary(MAX_CONSOLE));
-            console.push_str("\n… console limitée à 128 Kio");
+            console.push_str(tr("\n… console limitée à 128 Kio"));
         }
         self.data.check_sources()?;
         let code = u8::from(fields.is_none());
@@ -92,9 +93,9 @@ impl Source {
 
     fn read(&self, address: u64, size: u64) -> io::Result<Value> {
         if size > MAX_READ || address > self.data.len() {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Adresse hors source ou lecture supérieure à 64 Kio",
-            ));
+            )));
         }
         let count = size.min(self.data.len() - address);
         let bytes = self.data.slice(address..address + count)?;
@@ -104,7 +105,7 @@ impl Source {
 
     fn results(&self, tool: Tool) -> io::Result<Value> {
         let Some(last) = &self.last else {
-            return Err(io::Error::other("Aucune évaluation sur cette source"));
+            return Err(io::Error::other(tr("Aucune évaluation sur cette source")));
         };
         if matches!(tool, Tool::Console) {
             Ok(json!({"handle":self.handle,"content":last.console}))
@@ -112,7 +113,7 @@ impl Source {
             let raw = last
                 .fields
                 .as_ref()
-                .ok_or_else(|| io::Error::other("Dernière évaluation en erreur"))?;
+                .ok_or_else(|| io::Error::other(tr("Dernière évaluation en erreur")))?;
             let fields: Value = serde_json::from_str(raw)?;
             Ok(json!({"handle":self.handle,"patterns":fields}))
         }
@@ -133,33 +134,33 @@ impl Sources {
         let mut shares: Vec<(&str, bool)> = Vec::new();
         let (pairs, extra) = args.as_chunks::<2>();
         if !extra.is_empty() {
-            return Err(io::Error::other("Chemin attendu après l’option MCP"));
+            return Err(io::Error::other(tr("Chemin attendu après l’option MCP")));
         }
         for pair in pairs {
             let path = crate::cli::tools::text(&pair[1])?;
             if path.is_empty() || path.len() > 4096 || path.chars().any(char::is_control) {
-                return Err(io::Error::other("Chemin de partage incorrect"));
+                return Err(io::Error::other(tr("Chemin de partage incorrect")));
             }
             let previous = shares.iter_mut().find(|(p, _)| *p == path);
             if pair[0] == "--share-read" {
                 if previous.is_some() || shares.len() >= MAX_FILES {
-                    return Err(io::Error::other(
+                    return Err(io::Error::other(tr(
                         "Partage répété ou limite de 16 fichiers atteinte",
-                    ));
+                    )));
                 }
                 shares.push((path, false));
             } else if pair[0] == "--allow-patterns" {
                 let (_, permission) = previous.ok_or_else(|| {
-                    io::Error::other("Partagez d’abord ce chemin avec --share-read")
+                    io::Error::other(tr("Partagez d’abord ce chemin avec --share-read"))
                 })?;
                 if *permission {
-                    return Err(io::Error::other("Permission d’exécution répétée"));
+                    return Err(io::Error::other(tr("Permission d’exécution répétée")));
                 }
                 *permission = true;
             } else {
-                return Err(io::Error::other(
+                return Err(io::Error::other(tr(
                     "Option MCP inconnue. Consultez --mcp --help",
-                ));
+                )));
             }
         }
         let mut files = vec![];
@@ -168,11 +169,11 @@ impl Sources {
             let name = p
                 .file_name()
                 .and_then(|f| f.to_str())
-                .ok_or_else(|| io::Error::other("Fichier à partager attendu"))?;
+                .ok_or_else(|| io::Error::other(tr("Fichier à partager attendu")))?;
             if !p.symlink_metadata()?.is_file() {
-                return Err(io::Error::other(
+                return Err(io::Error::other(tr(
                     "Seuls les fichiers ordinaires peuvent être partagés",
-                ));
+                )));
             }
             files.push(Source {
                 shared_as: path.to_owned(),
@@ -200,7 +201,7 @@ impl Sources {
                     Tool::Open => args["file_path"].as_str() == Some(&f.shared_as),
                     _ => args["handle"].as_u64() == Some(f.handle),
                 })
-                .ok_or_else(|| io::Error::other("Source non partagée"))?;
+                .ok_or_else(|| io::Error::other(tr("Source non partagée")))?;
             let source = &self.files[i];
             source.data.check_sources()?;
             self.index = i;
@@ -213,7 +214,7 @@ impl Sources {
         let f = self
             .files
             .get_mut(self.index)
-            .ok_or_else(|| io::Error::other("Aucune source partagée"))?;
+            .ok_or_else(|| io::Error::other(tr("Aucune source partagée")))?;
         f.data.check_sources()?;
         match tool {
             Tool::Read => f.read(

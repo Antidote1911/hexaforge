@@ -1,6 +1,7 @@
 //! Byte-oriented 010 SScanf. Keep the input immutable even if it is also a
 //! destination. No address, C format string or variadic call leaves the VM.
 use super::*;
+use hexaforge_core::language::tr;
 
 struct FieldSpec {
     code: u8,
@@ -180,7 +181,7 @@ impl Engine<'_, '_> {
         parent: &str,
         at: Place,
     ) -> Result<()> {
-        let bad = || Error::new(at.line, "Type de destination incompatible pour SScanf");
+        let bad = || Error::new(at.line, tr("Type de destination incompatible pour SScanf"));
         let value = match value {
             Parsed::Number(n) => n,
             Parsed::Bytes(bytes) => {
@@ -233,7 +234,7 @@ impl Engine<'_, '_> {
         parent: &str,
         at: Place,
     ) -> Result<i128> {
-        let bad = || Error::new(at.line, "Format ou arguments incorrects pour SScanf");
+        let bad = || Error::new(at.line, tr("Format ou arguments incorrects pour SScanf"));
         let [source, format, vars @ ..] = args else {
             return Err(bad());
         };

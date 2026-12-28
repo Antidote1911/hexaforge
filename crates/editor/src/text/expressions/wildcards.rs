@@ -1,10 +1,11 @@
+use hexaforge_core::language::tr;
 use std::{fmt::Write, io};
 
 pub fn expand(input: &str, limit: u16) -> io::Result<String> {
     if limit == 0 {
-        return Err(io::Error::other(
+        return Err(io::Error::other(tr(
             "La longueur maximale du joker doit être positive",
-        ));
+        )));
     }
     let mut chars = input.chars().peekable();
     let mut result = String::new();
@@ -21,13 +22,13 @@ pub fn expand(input: &str, limit: u16) -> io::Result<String> {
             '\\' => {
                 let escaped = chars
                     .next()
-                    .ok_or_else(|| io::Error::other("Échappement incomplet"))?;
+                    .ok_or_else(|| io::Error::other(tr("Échappement incomplet")))?;
                 match escaped {
                     'x' => {
                         result.push_str(r"\x");
                         for _ in 0..2 {
                             result.push(chars.next().filter(char::is_ascii_hexdigit).ok_or_else(
-                                || io::Error::other("Deux chiffres hexadécimaux attendus"),
+                                || io::Error::other(tr("Deux chiffres hexadécimaux attendus")),
                             )?);
                         }
                     }

@@ -1,6 +1,7 @@
 //! An ordered index for searches that can match at every byte in a file.
 //! Ranks and offsets are absolute u64 values. Within a page the distance
 //! between any two starts fits in a u16.
+use hexaforge_core::language::tr;
 pub(super) const PAGE: usize = 1 << 16;
 const WORDS: usize = PAGE / 64;
 const BITMAP_BYTES: usize = WORDS * (size_of::<u64>() + size_of::<u16>());
@@ -66,7 +67,7 @@ impl Matches {
     /// Build an index from ordered physical offsets and a possibly larger count.
     pub fn from_offsets(offsets: &[u64], total: u64) -> std::io::Result<Self> {
         if total < offsets.len() as u64 || offsets.windows(2).any(|w| w[0] >= w[1]) {
-            return Err(std::io::Error::other("Liste d’adresses incohérente"));
+            return Err(std::io::Error::other(tr("Liste d’adresses incohérente")));
         }
         let mut result = Self::default();
         let mut positions = Vec::new();
@@ -203,13 +204,13 @@ impl Matches {
     ) -> std::io::Result<(Self, u64)> {
         use std::io;
         if width == 0 || self.is_empty() || self.len() != self.total() {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Une liste complète de résultats est nécessaire",
-            ));
+            )));
         }
         let last = self.get(self.len() - 1).unwrap();
         last.checked_add(width)
-            .ok_or_else(|| io::Error::other("Plage hors limites"))?;
+            .ok_or_else(|| io::Error::other(tr("Plage hors limites")))?;
         let mut selected = Self::default();
         let mut next = 0u64;
         let mut page = Vec::new();
@@ -218,7 +219,7 @@ impl Matches {
             if !progress(done, self.len()) {
                 return Err(io::Error::new(
                     io::ErrorKind::Interrupted,
-                    "Remplacement annulé",
+                    tr("Remplacement annulé"),
                 ));
             }
             let n = if backwards {
@@ -267,7 +268,7 @@ impl Matches {
             }
         }
         if selected.is_empty() {
-            return Err(io::Error::other("Aucune occurrence cochée"));
+            return Err(io::Error::other(tr("Aucune occurrence cochée")));
         }
         Ok((selected, if backwards { last } else { 0 }))
     }

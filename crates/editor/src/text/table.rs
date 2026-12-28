@@ -1,6 +1,8 @@
 //! Tables de décodage à séquences de longueur variable.
 use super::{Decoder, Encoding, Snapshot};
 use crate::parse_bytes;
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 use std::{collections::HashMap, io, ops::Range};
 
 const PAGE: usize = 4096;
@@ -43,7 +45,8 @@ impl Table {
     pub fn parse(text: &str) -> io::Result<Self> {
         let mut table = Self::default();
         for (i, line) in text.trim_start_matches('\u{feff}').lines().enumerate() {
-            let invalid = |why: &str| io::Error::other(format!("Ligne {} — {why}", i + 1));
+            let invalid =
+                |why: &str| io::Error::other(say!("Ligne {} — {why}" => "Line {} — {why}", i + 1));
             let line = line.trim_start();
             if line.is_empty() || line.starts_with(['#', ';']) || line.starts_with("//") {
                 continue;
@@ -56,26 +59,27 @@ impl Table {
                 continue;
             }
             if line.starts_with('-') {
-                return Err(invalid(
+                return Err(invalid(tr(
                     "Directive non prise en charge. Utilisez une table autonome.",
-                ));
+                )));
             }
             let Some((hex, value)) = line.split_once('=') else {
                 continue;
             };
-            let key = parse_bytes(hex).map_err(|_| invalid("Séquence hexadécimale invalide"))?;
+            let key =
+                parse_bytes(hex).map_err(|_| invalid(tr("Séquence hexadécimale invalide")))?;
             if key.is_empty() {
-                return Err(invalid("Séquence hexadécimale vide"));
+                return Err(invalid(tr("Séquence hexadécimale vide")));
             }
             if key.len() > MAX_KEY || value.len() > 4096 {
-                return Err(invalid("Entrée de table trop longue"));
+                return Err(invalid(tr("Entrée de table trop longue")));
             }
             table.longest = table.longest.max(key.len());
             let mut node = 0;
             for b in key {
                 let next = table.edges.len() + 1;
                 if next > 1_000_000 {
-                    return Err(invalid("La table dépasse un million de préfixes"));
+                    return Err(invalid(tr("La table dépasse un million de préfixes")));
                 }
                 node = *table.edges.entry((node, b)).or_insert(next as u32);
             }
@@ -89,7 +93,7 @@ impl Table {
             });
         }
         if table.values.is_empty() {
-            return Err(io::Error::other("Aucune correspondance dans la table"));
+            return Err(io::Error::other(tr("Aucune correspondance dans la table")));
         }
         Ok(table)
     }
@@ -116,10 +120,12 @@ impl Table {
         let mut pos = 0;
         while pos < bytes.len() {
             let (n, text) = self.longest_match(&bytes[pos..]).ok_or_else(|| {
-                io::Error::other(format!("Octet sans correspondance à 0x{pos:X}"))
+                io::Error::other(
+                    say!("Octet sans correspondance à 0x{pos:X}" => "Unmapped byte at 0x{pos:X}"),
+                )
             })?;
             if result.len().saturating_add(text.len()) > limit {
-                return Err(io::Error::other("Texte décodé trop volumineux"));
+                return Err(io::Error::other(tr("Texte décodé trop volumineux")));
             }
             result.push_str(text);
             pos += n;
@@ -134,7 +140,7 @@ impl Table {
             collections::BTreeMap,
             ops::Bound::{Included, Unbounded},
         };
-        let ambiguous = || io::Error::other("Table ambiguë pour l’encodage");
+        let ambiguous = || io::Error::other(tr("Table ambiguë pour l’encodage"));
         let mut parent = vec![(0, 0); self.edges.len() + 1];
         for (&edge, &id) in &self.edges {
             parent[id as usize] = edge;
@@ -160,8 +166,8 @@ impl Table {
                 .next_back()
                 .filter(|(word, _)| rest.starts_with(**word))
             else {
-                return Err(io::Error::other(format!(
-                    "Texte absent de la table à l’octet {}",
+                return Err(io::Error::other(say!(
+                    "Texte absent de la table à l’octet {}" => "Text missing from the table at byte {}",
                     text.len() - rest.len()
                 )));
             };
@@ -169,7 +175,7 @@ impl Table {
             let mut node = id;
             while node != 0 {
                 if result.len() >= limit {
-                    return Err(io::Error::other("Données encodées trop volumineuses"));
+                    return Err(io::Error::other(tr("Données encodées trop volumineuses")));
                 }
                 let (previous, byte) = parent[node as usize];
                 result.push(byte);
@@ -186,7 +192,7 @@ impl Table {
 
     pub fn page(&self, source: &Snapshot, range: Range<u64>) -> io::Result<Page> {
         if range.end > source.len() || range.start > range.end {
-            return Err(io::Error::other("Plage invalide"));
+            return Err(io::Error::other(tr("Plage invalide")));
         }
         let end = range
             .end

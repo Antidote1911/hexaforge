@@ -36,11 +36,11 @@ struct Envelope {
 }
 
 fn handle(bytes: &[u8], token: &str, shared: &Shared) -> Result<Value, &'static str> {
-    let msg: Envelope = serde_json::from_slice(bytes).map_err(|_| "Requête JSON incorrecte")?;
+    let msg: Envelope = serde_json::from_slice(bytes).map_err(|_| tr("Requête JSON incorrecte"))?;
     if msg.token != token {
-        return Err("Session non autorisée");
+        return Err(tr("Session non autorisée"));
     }
-    let mut inbox = shared.lock().map_err(|_| "Réception interrompue")?;
+    let mut inbox = shared.lock().map_err(|_| tr("Réception interrompue"))?;
     inbox.requests += 1;
     match msg.endpoint.as_str() {
         "imhex/capabilities" => {
@@ -48,7 +48,7 @@ fn handle(bytes: &[u8], token: &str, shared: &Shared) -> Result<Value, &'static 
                 .data
                 .is_some_and(|v| !v.as_object().is_some_and(serde_json::Map::is_empty))
             {
-                return Err("Aucun paramètre attendu");
+                return Err(tr("Aucun paramètre attendu"));
             }
             Ok(
                 json!({"build":{"name":"HexaForge","version":env!("CARGO_PKG_VERSION")},
@@ -57,18 +57,18 @@ fn handle(bytes: &[u8], token: &str, shared: &Shared) -> Result<Value, &'static 
         }
         "pattern_editor/set_code" => {
             if inbox.pending.is_some() {
-                return Err("Un modèle attend déjà une décision");
+                return Err(tr("Un modèle attend déjà une décision"));
             }
             let data = msg
                 .data
                 .as_ref()
                 .and_then(Value::as_object)
                 .filter(|m| m.len() == 1)
-                .ok_or("Objet data attendu")?;
+                .ok_or(tr("Objet data attendu"))?;
             let code = data
                 .get("code")
                 .and_then(Value::as_str)
-                .ok_or("Texte du modèle attendu")?;
+                .ok_or(tr("Texte du modèle attendu"))?;
             if code.len() > MAX_SOURCE
                 || code.trim().is_empty()
                 || code.chars().any(|c| {
@@ -76,13 +76,15 @@ fn handle(bytes: &[u8], token: &str, shared: &Shared) -> Result<Value, &'static 
                         || matches!(c,'\u{202a}'..='\u{202e}'|'\u{2066}'..='\u{2069}')
                 })
             {
-                return Err("Source vide, supérieure à 1 Mio ou caractères de contrôle interdits");
+                return Err(tr(
+                    "Source vide, supérieure à 1 Mio ou caractères de contrôle interdits",
+                ));
             }
             inbox.pending = Some(Arc::from(code));
             inbox.proposals += 1;
             Ok(json!({"pending":true,"executed":false}))
         }
-        _ => Err("Commande inconnue"),
+        _ => Err(tr("Commande inconnue")),
     }
 }
 
@@ -103,7 +105,7 @@ fn receive(
             return Ok(());
         }
         if start.elapsed() > Duration::from_secs(3) {
-            break Err("Délai dépassé");
+            break Err(tr("Délai dépassé"));
         }
         let count = match socket.read(&mut buf) {
             Ok(n) => n,
@@ -124,7 +126,7 @@ fn receive(
             .position(|&b| b == b'\n')
             .unwrap_or(count);
         if line.len() + end > MAX_FRAME {
-            break Err("Message supérieur à 2 Mio");
+            break Err(tr("Message supérieur à 2 Mio"));
         }
         line.extend_from_slice(&buf[..end]);
         if count == 0 || end < count {
@@ -151,7 +153,8 @@ struct Service {
 impl Service {
     fn start() -> io::Result<Self> {
         let mut bytes = [0u8; 24];
-        getrandom::fill(&mut bytes).map_err(|_| io::Error::other("Session locale indisponible"))?;
+        getrandom::fill(&mut bytes)
+            .map_err(|_| io::Error::other(tr("Session locale indisponible")))?;
         let token = URL_SAFE_NO_PAD.encode(bytes);
         let socket = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?;
         let port = socket.local_addr()?.port();

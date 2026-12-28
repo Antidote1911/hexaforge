@@ -1,3 +1,4 @@
+use crate::interface::tr;
 use crate::{Tab, analysis::SavedAnalysis, text_view::SavedView, timeline::TabId};
 use hexaforge_core::records::ImportOptions;
 use serde::{Deserialize, Serialize};
@@ -236,7 +237,7 @@ impl Manifest {
             return Ok(i);
         }
         if self.members.len() >= MAX_MEMBERS {
-            return Err(io::Error::other("Limite de 8 192 sources par projet"));
+            return Err(io::Error::other(tr("Limite de 8 192 sources par projet")));
         }
         self.members.push(Member::new(path, mapped));
         Ok(self.members.len() - 1)
@@ -249,14 +250,14 @@ impl Manifest {
     }
     pub(super) fn validate(&self) -> io::Result<()> {
         if self.schema != 1 {
-            return Err(io::Error::other("Version de projet inconnue"));
+            return Err(io::Error::other(tr("Version de projet inconnue")));
         }
         if self.members.len() > MAX_MEMBERS
             || self.detached.len() > MAX_MEMBERS
             || self.folders.len() > MAX_FOLDERS
             || self.groups.len() > 512
         {
-            return Err(io::Error::other("Trop d’éléments dans le projet"));
+            return Err(io::Error::other(tr("Trop d’éléments dans le projet")));
         }
         let valid = |i| i < self.members.len();
         if self.active.is_some_and(|i| !valid(i))
@@ -264,7 +265,7 @@ impl Manifest {
                 .model
                 .is_some_and(|(a, b)| a == b || !valid(a) || !valid(b))
         {
-            return Err(io::Error::other("Référence de source invalide"));
+            return Err(io::Error::other(tr("Référence de source invalide")));
         }
         if self.detached.iter().any(|a| {
             a.view.is_none()
@@ -274,14 +275,14 @@ impl Manifest {
                 || a.peer.is_some_and(|(i, _)| !valid(i))
                 || (!a.group.is_empty() && !self.groups.contains(&a.group))
         }) {
-            return Err(io::Error::other("Analyse détachée invalide"));
+            return Err(io::Error::other(tr("Analyse détachée invalide")));
         }
         let mut keys = HashSet::new();
         if self.members.iter().any(|m| {
             !keys.insert((&m.path, m.mapped))
                 || (!m.group.is_empty() && !self.groups.contains(&m.group))
         }) {
-            return Err(io::Error::other("Source en double ou groupe absent"));
+            return Err(io::Error::other(tr("Source en double ou groupe absent")));
         }
         if self.groups.iter().collect::<HashSet<_>>().len() != self.groups.len()
             || self.folders.iter().any(|d| d.mask.len() > 512)
@@ -290,23 +291,23 @@ impl Manifest {
                 .iter()
                 .any(|g| g.trim().is_empty() || g.len() > 512)
         {
-            return Err(io::Error::other("Groupe ou filtre invalide"));
+            return Err(io::Error::other(tr("Groupe ou filtre invalide")));
         }
         Ok(())
     }
 }
 pub(super) fn read_bytes(path: &Path) -> io::Result<Vec<u8>> {
     if !path.metadata()?.is_file() {
-        return Err(io::Error::other(
+        return Err(io::Error::other(tr(
             "Un fichier de projet ordinaire est attendu",
-        ));
+        )));
     }
     let mut bytes = Vec::new();
     File::open(path)?
         .take(MAX_JSON + 1)
         .read_to_end(&mut bytes)?;
     if bytes.len() as u64 > MAX_JSON {
-        return Err(io::Error::other("Projet supérieur à 16 Mio"));
+        return Err(io::Error::other(tr("Projet supérieur à 16 Mio")));
     }
     Ok(bytes)
 }
@@ -320,10 +321,10 @@ pub fn read(path: &Path) -> io::Result<(Manifest, Version)> {
     data.validate()?;
     let root = path
         .parent()
-        .ok_or_else(|| io::Error::other("Dossier du projet manquant"))?;
+        .ok_or_else(|| io::Error::other(tr("Dossier du projet manquant")))?;
     for p in data.paths() {
         if p.as_os_str().is_empty() {
-            return Err(io::Error::other("Chemin de source vide"));
+            return Err(io::Error::other(tr("Chemin de source vide")));
         }
         let full = root.join(&*p);
         *p = full.canonicalize().unwrap_or(full);
@@ -334,13 +335,15 @@ pub fn read(path: &Path) -> io::Result<(Manifest, Version)> {
 
 pub fn write(path: &Path, mut data: Manifest, previous: Option<&Version>) -> io::Result<Version> {
     if super::exchange::foreign(path) || super::legacy::matches(path) {
-        return Err(io::Error::other("Choisissez un nom de projet HexaForge"));
+        return Err(io::Error::other(tr(
+            "Choisissez un nom de projet HexaForge",
+        )));
     }
 
     data.validate()?;
     let root = path
         .parent()
-        .ok_or_else(|| io::Error::other("Dossier du projet manquant"))?;
+        .ok_or_else(|| io::Error::other(tr("Dossier du projet manquant")))?;
     if data.relative {
         for p in data.paths() {
             if let Ok(local) = p.strip_prefix(root) {
@@ -355,16 +358,16 @@ pub fn write(path: &Path, mut data: Manifest, previous: Option<&Version>) -> io:
     let mut bytes = serde_json::to_vec_pretty(&data)?;
     bytes.push(b'\n');
     if bytes.len() as u64 > MAX_JSON {
-        return Err(io::Error::other("Projet supérieur à 16 Mio"));
+        return Err(io::Error::other(tr("Projet supérieur à 16 Mio")));
     }
     let mut tmp = tempfile::NamedTempFile::new_in(root)?;
     tmp.write_all(&bytes)?;
     tmp.as_file().sync_all()?;
     if let Some(previous) = previous {
         if path.symlink_metadata()?.file_type().is_symlink() || read_bytes(path)? != **previous {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Le projet a changé sur disque. Enregistrez une copie sous un autre nom.",
-            ));
+            )));
         }
         tmp.persist(path).map_err(|e| e.error)?;
     } else {

@@ -1,6 +1,6 @@
 # HexaForge · Manuel technique
 
-[Guide de démarrage en anglais](README.md) · [Compilation](#lancement) · [Options du terminal](#options-du-terminal) · [Validation](#validation)
+[Guide de démarrage](README.fr.md) · [English](docs/en/manual.md) · [Compilation](#lancement) · [Options du terminal](#options-du-terminal) · [Validation](#validation)
 
 Éditeur hexadécimal natif en Rust et egui, avec grille sombre, onglets, recherche et inspecteur modifiable. Les index de référence recensent les fonctions de [010 Editor](docs/010-editor.md) et [ImHex](docs/imhex.md).
 
@@ -139,7 +139,7 @@ Chaque `--new` réserve un onglet vide, y compris devant un chemin de fichier. P
 
 `--pattern` reconnaît les fichiers existants et les noms se terminant par `.hexpat`, `.pat` ou `.bt`. Utilisez `--pattern-text` pour imposer du texte Pattern Language et `--pattern-file` pour exiger un fichier. La limite est de 1 Mio. Sous Unix, le message transmis à une instance existante doit tenir dans 64 Kio, chemins et texte compris.
 
-`--language fr` ou `--language en` choisit la langue de la fenêtre. La traduction anglaise est partielle. `--scaling` accepte un facteur entre `0.75` et `2` ou un pourcentage entre `75%` et `200%`, en plus de l’échelle de l’écran. Le lancement seul ne modifie pas les préférences enregistrées. Ces deux options et `--file-info` nécessitent une nouvelle instance.
+`--language fr` ou `--language en` choisit la langue de la fenêtre. `--scaling` accepte un facteur entre `0.75` et `2` ou un pourcentage entre `75%` et `200%`, en plus de l’échelle de l’écran. Le lancement seul ne modifie pas les préférences enregistrées. Ces deux options et `--file-info` nécessitent une nouvelle instance.
 
 `--file-info` ouvre un fichier seul en lecture seule, sans ajouter de document aux fichiers récents. La fiche présente la taille, le type MIME, les signatures et les modèles compatibles, puis les 256 premiers octets. L’identification porte sur les 256 premiers Kio au maximum et les règles locales peuvent consulter leurs propres positions. Aucun modèle n’est exécuté. **F11** bascule entre fenêtre et plein écran. **Échap** ferme la fiche.
 
@@ -529,7 +529,7 @@ Faites glisser un onglet devant un autre ou sur un éditeur pour le déplacer. *
 
 ### Langue, titre et onglets
 
-**Fenêtre → Réglages des fenêtres** propose **Français** et **English**. Le dialogue montre un aperçu dans la langue choisie. **Appliquer** change la langue sans redémarrage. La traduction anglaise couvre les commandes de la palette, les menus principaux, l’accueil et une partie des outils. Les textes manquants reviennent au français, notamment le manuel et de nombreux diagnostics. La palette accepte aussi les noms français en anglais. La langue n’altère ni les fichiers ni les raccourcis enregistrés.
+**Fenêtre → Réglages des fenêtres** propose **Français** et **English**. Le dialogue montre un aperçu dans la langue choisie. **Appliquer** change la langue sans redémarrage. La traduction anglaise couvre l’interface, les messages, l’aide des commandes et le manuel intégré. Les exemples fournis et l’historique des révisions restent en français. La palette accepte aussi les noms français en anglais. La langue n’altère ni les fichiers ni les raccourcis enregistrés.
 
 **Titre aléatoire** affiche un nom choisi au lancement et le conserve dans toutes les fenêtres pendant la session. Le titre masque le chemin et garde l’astérisque des modifications. Activez **Palette de commandes dans la barre de titre** pour ouvrir la palette depuis le bandeau supérieur, à droite des menus. Le bouton se réduit à son icône quand l’espace manque.
 
@@ -613,7 +613,7 @@ Un fichier peut partir d’un thème intégré et changer seulement quelques cou
 }
 ```
 
-Sans `base`, les douze couleurs sont obligatoires : `background`, `panel`, `surface`, `border`, `text`, `muted`, `accent`, `selection`, `warning`, `value`, `row` et `zero`, dans l’ordre de la palette. Un thème invalide apparaît grisé et son infobulle indique l’erreur. Les options `corners`, `compact` et `sizes` sont lues par **Importer**. Dans la ligne **Fichiers**, seules les couleurs sont reprises. Les dossiers de ressources peuvent aussi contenir un sous-dossier `themes`. Copiez [ardoise.json](examples/themes/ardoise.json) ou [papier-rouge.json](examples/themes/papier-rouge.json) pour commencer.
+`base` accepte le nom français ou anglais d’un thème intégré. Sans ce champ, les douze couleurs sont obligatoires : `background`, `panel`, `surface`, `border`, `text`, `muted`, `accent`, `selection`, `warning`, `value`, `row` et `zero`, dans l’ordre de la palette. Un thème invalide apparaît grisé et son infobulle indique l’erreur. Les options `corners`, `compact` et `sizes` sont lues par **Importer**. Dans la ligne **Fichiers**, seules les couleurs sont reprises. Les dossiers de ressources peuvent aussi contenir un sous-dossier `themes`. Copiez [ardoise.json](examples/themes/ardoise.json) ou [papier-rouge.json](examples/themes/papier-rouge.json) pour commencer.
 
 Les zones **Interface**, **Valeurs**, **Grille** et **Texte** ont chacune leur taille et leur police TTF ou OTF, dans la limite de 32 Mio par fichier. Les trois dernières exigent une chasse fixe sur les caractères ASCII. Si une police manque au démarrage, la police intégrée prend le relais. L’onglet **Fenêtre** règle le zoom de 75 à 200 %, les décorations natives et le maintien au premier plan selon les possibilités du système. La réglette en bas à droite de la fenêtre change aussi cette échelle pendant le glissement et la mémorise au relâchement. Les boutons **−** et **+** la modifient par pas de 5 %, **100 %** la rétablit. **Afficher la réglette d’échelle en bas à droite** permet de la masquer. **F11** bascule le plein écran. **Appliquer** mémorise les préférences dans `appearance.json`.
 

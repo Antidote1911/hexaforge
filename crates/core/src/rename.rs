@@ -1,4 +1,5 @@
 use crate::Document;
+use crate::language::tr;
 use std::{
     io,
     path::{Component, Path, PathBuf},
@@ -11,16 +12,18 @@ impl Document {
         if !matches!(name.components().next(), Some(Component::Normal(_)))
             || name.file_name() != Some(name.as_os_str())
         {
-            return Err(io::Error::other("Saisissez un nom de fichier sans chemin"));
+            return Err(io::Error::other(tr(
+                "Saisissez un nom de fichier sans chemin",
+            )));
         }
         let binding = self
             .binding
             .as_mut()
-            .ok_or_else(|| io::Error::other("Document sans fichier associé"))?;
+            .ok_or_else(|| io::Error::other(tr("Document sans fichier associé")))?;
         if self.live || binding.changed() {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Vérifiez le fichier sur disque et arrêtez le suivi avant de le renommer",
-            ));
+            )));
         }
         let next = binding.path.with_file_name(name);
         if next == binding.path {
@@ -41,7 +44,7 @@ pub fn move_new(from: &Path, to: &Path) -> io::Result<()> {
 pub fn move_new(from: &Path, to: &Path) -> io::Result<()> {
     std::fs::hard_link(from, to)?;
     std::fs::remove_file(from)
-        .map_err(|e| io::Error::other(format!("Deux noms existent pour le même fichier · {e}")))
+        .map_err(|e| io::Error::other(say!("Deux noms existent pour le même fichier · {e}" => "Two names exist for the same file · {e}")))
 }
 
 #[cfg(test)]

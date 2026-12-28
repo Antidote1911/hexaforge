@@ -1,3 +1,5 @@
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{Tab, documents::Completion, job::Job, theme::*};
 use eframe::egui::*;
 use hexaforge_core::{
@@ -50,44 +52,44 @@ impl Settings {
     }
     pub fn validate(&self) -> io::Result<()> {
         if self.directory.as_ref().is_some_and(|p| !p.is_dir()) {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Le dossier temporaire du cache n’existe pas",
-            ));
+            )));
         }
         Ok(())
     }
     pub fn show(&mut self, ui: &mut Ui) {
-        ui.strong("Blocs de données temporaires");
-        ui.label(small("Ce budget est partagé entre les onglets pour les insertions de fichiers et les octets aléatoires. L’historique conserve les blocs encore utilisés."));
+        ui.strong(tr("Blocs de données temporaires"));
+        ui.label(small(tr("Ce budget est partagé entre les onglets pour les insertions de fichiers et les octets aléatoires. L’historique conserve les blocs encore utilisés.")));
         ui.add_space(6.);
         ui.horizontal(|ui| {
-            ui.selectable_value(&mut self.percent, false, "Taille fixe");
+            ui.selectable_value(&mut self.percent, false, tr("Taille fixe"));
             if physical_memory().is_some() {
-                ui.selectable_value(&mut self.percent, true, "Part de la RAM");
+                ui.selectable_value(&mut self.percent, true, tr("Part de la RAM"));
             }
         });
         ui.horizontal(|ui| {
             if self.percent && physical_memory().is_some() {
                 ui.add(DragValue::new(&mut self.share).range(1..=90).suffix(" %"));
-                ui.label(small(format!("{} Mio", self.limit() >> 20)));
+                ui.label(small(say!("{} Mio" => "{} MiB", self.limit() >> 20)));
             } else {
                 ui.add(
                     DragValue::new(&mut self.mib)
                         .range(0..=1_048_576)
-                        .suffix(" Mio"),
+                        .suffix(tr(" Mio")),
                 );
-                ui.label(small("0 pour utiliser uniquement le disque"));
+                ui.label(small(tr("0 pour utiliser uniquement le disque")));
             }
         });
         ui.separator();
-        ui.label("Au-delà du budget, utiliser un fichier temporaire");
+        ui.label(tr("Au-delà du budget, utiliser un fichier temporaire"));
         ui.horizontal(|ui| {
-            if ui.button("Choisir un dossier…").clicked()
+            if ui.button(tr("Choisir un dossier…")).clicked()
                 && let Some(path) = crate::locations::Cache.dialog().pick_folder()
             {
                 self.directory = Some(path);
             }
-            if ui.button("Dossier système").clicked() {
+            if ui.button(tr("Dossier système")).clicked() {
                 self.directory = None;
             }
         });
@@ -162,7 +164,9 @@ impl Edit {
     }
     pub fn commit(self, t: &mut Tab, data: Snapshot) -> io::Result<()> {
         if data.len() != self.added {
-            return Err(io::Error::other("La taille du fichier à insérer a changé"));
+            return Err(io::Error::other(tr(
+                "La taille du fichier à insérer a changé",
+            )));
         }
         let before = t.doc.revision();
         t.doc.replace_snapshot(self.range, data, self.label)?;
@@ -221,7 +225,7 @@ impl Form {
                 let range = if self.op == Operation::Selection {
                     self.selection
                         .clone()
-                        .ok_or_else(|| io::Error::other("Sélection requise"))?
+                        .ok_or_else(|| io::Error::other(tr("Sélection requise")))?
                 } else {
                     0..len
                 };
@@ -229,9 +233,9 @@ impl Form {
                 let end = range
                     .start
                     .checked_add(n)
-                    .ok_or_else(|| io::Error::other("Taille hors limites"))?;
+                    .ok_or_else(|| io::Error::other(tr("Taille hors limites")))?;
                 if end == range.end {
-                    return Err(io::Error::other("La taille reste inchangée"));
+                    return Err(io::Error::other(tr("La taille reste inchangée")));
                 }
                 let start = end.min(range.end);
                 let select = if self.op == Operation::Selection {
@@ -252,7 +256,7 @@ impl Form {
                 let added = if self.content == Content::File {
                     self.file
                         .as_ref()
-                        .ok_or_else(|| io::Error::other("Sélectionnez un fichier"))?
+                        .ok_or_else(|| io::Error::other(tr("Sélectionnez un fichier")))?
                         .1
                 } else if self.by_end {
                     let bound = if self.op == Operation::Insert {
@@ -263,19 +267,19 @@ impl Form {
                     let end = t.base.parse(&self.size, start, bound)?;
                     end.checked_sub(start)
                         .and_then(|n| n.checked_add(1))
-                        .ok_or_else(|| io::Error::other("Fin de plage invalide"))?
+                        .ok_or_else(|| io::Error::other(tr("Fin de plage invalide")))?
                 } else {
                     number(&self.size)?
                 };
                 if added == 0 {
-                    return Err(io::Error::other("La plage est vide"));
+                    return Err(io::Error::other(tr("La plage est vide")));
                 }
                 let end = start
                     .checked_add(added)
-                    .ok_or_else(|| io::Error::other("Adresse hors limites"))?;
+                    .ok_or_else(|| io::Error::other(tr("Adresse hors limites")))?;
                 let insert = self.op == Operation::Insert;
                 if !insert && end > len {
-                    return Err(io::Error::other("La plage dépasse la fin du document"));
+                    return Err(io::Error::other(tr("La plage dépasse la fin du document")));
                 }
                 let label = match (insert, self.content) {
                     (true, Content::File) => "Insertion de fichier",
@@ -297,12 +301,12 @@ impl Form {
         (len - removed)
             .checked_add(edit.added)
             .filter(|n| *n <= i64::MAX as u64)
-            .ok_or_else(|| io::Error::other("Taille de fichier non prise en charge"))?;
+            .ok_or_else(|| io::Error::other(tr("Taille de fichier non prise en charge")))?;
         Ok(edit)
     }
     pub fn apply(&self, t: &mut Tab) -> io::Result<()> {
         if t.save.is_some() {
-            return Err(io::Error::other("Une opération est déjà en cours"));
+            return Err(io::Error::other(tr("Une opération est déjà en cours")));
         }
         let edit = self.plan(t)?;
         let n = edit.added;
@@ -320,33 +324,40 @@ impl Form {
             None
         };
         let settings = self.settings.clone();
-        t.save = Some(Job::blocking("Édition d’une plage", move |progress| {
-            let input = path.as_deref().map_or(Input::Random(n), Input::File);
-            let block = cache.stage(
-                input,
-                settings.limit(),
-                settings.directory.as_deref(),
-                progress,
-            )?;
-            Ok(Completion::Edit { edit, block })
-        }));
+        t.save = Some(Job::blocking(
+            tr("Édition d’une plage"),
+            move |progress| {
+                let input = path.as_deref().map_or(Input::Random(n), Input::File);
+                let block = cache.stage(
+                    input,
+                    settings.limit(),
+                    settings.directory.as_deref(),
+                    progress,
+                )?;
+                Ok(Completion::Edit { edit, block })
+            },
+        ));
         Ok(())
     }
     pub fn show(&mut self, ui: &mut Ui, t: &Tab) {
         let caps = t.doc.capabilities();
         let len = t.doc.len();
         ui.set_width(500.);
-        ui.heading("Modifier une plage");
+        ui.heading(tr("Modifier une plage"));
         ui.add_space(6.);
         let old = self.op;
         ui.horizontal(|ui| {
             for (op, label, enabled) in [
-                (Operation::Overwrite, "Écraser", caps.overwrite && len > 0),
-                (Operation::Insert, "Insérer", caps.can_insert()),
-                (Operation::Resize, "Taille du fichier", caps.resize),
+                (
+                    Operation::Overwrite,
+                    tr("Écraser"),
+                    caps.overwrite && len > 0,
+                ),
+                (Operation::Insert, tr("Insérer"), caps.can_insert()),
+                (Operation::Resize, tr("Taille du fichier"), caps.resize),
                 (
                     Operation::Selection,
-                    "Taille de la sélection",
+                    tr("Taille de la sélection"),
                     caps.resize && self.selection.is_some(),
                 ),
             ] {
@@ -373,7 +384,7 @@ impl Form {
         ui.add_space(6.);
         if !resize {
             ui.horizontal(|ui| {
-                ui.label("Adresse de départ");
+                ui.label(tr("Adresse de départ"));
                 ui.add(
                     TextEdit::singleline(&mut self.start)
                         .font(TextStyle::Monospace)
@@ -384,10 +395,10 @@ impl Form {
         if self.content != Content::File {
             ui.horizontal(|ui| {
                 if resize {
-                    ui.label("Nouvelle taille en octets");
+                    ui.label(tr("Nouvelle taille en octets"));
                 } else {
-                    ui.selectable_value(&mut self.by_end, false, "Longueur");
-                    ui.selectable_value(&mut self.by_end, true, "Fin incluse");
+                    ui.selectable_value(&mut self.by_end, false, tr("Longueur"));
+                    ui.selectable_value(&mut self.by_end, true, tr("Fin incluse"));
                 }
                 ui.add(
                     TextEdit::singleline(&mut self.size)
@@ -396,15 +407,15 @@ impl Form {
                 );
             });
         }
-        ui.label(small("Décimal ou hexadécimal avec le préfixe 0x"));
+        ui.label(small(tr("Décimal ou hexadécimal avec le préfixe 0x")));
         ui.separator();
         let shrinking = resize && self.plan(t).is_ok_and(|edit| edit.added == 0);
         if !shrinking {
             ui.horizontal(|ui| {
-                ui.selectable_value(&mut self.content, Content::Pattern, "Motif répété");
-                ui.selectable_value(&mut self.content, Content::Random, "Octets aléatoires");
+                ui.selectable_value(&mut self.content, Content::Pattern, tr("Motif répété"));
+                ui.selectable_value(&mut self.content, Content::Random, tr("Octets aléatoires"));
                 if !resize {
-                    ui.selectable_value(&mut self.content, Content::File, "Depuis un fichier");
+                    ui.selectable_value(&mut self.content, Content::File, tr("Depuis un fichier"));
                 }
             });
             match self.content {
@@ -417,7 +428,7 @@ impl Form {
                     );
                 }
                 Content::File => {
-                    if ui.button("Choisir un fichier…").clicked()
+                    if ui.button(tr("Choisir un fichier…")).clicked()
                         && let Some(path) = crate::locations::Insert.dialog().pick_file()
                     {
                         self.file = path
@@ -431,7 +442,7 @@ impl Form {
                     }
                 }
                 Content::Random => {
-                    ui.label(small("Les octets seront générés en arrière-plan."));
+                    ui.label(small(tr("Les octets seront générés en arrière-plan.")));
                 }
             }
         }
@@ -443,7 +454,7 @@ impl Form {
                 if shrinking {
                     ui.colored_label(
                         colors().warning,
-                        format!("{removed} octets seront supprimés en fin de plage."),
+                        say!("{removed} octets seront supprimés en fin de plage." => "{removed} bytes will be removed from the end of the range."),
                     );
                 } else {
                     ui.label(mono(
@@ -456,8 +467,8 @@ impl Form {
                         colors().accent,
                     ));
                 }
-                ui.label(small(format!(
-                    "Taille du document après modification — {final_len} o"
+                ui.label(small(say!(
+                    "Taille du document après modification — {final_len} o" => "Document size after the change — {final_len} B"
                 )));
             }
             Err(e) => {

@@ -1,4 +1,5 @@
 use super::*;
+use crate::interface::tr;
 use std::io;
 
 const PAGE: u64 = 256;
@@ -10,7 +11,7 @@ impl Data<'_> {
             .start
             .checked_add(index.saturating_mul(PAGE))
             .filter(|&p| p <= self.range.end)
-            .ok_or_else(|| io::Error::other("Page hors limites"))?;
+            .ok_or_else(|| io::Error::other(tr("Page hors limites")))?;
         let end = start.saturating_add(PAGE).min(self.range.end);
         let bytes = if let Some(data) = self.bytes {
             data[start as usize..end as usize].to_vec()
@@ -39,14 +40,14 @@ impl Viewer {
             .iter()
             .position(|f| Some(&f.path) == self.field.as_ref());
         ui.horizontal_wrapped(|ui| {
-            ui.label(small("CHAMP"));
+            ui.label(small(tr("CHAMP")));
             let mut choice = selected.map_or(0, |i| i + 1);
             if ComboBox::from_id_salt("section-fields")
                 .width(208.)
-                .selected_text(selected.map_or("Tous les octets", |i| &rows[i].path))
+                .selected_text(selected.map_or(tr("Tous les octets"), |i| &rows[i].path))
                 .show_index(ui, &mut choice, rows.len() + 1, |i| {
                     if i == 0 {
-                        "Tous les octets".to_owned()
+                        tr("Tous les octets").to_owned()
                     } else {
                         rows[i - 1].path.clone()
                     }
@@ -96,14 +97,16 @@ impl Viewer {
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if let Some(bytes) = data.bytes {
                     if ui
-                        .button("Ouvrir en mémoire")
-                        .on_hover_text("Créer un document indépendant, sans chemin sur le disque")
+                        .button(tr("Ouvrir en mémoire"))
+                        .on_hover_text(tr(
+                            "Créer un document indépendant, sans chemin sur le disque",
+                        ))
                         .clicked()
                     {
                         action = Some(Action::Open(data.title.clone(), bytes.to_vec()));
                     }
                 } else if ui
-                    .add_enabled(len > 0, Button::new("Ouvrir la plage"))
+                    .add_enabled(len > 0, Button::new(tr("Ouvrir la plage")))
                     .clicked()
                 {
                     action = Some(Action::Main(data.range.clone()));
@@ -114,7 +117,7 @@ impl Viewer {
             let section = sections
                 .computed
                 .get(id)
-                .map_or("Section principale", |s| &s.name);
+                .map_or(tr("Section principale"), |s| &s.name);
             ui.horizontal_wrapped(|ui| {
                 ui.label(small(format!(
                     "Source  ·  {section}  ·  0x{:X}",
@@ -124,11 +127,13 @@ impl Viewer {
                         range.start
                     }
                 )));
-                if *id == 0 && !range.is_empty() && ui.small_button("Voir dans la cible").clicked()
+                if *id == 0
+                    && !range.is_empty()
+                    && ui.small_button(tr("Voir dans la cible")).clicked()
                 {
                     action = Some(Action::Locate(range.clone()));
                 }
-                if *id != 0 && ui.small_button("Voir la section").clicked() {
+                if *id != 0 && ui.small_button(tr("Voir la section")).clicked() {
                     self.target = Target::Computed(*id);
                     self.page = range.start / PAGE;
                     self.field = None;
@@ -144,7 +149,7 @@ impl Viewer {
         let total = len.div_ceil(PAGE).max(1);
         self.page = self.page.min(total - 1);
         ui.horizontal(|ui| {
-            ui.label(small("OCTETS BRUTS"));
+            ui.label(small(tr("OCTETS BRUTS")));
             if total > 1 {
                 if ui.add_enabled(self.page > 0, Button::new("‹")).clicked() {
                     self.page -= 1;
@@ -164,7 +169,7 @@ impl Viewer {
         });
         match data.page(self.page) {
             Ok((_, bytes)) if bytes.is_empty() => {
-                ui.label(small("Section vide"));
+                ui.label(small(tr("Section vide")));
             }
             Ok((start, bytes)) => {
                 ScrollArea::both()
@@ -206,7 +211,7 @@ pub(in crate::structure) fn raw(
     let p = ui.painter_at(area);
     let at = |x: f32, y: usize| area.min + vec2(x + 3., 11. + y as f32 * 22.);
     let label = |x, y, s: String, c| p.text(at(x, y), Align2::LEFT_CENTER, s, font.clone(), c);
-    label(0., 0, "ADRESSE".into(), colors().muted);
+    label(0., 0, tr("ADRESSE").into(), colors().muted);
     label(text, 0, "ASCII".into(), colors().muted);
     for col in 0..16 {
         label(

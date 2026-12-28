@@ -1,4 +1,6 @@
 use super::*;
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 
 impl Engine<'_, '_> {
     pub(in super::super) fn write_prefix(
@@ -10,7 +12,7 @@ impl Engine<'_, '_> {
         let bad = || {
             Error::new(
                 at.line,
-                "Tampon local de largeur et de taille compatibles attendu",
+                tr("Tampon local de largeur et de taille compatibles attendu"),
             )
         };
         let Value::Name(key) = destination else {
@@ -20,7 +22,7 @@ impl Engine<'_, '_> {
         let variable = &self.locals[i].strings[key];
         let (slot, capacity) = (variable.slot, variable.capacity);
         if i < self.protected_scopes || self.recorded[slot].fixed {
-            return Err(Error::new(at.line, "Tampon protégé en écriture"));
+            return Err(Error::new(at.line, tr("Tampon protégé en écriture")));
         }
         if capacity.is_none() || variable.units.wide != src.wide {
             return Err(bad());
@@ -45,7 +47,12 @@ impl Engine<'_, '_> {
         parent: &str,
         at: Place,
     ) -> Result<i128> {
-        let bad = || Error::new(at.line, format!("Arguments incorrects pour {name}"));
+        let bad = || {
+            Error::new(
+                at.line,
+                say!("Arguments incorrects pour {name}" => "Invalid arguments for {name}"),
+            )
+        };
         let destination = if name == "ConvertDataToBytes" {
             args.split_last()
         } else {
@@ -56,21 +63,21 @@ impl Engine<'_, '_> {
         };
         let i = self
             .string_scope(key)
-            .ok_or_else(|| Error::new(at.line, "Tampon local modifiable attendu"))?;
+            .ok_or_else(|| Error::new(at.line, tr("Tampon local modifiable attendu")))?;
         let variable = &self.locals[i].strings[key];
         let (slot, capacity, wide) = (variable.slot, variable.capacity, variable.units.wide);
         if i < self.protected_scopes || self.recorded[slot].fixed {
-            return Err(Error::new(at.line, "Tampon protégé en écriture"));
+            return Err(Error::new(at.line, tr("Tampon protégé en écriture")));
         }
         if wide != (name.starts_with('W') || name == "TextReadLineW") {
             return Err(Error::new(
                 at.line,
-                "Largeur de caractère incompatible avec le tampon",
+                tr("Largeur de caractère incompatible avec le tampon"),
             ));
         }
         let op = name.trim_start_matches('W');
         let mut count = 0;
-        let bound = || Error::new(at.line, "Opération hors des limites du tampon");
+        let bound = || Error::new(at.line, tr("Opération hors des limites du tampon"));
         let number = |engine: &mut Self, v: &Value| {
             usize::try_from(engine.value(v, parent, at)?).map_err(|_| bound())
         };
@@ -205,7 +212,7 @@ impl Engine<'_, '_> {
         if var.units.wide {
             return Err(Error::new(
                 at.line,
-                "Chaîne étroite attendue pour l’empreinte",
+                tr("Chaîne étroite attendue pour l’empreinte"),
             ));
         }
         if var.capacity.is_some() {

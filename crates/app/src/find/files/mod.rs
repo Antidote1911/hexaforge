@@ -1,3 +1,4 @@
+use crate::interface::say;
 use crate::interface::tr;
 mod batch;
 mod exchange;
@@ -61,9 +62,10 @@ impl WindowState {
         self.report = None;
         self.current = 0;
         self.index = None;
-        self.job = Some(Job::named("Recherche dans les fichiers", move |progress| {
-            scan::run(spec, inputs, project, progress).map(Finished::Search)
-        }));
+        self.job = Some(Job::named(
+            tr("Recherche dans les fichiers"),
+            move |progress| scan::run(spec, inputs, project, progress).map(Finished::Search),
+        ));
     }
     fn poll(&mut self, ctx: &Context) {
         if let Some(result) = Job::poll(&mut self.job) {
@@ -100,8 +102,8 @@ impl WindowState {
                     .desired_width(255.)
                     .hint_text(match s.settings.mode {
                         Mode::Hex => "50 4B ?? 04",
-                        Mode::Text => "Texte à trouver",
-                        Mode::Number => "42 ou 0..10",
+                        Mode::Text => tr("Texte à trouver"),
+                        Mode::Number => tr("42 ou 0..10"),
                     }),
             );
             if std::mem::take(&mut self.focus) {
@@ -129,7 +131,7 @@ impl WindowState {
                 }
                 Mode::Text => {
                     crate::encodings::search(ui, "file-encoding", 125., &mut s.settings.encoding);
-                    ui.checkbox(&mut s.settings.ignore_case, "Ignorer la casse");
+                    ui.checkbox(&mut s.settings.ignore_case, tr("Ignorer la casse"));
                 }
             }
             if ui
@@ -140,21 +142,21 @@ impl WindowState {
             }
         });
         ui.horizontal_wrapped(|ui|{
-            ui.label(small("PÉRIMÈTRE"));
-            ui.selectable_value(&mut s.scope,Scope::Open,"Onglets ouverts");
+            ui.label(small(tr("PÉRIMÈTRE")));
+            ui.selectable_value(&mut s.scope,Scope::Open,tr("Onglets ouverts"));
             ui.add_enabled_ui(project,|ui|ui.selectable_value(&mut s.scope,Scope::Project,tr("Projet")));
-            ui.selectable_value(&mut s.scope,Scope::Directory,"Dossier");
+            ui.selectable_value(&mut s.scope,Scope::Directory,tr("Dossier"));
             ui.separator();
-            ui.label("Masques");
+            ui.label(tr("Masques"));
             ui.add(TextEdit::singleline(&mut s.masks).desired_width(176.).char_limit(1024)
                 .hint_text("*.bin;*.dat;!copie*"))
-                .on_hover_text("Séparer par des points-virgules. Utiliser * ou ? et le préfixe ! pour exclure un masque.");
+                .on_hover_text(tr("Séparer par des points-virgules. Utiliser * ou ? et le préfixe ! pour exclure un masque."));
             ui.label(tr("Alignement"));
-            ui.add(DragValue::new(&mut s.settings.alignment).range(1..=1<<30).suffix(" o"));
+            ui.add(DragValue::new(&mut s.settings.alignment).range(1..=1<<30).suffix(tr(" o")));
         });
         if s.scope == Scope::Directory {
             ui.horizontal(|ui| {
-                if ui.button("Parcourir…").clicked()
+                if ui.button(tr("Parcourir…")).clicked()
                     && let Some(path) = crate::locations::Search.dialog().pick_folder()
                 {
                     s.directory = path;
@@ -164,7 +166,7 @@ impl WindowState {
                     .add(
                         TextEdit::singleline(&mut dir)
                             .desired_width(ui.available_width())
-                            .hint_text("Chemin du dossier"),
+                            .hint_text(tr("Chemin du dossier")),
                     )
                     .changed()
                 {
@@ -173,11 +175,11 @@ impl WindowState {
             });
         }
         ui.horizontal_wrapped(|ui| {
-            ui.checkbox(&mut s.empty, "Inclure les fichiers sans résultat");
+            ui.checkbox(&mut s.empty, tr("Inclure les fichiers sans résultat"));
             ui.checkbox(&mut s.count, tr("Compter seulement"));
             if s.scope != Scope::Open {
-                ui.checkbox(&mut s.recursive, "Sous-dossiers");
-                ui.checkbox(&mut s.follow, "Suivre les liens symboliques");
+                ui.checkbox(&mut s.recursive, tr("Sous-dossiers"));
+                ui.checkbox(&mut s.follow, tr("Suivre les liens symboliques"));
             }
         });
         launch
@@ -185,20 +187,20 @@ impl WindowState {
     fn exchange_buttons(&mut self, ui: &mut Ui) -> bool {
         let mut prepare = false;
         ui.horizontal_wrapped(|ui| {
-            if ui.button("Importer CSV…").clicked()
+            if ui.button(tr("Importer CSV…")).clicked()
                 && let Some(path) = crate::locations::ReadHits
                     .dialog()
-                    .add_filter("Résultats CSV", &["csv"])
+                    .add_filter(tr("Résultats CSV"), &["csv"])
                     .pick_file()
             {
                 self.message.clear();
-                self.job = Some(Job::named("Import des résultats", move |progress| {
+                self.job = Some(Job::named(tr("Import des résultats"), move |progress| {
                     exchange::import(&path, progress).map(Finished::Search)
                 }));
             }
             if let Some(report) = &self.report {
                 if ui
-                    .add_enabled(!report.rows.is_empty(), Button::new("Exporter CSV…"))
+                    .add_enabled(!report.rows.is_empty(), Button::new(tr("Exporter CSV…")))
                     .clicked()
                     && let Some(path) = crate::locations::SaveHits
                         .dialog()
@@ -207,10 +209,10 @@ impl WindowState {
                 {
                     let data = report.clone();
                     self.message.clear();
-                    self.job = Some(Job::blocking("Export des résultats", move |progress| {
+                    self.job = Some(Job::blocking(tr("Export des résultats"), move |progress| {
                         exchange::export(&data, &path, progress)?;
-                        Ok(Finished::Exported(format!(
-                            "Export terminé — {}",
+                        Ok(Finished::Exported(say!(
+                            "Export terminé — {}" => "Export complete — {}",
                             path.display()
                         )))
                     }));
@@ -224,17 +226,17 @@ impl WindowState {
                     ui.toggle_value(&mut self.replace, tr("Remplacer"));
                 })
                 .response
-                .on_disabled_hover_text(
+                .on_disabled_hover_text(tr(
                     "Effectuez une recherche complète avec adresses pour préparer un remplacement",
-                );
+                ));
                 if changed {
                     ui.colored_label(
                         colors().warning,
-                        "Paramètres modifiés · Relancer la recherche",
+                        tr("Paramètres modifiés · Relancer la recherche"),
                     );
                 }
                 if report.imported {
-                    ui.label(small("CSV · navigation seule, adresses non vérifiées"));
+                    ui.label(small(tr("CSV · navigation seule, adresses non vérifiées")));
                 }
                 if self.replace && allowed {
                     ui.add(
@@ -244,7 +246,7 @@ impl WindowState {
                             .char_limit(1 << 20)
                             .hint_text(tr("Vide pour supprimer")),
                     );
-                    prepare = ui.button("Prévisualiser le lot…").clicked();
+                    prepare = ui.button(tr("Prévisualiser le lot…")).clicked();
                 }
             }
         });
@@ -253,7 +255,7 @@ impl WindowState {
     fn list(&mut self, ui: &mut Ui) -> Option<(usize, usize)> {
         let Some(report) = &self.report else {
             if self.job.is_none() {
-                ui.label(small("Les onglets ouverts sont lus avec leurs modifications en cours. Les masques s’appliquent aux noms des fichiers."));
+                ui.label(small(tr("Les onglets ouverts sont lus avec leurs modifications en cours. Les masques s’appliquent aux noms des fichiers.")));
             }
             return None;
         };
@@ -263,16 +265,16 @@ impl WindowState {
                 format!("{} occurrences", report.total),
                 colors().accent,
             ));
-            ui.label(format!("{} / {} fichiers", report.found, report.examined));
+            ui.label(say!("{} / {} fichiers" => "{} / {} files", report.found, report.examined));
             if report.errors > 0 {
-                ui.colored_label(colors().warning, format!("{} erreurs", report.errors));
+                ui.colored_label(colors().warning, say!("{} erreurs" => "{} errors", report.errors));
             }
             if report.spec.count {
-                ui.label(small("Comptage seul"));
+                ui.label(small(tr("Comptage seul")));
             } else if report.total > u128::from(report.listed) {
                 ui.colored_label(
                     colors().warning,
-                    format!("Liste limitée à {} adresses", report.listed),
+                    say!("Liste limitée à {} adresses" => "List limited to {} addresses", report.listed),
                 );
             }
             ui.separator();
@@ -284,12 +286,12 @@ impl WindowState {
             );
         });
         if report.rows.is_empty() {
-            ui.label("Aucun fichier à afficher.");
+            ui.label(tr("Aucun fichier à afficher."));
             return None;
         }
         ui.columns(2, |cols| {
             let ui = &mut cols[0];
-            ui.label(small("FICHIERS"));
+            ui.label(small(tr("FICHIERS")));
             let height = ui.available_height().max(120.);
             ScrollArea::vertical()
                 .id_salt("files-list")
@@ -298,7 +300,7 @@ impl WindowState {
                     for i in range {
                         let row = &report.rows[i];
                         let count = if row.error.is_some() {
-                            "Erreur".into()
+                            tr("Erreur").into()
                         } else {
                             row.hits.total().to_string()
                         };
@@ -306,12 +308,12 @@ impl WindowState {
                             "{}{}{}",
                             row.source.name,
                             if row.source.live.is_some() {
-                                " · ouvert"
+                                tr(" · ouvert")
                             } else {
                                 ""
                             },
                             if row.source.mapped.is_some() {
-                                " · mappé"
+                                tr(" · mappé")
                             } else {
                                 ""
                             }
@@ -356,9 +358,9 @@ impl WindowState {
             }
             if row.hits.is_empty() {
                 ui.label(small(if row.hits.total() == 0 {
-                    "Aucune occurrence"
+                    tr("Aucune occurrence")
                 } else {
-                    "Adresses non conservées"
+                    tr("Adresses non conservées")
                 }));
                 return;
             }
@@ -378,7 +380,7 @@ impl WindowState {
                                 )
                                 .truncate(),
                             )
-                            .on_hover_text("Ouvrir à cette adresse")
+                            .on_hover_text(tr("Ouvrir à cette adresse"))
                             .clicked()
                         {
                             jump = Some((self.current, i));
@@ -436,7 +438,7 @@ impl App {
                 });
                 ui.separator();
                 if let Some(job) = &state.job {
-                    ui.horizontal(|ui| crate::widgets::progress(ui, "Traitement", job));
+                    ui.horizontal(|ui| crate::widgets::progress(ui, tr("Traitement"), job));
                 }
                 if !state.message.is_empty() {
                     ui.colored_label(colors().warning, &state.message);
@@ -460,7 +462,7 @@ impl App {
             };
             state.message.clear();
             state.job = Some(Job::named(
-                "Aperçu du remplacement multifichier",
+                tr("Aperçu du remplacement multifichier"),
                 move |progress| options.prepare(&report, progress).map(Finished::Preview),
             ));
         } else if launch && state.job.is_none() {
@@ -489,21 +491,23 @@ impl App {
                         && t.doc.snapshot().same_root(&live.data)
                 })
                 .ok_or_else(|| {
-                    io::Error::other("L’onglet a changé ou a été fermé. Relancez la recherche.")
+                    io::Error::other(tr(
+                        "L’onglet a changé ou a été fermé. Relancez la recherche.",
+                    ))
                 })?
         } else {
             let path = source
                 .path
-                .ok_or_else(|| io::Error::other("Chemin absent"))?;
+                .ok_or_else(|| io::Error::other(tr("Chemin absent")))?;
             scan::Stamp::read(&path)?;
             if let Some(i) = self.tabs.iter().position(|t| {
                 t.source_path() == Some(&path)
                     && t.mapping.as_ref().map(|m| m.options) == source.mapped
             }) {
                 if self.tabs[i].doc.dirty() || self.tabs[i].doc.changed_on_disk() {
-                    return Err(io::Error::other(
+                    return Err(io::Error::other(tr(
                         "Le document a changé. Relancez la recherche.",
-                    ));
+                    )));
                 }
                 i
             } else {
@@ -532,11 +536,11 @@ impl App {
         };
         let t = &mut self.tabs[i];
         if range.end > t.doc.len() {
-            return Err(io::Error::other("Résultat hors du document"));
+            return Err(io::Error::other(tr("Résultat hors du document")));
         }
         t.clear_columns();
         t.cursor.select(range);
-        t.reason = Some("Recherche dans les fichiers");
+        t.reason = Some(tr("Recherche dans les fichiers"));
         self.home.hide();
         self.active = i;
         Ok(())

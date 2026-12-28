@@ -1,4 +1,6 @@
 //! Run before configuration, recovery and the display server are initialized.
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{
     checksums,
     converters::symbols,
@@ -23,14 +25,14 @@ const LIMIT: usize = 32 << 20;
 
 pub(super) fn text(arg: &OsStr) -> io::Result<&str> {
     arg.to_str()
-        .ok_or_else(|| io::Error::other("Argument UTF-8 attendu"))
+        .ok_or_else(|| io::Error::other(tr("Argument UTF-8 attendu")))
 }
 
 fn convert(decode: bool, format: &OsStr, data: &OsStr, out: &mut dyn Write) -> io::Result<()> {
     let format = match text(format)?.to_ascii_lowercase().as_str() {
         "hex" => Format::Hex,
         "base64" => Format::Base64,
-        _ => return Err(io::Error::other("Précisez hex ou base64")),
+        _ => return Err(io::Error::other(tr("Précisez hex ou base64"))),
     };
     let bytes = if data == "-" {
         let mut bytes = vec![];
@@ -43,7 +45,7 @@ fn convert(decode: bool, format: &OsStr, data: &OsStr, out: &mut dyn Write) -> i
         text(data)?.as_bytes().to_vec()
     };
     if bytes.len() > LIMIT {
-        return Err(io::Error::other("Entrée supérieure à 32 Mio"));
+        return Err(io::Error::other(tr("Entrée supérieure à 32 Mio")));
     }
     if decode {
         let data = std::str::from_utf8(&bytes).map_err(io::Error::other)?;
@@ -65,7 +67,7 @@ fn dump(path: &OsStr, begin: &OsStr, count: &OsStr, out: &mut dyn Write) -> io::
     let end = start
         .checked_add(count)
         .filter(|&end| end <= source.len())
-        .ok_or_else(|| io::Error::other("Plage hors du fichier"))?;
+        .ok_or_else(|| io::Error::other(tr("Plage hors du fichier")))?;
     if count > 0 {
         Render {
             format: Format::Dump,
@@ -89,8 +91,8 @@ pub(super) fn prepare_010(path: &Path, script: bool) -> io::Result<Expanded> {
     }
     .map_err(|issue| match issue {
         include::Issue::Invalid(e) => io::Error::other(e),
-        include::Issue::Include(m) => io::Error::other(format!(
-            "Ligne {} · inclusion non fournie à la commande · {}",
+        include::Issue::Include(m) => io::Error::other(say!(
+            "Ligne {} · inclusion non fournie à la commande · {}" => "Line {} · include not provided to the command · {}",
             m.line,
             m.file.display()
         )),
@@ -102,9 +104,9 @@ fn inspect_native(path: &OsStr, out: &mut dyn Write) -> io::Result<()> {
     let ext = path.extension().and_then(OsStr::to_str).unwrap_or_default();
     let script = ext.eq_ignore_ascii_case("1sc");
     if !script && !ext.eq_ignore_ascii_case("bt") {
-        return Err(io::Error::other(
+        return Err(io::Error::other(tr(
             "--inspect-native attend un modèle .bt ou un script .1sc",
-        ));
+        )));
     }
     let source = prepare_010(path, script)?;
     let report = native::inspect(&source, script).map_err(io::Error::other)?;
@@ -139,7 +141,7 @@ pub(super) fn dispatch(args: &[OsString]) -> io::Result<bool> {
         }
         ("--demangle", [name]) => {
             let name = symbols::name(text(name)?).ok_or_else(|| {
-                io::Error::other("Symbole non reconnu ou format non pris en charge.")
+                io::Error::other(tr("Symbole non reconnu ou format non pris en charge."))
             })?;
             writeln!(out, "{name}")?;
         }
@@ -187,8 +189,8 @@ pub(super) fn dispatch(args: &[OsString]) -> io::Result<bool> {
             | "--ui-test",
             _,
         ) => {
-            return Err(io::Error::other(format!(
-                "Arguments incorrects pour {option}"
+            return Err(io::Error::other(say!(
+                "Arguments incorrects pour {option}" => "Invalid arguments for {option}"
             )));
         }
         _ => return Ok(false),

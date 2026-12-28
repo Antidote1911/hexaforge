@@ -3,6 +3,7 @@ mod template;
 mod wildcards;
 use super::{Decoder, Encoding};
 use crate::changes::Changes;
+use hexaforge_core::language::tr;
 use hexaforge_core::{Document, Snapshot};
 use regex::bytes::RegexBuilder;
 use std::{io, ops::Range, sync::Arc};
@@ -13,10 +14,10 @@ pub const MAX_INPUT: u64 = 64 << 20;
 pub const MAX_MATCHES: usize = 100_000;
 const MAX_OUTPUT: usize = 64 << 20;
 fn large_output() -> io::Error {
-    io::Error::other("Les remplacements dépassent 64 Mio")
+    io::Error::other(tr("Les remplacements dépassent 64 Mio"))
 }
 fn cancelled() -> io::Error {
-    io::Error::new(io::ErrorKind::Interrupted, "Opération annulée")
+    io::Error::new(io::ErrorKind::Interrupted, tr("Opération annulée"))
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
@@ -61,14 +62,14 @@ fn read_text(
         }
         text.push(c);
         if text.len() > MAX_INPUT as usize {
-            return Err(io::Error::other("Le texte décodé dépasse 64 Mio"));
+            return Err(io::Error::other(tr("Le texte décodé dépasse 64 Mio")));
         }
     }
     Ok(text)
 }
 pub fn literal(source: &Snapshot, range: Range<u64>, enc: Option<Encoding>) -> io::Result<String> {
     if range.is_empty() || range.end.saturating_sub(range.start) > 1 << 16 {
-        return Err(io::Error::other("Sélectionnez entre 1 octet et 64 Kio"));
+        return Err(io::Error::other(tr("Sélectionnez entre 1 octet et 64 Kio")));
     }
     if let Some(encoding) = enc {
         return Ok(
@@ -133,20 +134,22 @@ impl Request {
         progress: &mut dyn FnMut(u64, u64) -> bool,
     ) -> io::Result<Plan> {
         if self.pattern.is_empty() {
-            return Err(io::Error::other("Saisissez une expression"));
+            return Err(io::Error::other(tr("Saisissez une expression")));
         }
         if range.start > range.end
             || range.end > source.len()
             || range.end - range.start > MAX_INPUT
         {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Sélectionnez une plage d’au plus 64 Mio pour les expressions régulières",
-            ));
+            )));
         }
         if source.has_gaps()
             && source.mapped_ranges(range.clone())?.as_slice() != std::slice::from_ref(&range)
         {
-            return Err(io::Error::other("Sélectionnez une seule plage continue"));
+            return Err(io::Error::other(tr(
+                "Sélectionnez une seule plage continue",
+            )));
         }
         let unicode = self.encoding.is_some();
         let expanded = self
@@ -211,9 +214,9 @@ impl Request {
             }
             let span = if let Some((s, encoding)) = &text {
                 if !s.is_char_boundary(start) || !s.is_char_boundary(end) {
-                    return Err(io::Error::other(
+                    return Err(io::Error::other(tr(
                         "L’expression divise un caractère. Utilisez le mode Octets.",
-                    ));
+                    )));
                 }
                 let from = if let Some(reader) = &mut offsets {
                     for _ in s[prev..start].chars() {
@@ -291,12 +294,12 @@ impl Plan {
         progress: &mut dyn FnMut(u64, u64) -> bool,
     ) -> io::Result<Prepared> {
         if self.request.replace.is_none() || self.hits.is_empty() {
-            return Err(io::Error::other("Aucun remplacement préparé"));
+            return Err(io::Error::other(tr("Aucun remplacement préparé")));
         }
         if one.is_none() && self.limited {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Aperçu tronqué. Réduisez la plage de recherche.",
-            ));
+            )));
         }
         let hits: Vec<_> = self
             .hits
@@ -306,7 +309,7 @@ impl Plan {
             .map(|(_, hit)| hit)
             .collect();
         if hits.is_empty() {
-            return Err(io::Error::other("Aucune occurrence cochée"));
+            return Err(io::Error::other(tr("Aucune occurrence cochée")));
         }
         let range = hits[0].range.start..hits.last().unwrap().range.end;
         let mut data = Vec::new();
@@ -345,14 +348,16 @@ impl Plan {
 impl Prepared {
     pub fn apply(self, doc: &mut Document) -> io::Result<(usize, Range<u64>)> {
         if !doc.snapshot().same_root(&self.original) {
-            return Err(io::Error::other("Le document a changé depuis la recherche"));
+            return Err(io::Error::other(tr(
+                "Le document a changé depuis la recherche",
+            )));
         }
         let count = self.changes.0.len();
         let selected = self.changes.0[0].1.clone();
         doc.replace_mapped(
             self.range,
             self.data,
-            "Expression régulière",
+            tr("Expression régulière"),
             Some(Arc::new(self.changes)),
         )?;
         Ok((count, selected))

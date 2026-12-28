@@ -1,6 +1,7 @@
 //! A device is a live read-only source. Keep a single handle for its lifetime,
 //! perform sector-aligned reads and never retain old sectors across requests.
 use super::{Snapshot, Source};
+use crate::language::tr;
 use crate::{Access, Cell, Document, Unavailable};
 use std::{
     fs::File,
@@ -23,7 +24,9 @@ impl Document {
             || len == 0
             || !len.is_multiple_of(sector as u64)
         {
-            return Err(io::Error::other("Taille de support ou de secteur invalide"));
+            return Err(io::Error::other(tr(
+                "Taille de support ou de secteur invalide",
+            )));
         }
         let reader = Reader {
             handle: Mutex::new((file, Vec::new())),
@@ -41,7 +44,7 @@ impl Reader {
         let mut state = self
             .handle
             .lock()
-            .map_err(|_| io::Error::other("Lecture du support interrompue"))?;
+            .map_err(|_| io::Error::other(tr("Lecture du support interrompue")))?;
         let (file, storage) = &mut *state;
         while !out.is_empty() {
             let skip = (offset % self.sector as u64) as usize;

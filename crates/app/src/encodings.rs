@@ -1,3 +1,4 @@
+use crate::interface::tr;
 use crate::{config, query, theme::*};
 use eframe::egui::*;
 use hexaforge_editor::text::Encoding;
@@ -41,11 +42,14 @@ impl List {
         let mut items = Vec::new();
         let needle = filter.trim().to_lowercase();
         let mut add = |group, e: Encoding| {
-            if !items.iter().any(|&(_, v)| v == e) && e.name().to_lowercase().contains(&needle) {
+            if !items.iter().any(|&(_, v)| v == e)
+                && (e.name().to_lowercase().contains(&needle)
+                    || tr(e.name()).to_lowercase().contains(&needle))
+            {
                 items.push((group, e));
             }
         };
-        for (group, names) in [("FAVORIS", &self.favorites), ("RÉCENTS", &self.recent)] {
+        for (group, names) in [(tr("FAVORIS"), &self.favorites), ("RÉCENTS", &self.recent)] {
             for name in names {
                 if let Some(&v) = choices.iter().find(|e| e.name() == name) {
                     add(group, v)
@@ -53,7 +57,7 @@ impl List {
             }
         }
         for &v in choices {
-            add("ENCODAGES", v);
+            add(tr("ENCODAGES"), v);
         }
         items
     }
@@ -104,12 +108,12 @@ pub fn menu(ui: &mut Ui, selected: Option<Encoding>, choices: &[Encoding]) -> Op
         ui.add(
             TextEdit::singleline(&mut filter)
                 .desired_width(218.)
-                .hint_text("Filtrer les encodages…")
+                .hint_text(tr("Filtrer les encodages…"))
                 .char_limit(64),
         );
         if ui
             .small_button("×")
-            .on_hover_text("Effacer le filtre")
+            .on_hover_text(tr("Effacer le filtre"))
             .clicked()
         {
             filter.clear()
@@ -119,7 +123,7 @@ pub fn menu(ui: &mut Ui, selected: Option<Encoding>, choices: &[Encoding]) -> Op
     let mut selected_now = None;
     let entries = list.entries(choices, &filter);
     if entries.is_empty() {
-        ui.label(small("Aucun encodage correspondant"));
+        ui.label(small(tr("Aucun encodage correspondant")));
     }
     ScrollArea::vertical()
         .id_salt(("pages", &filter))
@@ -140,7 +144,10 @@ pub fn menu(ui: &mut Ui, selected: Option<Encoding>, choices: &[Encoding]) -> Op
                             list.pin(e.name());
                             changed = true;
                         }
-                        if ui.selectable_label(selected == Some(e), e.name()).clicked() {
+                        if ui
+                            .selectable_label(selected == Some(e), tr(e.name()))
+                            .clicked()
+                        {
                             selected_now = Some(e);
                             list.choose(e.name());
                             changed = true;
@@ -174,14 +181,14 @@ pub fn chooser(id: &str, width: f32, label: &str) -> ComboBox<'static> {
         .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
 }
 pub fn select(ui: &mut Ui, id: &str, width: f32, value: &mut Encoding) {
-    chooser(id, width, value.name())
+    chooser(id, width, tr(value.name()))
         .show_ui(ui, |ui| {
             if let Some(e) = menu(ui, Some(*value), &Encoding::ALL) {
                 *value = e;
             }
         })
         .response
-        .on_hover_text(value.name());
+        .on_hover_text(tr(value.name()));
 }
 pub fn search(ui: &mut Ui, id: &str, width: f32, value: &mut query::Encoding) {
     chooser(id, width, value.label())

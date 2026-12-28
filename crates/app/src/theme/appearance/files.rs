@@ -4,6 +4,8 @@
 //! theme named in `base`. Files are read again while the page is open, so an
 //! edit in a text editor shows up without a restart.
 use super::*;
+use crate::interface::say;
+use crate::interface::{Language, tr};
 use std::{cell::RefCell, collections::BTreeMap};
 
 pub(super) const LIMIT: u64 = 64 << 10;
@@ -61,25 +63,35 @@ impl Definition {
             .map(|name| {
                 THEMES
                     .iter()
-                    .find(|t| t.0.to_lowercase() == name.trim().to_lowercase())
+                    .find(|t| {
+                        let name = name.trim().to_lowercase();
+                        let _english = Language::En.enter();
+                        t.0.to_lowercase() == name || tr(t.0).to_lowercase() == name
+                    })
                     .map(|t| t.1)
-                    .ok_or_else(|| invalid(format!("Thème de base inconnu · {name}")))
+                    .ok_or_else(|| {
+                        invalid(
+                            say!("Thème de base inconnu · {name}" => "Unknown base theme · {name}"),
+                        )
+                    })
             })
             .transpose()?;
         if let Some(key) = self.colors.keys().find(|k| !KEYS.contains(&k.as_str())) {
-            return Err(invalid(format!("Couleur inconnue · {key}")));
+            return Err(invalid(
+                say!("Couleur inconnue · {key}" => "Unknown color · {key}"),
+            ));
         }
         let mut palette = base.unwrap_or_default();
         for (slot, key) in palette.iter_mut().zip(KEYS) {
             match self.colors.get(key) {
                 Some(text) => {
                     *slot = color(text).ok_or_else(|| {
-                        invalid(format!("{key} · couleur #RRVVBB attendue, {text} trouvé"))
+                        invalid(say!("{key} · couleur #RRVVBB attendue, {text} trouvé" => "{key} · expected a #RRGGBB color, found {text}"))
                     })?;
                 }
                 None if base.is_none() => {
-                    return Err(invalid(format!(
-                        "{key} manquant · ajoutez-le ou indiquez un thème « base »"
+                    return Err(invalid(say!(
+                        "{key} manquant · ajoutez-le ou indiquez un thème « base »" => "{key} missing · add it or specify a “base” theme"
                     )));
                 }
                 None => {}
@@ -112,7 +124,7 @@ pub(super) fn read(path: &Path, current: &ThemeFile) -> io::Result<(String, Them
     let file = fs::File::open(path)?;
     let meta = file.metadata()?;
     if !meta.is_file() || meta.len() > LIMIT {
-        return Err(invalid("Fichier de thème invalide"));
+        return Err(invalid(tr("Fichier de thème invalide")));
     }
     let mut bytes = Vec::new();
     file.take(LIMIT).read_to_end(&mut bytes)?;
@@ -158,7 +170,7 @@ pub(super) fn add(dir: &Path, name: &str, theme: &ThemeFile) -> io::Result<PathB
         .collect::<String>()
         .to_lowercase();
     if stem.trim_matches('-').is_empty() {
-        return Err(invalid("Donnez un nom au thème"));
+        return Err(invalid(tr("Donnez un nom au thème")));
     }
     fs::create_dir_all(dir)?;
     // The prefix avoids the names reserved by Windows.
@@ -167,7 +179,7 @@ pub(super) fn add(dir: &Path, name: &str, theme: &ThemeFile) -> io::Result<PathB
     io::Write::write_all(&mut tmp, &write(name, theme)?)?;
     tmp.persist_noclobber(&path).map_err(|e| {
         if e.error.kind() == io::ErrorKind::AlreadyExists {
-            invalid(format!("Un thème porte déjà ce nom · {}", path.display()))
+            invalid(say!("Un thème porte déjà ce nom · {}" => "A theme already has this name · {}", path.display()))
         } else {
             e.error
         }

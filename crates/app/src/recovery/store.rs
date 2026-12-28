@@ -1,4 +1,5 @@
 use super::{Limits, Options};
+use crate::interface::tr;
 use hexaforge_core::recovery::{self, Info, Plan};
 use std::{
     fs::{self, File, TryLockError},
@@ -22,7 +23,7 @@ impl Category {
     pub fn label(self) -> &'static str {
         match self {
             Self::Auto => "Interruption",
-            Self::Kept => "Conservé",
+            Self::Kept => tr("Conservé"),
         }
     }
     fn limits(self, options: &Options) -> Limits {
@@ -60,13 +61,13 @@ impl Drop for Live {
 }
 fn acquire(path: &Path) -> io::Result<Live> {
     if !path.symlink_metadata()?.is_file() {
-        return Err(io::Error::other("Journal non valide"));
+        return Err(io::Error::other(tr("Journal non valide")));
     }
     let file = File::open(path)?;
     file.try_lock().map_err(|e| match e {
         TryLockError::WouldBlock => io::Error::new(
             io::ErrorKind::WouldBlock,
-            "Ce document est actif dans une autre fenêtre",
+            tr("Ce document est actif dans une autre fenêtre"),
         ),
         TryLockError::Error(e) => e,
     })?;
@@ -181,9 +182,9 @@ pub fn write(
         }
     }
     if count > limits.count || total > max {
-        return Err(io::Error::other(
+        return Err(io::Error::other(tr(
             "Limite de récupération atteinte. Libérez de la place ou augmentez les limites.",
-        ));
+        )));
     }
     let path = tmp.path().with_extension("hfr");
     let file = tmp.persist_noclobber(&path).map_err(|e| e.error)?;

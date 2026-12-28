@@ -1,3 +1,5 @@
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{Tab, documents::Completion, job::Job, range_edit, theme::*, widgets};
 use eframe::egui::*;
 use hexaforge_core::{Snapshot, scratch::Cache};
@@ -187,7 +189,7 @@ impl Form {
             self.pending = None;
             let source = self.source.clone();
             let (settings, scope) = key;
-            self.job = Some(Job::named("Aperçu du tri", move |progress| {
+            self.job = Some(Job::named(tr("Aperçu du tri"), move |progress| {
                 Plan::prepare(source, scope, settings, progress)
             }));
         }
@@ -203,18 +205,18 @@ impl Form {
     }
     fn check(&self, t: &Tab) -> io::Result<&Arc<Plan>> {
         if t.save.is_some() || !self.source.same_root(t.doc.snapshot()) {
-            return Err(io::Error::other("La source est occupée ou a changé"));
+            return Err(io::Error::other(tr("La source est occupée ou a changé")));
         }
         let plan = self
             .plan
             .as_ref()
             .filter(|_| self.last.as_ref() == Some(&(self.settings(), self.scope())))
-            .ok_or_else(|| io::Error::other("Aperçu indisponible"))?;
+            .ok_or_else(|| io::Error::other(tr("Aperçu indisponible")))?;
         t.doc
             .capabilities()
             .check_edit(plan.before(), plan.size())?;
         if !plan.changed() {
-            return Err(io::Error::other("Aucune modification nécessaire"));
+            return Err(io::Error::other(tr("Aucune modification nécessaire")));
         }
         Ok(plan)
     }
@@ -223,7 +225,7 @@ impl Form {
         let budget = self.budget.clone();
         let cache = self.cache.clone();
         budget.validate()?;
-        t.save = Some(Job::blocking("Tri", move |progress| {
+        t.save = Some(Job::blocking(tr("Tri"), move |progress| {
             plan.stage(
                 &cache,
                 budget.limit(),
@@ -236,27 +238,27 @@ impl Form {
     }
     fn records(&mut self, ui: &mut Ui) {
         ui.horizontal_wrapped(|ui| {
-            ui.label("Taille d’un enregistrement");
+            ui.label(tr("Taille d’un enregistrement"));
             ui.add(
                 DragValue::new(&mut self.binary.size)
                     .range(1..=u64::MAX)
-                    .suffix(" o"),
+                    .suffix(tr(" o")),
             );
             ui.separator();
-            ui.label("Décalage de la clé");
+            ui.label(tr("Décalage de la clé"));
             ui.add(
                 DragValue::new(&mut self.binary.offset)
                     .range(0..=u64::MAX)
-                    .suffix(" o"),
+                    .suffix(tr(" o")),
             );
         });
         ui.horizontal_wrapped(|ui| {
-            ui.label("Type de clé");
+            ui.label(tr("Type de clé"));
             ComboBox::from_id_salt("sort-key").width(242.).show_index(
                 ui,
                 &mut self.key,
                 TYPES.len(),
-                |i| TYPES[i].0,
+                |i| tr(TYPES[i].0),
             );
             let key = TYPES[self.key].1;
             if matches!(
@@ -266,11 +268,11 @@ impl Form {
                     ..
                 }
             ) {
-                ui.label("Longueur");
+                ui.label(tr("Longueur"));
                 ui.add(
                     DragValue::new(&mut self.units)
                         .range(1..=4194304)
-                        .suffix(" unités"),
+                        .suffix(tr(" unités")),
                 );
             }
         });
@@ -285,28 +287,28 @@ impl Form {
                 ui.selectable_value(&mut self.binary.big, true, "Big endian");
             });
             ui.separator();
-            ui.label(small(
+            ui.label(small(tr(
                 "Le premier octet de la clé est à l’offset 0 par défaut.",
-            ));
+            )));
         });
     }
     fn text(&mut self, ui: &mut Ui) {
         ui.horizontal_wrapped(|ui| {
-            ui.label("Encodage");
+            ui.label(tr("Encodage"));
             crate::encodings::select(ui, "sort-encoding", 138., &mut self.lines.encoding);
             ui.separator();
-            ui.label("Colonne de départ");
+            ui.label(tr("Colonne de départ"));
             ui.add(DragValue::new(&mut self.lines.column).range(1..=4194304));
-            ui.checkbox(&mut self.lines.header, "Garder l’en-tête");
+            ui.checkbox(&mut self.lines.header, tr("Garder l’en-tête"));
         });
         if self.mode == 2 {
             ui.horizontal_wrapped(|ui| {
-                ui.label("Séparateur");
+                ui.label(tr("Séparateur"));
                 ComboBox::from_id_salt("sort-sep").width(130.).show_index(
                     ui,
                     &mut self.separator,
                     SEPARATORS.len(),
-                    |i| SEPARATORS[i].0,
+                    |i| tr(SEPARATORS[i].0),
                 );
                 if SEPARATORS[self.separator].1.is_empty() {
                     ui.add(
@@ -315,42 +317,42 @@ impl Form {
                             .desired_width(80.),
                     );
                 }
-                ui.label("Champ");
+                ui.label(tr("Champ"));
                 ui.add(DragValue::new(&mut self.field).range(1..=4194304));
-                ui.checkbox(&mut self.quotes, "Champs entre guillemets");
+                ui.checkbox(&mut self.quotes, tr("Champs entre guillemets"));
             });
         }
         ui.horizontal_wrapped(|ui|{
-            ui.checkbox(&mut self.lines.numeric,"Tri numérique").on_hover_text("Compare le nombre initial. Les clés sans nombre précèdent les nombres en ordre croissant.");
-            ui.add_enabled(!self.lines.numeric,Checkbox::new(&mut self.lines.match_case,"Respecter la casse"));
-            ui.checkbox(&mut self.lines.trim,"Ignorer les espaces de tête");
+            ui.checkbox(&mut self.lines.numeric,tr("Tri numérique")).on_hover_text(tr("Compare le nombre initial. Les clés sans nombre précèdent les nombres en ordre croissant."));
+            ui.add_enabled(!self.lines.numeric,Checkbox::new(&mut self.lines.match_case,tr("Respecter la casse")));
+            ui.checkbox(&mut self.lines.trim,tr("Ignorer les espaces de tête"));
         });
         ui.horizontal_wrapped(|ui| {
-            ui.checkbox(&mut self.lines.dedup, "Retirer les doublons")
-                .on_hover_text("Conserve la première ligne de chaque clé de tri.");
-            ui.checkbox(&mut self.lines.skip_empty, "Retirer les lignes vides");
+            ui.checkbox(&mut self.lines.dedup, tr("Retirer les doublons"))
+                .on_hover_text(tr("Conserve la première ligne de chaque clé de tri."));
+            ui.checkbox(&mut self.lines.skip_empty, tr("Retirer les lignes vides"));
         });
     }
     pub fn show(&mut self, ui: &mut Ui, t: &Tab) -> bool {
         ui.set_width((ui.ctx().content_rect().width() - 70.).clamp(460., 694.));
-        ui.heading("Trier");
+        ui.heading(tr("Trier"));
         ui.horizontal_wrapped(|ui| {
-            ui.selectable_value(&mut self.mode, 0, "Enregistrements binaires");
-            ui.selectable_value(&mut self.mode, 1, "Lignes de texte");
+            ui.selectable_value(&mut self.mode, 0, tr("Enregistrements binaires"));
+            ui.selectable_value(&mut self.mode, 1, tr("Lignes de texte"));
             ui.selectable_value(&mut self.mode, 2, "CSV");
             ui.separator();
-            ui.selectable_value(&mut self.descending, false, "Croissant");
-            ui.selectable_value(&mut self.descending, true, "Décroissant");
+            ui.selectable_value(&mut self.descending, false, tr("Croissant"));
+            ui.selectable_value(&mut self.descending, true, tr("Décroissant"));
         });
         ui.horizontal_wrapped(|ui| {
             ui.add_enabled_ui(self.selection.is_some(), |ui| {
-                ui.selectable_value(&mut self.selected, true, "Sélection");
+                ui.selectable_value(&mut self.selected, true, tr("Sélection"));
             });
-            ui.selectable_value(&mut self.selected, false, "Document entier");
+            ui.selectable_value(&mut self.selected, false, tr("Document entier"));
             let r = self.scope();
             ui.label(mono(
-                format!(
-                    "0x{:08X}   ·   {} octets",
+                say!(
+                    "0x{:08X}   ·   {} octets" => "0x{:08X}   ·   {} bytes",
                     t.base.display(r.start),
                     r.end - r.start
                 ),
@@ -365,17 +367,17 @@ impl Form {
         }
         ui.separator();
         self.update(ui);
-        ui.label(small("APERÇU DU TRI    ·    ADRESSE D’ORIGINE ET CLÉ"));
+        ui.label(small(tr("APERÇU DU TRI    ·    ADRESSE D’ORIGINE ET CLÉ")));
         let mut valid = false;
         ui.allocate_ui_with_layout(
             vec2(ui.available_width(), 132.),
             Layout::top_down(Align::Min),
             |ui| {
                 if let Some(job) = &self.job {
-                    ui.horizontal(|ui| widgets::progress(ui, "Lecture des clés", job));
+                    ui.horizontal(|ui| widgets::progress(ui, tr("Lecture des clés"), job));
                 } else if !self.error.is_empty() {
                     ui.colored_label(colors().warning, &self.error);
-                    if ui.button("Relancer l’aperçu").clicked() {
+                    if ui.button(tr("Relancer l’aperçu")).clicked() {
                         self.last = None;
                     }
                 } else if let Some(p) = &self.plan {
@@ -394,8 +396,8 @@ impl Form {
                             );
                         });
                     }
-                    let stats = format!(
-                        "{} éléments   ·   {} supprimés   ·   {} octets en sortie",
+                    let stats = say!(
+                        "{} éléments   ·   {} supprimés   ·   {} octets en sortie" => "{} items   ·   {} removed   ·   {} bytes output",
                         p.total,
                         p.removed,
                         p.size()

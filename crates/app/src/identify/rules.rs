@@ -1,3 +1,5 @@
+use crate::interface::say;
+use crate::interface::tr;
 use crate::query::Pattern;
 use hexaforge_core::Snapshot;
 use hexaforge_models::language::Language;
@@ -212,7 +214,7 @@ impl Rule {
     pub fn reason(&self, name: &str, source: &Snapshot, origin: u64, mime: &str) -> Option<String> {
         let mut info = Vec::new();
         if let Some(m) = self.masks.iter().find(|m| matches_name(m, name)) {
-            info.push(format!("masque {m}"));
+            info.push(say!("masque {m}" => "mask {m}"));
         } else if !self.masks.is_empty() && self.language == Language::Template {
             return None;
         }
@@ -265,7 +267,7 @@ pub(super) fn load_all(
         let mut paths = Vec::new();
         for (index, entry) in fs::read_dir(dir)?.take(2048).enumerate() {
             if !progress(i as u64 * 4096 + index as u64, total) {
-                return Err(io::Error::other("Lecture des modèles interrompue"));
+                return Err(io::Error::other(tr("Lecture des modèles interrompue")));
             }
             let Ok(entry) = entry else {
                 continue;
@@ -279,7 +281,7 @@ pub(super) fn load_all(
         paths.sort();
         for (index, path) in paths.into_iter().enumerate() {
             if !progress(i as u64 * 4096 + 2048 + index as u64, total) {
-                return Err(io::Error::other("Lecture des modèles interrompue"));
+                return Err(io::Error::other(tr("Lecture des modèles interrompue")));
             }
             bytes.clear();
             if let Ok(file) = fs::File::open(&path)

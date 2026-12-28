@@ -6,6 +6,8 @@ use crate::language::{
     string::Units,
     valid_virtual_name,
 };
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 
 const MAX_ENTRIES: usize = 1024;
 
@@ -78,7 +80,7 @@ impl Directory {
                 .map(|i| format!("/temp-{i}"))
                 .find(|key| !self.entries.contains_key(key))
                 .filter(|key| self.create(key))
-                .ok_or_else(|| Error::new(line, "Répertoire virtuel saturé"))?;
+                .ok_or_else(|| Error::new(line, tr("Répertoire virtuel saturé")))?;
             self.temp = Some(path);
         }
         let dir = self.temp.as_deref().unwrap();
@@ -161,7 +163,7 @@ impl Listing {
 
 fn wildcard(filter: &str, line: usize) -> Result<regex::Regex> {
     if filter.len() > 1024 {
-        return Err(Error::new(line, "Filtre de noms trop long"));
+        return Err(Error::new(line, tr("Filtre de noms trop long")));
     }
     let alternatives = filter
         .split(';')
@@ -177,7 +179,7 @@ fn wildcard(filter: &str, line: usize) -> Result<regex::Regex> {
     regex::RegexBuilder::new(&format!(r"\A(?:{pattern})\z"))
         .size_limit(1 << 20)
         .build()
-        .map_err(|_| Error::new(line, "Filtre de noms trop complexe"))
+        .map_err(|_| Error::new(line, tr("Filtre de noms trop complexe")))
 }
 
 impl Engine<'_, '_> {
@@ -189,11 +191,11 @@ impl Engine<'_, '_> {
         let host = &self.request.editor;
         if let Some(entries) = &self.request.resources.listing {
             if entries.len() > MAX_ENTRIES {
-                return Err(Error::new(at.line, "Liste limitée à 1 024 noms"));
+                return Err(Error::new(at.line, tr("Liste limitée à 1 024 noms")));
             }
             for (name, &kind) in entries {
                 if name.contains('/') || !valid_virtual_name(name) {
-                    return Err(Error::new(at.line, "Nom de fichier virtuel invalide"));
+                    return Err(Error::new(at.line, tr("Nom de fichier virtuel invalide")));
                 }
                 self.budget.charge(at.line, 128 + name.len())?;
                 data.entries.insert(format!("/{name}"), kind);
@@ -232,10 +234,15 @@ impl Engine<'_, '_> {
         if self.protected_scopes > 0 && !matches!(name, "DirectoryExists" | "FileExists") {
             return Err(Error::new(
                 at.line,
-                "Dossier protégé pendant une lecture différée",
+                tr("Dossier protégé pendant une lecture différée"),
             ));
         }
-        let bad = || Error::new(at.line, format!("Arguments incorrects pour {name}"));
+        let bad = || {
+            Error::new(
+                at.line,
+                say!("Arguments incorrects pour {name}" => "Invalid arguments for {name}"),
+            )
+        };
         let [source, rest @ ..] = args else {
             return Err(bad());
         };
@@ -267,7 +274,12 @@ impl Engine<'_, '_> {
     }
 
     fn find_files(&mut self, expr: &Value, parent: &str, at: Place) -> Result<Arc<Names>> {
-        let bad = || Error::new(at.line, "FindFiles(dossier, filtre) attendu pour TFileList");
+        let bad = || {
+            Error::new(
+                at.line,
+                tr("FindFiles(dossier, filtre) attendu pour TFileList"),
+            )
+        };
         let Value::Call(name, args) = expr else {
             return Err(bad());
         };
@@ -344,7 +356,7 @@ impl Engine<'_, '_> {
         let i = self.visible_scope(name).unwrap();
         let slot = self.locals[i].listings[name].slot;
         if i < self.protected_scopes || self.recorded[slot].fixed {
-            return Err(Error::new(at.line, "Liste de fichiers protégée"));
+            return Err(Error::new(at.line, tr("Liste de fichiers protégée")));
         }
         let names = self.find_files(expr, parent, at)?;
         self.recorded[slot].text = Some(names.label());
@@ -355,8 +367,8 @@ impl Engine<'_, '_> {
 
 impl Names {
     fn label(&self) -> String {
-        format!(
-            "{} fichier(s) · {} dossier(s)",
+        say!(
+            "{} fichier(s) · {} dossier(s)" => "Files: {} · Folders: {}",
             self.files.len(),
             self.folders.len()
         )

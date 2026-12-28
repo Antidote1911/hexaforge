@@ -6,6 +6,8 @@ mod tests;
 
 use super::Row;
 use format::{Expression, Operand};
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 use serde_json::Value;
 use std::{
     collections::BTreeMap,
@@ -51,13 +53,13 @@ fn invalid(path: &str, detail: impl std::fmt::Display) -> io::Error {
 fn keys(v: &Value, path: &str, allowed: &[&str]) -> io::Result<()> {
     for name in v
         .as_object()
-        .ok_or_else(|| invalid(path, "objet JSON attendu"))?
+        .ok_or_else(|| invalid(path, tr("objet JSON attendu")))?
         .keys()
     {
         if !allowed.contains(&name.as_str()) {
             return Err(invalid(
                 &format!("{path}.{name}"),
-                "propriété non prise en charge",
+                tr("propriété non prise en charge"),
             ));
         }
     }
@@ -66,7 +68,7 @@ fn keys(v: &Value, path: &str, allowed: &[&str]) -> io::Result<()> {
 
 fn text<'a>(v: &'a Value, path: &str, max: usize) -> io::Result<&'a str> {
     if v.is_null() {
-        return Err(invalid(path, "texte obligatoire absent ou nul"));
+        return Err(invalid(path, tr("texte obligatoire absent ou nul")));
     }
     v.as_str()
         .filter(|s| {
@@ -78,7 +80,7 @@ fn text<'a>(v: &'a Value, path: &str, max: usize) -> io::Result<&'a str> {
         .ok_or_else(|| {
             invalid(
                 path,
-                format!("texte sur une ligne de {max} octets au maximum attendu"),
+                say!("texte sur une ligne de {max} octets au maximum attendu" => "expected single-line text of at most {max} bytes"),
             )
         })
 }
@@ -86,7 +88,7 @@ fn text<'a>(v: &'a Value, path: &str, max: usize) -> io::Result<&'a str> {
 fn named<'a>(v: &'a Value, path: &str) -> io::Result<&'a str> {
     let s = text(v, path, 96)?.trim();
     if s.is_empty() {
-        return Err(invalid(path, "nom vide"));
+        return Err(invalid(path, tr("nom vide")));
     }
     Ok(s)
 }
@@ -96,19 +98,19 @@ fn tables(root: &Value) -> io::Result<Tables> {
     if let Some(value) = root.get("tables") {
         for (key, table) in value
             .as_object()
-            .ok_or_else(|| invalid("tables", "objet attendu"))?
+            .ok_or_else(|| invalid("tables", tr("objet attendu")))?
         {
             let path = format!("tables.{key}");
             if key.is_empty()
                 || key.len() > 64
                 || !key.bytes().all(|c| c == b'_' || c.is_ascii_alphanumeric())
             {
-                return Err(invalid(&path, "identifiant de table incorrect"));
+                return Err(invalid(&path, tr("identifiant de table incorrect")));
             }
             let rows = table
                 .as_array()
                 .filter(|a| !a.is_empty() && a.len() <= 4096)
-                .ok_or_else(|| invalid(&path, "table de 1 à 4 096 valeurs attendue"))?;
+                .ok_or_else(|| invalid(&path, tr("table de 1 à 4 096 valeurs attendue")))?;
             let mut labels = Vec::new();
             for (i, item) in rows.iter().enumerate() {
                 labels.push(text(item, &format!("{path}[{i}]"), 96)?.to_owned());
@@ -122,7 +124,7 @@ fn tables(root: &Value) -> io::Result<Tables> {
 impl Description {
     pub fn load(path: &Path) -> io::Result<Self> {
         if !path.metadata()?.is_file() {
-            return Err(io::Error::other("Fichier JSON ordinaire attendu"));
+            return Err(io::Error::other(tr("Fichier JSON ordinaire attendu")));
         }
         let mut bytes = Vec::new();
         std::fs::File::open(path)?
@@ -133,7 +135,7 @@ impl Description {
 
     pub fn parse(bytes: &[u8]) -> io::Result<Self> {
         if bytes.len() > LIMIT {
-            return Err(invalid("JSON", "description limitée à 1 Mio"));
+            return Err(invalid("JSON", tr("description limitée à 1 Mio")));
         }
         let root: Value =
             serde_json::from_slice(bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(bytes))
@@ -152,7 +154,7 @@ impl Description {
         let rows = root["opcodes"]
             .as_array()
             .filter(|r| !r.is_empty() && r.len() <= 4096)
-            .ok_or_else(|| invalid("opcodes", "tableau de 1 à 4 096 définitions attendu"))?;
+            .ok_or_else(|| invalid("opcodes", tr("tableau de 1 à 4 096 définitions attendu")))?;
         let tables = tables(&root)?;
         let mut ops = Vec::new();
         let mut first = vec![Vec::new(); 256];
@@ -164,7 +166,7 @@ impl Description {
                     if bucket.len() == 256 {
                         return Err(invalid(
                             &format!("opcodes[{i}].mask"),
-                            "plus de 256 règles pour le même premier octet",
+                            tr("plus de 256 règles pour le même premier octet"),
                         ));
                     }
                     bucket.push(i);
@@ -231,7 +233,7 @@ fn empty_only(root: &Value, key: &str) -> io::Result<()> {
     {
         return Err(invalid(
             key,
-            "seul un tableau vide est pris en charge dans cette version",
+            tr("seul un tableau vide est pris en charge dans cette version"),
         ));
     }
     Ok(())
@@ -251,7 +253,7 @@ impl Op {
             {
                 return Err(invalid(
                     &format!("{path}.{field}"),
-                    "expression dynamique non prise en charge",
+                    tr("expression dynamique non prise en charge"),
                 ));
             }
         }
@@ -261,7 +263,7 @@ impl Op {
         if mask.is_empty() || mask.len() > 256 || !mask.len().is_multiple_of(8) {
             return Err(invalid(
                 &p,
-                "le masque doit décrire de 1 à 32 octets entiers",
+                tr("le masque doit décrire de 1 à 32 octets entiers"),
             ));
         }
         let mut widths = [0; 128];
@@ -279,11 +281,16 @@ impl Op {
                     let slot = b as usize;
                     widths[slot] += 1;
                     if widths[slot] > 64 {
-                        return Err(invalid(&p, "champ de plus de 64 bits"));
+                        return Err(invalid(&p, tr("champ de plus de 64 bits")));
                     }
                     fields.push((slot, i / 8, shift));
                 }
-                _ => return Err(invalid(&p, format!("symbole inconnu au bit {i}"))),
+                _ => {
+                    return Err(invalid(
+                        &p,
+                        say!("symbole inconnu au bit {i}" => "unknown symbol at bit {i}"),
+                    ));
+                }
             }
         }
         let p = format!("{path}.format");
@@ -301,7 +308,7 @@ impl Op {
             let p = format!("{path}.metadata");
             for (i, entry) in meta
                 .as_array()
-                .ok_or_else(|| invalid(&p, "tableau attendu"))?
+                .ok_or_else(|| invalid(&p, tr("tableau attendu")))?
                 .iter()
                 .enumerate()
             {
@@ -314,7 +321,7 @@ impl Op {
                     _ => {
                         return Err(invalid(
                             &format!("{p}.type"),
-                            "métadonnée inconnue ou en double",
+                            tr("métadonnée inconnue ou en double"),
                         ));
                     }
                 };

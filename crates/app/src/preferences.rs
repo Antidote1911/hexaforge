@@ -1,3 +1,4 @@
+use crate::interface::say;
 use crate::interface::tr;
 mod exchange;
 pub(crate) use exchange::reset_files;
@@ -72,11 +73,11 @@ impl Options {
         ui.add_space(8.);
         ui.checkbox(
             &mut self.remember,
-            "Mémoriser les douze derniers fichiers ouverts",
+            tr("Mémoriser les douze derniers fichiers ouverts"),
         );
         ui.checkbox(
             &mut self.preserve_time,
-            "Conserver la date de modification de la destination",
+            tr("Conserver la date de modification de la destination"),
         );
         ui.add_space(7.);
         ui.separator();
@@ -87,16 +88,16 @@ impl Options {
         );
         ui.add_enabled_ui(self.backup, |ui| {
             ui.horizontal(|ui| {
-                ui.label("Taille maximale");
+                ui.label(tr("Taille maximale"));
                 ui.add(
                     DragValue::new(&mut self.max_mib)
                         .range(0..=1_048_576)
-                        .suffix(" Mio"),
+                        .suffix(tr(" Mio")),
                 );
-                ui.label(small("0 pour ne pas limiter"));
+                ui.label(small(tr("0 pour ne pas limiter")));
             });
             ui.horizontal(|ui| {
-                if ui.button("Choisir un dossier…").clicked()
+                if ui.button(tr("Choisir un dossier…")).clicked()
                     && let Some(dir) = crate::locations::Backup.dialog().pick_folder()
                 {
                     self.directory = Some(dir);
@@ -106,7 +107,7 @@ impl Options {
                 }
             });
             let dir = self.directory.as_ref().map_or_else(
-                || "Dossier du fichier d’origine".to_owned(),
+                || tr("Dossier du fichier d’origine").to_owned(),
                 |p| p.display().to_string(),
             );
             ui.add(Label::new(small(&dir)).truncate())
@@ -116,7 +117,7 @@ impl Options {
                 for (mode, label) in [
                     (Mode::Append, tr("Ajouter")),
                     (Mode::Replace, tr("Remplacer")),
-                    (Mode::Keep, "Conserver"),
+                    (Mode::Keep, tr("Conserver")),
                 ] {
                     ui.selectable_value(&mut self.mode, mode, label);
                 }
@@ -137,9 +138,9 @@ impl Options {
                 };
                 ui.label(mono(example, colors().accent));
             });
-            ui.label(small(
+            ui.label(small(tr(
                 "Les copies existantes sont conservées. Un numéro est ajouté en cas de conflit.",
-            ));
+            )));
         });
     }
 
@@ -255,7 +256,8 @@ impl Files {
         self.data.recent.insert(0, recent);
         self.data.recent.truncate(12);
         if let Err(e) = self.persist() {
-            *message = format!("Fichiers récents non enregistrés — {e}");
+            *message =
+                say!("Fichiers récents non enregistrés — {e}" => "Recent files not saved — {e}");
         }
     }
     pub fn menu(&mut self, ui: &mut Ui, message: &mut String) -> Option<Recent> {
@@ -274,14 +276,14 @@ impl Files {
                     ui.horizontal(|ui| {
                         if ui
                             .small_button("×")
-                            .on_hover_text("Retirer de la liste")
+                            .on_hover_text(tr("Retirer de la liste"))
                             .clicked()
                         {
                             remove = Some(i);
                         }
                         let label = file.path.file_name().unwrap_or_default().to_string_lossy();
                         let name = if file.mapped {
-                            format!("{label}  ·  Régions")
+                            say!("{label}  ·  Régions" => "{label}  ·  Regions")
                         } else {
                             label.to_string()
                         };
@@ -385,12 +387,16 @@ impl Files {
             ui.heading(tr("Fichiers et modèles"));
             ui.horizontal_wrapped(|ui| {
                 ui.selectable_value(&mut self.section, 3, tr("Ouverture"));
-                ui.selectable_value(&mut self.section, 0, "Enregistrement");
-                ui.selectable_value(&mut self.section, 1, "Récupération");
+                ui.selectable_value(&mut self.section, 0, tr("Enregistrement"));
+                ui.selectable_value(&mut self.section, 1, tr("Récupération"));
                 ui.selectable_value(&mut self.section, 2, "Cache");
                 ui.selectable_value(&mut self.section, 4, "Intel / Motorola");
-                ui.selectable_value(&mut self.section, 5, "Modèles");
-                ui.selectable_value(&mut self.section, 6, "Exécution");
+                ui.selectable_value(&mut self.section, 5, tr("Modèles"));
+                ui.selectable_value(
+                    &mut self.section,
+                    6,
+                    crate::interface::say!("Exécution" => "Execution"),
+                );
             });
             ui.separator();
             if self.section == 6 {

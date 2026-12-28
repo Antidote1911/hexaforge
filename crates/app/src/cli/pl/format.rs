@@ -1,4 +1,6 @@
 use super::*;
+use crate::interface::say;
+use crate::interface::tr;
 use crate::structure::Format;
 use hexaforge_models::{Field, Report};
 use serde_json::Value;
@@ -7,8 +9,8 @@ pub(in crate::cli) fn object(field: &Field) -> io::Result<Value> {
     let mut map = serde_json::Map::new();
     for child in &field.children {
         if map.insert(child.name.clone(), value(child)?).is_some() {
-            return Err(io::Error::other(format!(
-                "Nom répété « {} » · utilisez --metadata pour conserver tous les champs",
+            return Err(io::Error::other(say!(
+                "Nom répété « {} » · utilisez --metadata pour conserver tous les champs" => "Duplicate name “{}” · use --metadata to keep all fields",
                 child.name
             )));
         }
@@ -82,9 +84,9 @@ pub(super) fn write(
     metadata: bool,
 ) -> io::Result<()> {
     if report.has_pages() {
-        return Err(io::Error::other(
+        return Err(io::Error::other(tr(
             "Champs différés · réduisez le tableau ou la plage pour éviter un export incomplet",
-        ));
+        )));
     }
     match name {
         "default" | "text" => listing(out, &report.root, base, metadata),
@@ -101,7 +103,7 @@ pub(super) fn write(
                 .into_iter()
                 .find(|f| f.label().eq_ignore_ascii_case(name))
                 .ok_or_else(|| {
-                    io::Error::other("Format attendu · default, json, yaml, csv, html ou xml")
+                    io::Error::other(tr("Format attendu · default, json, yaml, csv, html ou xml"))
                 })?;
             format.write(out, report, base, &mut |_, _| true)
         }

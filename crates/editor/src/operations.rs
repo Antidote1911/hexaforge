@@ -1,5 +1,6 @@
 //! Opérations numériques par groupes et décalages sur une plage continue.
 use hexaforge_core::Snapshot;
+use hexaforge_core::language::tr;
 use std::{
     io::{self, Write},
     ops::Range,
@@ -105,7 +106,7 @@ fn parse(text: &str, radix: u32) -> io::Result<i128> {
     let n = i128::from_str_radix(digits, radix)
         .ok()
         .filter(|n| *n >= 0 && *n <= u64::MAX as i128)
-        .ok_or_else(|| error("Entier sur 64 bits attendu"))?;
+        .ok_or_else(|| error(tr("Entier sur 64 bits attendu")))?;
     Ok(if v.starts_with('-') { -n } else { n })
 }
 fn float(text: &str) -> io::Result<f64> {
@@ -114,7 +115,7 @@ fn float(text: &str) -> io::Result<f64> {
         .parse::<f64>()
         .ok()
         .filter(|x| x.is_finite())
-        .ok_or_else(|| error("Nombre flottant fini attendu"))
+        .ok_or_else(|| error(tr("Nombre flottant fini attendu")))
 }
 fn cast(raw: i128, bits: u32, signed: bool) -> i128 {
     let shift = 128 - bits;
@@ -140,10 +141,10 @@ pub struct Plan {
 impl Settings {
     pub fn plan(&self, range: Range<u64>) -> io::Result<Plan> {
         if range.is_empty() {
-            return Err(error("La plage est vide"));
+            return Err(error(tr("La plage est vide")));
         }
         if !matches!(self.width, 1 | 2 | 4 | 8) || !matches!(self.radix, 2 | 8 | 10 | 16) {
-            return Err(error("Largeur ou base invalide"));
+            return Err(error(tr("Largeur ou base invalide")));
         }
         let len = range.end - range.start;
         let width = self.width as u64;
@@ -152,7 +153,7 @@ impl Settings {
         } else {
             width
                 .checked_add(self.skip)
-                .ok_or_else(|| error("Pas trop grand"))?
+                .ok_or_else(|| error(tr("Pas trop grand")))?
         };
         let remainder = len % stride;
         let tail = if !self.op.block() && remainder < width {
@@ -161,9 +162,9 @@ impl Settings {
             0
         };
         if tail != 0 && !self.keep_tail {
-            return Err(error(
+            return Err(error(tr(
                 "Groupe final incomplet. Ajustez la plage ou conservez les derniers octets.",
-            ));
+            )));
         }
         let count = if self.op.block() {
             1
@@ -171,7 +172,7 @@ impl Settings {
             len / stride + u64::from(remainder >= width)
         };
         if count == 0 {
-            return Err(error("Aucun groupe complet dans cette plage"));
+            return Err(error(tr("Aucun groupe complet dans cette plage")));
         }
         let mut plan = Plan {
             settings: self.clone(),
@@ -187,11 +188,11 @@ impl Settings {
         if self.op.block() {
             plan.first = parse(&self.operand, self.radix)?;
             if plan.first < 0 {
-                return Err(error("Le décalage doit être positif ou nul"));
+                return Err(error(tr("Le décalage doit être positif ou nul")));
             }
         } else if self.kind == Kind::Float && self.op != Swap {
             if !self.op.arithmetic() || self.width == 1 {
-                return Err(error("Opération incompatible avec ce type flottant"));
+                return Err(error(tr("Opération incompatible avec ce type flottant")));
             }
             if self.op.takes_operand() {
                 plan.float_first = float(&self.operand)?;
@@ -203,7 +204,7 @@ impl Settings {
             let signed = self.kind == Kind::Signed;
             if self.op.shift() {
                 if raw < 0 {
-                    return Err(error("Le décalage doit être positif ou nul"));
+                    return Err(error(tr("Le décalage doit être positif ou nul")));
                 }
                 plan.first = raw;
             } else {
@@ -213,7 +214,7 @@ impl Settings {
                         || self.operand.trim().to_ascii_lowercase().starts_with("0x"))
                     && (0..(1i128 << bits)).contains(&raw);
                 if raw != plan.first && !hex_signed {
-                    return Err(error("L’opérande ne tient pas dans le type choisi"));
+                    return Err(error(tr("L’opérande ne tient pas dans le type choisi")));
                 }
             }
             plan.step = parse(&self.step, self.radix)?;
@@ -239,17 +240,17 @@ impl Plan {
             self.step
                 .checked_mul(i as i128)
                 .and_then(|v| self.first.checked_add(v))
-                .ok_or_else(|| error("Dépassement de l’opérande"))?
+                .ok_or_else(|| error(tr("Dépassement de l’opérande")))?
         };
         let mask = (1i128 << bits) - 1;
         if s.op.shift() {
             if y < 0 {
-                return Err(error("Décalage négatif"));
+                return Err(error(tr("Décalage négatif")));
             }
             let n = (y % bits as i128) as u32;
             return Ok(match s.op {
                 Left | Right if y >= bits as i128 => {
-                    return Err(error("Décalage supérieur ou égal à la largeur"));
+                    return Err(error(tr("Décalage supérieur ou égal à la largeur")));
                 }
                 Left => (value << n) & mask,
                 Right => (x >> n) & mask,
@@ -259,7 +260,7 @@ impl Plan {
             } as u64);
         }
         if !s.wrap && cast(y, bits, signed) != y {
-            return Err(error("Dépassement de l’opérande"));
+            return Err(error(tr("Dépassement de l’opérande")));
         }
         let y = cast(y, bits, signed);
         let z = match s.op {
@@ -269,8 +270,8 @@ impl Plan {
             Multiply if s.wrap => x.wrapping_mul(y),
             Multiply => x
                 .checked_mul(y)
-                .ok_or_else(|| error("Dépassement du produit"))?,
-            Divide | Remainder if y == 0 => return Err(error("Division par zéro")),
+                .ok_or_else(|| error(tr("Dépassement du produit")))?,
+            Divide | Remainder if y == 0 => return Err(error(tr("Division par zéro"))),
             Divide => x / y,
             Negate => -x,
             Remainder => x % y,
@@ -283,7 +284,7 @@ impl Plan {
             _ => unreachable!(),
         };
         if !s.wrap && cast(z, bits, signed) != z {
-            return Err(error("Dépassement du résultat"));
+            return Err(error(tr("Dépassement du résultat")));
         }
         Ok((z & mask) as u64)
     }
@@ -296,14 +297,14 @@ impl Plan {
         };
         let y = self.float_first + self.float_step * i as f64;
         if (!x.is_finite() && s.op != Assign) || !y.is_finite() {
-            return Err(error("Valeur non finie"));
+            return Err(error(tr("Valeur non finie")));
         }
         let z = match s.op {
             Assign => y,
             Add => x + y,
             Subtract => x - y,
             Multiply => x * y,
-            Divide | Remainder if y == 0. => return Err(error("Division par zéro")),
+            Divide | Remainder if y == 0. => return Err(error(tr("Division par zéro"))),
             Divide => x / y,
             Negate => -x,
             Remainder => x % y,
@@ -315,7 +316,7 @@ impl Plan {
             2 if half::f16::from_f64(z).is_finite() => Ok(half::f16::from_f64(z).to_bits() as u64),
             4 if (z as f32).is_finite() => Ok((z as f32).to_bits() as u64),
             8 if z.is_finite() => Ok(z.to_bits()),
-            _ => Err(error("Dépassement du résultat flottant")),
+            _ => Err(error(tr("Dépassement du résultat flottant"))),
         }
     }
     fn group(&self, bytes: &mut [u8], i: u64) -> io::Result<()> {
@@ -429,7 +430,7 @@ impl Plan {
     ) -> io::Result<()> {
         let len = self.range.end - self.range.start;
         if source.len() < self.range.end {
-            return Err(error("Plage hors du document"));
+            return Err(error(tr("Plage hors du document")));
         }
         let mut buf = vec![0; len.min(256 * 1024) as usize];
         let mut at = 0;
@@ -437,7 +438,7 @@ impl Plan {
             if !progress(at, len) {
                 return Err(io::Error::new(
                     io::ErrorKind::Interrupted,
-                    "Transformation annulée",
+                    tr("Transformation annulée"),
                 ));
             }
             if at == len {

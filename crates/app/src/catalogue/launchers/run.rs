@@ -1,4 +1,5 @@
 use super::*;
+use crate::interface::tr;
 use eframe::egui::{Key as EguiKey, Modifiers};
 use hexaforge_models::{
     Report,
@@ -18,10 +19,10 @@ enum Event {
 impl Event {
     fn title(self) -> &'static str {
         match self {
-            Self::Start => "Démarrage",
-            Self::Stop => "Fermeture",
-            Self::Opened => "Ouverture",
-            Self::Manual => "Exécution",
+            Self::Start => tr("Démarrage"),
+            Self::Stop => tr("Fermeture"),
+            Self::Opened => tr("Ouverture"),
+            Self::Manual => tr("Exécution"),
         }
     }
 }
@@ -54,7 +55,7 @@ fn process(source: &str, script: bool) -> io::Result<include::Expanded> {
     }
     .map_err(|e| match e {
         include::Issue::Invalid(e) => invalid(e.to_string()),
-        include::Issue::Include(_) => invalid("Inclusion à ouvrir manuellement dans le modèle"),
+        include::Issue::Include(_) => invalid(tr("Inclusion à ouvrir manuellement dans le modèle")),
     })
 }
 
@@ -70,10 +71,10 @@ impl Target {
         let i = tabs
             .iter()
             .position(|t| t.id == id)
-            .ok_or_else(|| invalid("Cible fermée"))?;
+            .ok_or_else(|| invalid(tr("Cible fermée")))?;
         let t = &tabs[i];
         if t.external || t.doc.following() || t.loading || t.language.is_some() || t.is_script() {
-            return Err(invalid("Choisissez un document cible disponible"));
+            return Err(invalid(tr("Choisissez un document cible disponible")));
         }
         let range = 0..t.doc.len();
         Ok(Self {
@@ -96,7 +97,7 @@ impl Pending {
         let bytes = checked(profile, &item, &self.rule.sha256)?;
         let path = profile.join(item.relative());
         let source = std::str::from_utf8(&bytes)
-            .map_err(|_| invalid("Source UTF-8 attendue"))?
+            .map_err(|_| invalid(tr("Source UTF-8 attendue")))?
             .trim_start_matches('\u{feff}');
         let title = format!("{} · {}", tr(self.event.title()), self.name);
         if self.event == Event::Opened && self.rule.opening == Opening::Show {
@@ -106,7 +107,7 @@ impl Pending {
             });
         }
         if self.event == Event::Manual && item.kind == Kind::Script {
-            let id = target.ok_or_else(|| invalid("Cible fermée"))?.id;
+            let id = target.ok_or_else(|| invalid(tr("Cible fermée")))?.id;
             return Ok(Completion {
                 log: title,
                 action: Effect::EditScript(path, id, self.rule.sha256.clone()),
@@ -152,8 +153,9 @@ impl Pending {
             editor.template = path.display().to_string();
             let id = self
                 .target
-                .ok_or_else(|| invalid("Modèle sans document cible"))?;
-            req.language = Language::from_path(&path).ok_or_else(|| invalid("Modèle inconnu"))?;
+                .ok_or_else(|| invalid(tr("Modèle sans document cible")))?;
+            req.language =
+                Language::from_path(&path).ok_or_else(|| invalid(tr("Modèle inconnu")))?;
             let report = language::evaluate(source, &data, req, progress)
                 .map_err(|e| invalid(e.to_string()))?;
             Ok(Completion {
@@ -313,13 +315,15 @@ impl App {
                 } else if self.open_with(path, self.files.options().opening) {
                     self.active
                 } else {
-                    return Err(invalid("Impossible d’ouvrir le script"));
+                    return Err(invalid(tr("Impossible d’ouvrir le script")));
                 };
                 let doc = &self.tabs[source].doc;
                 if doc.len() > Kind::Script.limit()
                     || digest(&doc.snapshot().slice(0..doc.len())?, Algorithm::Sha256)? != sha
                 {
-                    return Err(invalid("Le script ouvert diffère de la version choisie"));
+                    return Err(invalid(tr(
+                        "Le script ouvert diffère de la version choisie",
+                    )));
                 }
                 self.scripts
                     .run_installed(&self.tabs, id, self.tabs[source].id)?;
@@ -331,7 +335,7 @@ impl App {
                         && t.doc.snapshot().same_root(&data)
                         && !t.external
                 }) else {
-                    return Err(invalid("Cible modifiée pendant le lancement"));
+                    return Err(invalid(tr("Cible modifiée pendant le lancement")));
                 };
                 t.structure.origin = None;
                 t.structure.apply(*report);

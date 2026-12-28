@@ -2,6 +2,7 @@ use super::{
     Folder, Manifest, Path, PathBuf,
     storage::{self, View},
 };
+use crate::interface::tr;
 use quick_xml::escape::escape;
 use roxmltree::{Document, Node, ParsingOptions};
 use std::{
@@ -34,7 +35,8 @@ fn invalid(message: &str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, message.to_owned())
 }
 fn xml<'a>(bytes: &'a [u8], name: &str) -> io::Result<Document<'a>> {
-    let s = std::str::from_utf8(bytes).map_err(|_| invalid("Le projet XML doit être en UTF-8"))?;
+    let s =
+        std::str::from_utf8(bytes).map_err(|_| invalid(tr("Le projet XML doit être en UTF-8")))?;
     let doc = Document::parse_with_options(
         s,
         ParsingOptions {
@@ -46,7 +48,7 @@ fn xml<'a>(bytes: &'a [u8], name: &str) -> io::Result<Document<'a>> {
     .map_err(|e| invalid(&e.to_string()))?;
     let root = doc.root_element();
     if !root.has_tag_name(name) || root.attribute("version") != Some("1.0") {
-        return Err(invalid("Type ou version de projet XML inconnu"));
+        return Err(invalid(tr("Type ou version de projet XML inconnu")));
     }
     Ok(doc)
 }
@@ -60,7 +62,7 @@ fn path(root: &Path, text: &str) -> io::Result<PathBuf> {
         .and_then(|v| v.strip_suffix('"'))
         .unwrap_or(s);
     if s.trim().is_empty() {
-        return Err(invalid("Chemin vide dans le projet"));
+        return Err(invalid(tr("Chemin vide dans le projet")));
     }
     #[cfg(unix)]
     let s = s.replace('\\', "/");
@@ -75,7 +77,7 @@ fn members(
     data: &mut Manifest,
 ) -> io::Result<()> {
     if depth > 32 {
-        return Err(invalid("Trop de dossiers imbriqués"));
+        return Err(invalid(tr("Trop de dossiers imbriqués")));
     }
     for item in node.children().filter(Node::is_element) {
         match item.tag_name().name() {
@@ -99,7 +101,7 @@ fn members(
                 } else {
                     let name = item.attribute("name").unwrap_or_default();
                     if name.trim().is_empty() || name.len() > 512 {
-                        return Err(invalid("Nom de dossier invalide"));
+                        return Err(invalid(tr("Nom de dossier invalide")));
                     }
                     let next = if group.is_empty() {
                         name.into()
@@ -115,7 +117,7 @@ fn members(
             _ => {}
         }
         if data.groups.len() > 512 || data.folders.len() > storage::MAX_FOLDERS {
-            return Err(invalid("Trop de dossiers dans le projet"));
+            return Err(invalid(tr("Trop de dossiers dans le projet")));
         }
     }
     Ok(())
@@ -151,7 +153,7 @@ fn workspace(bytes: &[u8], root: &Path, data: &mut Manifest) -> io::Result<()> {
         } else {
             let last = start
                 .checked_add(size - 1)
-                .ok_or_else(|| invalid("Sélection XML hors limites"))?;
+                .ok_or_else(|| invalid(tr("Sélection XML hors limites")))?;
             if pos <= start {
                 (start, Some(last))
             } else {
@@ -169,7 +171,7 @@ fn workspace(bytes: &[u8], root: &Path, data: &mut Manifest) -> io::Result<()> {
 }
 pub(super) fn definition(root: &Path, bytes: &[u8]) -> io::Result<Manifest> {
     if bytes.len() as u64 > storage::MAX_JSON {
-        return Err(invalid("Définition supérieure à 16 Mio"));
+        return Err(invalid(tr("Définition supérieure à 16 Mio")));
     }
     let mut data = Manifest::default();
     let doc = xml(bytes, "_010editor_project")?;
@@ -190,7 +192,9 @@ pub(super) fn definition(root: &Path, bytes: &[u8]) -> io::Result<Manifest> {
     Ok(data)
 }
 pub fn parse(p: &Path, bytes: &[u8]) -> io::Result<Manifest> {
-    let root = p.parent().ok_or_else(|| invalid("Dossier parent absent"))?;
+    let root = p
+        .parent()
+        .ok_or_else(|| invalid(tr("Dossier parent absent")))?;
     let mut data = Manifest::default();
     if p.extension().is_some_and(|e| e.eq_ignore_ascii_case("1wk")) {
         workspace(bytes, root, &mut data)?;
@@ -208,14 +212,14 @@ pub fn parse(p: &Path, bytes: &[u8]) -> io::Result<Manifest> {
 }
 fn string(p: &Path) -> io::Result<&str> {
     p.to_str()
-        .ok_or_else(|| invalid("Un chemin ne peut pas être écrit en UTF-8"))
+        .ok_or_else(|| invalid(tr("Un chemin ne peut pas être écrit en UTF-8")))
 }
 fn text(p: &Path) -> io::Result<String> {
     let s = string(p)?;
     if s.chars().any(|c| c.is_control()) || s.trim() != s {
-        return Err(invalid(
+        return Err(invalid(tr(
             "Le chemin contient un caractère incompatible avec le format XML",
-        ));
+        )));
     }
     Ok(escape(s).into_owned())
 }
@@ -238,7 +242,7 @@ fn write_group(
     depth: usize,
 ) -> io::Result<()> {
     if depth > 32 {
-        return Err(invalid("Trop de dossiers imbriqués"));
+        return Err(invalid(tr("Trop de dossiers imbriqués")));
     }
     let indent = " ".repeat(depth + 1);
     for g in &data.groups {
@@ -247,7 +251,7 @@ fn write_group(
             continue;
         }
         if leaf.is_empty() {
-            return Err(invalid("Le groupe doit avoir un nom"));
+            return Err(invalid(tr("Le groupe doit avoir un nom")));
         }
         writeln!(
             buf,
@@ -277,9 +281,9 @@ pub(super) fn project_xml(data: &Manifest, root: &Path, linked: bool) -> io::Res
         if let Some((parent, _)) = g.rsplit_once('/')
             && !data.groups.iter().any(|h| h == parent)
         {
-            return Err(invalid(
+            return Err(invalid(tr(
                 "Créez les dossiers parents avant d’exporter des groupes imbriqués",
-            ));
+            )));
         }
     }
     for d in &data.folders {
@@ -318,7 +322,7 @@ fn workspace_xml(data: &Manifest) -> io::Result<String> {
 }
 pub(super) fn stage(root: &Path, body: String) -> io::Result<NamedTempFile> {
     if body.len() as u64 > storage::MAX_JSON {
-        return Err(invalid("Export supérieur à 16 Mio"));
+        return Err(invalid(tr("Export supérieur à 16 Mio")));
     }
     let mut tmp = NamedTempFile::new_in(root)?;
     tmp.write_all(body.as_bytes())?;
@@ -332,18 +336,18 @@ pub fn export(data: &Manifest, path: &Path, format: Format) -> io::Result<()> {
         .iter()
         .any(|m| m.mapped.is_some() && (m.open || format != Format::Workspace))
     {
-        return Err(invalid(
+        return Err(invalid(tr(
             "Une image importée doit être exportée en binaire avant le transfert vers 010 Editor",
-        ));
+        )));
     }
     let root = path
         .parent()
-        .ok_or_else(|| invalid("Dossier parent absent"))?;
+        .ok_or_else(|| invalid(tr("Dossier parent absent")))?;
     let linked = path.with_extension("1wk");
     if path.try_exists()? || format == Format::Linked && linked.try_exists()? {
-        return Err(invalid(
+        return Err(invalid(tr(
             "Choisissez un nom libre pour le projet et son espace de travail",
-        ));
+        )));
     }
     let primary = stage(
         root,

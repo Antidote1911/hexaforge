@@ -1,3 +1,4 @@
+use crate::interface::tr;
 use Kind::*;
 use hexaforge_core::{Snapshot, charset::Page};
 use hexaforge_editor::{inspector::Kind, number};
@@ -114,7 +115,7 @@ impl Pattern {
             || pattern.bytes.len() > 2048
             || pattern.masks.iter().all(|&m| m == 0)
         {
-            return Err(io::Error::other("Signature vide ou trop longue"));
+            return Err(io::Error::other(tr("Signature vide ou trop longue")));
         }
         Ok(pattern)
     }
@@ -135,7 +136,11 @@ impl Pattern {
     }
     fn parse(mut input: &str, default_big: bool) -> io::Result<Self> {
         let mut pattern = Self::default();
-        let err = || io::Error::other("Motif incorrect. Exemple — DE AD ?? ?F 3? \"PK\" u16be(42)");
+        let err = || {
+            io::Error::other(tr(
+                "Motif incorrect. Exemple — DE AD ?? ?F 3? \"PK\" u16be(42)",
+            ))
+        };
         while !input.is_empty() {
             input = input.trim_start_matches(|c: char| c.is_whitespace() || c == ',');
             if input.is_empty() {
@@ -325,7 +330,7 @@ impl Settings {
             Mode::Number => NUMBERS
                 .iter()
                 .find(|(_, k)| *k == settings.kind)
-                .map_or("Nombre", |(name, _)| *name),
+                .map_or(tr("Nombre"), |(name, _)| *name),
         };
         let bytes = match settings.compile_value(value, big)? {
             Query::Pattern(p) => {
@@ -408,9 +413,9 @@ impl Settings {
                         low.partial_cmp(&high),
                         Some(std::cmp::Ordering::Less | std::cmp::Ordering::Equal)
                     ) {
-                        return Err(io::Error::other(
+                        return Err(io::Error::other(tr(
                             "Intervalle invalide. Saisissez la borne basse en premier.",
-                        ));
+                        )));
                     }
                     return Ok(Query::Between {
                         kind: self.kind,
@@ -422,12 +427,12 @@ impl Settings {
                 let bytes = encode(self.kind, input, big)?;
                 if matches!(self.kind, Float(_)) && self.tolerance != 0. {
                     let Value::Real(v) = numeric(self.kind, big, &bytes) else {
-                        return Err(io::Error::other("Taille de flottant incorrecte"));
+                        return Err(io::Error::other(tr("Taille de flottant incorrecte")));
                     };
                     if !self.tolerance.is_finite() || self.tolerance < 0. || !v.is_finite() {
-                        return Err(io::Error::other(
+                        return Err(io::Error::other(tr(
                             "Nombre fini et tolérance positive attendus",
-                        ));
+                        )));
                     }
                     return Ok(Query::Between {
                         kind: self.kind,
@@ -440,7 +445,9 @@ impl Settings {
             }
         };
         if !(1..=1 << 20).contains(&p.bytes.len()) {
-            return Err(io::Error::other("Saisissez un motif de 1 octet à 1 Mio"));
+            return Err(io::Error::other(tr(
+                "Saisissez un motif de 1 octet à 1 Mio",
+            )));
         }
         Ok(Query::Pattern(p))
     }
@@ -456,9 +463,9 @@ impl Settings {
         };
         match spec.compile(input, big)? {
             Query::Pattern(p) if p.masks.iter().all(|&m| m == 255) => Ok(p.bytes),
-            _ => Err(io::Error::other(
+            _ => Err(io::Error::other(tr(
                 "La valeur de remplacement doit être exacte",
-            )),
+            ))),
         }
     }
 }

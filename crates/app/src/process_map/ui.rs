@@ -315,9 +315,9 @@ impl Tool {
                     );
                     row.spacing_mut().item_spacing.y = 1.;
                     let (state, color) = match r.state {
-                        State::Data => ("Lisible", colors().accent),
-                        State::Denied => ("Lecture interdite", colors().warning),
-                        State::Error => ("Erreur de lecture", colors().warning),
+                        State::Data => (tr("Lisible"), colors().accent),
+                        State::Denied => (tr("Lecture interdite"), colors().warning),
+                        State::Error => (tr("Erreur de lecture"), colors().warning),
                     };
                     row.horizontal(|ui| {
                         ui.label(mono(&r.rights, color));

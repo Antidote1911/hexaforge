@@ -1,6 +1,7 @@
 //! Local draft with no access to tabs, file paths, the journal or application
 //! settings. Only a fixed destination can be passed to the desktop browser.
 use super::*;
+use crate::interface::tr;
 use crate::job::Job;
 use std::fmt::Write as _;
 
@@ -23,9 +24,9 @@ impl Draft {
             let _ = writeln!(text, "# {}\n", self.title.trim());
         }
         for (name, value) in [
-            ("Étapes pour reproduire", &self.steps),
-            ("Résultat attendu", &self.expected),
-            ("Résultat obtenu", &self.actual),
+            (tr("Étapes pour reproduire"), &self.steps),
+            (tr("Résultat attendu"), &self.expected),
+            (tr("Résultat obtenu"), &self.actual),
         ] {
             if !value.trim().is_empty() {
                 let _ = writeln!(text, "## {}\n\n{}\n", tr(name), value.trim());
@@ -50,9 +51,9 @@ impl Draft {
                 .desired_width(f32::INFINITY),
         );
         for (label, field, rows) in [
-            ("Étapes pour reproduire", &mut self.steps, 4),
-            ("Résultat attendu", &mut self.expected, 2),
-            ("Résultat obtenu", &mut self.actual, 2),
+            (tr("Étapes pour reproduire"), &mut self.steps, 4),
+            (tr("Résultat attendu"), &mut self.expected, 2),
+            (tr("Résultat obtenu"), &mut self.actual, 2),
         ] {
             ui.label(tr(label));
             ui.add(
@@ -134,8 +135,8 @@ impl Support {
         ScrollArea::vertical().id_salt("support").max_height(height).auto_shrink([false,false]).show(ui, |ui| {
             ui.heading(tr("Assistance et signalements"));
             ui.label(tr("Pour une question sur HexaForge, consultez les tickets du projet. Le forum concerne l’utilisation de GitHub."));
-            self.link(ui,online,"Tickets HexaForge",ISSUES);
-            self.link(ui,online,"Forum GitHub",FORUM);
+            self.link(ui,online,tr("Tickets HexaForge"),ISSUES);
+            self.link(ui,online,tr("Forum GitHub"),FORUM);
             if !online {
                 ui.label(small(tr("Mode hors ligne. Vous pouvez copier les liens ou activer les services en ligne dans les préférences.")));
             }

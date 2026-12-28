@@ -1,6 +1,7 @@
 //! UBJSON uses network order. BJData adds unsigned widths and matrices,
 //! and encodes the multi-byte words in little endian order.
 use super::*;
+use hexaforge_core::language::tr;
 
 impl Reader<'_, '_> {
     fn ub_integer(&mut self, tag: u8, bj: bool) -> Result<i128> {
@@ -14,7 +15,7 @@ impl Reader<'_, '_> {
             b'u' if bj => Ok(self.uint(2, true)?.into()),
             b'm' if bj => Ok(self.uint(4, true)?.into()),
             b'M' if bj => Ok(self.uint(8, true)?.into()),
-            _ => Err(self.bad("Entier UBJSON ou BJData attendu")),
+            _ => Err(self.bad(tr("Entier UBJSON ou BJData attendu"))),
         }
     }
     fn ub_size(&mut self, bj: bool, tag: Option<u8>) -> Result<u64> {
@@ -22,7 +23,7 @@ impl Reader<'_, '_> {
             Some(t) => t,
             None => self.byte()?,
         };
-        u64::try_from(self.ub_integer(marker, bj)?).map_err(|_| self.bad("Taille négative"))
+        u64::try_from(self.ub_integer(marker, bj)?).map_err(|_| self.bad(tr("Taille négative")))
     }
     fn ub_kind(&mut self, bj: bool) -> Result<Option<u8>> {
         while self.eat(b'N') {}
@@ -36,11 +37,11 @@ impl Reader<'_, '_> {
             b"iUIlLdDCHSTFZ[{".contains(&marker)
         };
         if !valid {
-            return Err(self.bad("Type de collection incorrect"));
+            return Err(self.bad(tr("Type de collection incorrect")));
         }
         while self.eat(b'N') {}
         if self.peek() != Some(b'#') {
-            return Err(self.bad("Nombre d’éléments obligatoire après le type"));
+            return Err(self.bad(tr("Nombre d’éléments obligatoire après le type")));
         }
         Ok(Some(marker))
     }
@@ -62,16 +63,16 @@ impl Reader<'_, '_> {
                 break;
             }
             if dims.len() >= 16 {
-                return Err(self.limit("Plus de 16 dimensions BJData"));
+                return Err(self.limit(tr("Plus de 16 dimensions BJData")));
             }
             let n = self.ub_size(true, tag)?;
             size = size
                 .checked_mul(n)
-                .ok_or_else(|| self.limit("Dimensions BJData trop grandes"))?;
+                .ok_or_else(|| self.limit(tr("Dimensions BJData trop grandes")))?;
             dims.push(n.to_string());
         }
         if dims.is_empty() {
-            return Err(self.bad("Dimensions BJData absentes"));
+            return Err(self.bad(tr("Dimensions BJData absentes")));
         }
         f.comment = format!("Dimensions · {}", dims.join(" × "));
         Ok(size)
@@ -131,7 +132,7 @@ impl Reader<'_, '_> {
             b'C' => {
                 let b = self.byte()?;
                 if !b.is_ascii() {
-                    return Err(self.bad("Caractère ASCII attendu"));
+                    return Err(self.bad(tr("Caractère ASCII attendu")));
                 }
                 set(f, "string", char::from(b).to_string());
             }

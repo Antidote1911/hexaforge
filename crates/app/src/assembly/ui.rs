@@ -1,4 +1,5 @@
 use super::*;
+use crate::interface::tr;
 use crate::{
     secondary,
     theme::{colors, mono, small, value_size},
@@ -13,7 +14,7 @@ fn settings(ui: &mut Ui, target: &mut Target) {
         ComboBox::from_id_salt("family")
             .width(134.)
             .height(350.)
-            .selected_text(target.architecture().label)
+            .selected_text(tr(target.architecture().label))
             .show_ui(ui, |ui| {
                 let columns = if ui.ctx().content_rect().width() < 580. {
                     2
@@ -27,7 +28,7 @@ fn settings(ui: &mut Ui, target: &mut Target) {
                     .show(ui, |ui| {
                         for (i, f) in FAMILIES.iter().enumerate() {
                             if ui
-                                .selectable_value(&mut target.family, i, f.label)
+                                .selectable_value(&mut target.family, i, tr(f.label))
                                 .clicked()
                             {
                                 ui.close();
@@ -46,12 +47,12 @@ fn settings(ui: &mut Ui, target: &mut Target) {
         let mode = family.modes().nth(target.mode).unwrap();
         ui.add_enabled_ui(family.modes().count() > 1, |ui| {
             ComboBox::from_id_salt("mode")
-                .selected_text(mode)
+                .selected_text(tr(mode))
                 .height(320.)
                 .width(106.)
                 .show_ui(ui, |ui| {
                     for (i, name) in family.modes().enumerate() {
-                        ui.selectable_value(&mut target.mode, i, name);
+                        ui.selectable_value(&mut target.mode, i, tr(name));
                     }
                 });
         });
@@ -369,12 +370,12 @@ impl Session {
                 let (header, _) = ui.allocate_exact_size(vec2(width, height), Sense::hover());
                 ui.painter().rect_filled(header, 3., colors.surface);
                 for (x, label) in [
-                    (x1, "Fichier"),
-                    (x2, "Adresse"),
-                    (x3, "Taille"),
-                    (x4, "Octets"),
+                    (x1, tr("Fichier")),
+                    (x2, tr("Adresse")),
+                    (x3, tr("Taille")),
+                    (x4, tr("Octets")),
                     (x5, "Instruction"),
-                    (x6, "Cible"),
+                    (x6, tr("Cible")),
                 ] {
                     ui.painter().text(
                         pos2(header.left() + x, header.center().y),

@@ -1,4 +1,5 @@
 use super::*;
+use crate::interface::tr;
 use crate::{
     App, secondary,
     tab::hex_string,
@@ -31,8 +32,8 @@ impl App {
                 ui.horizontal_wrapped(|ui| {
                     for (page, name, active) in [
                         (Page::Http, "HTTP", tool.http.busy()),
-                        (Page::Client, "Client TCP", tool.client.active()),
-                        (Page::Server, "Serveur TCP", tool.server.active()),
+                        (Page::Client, tr("Client TCP"), tool.client.active()),
+                        (Page::Server, tr("Serveur TCP"), tool.server.active()),
                     ] {
                         let label = if active {
                             format!("● {}", tr(name))
@@ -110,7 +111,7 @@ impl Payload {
     fn show(&mut self, ui: &mut Ui, tabs: &[Tab], error: &mut String) {
         ui.horizontal_wrapped(|ui| {
             ui.label(small(tr("SOURCE")));
-            for (hex, label) in [(false, "Texte UTF-8"), (true, "Hexadécimal")] {
+            for (hex, label) in [(false, tr("Texte UTF-8")), (true, tr("Hexadécimal"))] {
                 if ui
                     .selectable_label(self.copy.is_none() && self.hex == hex, tr(label))
                     .clicked()
@@ -128,7 +129,7 @@ impl Payload {
                             let selection =
                                 tab.cursor.selection(len).map_or(0, |r| r.end - r.start);
                             for (selected, label, size) in
-                                [(true, "Sélection", selection), (false, "Document", len)]
+                                [(true, tr("Sélection"), selection), (false, "Document", len)]
                             {
                                 if ui
                                     .add_enabled(
@@ -308,9 +309,9 @@ impl tcp::Endpoint {
                 }
             } else {
                 let action = if server {
-                    "Démarrer le serveur"
+                    tr("Démarrer le serveur")
                 } else {
-                    "Connecter"
+                    tr("Connecter")
                 };
                 if ui.add_enabled(online, Button::new(tr(action))).clicked()
                     && let Err(e) = self.start(server, online)

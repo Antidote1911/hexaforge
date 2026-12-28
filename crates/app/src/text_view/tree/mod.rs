@@ -3,6 +3,7 @@ mod grammars;
 mod template;
 pub(crate) mod worker;
 use super::{Index, Job, Syntax, code::Code};
+use crate::interface::say;
 use crate::{interface::tr, theme::*};
 use eframe::egui::*;
 use std::{
@@ -33,13 +34,15 @@ pub(crate) fn validate_grammar(
     key: &str,
 ) -> std::io::Result<worker::Report> {
     if !grammar_files(dir).any(|(name, _, _)| name == key) {
-        return Err(std::io::Error::other(format!(
-            "Grammaire absente ou inconnue · {key}"
+        return Err(std::io::Error::other(say!(
+            "Grammaire absente ou inconnue · {key}" => "Grammar missing or unknown · {key}"
         )));
     }
     let report = analysis::parse(Some(dir), key, " ", &mut |_, _| true)?;
     if report.abi == 0 || report.grammars.get(key) != Some(&report.abi) {
-        return Err(std::io::Error::other("Interface de grammaire non reconnue"));
+        return Err(std::io::Error::other(tr(
+            "Interface de grammaire non reconnue",
+        )));
     }
     Ok(report)
 }
@@ -238,12 +241,14 @@ impl Tree {
             self.pending = Some((idx.clone(), syntax, source.clone()));
             if large {
                 self.error =
-                    "Au-delà de 1 Mio, seule la coloration des lignes visibles est active.".into();
+                    tr("Au-delà de 1 Mio, seule la coloration des lignes visibles est active.")
+                        .into();
             } else if source
                 .dir()
                 .is_some_and(|dir| !worker::library(dir, key).is_file())
             {
-                self.error = format!("Bibliothèque absente pour {}", syntax.name());
+                self.error =
+                    say!("Bibliothèque absente pour {}" => "No library for {}", syntax.name());
             } else {
                 let delay = if followed { 180 } else { 0 };
                 self.due = Some(Instant::now() + Duration::from_millis(delay));
@@ -253,7 +258,7 @@ impl Tree {
             self.due = None;
             let index = idx.clone();
             let dir = source.dir().map(PathBuf::from);
-            self.job = Some(Job::named("Analyse syntaxique", move |progress| {
+            self.job = Some(Job::named(tr("Analyse syntaxique"), move |progress| {
                 let mut report = analysis::analyze(dir.as_deref(), key, &index, progress)?;
                 let code = Code::from_tree(&index, syntax, &report)?;
                 report.colors = Vec::new();
@@ -318,12 +323,12 @@ impl Tree {
         ui.horizontal_wrapped(|ui| {
             ui.label(RichText::new(syntax.name()).color(colors().accent).strong());
             if ui
-                .button("Grammaires…")
-                .on_hover_text("Choisir un dossier de bibliothèques Tree-sitter")
+                .button(tr("Grammaires…"))
+                .on_hover_text(tr("Choisir un dossier de bibliothèques Tree-sitter"))
                 .clicked()
                 && let Some(path) = crate::locations::Grammars
                     .dialog()
-                    .set_title("Dossier des grammaires Tree-sitter")
+                    .set_title(tr("Dossier des grammaires Tree-sitter"))
                     .pick_folder()
             {
                 self.candidate = Some(Folder::new(path));
@@ -331,21 +336,24 @@ impl Tree {
             if let Some(f) = &folder {
                 ui.label(small(format!("{} / 47", f.count)))
                     .on_hover_text(f.path.display().to_string());
-                if ui.button("Relancer").clicked() {
+                if ui.button(tr("Relancer")).clicked() {
                     self.pending = None;
                 }
-                if ui.button("Désactiver").clicked() {
+                if ui.button(tr("Désactiver")).clicked() {
                     ui.ctx().data_mut(|d| d.remove::<Folder>(folder_id()));
                 }
             }
         });
         if let Some(candidate) = &self.candidate {
             ui.label(mono(candidate.path.display().to_string(), colors().accent));
-            ui.colored_label(colors().warning,format!("{} grammaires détectées. Ces bibliothèques exécutent du code natif avec vos droits. Choisissez uniquement une source de confiance.",candidate.count));
+            ui.colored_label(colors().warning,say!("{} grammaires détectées. Ces bibliothèques exécutent du code natif avec vos droits. Choisissez uniquement une source de confiance." => "{} grammars detected. These libraries run native code with your permissions. Only choose a source you trust.",candidate.count));
             let folder = candidate.clone();
             ui.horizontal(|ui| {
                 if ui
-                    .add_enabled(folder.count > 0, Button::new("Activer pour cette session"))
+                    .add_enabled(
+                        folder.count > 0,
+                        Button::new(tr("Activer pour cette session")),
+                    )
                     .clicked()
                 {
                     ui.ctx().data_mut(|d| d.insert_temp(folder_id(), folder));
@@ -353,7 +361,7 @@ impl Tree {
                     self.pending = None;
                     ui.ctx().request_repaint();
                 }
-                if ui.button("Annuler").clicked() {
+                if ui.button(tr("Annuler")).clicked() {
                     self.candidate = None;
                 }
             });
@@ -371,12 +379,12 @@ impl Tree {
                     "Pas de grammaire intégrée pour ce langage. La coloration simple reste active.",
                 ));
             }
-            ui.label("Pour d’autres grammaires, choisissez le dossier contenant leurs bibliothèques. Les descriptions peuvent se trouver dans le dossier ou dans l’archive ZIP de même nom placée à côté.");
+            ui.label(tr("Pour d’autres grammaires, choisissez le dossier contenant leurs bibliothèques. Les descriptions peuvent se trouver dans le dossier ou dans l’archive ZIP de même nom placée à côté."));
         }
         if syntax.key().is_none() {
-            ui.label(small(
+            ui.label(small(tr(
                 "Choisissez une grammaire dans la barre d’état pour analyser ce document.",
-            ));
+            )));
         }
         if !self.error.is_empty() {
             ui.colored_label(colors().warning, &self.error);
@@ -400,7 +408,7 @@ impl Tree {
         crate::secondary::tool(
             ctx,
             Id::unique("syntax-tree"),
-            "Arbre syntaxique",
+            tr("Arbre syntaxique"),
             &mut open,
             parent.is_enabled(),
             |window| {
@@ -421,7 +429,7 @@ impl Tree {
                     let mut changed = ui
                         .add(
                             TextEdit::singleline(&mut self.filter)
-                                .hint_text("Filtrer les nœuds…")
+                                .hint_text(tr("Filtrer les nœuds…"))
                                 .desired_width(155.)
                                 .char_limit(64),
                         )
@@ -430,12 +438,12 @@ impl Tree {
                     if changed {
                         self.rebuild();
                     }
-                    if ui.button("Au curseur").clicked() {
+                    if ui.button(tr("Au curseur")).clicked() {
                         self.scroll = true;
                     }
                     expand = ui
-                        .button("Étendre")
-                        .on_hover_text("Sélectionner le plus petit nœud englobant")
+                        .button(tr("Étendre"))
+                        .on_hover_text(tr("Sélectionner le plus petit nœud englobant"))
                         .clicked();
                 });
                 let r = self.result.as_ref().unwrap();
@@ -444,8 +452,8 @@ impl Tree {
                     jump = Some(r.nodes[i].span.clone());
                     self.scroll = true;
                 }
-                ui.label(small(format!(
-                    "{} nœuds   ·   {} replis   ·   {} paires   ·   {} erreurs   ·   ABI {}",
+                ui.label(small(say!(
+                    "{} nœuds   ·   {} replis   ·   {} paires   ·   {} erreurs   ·   ABI {}" => "{} nodes   ·   {} folds   ·   {} pairs   ·   {} errors   ·   ABI {}",
                     r.nodes.len(),
                     r.folds.len(),
                     r.pairs.len(),
@@ -455,7 +463,7 @@ impl Tree {
                 if r.partial {
                     ui.colored_label(
                         colors().warning,
-                        "Analyse partielle. Limite de nœuds ou de captures atteinte.",
+                        tr("Analyse partielle. Limite de nœuds ou de captures atteinte."),
                     );
                 }
                 for w in &r.warnings {
@@ -510,8 +518,8 @@ impl Tree {
                                 .min_size(vec2(ui.available_width(), height)),
                         );
                         if response
-                            .on_hover_text(format!(
-                                "{}   0x{:X}   ·   {} octets",
+                            .on_hover_text(say!(
+                                "{}   0x{:X}   ·   {} octets" => "{}   0x{:X}   ·   {} bytes",
                                 node.kind,
                                 node.span.start,
                                 node.span.len()

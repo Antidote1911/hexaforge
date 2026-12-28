@@ -1,4 +1,6 @@
 use super::{App, Section};
+use crate::interface::say;
+use crate::interface::tr;
 use crate::theme::*;
 use eframe::egui::*;
 use serde::{Deserialize, Serialize};
@@ -23,11 +25,11 @@ impl Section {
     }
     pub(super) fn original(self) -> &'static str {
         match self {
-            Self::Projects | Self::Recent => "Dernier accès",
-            Self::Project => "Manuel",
-            Self::Open => "Ordre des onglets",
-            Self::Favorites => "Dernier ajout",
-            _ => "Ordre initial",
+            Self::Projects | Self::Recent => tr("Dernier accès"),
+            Self::Project => tr("Manuel"),
+            Self::Open => tr("Ordre des onglets"),
+            Self::Favorites => tr("Dernier ajout"),
+            _ => tr("Ordre initial"),
         }
     }
 }
@@ -75,21 +77,21 @@ impl Layout {
     }
 
     fn edit(&mut self, ui: &mut Ui) {
-        ui.heading("Réglages de l’explorateur");
+        ui.heading(tr("Réglages de l’explorateur"));
         ui.separator();
         Grid::new("workspace-sections")
             .spacing([32., 5.])
             .show(ui, |ui| {
-                ui.strong("Sections visibles");
-                ui.strong("Trier par");
+                ui.strong(tr("Sections visibles"));
+                ui.strong(tr("Trier par"));
                 ui.end_row();
                 for section in Section::MAIN {
                     let i = section.slot();
                     ui.checkbox(&mut self.visible[i], section.label());
                     let sort = &mut self.sort[i];
                     let label = |order| match order {
-                        Sort::Name => "Nom",
-                        Sort::Modified => "Date de modification",
+                        Sort::Name => tr("Nom"),
+                        Sort::Modified => tr("Date de modification"),
                         Sort::Original => section.original(),
                     };
                     ComboBox::from_id_salt(i)
@@ -104,13 +106,13 @@ impl Layout {
                 }
             });
         ui.separator();
-        ui.strong("Apparence");
-        ui.checkbox(&mut self.headers, "Accentuer les en-têtes");
-        ui.checkbox(&mut self.modified, "Onglets modifiés en gras");
-        ui.checkbox(&mut self.stars, "Étoiles dans les favoris");
-        ui.checkbox(&mut self.paths, "Afficher les chemins sous les noms");
+        ui.strong(tr("Apparence"));
+        ui.checkbox(&mut self.headers, tr("Accentuer les en-têtes"));
+        ui.checkbox(&mut self.modified, tr("Onglets modifiés en gras"));
+        ui.checkbox(&mut self.stars, tr("Étoiles dans les favoris"));
+        ui.checkbox(&mut self.paths, tr("Afficher les chemins sous les noms"));
         if self.first().is_none() {
-            ui.colored_label(colors().warning, "Gardez au moins une section visible.");
+            ui.colored_label(colors().warning, tr("Gardez au moins une section visible."));
         }
     }
 }
@@ -134,10 +136,10 @@ impl App {
                 ui.separator();
                 ui.horizontal_wrapped(|ui| {
                     apply = ui
-                        .add_enabled(layout.first().is_some(), Button::new("Appliquer"))
+                        .add_enabled(layout.first().is_some(), Button::new(tr("Appliquer")))
                         .clicked();
-                    cancel = ui.button("Annuler").clicked();
-                    if ui.button("Par défaut").clicked() {
+                    cancel = ui.button(tr("Annuler")).clicked();
+                    if ui.button(tr("Par défaut")).clicked() {
                         layout = Layout::default();
                     }
                 });
@@ -151,7 +153,7 @@ impl App {
                 self.projects.select_section(first);
             }
             if let Err(e) = self.projects.persist() {
-                self.message = format!("Réglages non enregistrés — {e}");
+                self.message = say!("Réglages non enregistrés — {e}" => "Settings not saved — {e}");
             }
         } else if !cancel && !modal.should_close() {
             self.projects.options = Some(layout);

@@ -6,6 +6,7 @@ mod privileges;
 mod tests;
 mod ui;
 
+use crate::interface::say;
 use crate::{App, Tab, interface::tr, job::Job, timeline::TabId};
 use hexaforge_core::{Document, Snapshot};
 pub(crate) use inventory::Device;
@@ -43,12 +44,12 @@ fn resolve(devices: &[Device], name: &str) -> io::Result<Device> {
     let item = matching.next().ok_or_else(|| {
         io::Error::new(
             io::ErrorKind::NotFound,
-            format!("Aucun support ne correspond à « {name} »"),
+            say!("Aucun support ne correspond à « {name} »" => "No device matches “{name}”"),
         )
     })?;
     if matching.next().is_some() {
-        return Err(io::Error::other(format!(
-            "Plusieurs supports correspondent à « {name} » · précisez le nom ou l’identifiant du volume"
+        return Err(io::Error::other(say!(
+            "Plusieurs supports correspondent à « {name} » · précisez le nom ou l’identifiant du volume" => "Several devices match “{name}” · specify the volume name or identifier"
         )));
     }
     Ok(item.clone())
@@ -109,7 +110,7 @@ enum Finished {
 }
 
 fn parse_range(start: &str, count: &str, unit: u64, size: u64) -> io::Result<Range<u64>> {
-    let invalid = || io::Error::other("Plage d’image vide ou hors du support");
+    let invalid = || io::Error::other(tr("Plage d’image vide ou hors du support"));
     let offset = hexaforge_editor::number(start)?
         .checked_mul(unit)
         .ok_or_else(invalid)?;

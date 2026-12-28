@@ -1,6 +1,7 @@
 //! Decoding and inspection are local. Only a separate, explicit browser
 //! confirmation may pass the current numeric pair to the system opener.
 use super::*;
+use crate::interface::tr;
 use hexaforge_editor::inspector::{Kind, Number};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -236,7 +237,7 @@ impl Search {
                         if crate::documents::open_with_system(url.as_ref())? {
                             Ok(())
                         } else {
-                            Err(io::Error::other("Navigateur indisponible"))
+                            Err(io::Error::other(tr("Navigateur indisponible")))
                         }
                     }));
                     ui.ctx().request_repaint();

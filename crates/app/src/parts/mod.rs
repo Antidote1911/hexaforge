@@ -43,7 +43,7 @@ fn step(text: &str) -> io::Result<u64> {
     u64::try_from(n)
         .ok()
         .filter(|n| *n != 0)
-        .ok_or_else(|| io::Error::other("Taille de partie strictement positive attendue"))
+        .ok_or_else(|| io::Error::other(tr("Taille de partie strictement positive attendue")))
 }
 
 fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
@@ -286,7 +286,7 @@ impl Tool {
             let path = self.directory.clone();
             let input = self.source.clone();
             let snapshot = tab.doc.snapshot().clone();
-            self.start("Découpage", move |progress| {
+            self.start(tr("Découpage"), move |progress| {
                 let source = if let Some(input) = input {
                     input.check()?;
                     Snapshot::open_read_only(input.path)?
@@ -310,7 +310,7 @@ impl Tool {
 
     fn add(&mut self, paths: Vec<PathBuf>) -> io::Result<()> {
         if self.inputs.len() + paths.len() > files::MAX_PARTS {
-            return Err(io::Error::other("Limite de 10 000 fichiers par liste"));
+            return Err(io::Error::other(tr("Limite de 10 000 fichiers par liste")));
         }
         let new = paths
             .into_iter()
@@ -439,7 +439,7 @@ impl Tool {
         {
             let inputs = self.inputs.clone();
             let output = self.output.clone();
-            self.start("Recombinaison", move |progress| {
+            self.start(tr("Recombinaison"), move |progress| {
                 files::combine(&inputs, output, progress)
             });
         }

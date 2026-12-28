@@ -1,3 +1,4 @@
+use crate::interface::tr;
 use crate::{grid::Grid, job::Job};
 use hexaforge_core::{Document, records};
 use hexaforge_editor::Cursor;
@@ -90,7 +91,7 @@ impl Search {
                 .scope
                 .clone()
                 .or(selection)
-                .ok_or_else(|| io::Error::other("Sélectionnez une plage à examiner"))?;
+                .ok_or_else(|| io::Error::other(tr("Sélectionnez une plage à examiner")))?;
             self.scope = Some(range.clone());
             range
         } else {
@@ -103,9 +104,10 @@ impl Search {
         self.remember();
         let source = doc.snapshot().clone();
         let options = self.scan_options();
-        self.job = Some(Job::named("Recherche dans le document", move |progress| {
-            query.scan(&source, range, options, progress)
-        }));
+        self.job = Some(Job::named(
+            tr("Recherche dans le document"),
+            move |progress| query.scan(&source, range, options, progress),
+        ));
         Ok(())
     }
     pub fn scan_options(&self) -> hexaforge_search::Options {
@@ -184,7 +186,7 @@ impl Search {
             } else if self.options.wrap {
                 self.jump(cursor, if back { self.hits.len() - 1 } else { 0 });
             } else {
-                self.notice = Some("Fin du parcours");
+                self.notice = Some(tr("Fin du parcours"));
             }
         } else if self.options.from_cursor {
             self.seek(cursor, self.options.upwards, true);
@@ -223,9 +225,9 @@ impl Search {
             self.jump(cursor, if prev { n - 1 } else { 0 });
         } else {
             self.notice = Some(if prev {
-                "Début des résultats"
+                tr("Début des résultats")
             } else {
-                "Fin des résultats"
+                tr("Fin des résultats")
             });
         }
     }

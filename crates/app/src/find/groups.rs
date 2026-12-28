@@ -1,3 +1,4 @@
+use crate::interface::say;
 use crate::interface::tr;
 use crate::{
     addressing::Base,
@@ -84,12 +85,12 @@ impl Request {
                 base.display(r.start),
                 base.display(r.end - 1)
             ),
-            None if self.within => "Sélection actuelle".into(),
-            None => "Tout le document".into(),
+            None if self.within => tr("Sélection actuelle").into(),
+            None => tr("Tout le document").into(),
         };
         let order = if self.big { "BE" } else { "LE" };
-        format!(
-            "{scope} · {order} · alignement {} o",
+        say!(
+            "{scope} · {order} · alignement {} o" => "{scope} · {order} · alignment {} B",
             self.settings.alignment
         )
     }
@@ -223,12 +224,18 @@ impl Search {
         if ui
             .add_enabled(
                 kept || !full,
-                Button::new(if kept { "Conservé" } else { "Conserver" }),
+                Button::new(if kept {
+                    tr("Conservé")
+                } else {
+                    tr("Conserver")
+                }),
             )
-            .on_hover_text("Conserver les résultats dans un groupe pour ce document")
-            .on_disabled_hover_text(
+            .on_hover_text(tr(
+                "Conserver les résultats dans un groupe pour ce document",
+            ))
+            .on_disabled_hover_text(tr(
                 "Huit groupes conservés. Retirez un groupe pour en ajouter un autre.",
-            )
+            ))
             .clicked()
         {
             if kept {
@@ -254,15 +261,15 @@ impl Search {
                     ui.horizontal(|ui| {
                         if ui
                             .small_button("×")
-                            .on_hover_text("Oublier cette recherche")
+                            .on_hover_text(tr("Oublier cette recherche"))
                             .clicked()
                         {
                             remove = Some(i);
                         }
                         if ui
                             .add(Button::new(request.label()).truncate().frame(false))
-                            .on_hover_text(format!(
-                                "Relancer la recherche\n{}",
+                            .on_hover_text(say!(
+                                "Relancer la recherche\n{}" => "Run the search again\n{}",
                                 request.details(base)
                             ))
                             .clicked()
@@ -306,7 +313,7 @@ fn activate(t: &mut Tab, group: usize, rank: u64) {
     }
     t.clear_columns();
     t.search.jump(&mut t.cursor, rank);
-    t.reason = Some("Groupe de recherche");
+    t.reason = Some(tr("Groupe de recherche"));
 }
 
 // Count ranks at the boundaries so dense result sets cost the same as sparse ones.
@@ -388,7 +395,7 @@ pub(super) fn show(parent: &Ui, t: &mut Tab) {
     crate::secondary::tool(
         ctx,
         Id::unique(("find-groups", t.id)),
-        "Groupes de recherche",
+        tr("Groupes de recherche"),
         &mut open,
         parent.is_enabled(),
         |window| {
@@ -398,15 +405,17 @@ pub(super) fn show(parent: &Ui, t: &mut Tab) {
                 .min_width(400.)
         },
         |ui| {
-            ui.label(small(
+            ui.label(small(tr(
                 "Cliquez sur la carte pour rejoindre le résultat le plus proche.",
-            ));
-            ui.label(small(
+            )));
+            ui.label(small(tr(
                 "Les groupes sont retirés à la modification du document.",
-            ));
+            )));
             ui.separator();
             if t.search.groups.kept.is_empty() {
-                ui.label("Choisissez « Conserver » dans le panneau des occurrences.");
+                ui.label(tr(
+                    "Choisissez « Conserver » dans le panneau des occurrences.",
+                ));
             }
             ScrollArea::vertical().max_height(420.).show(ui, |ui| {
                 for (i, g) in t.search.groups.kept.iter_mut().enumerate() {
@@ -418,10 +427,10 @@ pub(super) fn show(parent: &Ui, t: &mut Tab) {
                         .show_header(ui, |ui| {
                             ui.color_edit_button_srgb(&mut g.color);
                             ui.checkbox(&mut g.visible, "")
-                                .on_hover_text("Surligner dans la grille");
+                                .on_hover_text(tr("Surligner dans la grille"));
                             if ui
                                 .small_button("×")
-                                .on_hover_text("Retirer le groupe")
+                                .on_hover_text(tr("Retirer le groupe"))
                                 .clicked()
                             {
                                 remove = Some(i);
@@ -429,7 +438,7 @@ pub(super) fn show(parent: &Ui, t: &mut Tab) {
                             ui.label(mono(format!("{} / {count}", g.index + 1), color));
                             if ui
                                 .add(Button::selectable(active, g.request.label()).truncate())
-                                .on_hover_text("Activer la recherche et sa liste d’occurrences")
+                                .on_hover_text(tr("Activer la recherche et sa liste d’occurrences"))
                                 .clicked()
                             {
                                 jump = Some((i, g.index));
@@ -441,13 +450,13 @@ pub(super) fn show(parent: &Ui, t: &mut Tab) {
                                 if count < g.hits.total() {
                                     ui.colored_label(
                                         colors().warning,
-                                        format!("Liste limitée sur {}", g.hits.total()),
+                                        say!("Liste limitée sur {}" => "List limited, {} in total", g.hits.total()),
                                     );
                                 }
-                                if ui.small_button("Préc.").clicked() {
+                                if ui.small_button(tr("Préc.")).clicked() {
                                     jump = Some((i, g.index.checked_sub(1).unwrap_or(count - 1)));
                                 }
-                                if ui.small_button("Suiv.").clicked() {
+                                if ui.small_button(tr("Suiv.")).clicked() {
                                     jump = Some((i, (g.index + 1) % count));
                                 }
                             });

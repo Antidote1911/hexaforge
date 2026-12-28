@@ -129,10 +129,10 @@ impl Tool {
         ui.label(tr("Utilisez des programmes de confiance. Ils s’exécutent avec vos droits. Aucune commande n’est mémorisée au redémarrage."));
         ui.add_space(6.);
         let draft = &mut self.draft;
-        line(ui, "Nom", &mut draft.name, tr("Nom de l’onglet"));
+        line(ui, tr("Nom"), &mut draft.name, tr("Nom de l’onglet"));
         line(
             ui,
-            "Programme commun",
+            tr("Programme commun"),
             &mut draft.program,
             tr("Facultatif · exécutable et arguments communs"),
         );

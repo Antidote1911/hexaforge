@@ -1,5 +1,11 @@
 # Notes de version
 
+## 0.1.1 · Interface et manuel en anglais
+
+- L’interface, les messages, l’aide des commandes et le manuel intégré sont traduits en anglais. Choisissez **English** dans **Fenêtre → Réglages des fenêtres…**, ou lancez HexaForge avec `--language en`. Le français reste la langue par défaut.
+- Les commandes sans interface suivent la langue enregistrée ou l’option `--language`.
+- HexaForge est publié sous licence GPL v3.
+
 ## 0.1.0 · Première version publique
 
 Cette première version regroupe l’édition de fichiers binaires, l’analyse de structures et la préparation de projets. Le manuel embarqué détaille les limites de chaque outil.

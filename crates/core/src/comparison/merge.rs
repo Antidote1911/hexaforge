@@ -1,5 +1,6 @@
 //! Three-way text merge. Lines retain their original terminators, so accepting
 //! one side verbatim also preserves CRLF and a missing final newline.
+use crate::language::tr;
 use similar::{Algorithm, DiffTag, capture_diff_slices_deadline};
 use std::{
     io,
@@ -55,13 +56,13 @@ struct Edit {
 
 fn lines(text: &str) -> io::Result<Vec<&str>> {
     if text.len() > MAX_SIZE || text.contains('\0') {
-        return Err(io::Error::other(
+        return Err(io::Error::other(tr(
             "Fusion réservée au texte de 1 Mio au maximum",
-        ));
+        )));
     }
     let out: Vec<_> = text.split_inclusive('\n').take(MAX_LINES + 1).collect();
     if out.len() > MAX_LINES {
-        return Err(io::Error::other("Fusion limitée à 32 768 lignes"));
+        return Err(io::Error::other(tr("Fusion limitée à 32 768 lignes")));
     }
     Ok(out)
 }
@@ -69,7 +70,7 @@ fn lines(text: &str) -> io::Result<Vec<&str>> {
 fn edits(base: &[&str], side: &[&str], local: bool, deadline: Instant) -> io::Result<Vec<Edit>> {
     let ops = capture_diff_slices_deadline(Algorithm::Myers, base, side, Some(deadline));
     if Instant::now() >= deadline {
-        return Err(io::Error::other("Comparaison des versions trop longue"));
+        return Err(io::Error::other(tr("Comparaison des versions trop longue")));
     }
     Ok(ops
         .into_iter()
@@ -159,19 +160,19 @@ impl Merge {
 
     pub fn resolve(&self, choices: &[Option<Choice>]) -> io::Result<String> {
         if choices.len() != self.changes.len() {
-            return Err(io::Error::other("Nombre de résolutions incorrect"));
+            return Err(io::Error::other(tr("Nombre de résolutions incorrect")));
         }
         let mut out = String::new();
         for (i, (block, choice)) in self.changes.iter().zip(choices).enumerate() {
             out.push_str(&self.context[i]);
             block.append(
-                choice.ok_or_else(|| io::Error::other("Conflit non résolu"))?,
+                choice.ok_or_else(|| io::Error::other(tr("Conflit non résolu")))?,
                 &mut out,
             );
         }
         out.push_str(self.context.last().unwrap());
         if out.len() > MAX_SIZE {
-            return Err(io::Error::other("Fusion supérieure à 1 Mio"));
+            return Err(io::Error::other(tr("Fusion supérieure à 1 Mio")));
         }
         Ok(out)
     }

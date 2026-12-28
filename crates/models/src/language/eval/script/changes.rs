@@ -2,6 +2,7 @@
 //! Only the touched ranges are compared, even for an insertion at byte zero
 //! in a multi-gigabyte document.
 use super::*;
+use hexaforge_core::language::tr;
 use hexaforge_core::{Document, PositionMap};
 use std::io;
 
@@ -166,7 +167,7 @@ impl Outcome {
     /// Apply all approved rows in one undoable edit, preserving untouched gaps.
     pub fn apply(&self, doc: &mut Document, label: &'static str) -> io::Result<()> {
         if !self.original.same_root(doc.snapshot()) {
-            return Err(io::Error::other("La cible du script a changé"));
+            return Err(io::Error::other(tr("La cible du script a changé")));
         }
         let (Some(first), Some(last)) = (self.changes.first(), self.changes.last()) else {
             return Ok(());
@@ -177,9 +178,9 @@ impl Outcome {
             None
         } else {
             if !doc.capabilities().resize {
-                return Err(io::Error::other(
+                return Err(io::Error::other(tr(
                     "Cette source ne peut pas changer de taille",
-                ));
+                )));
             }
             Some(self.moves.clone() as Arc<dyn PositionMap>)
         };

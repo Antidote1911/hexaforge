@@ -1,4 +1,6 @@
 use super::*;
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{App, job::Job, theme::*, widgets};
 use eframe::egui::*;
 use std::time::Duration;
@@ -16,7 +18,7 @@ pub(in crate::projects) struct Migration {
 impl Migration {
     pub(in crate::projects) fn read(archive: PathBuf) -> Self {
         let path = archive.clone();
-        let scan = Job::named("Lecture du projet ImHex", move |progress| {
+        let scan = Job::named(tr("Lecture du projet ImHex"), move |progress| {
             Plan::read(&path, progress)
         });
         Self {
@@ -30,7 +32,7 @@ impl Migration {
         if let Some(result) = Job::poll(&mut self.scan) {
             match result {
                 Ok(plan) => self.plan = Some(plan),
-                Err(e) => self.error = format!("Lecture impossible — {e}"),
+                Err(e) => self.error = say!("Lecture impossible — {e}" => "Unable to read — {e}"),
             }
         }
         if let Some(result) = Job::poll(&mut self.copy) {
@@ -48,12 +50,12 @@ impl Migration {
         if let Some(plan) = self.plan.clone()
             && let Some(dest) = crate::locations::Migration
                 .dialog()
-                .set_title("Choisir un dossier vide pour le projet migré")
+                .set_title(tr("Choisir un dossier vide pour le projet migré"))
                 .pick_folder()
         {
             self.error.clear();
             self.copy = Some(Job::blocking(
-                "Migration du projet ImHex",
+                tr("Migration du projet ImHex"),
                 move |progress| plan.write(&dest, progress),
             ));
         }
@@ -75,7 +77,7 @@ fn table(ui: &mut Ui, id: &str, body: impl FnOnce(&mut Ui)) {
 }
 
 fn preview(ui: &mut Ui, plan: &mut Plan) {
-    ui.label("Cochez les fichiers à copier depuis le disque. Vérifiez les chemins indiqués dans l’archive.");
+    ui.label(tr("Cochez les fichiers à copier depuis le disque. Vérifiez les chemins indiqués dans l’archive."));
     table(ui, "legacy-sources", |ui| {
         for (i, source) in plan.sources.iter_mut().enumerate() {
             if i != 0 {
@@ -90,16 +92,18 @@ fn preview(ui: &mut Ui, plan: &mut Plan) {
                             Checkbox::new(&mut source.selected, title),
                         );
                         ui.label(mono(format!("0x{:08X}", source.base), colors().value))
-                            .on_hover_text("Adresse de base");
+                            .on_hover_text(tr("Adresse de base"));
                     } else {
                         ui.strong(title);
                     }
-                    ui.label(small(format!("Annexes  {}", source.assets.len())));
+                    ui.label(small(
+                        say!("Annexes  {}" => "Attachments  {}", source.assets.len()),
+                    ));
                     if source.assets.contains_key("patches.json") {
-                        ui.label(small("Correctifs inclus"));
+                        ui.label(small(tr("Correctifs inclus")));
                     }
                     if source.issue.is_none()
-                        && ui.small_button("Relocaliser…").clicked()
+                        && ui.small_button(tr("Relocaliser…")).clicked()
                         && let Some(path) = crate::locations::Locate.dialog().pick_file()
                     {
                         source.path = Some(path);
@@ -114,7 +118,7 @@ fn preview(ui: &mut Ui, plan: &mut Plan) {
                         source
                             .issue
                             .as_deref()
-                            .unwrap_or("Indiquez le fichier à utiliser."),
+                            .unwrap_or(tr("Indiquez le fichier à utiliser.")),
                     );
                 }
             });
@@ -122,22 +126,24 @@ fn preview(ui: &mut Ui, plan: &mut Plan) {
     });
     let selected = plan.sources.iter().filter(|s| s.selected).count();
     ui.horizontal_wrapped(|ui| {
-        ui.strong(format!(
-            "Fichiers à copier   {selected} / {}",
+        ui.strong(say!(
+            "Fichiers à copier   {selected} / {}" => "Files to copy   {selected} / {}",
             plan.sources.len()
         ));
-        ui.label(small("Les correctifs s’appliquent aux copies uniquement."));
+        ui.label(small(tr(
+            "Les correctifs s’appliquent aux copies uniquement.",
+        )));
     });
-    ui.label(small(
+    ui.label(small(tr(
         "Le dossier vide recevra le projet, les annexes d’origine et le rapport migration.txt.",
-    ));
+    )));
 }
 
 fn summary(ui: &mut Ui, report: &Report) {
     ui.add(Label::new(mono(report.project.display().to_string(), colors().accent)).wrap());
     let warnings = report.lines.iter().filter(|(warn, _)| *warn).count();
-    ui.strong(format!(
-        "Fichiers copiés   {} / {}      ·      Sources à vérifier   {warnings}",
+    ui.strong(say!(
+        "Fichiers copiés   {} / {}      ·      Sources à vérifier   {warnings}" => "Files copied   {} / {}      ·      Sources to check   {warnings}",
         report.copied,
         report.lines.len()
     ));
@@ -153,7 +159,7 @@ fn summary(ui: &mut Ui, report: &Report) {
             }
         }
     });
-    ui.label(small("Le rapport migration.txt est disponible dans le projet. Les annexes restent dans leur format d’origine."));
+    ui.label(small(tr("Le rapport migration.txt est disponible dans le projet. Les annexes restent dans leur format d’origine.")));
 }
 
 impl App {
@@ -168,22 +174,22 @@ impl App {
         let modal = crate::secondary::modal(
             ctx,
             Id::unique("legacy-migration"),
-            "Migration du projet",
+            tr("Migration du projet"),
             |ui| {
                 ui.set_width((ctx.content_rect().width() - 72.).clamp(280., 700.));
                 ui.heading(if m.report.is_some() {
-                    "Migration terminée"
+                    tr("Migration terminée")
                 } else {
-                    "Migrer un projet ImHex"
+                    tr("Migrer un projet ImHex")
                 });
                 let path = m.archive.display().to_string();
                 ui.add(Label::new(small(&path)).truncate())
                     .on_hover_text(path);
                 ui.separator();
                 if let Some(job) = &m.scan {
-                    ui.horizontal(|ui| widgets::progress(ui, "Lecture de l’archive", job));
+                    ui.horizontal(|ui| widgets::progress(ui, tr("Lecture de l’archive"), job));
                 } else if let Some(job) = &m.copy {
-                    ui.horizontal(|ui| widgets::progress(ui, "Copie et correctifs", job));
+                    ui.horizontal(|ui| widgets::progress(ui, tr("Copie et correctifs"), job));
                 } else if let Some(plan) = &mut m.plan {
                     preview(ui, plan);
                 } else if let Some(report) = &m.report {
@@ -197,11 +203,11 @@ impl App {
                 } else {
                     ui.separator();
                     ui.horizontal_wrapped(|ui| {
-                        close = ui.button("Fermer").clicked();
+                        close = ui.button(tr("Fermer")).clicked();
                         if m.plan.is_some() {
-                            choose = ui.button("Choisir un dossier vide…").clicked();
+                            choose = ui.button(tr("Choisir un dossier vide…")).clicked();
                         } else if m.report.is_some() {
-                            open = ui.button("Ouvrir le projet migré").clicked();
+                            open = ui.button(tr("Ouvrir le projet migré")).clicked();
                         }
                     });
                 }

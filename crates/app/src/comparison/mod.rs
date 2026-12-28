@@ -1,5 +1,6 @@
 mod panel;
 mod visual;
+use crate::interface::tr;
 use crate::{Tab, job::Job, timeline::TabId};
 use hexaforge_core::{
     Snapshot,
@@ -43,7 +44,7 @@ impl Side {
         let end = start
             .checked_add(number(&self.len)?)
             .filter(|&v| v <= t.doc.len())
-            .ok_or_else(|| io::Error::other("Plage hors du document"))?;
+            .ok_or_else(|| io::Error::other(tr("Plage hors du document")))?;
         Ok(start..end)
     }
 }
@@ -92,7 +93,7 @@ impl Comparison {
         }
         let left = self.prepare(tabs, active);
         if left == active {
-            self.notice = "Définissez deux plages ou ouvrez un second document.".into();
+            self.notice = tr("Définissez deux plages ou ouvrez un second document.").into();
             return Ok(());
         }
         self.start(tabs, true)
@@ -108,12 +109,12 @@ impl Comparison {
     }
     fn indices(&self, tabs: &[Tab]) -> io::Result<[usize; 2]> {
         let Some(sides) = self.sides.as_ref() else {
-            return Err(io::Error::other("Ouvrez une comparaison"));
+            return Err(io::Error::other(tr("Ouvrez une comparaison")));
         };
         let find = |s: &Side| {
             tabs.iter()
                 .position(|t| t.id == s.id)
-                .ok_or_else(|| io::Error::other("Une source de la comparaison a été fermée"))
+                .ok_or_else(|| io::Error::other(tr("Une source de la comparaison a été fermée")))
         };
         Ok([find(&sides[0])?, find(&sides[1])?])
     }
@@ -144,9 +145,10 @@ impl Comparison {
             .range(&tabs[b])
             .map_err(|e| io::Error::other(format!("B — {e}")))?;
         let options = self.options;
-        self.job = Some(Job::named("Comparaison de documents", move |progress| {
-            comparison::compare((&left, ra), (&right, rb), options, progress)
-        }));
+        self.job = Some(Job::named(
+            tr("Comparaison de documents"),
+            move |progress| comparison::compare((&left, ra), (&right, rb), options, progress),
+        ));
         Ok(())
     }
     fn rank(&self) -> usize {
@@ -182,7 +184,7 @@ impl Comparison {
             self.current = None;
             self.sources = Some(pair.map(|i| tabs[i].doc.snapshot().clone()));
             self.pending = Some(Instant::now() + Duration::from_millis(220));
-            self.notice = "Actualisation…".into();
+            self.notice = tr("Actualisation…").into();
         }
         if self.pending.is_some_and(|at| Instant::now() >= at) {
             self.start(tabs, false)?;
@@ -213,7 +215,7 @@ impl Comparison {
         for (k, (i, r)) in [(a, &row.a), (b, &row.b)].into_iter().enumerate() {
             if a != b || side == k {
                 tabs[i].cursor.select(r.clone());
-                tabs[i].reason = Some("Comparaison");
+                tabs[i].reason = Some(tr("Comparaison"));
             }
         }
         self.current = Some(index);
@@ -253,15 +255,15 @@ impl Comparison {
         target: usize,
     ) -> io::Result<[Range<u64>; 2]> {
         if !self.fresh(tabs, pair) {
-            return Err(io::Error::other("Comparaison périmée"));
+            return Err(io::Error::other(tr("Comparaison périmée")));
         }
         let row = self
             .row()
             .filter(|r| r.kind != Kind::Equal)
-            .ok_or_else(|| io::Error::other("Choisissez une différence"))?;
+            .ok_or_else(|| io::Error::other(tr("Choisissez une différence")))?;
         let dst = &tabs[pair[target]];
         if dst.save.is_some() {
-            return Err(io::Error::other("Opération en cours"));
+            return Err(io::Error::other(tr("Opération en cours")));
         }
         let ranges = [row.a.clone(), row.b.clone()];
         let [from, to] = [ranges[1 - target].clone(), ranges[target].clone()];
@@ -274,9 +276,9 @@ impl Comparison {
             .subrange(from.clone())?
             .has_gaps()
         {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "La plage source contient des adresses non mappées",
-            ));
+            )));
         }
         Ok([from, to])
     }
@@ -301,9 +303,9 @@ impl Comparison {
             } else if to.end <= r.start {
                 s.set(shift(r.start)..shift(r.end));
             } else if to.start < r.end && delta != 0 {
-                return Err(io::Error::other(
+                return Err(io::Error::other(tr(
                     "Redimensionnement impossible sur ces plages superposées",
-                ));
+                )));
             }
         }
         dst.doc.replace_snapshot(
@@ -320,7 +322,7 @@ impl Comparison {
         self.saved_scopes
             .push((dst.id, dst.doc.revision(), sides.clone()));
         dst.cursor.select(to.start..to.start + size);
-        dst.reason = Some("Fusion");
+        dst.reason = Some(tr("Fusion"));
         dst.invalidate();
         self.refresh(tabs, pair)?;
         Ok(pair[target])

@@ -1,3 +1,5 @@
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{Tab, job::Job, theme::*, timeline::TabId};
 use eframe::egui::*;
 use hexaforge_core::Snapshot;
@@ -39,7 +41,7 @@ fn load(path: PathBuf) -> io::Result<Table> {
         .take(LIMIT + 1)
         .read_to_string(&mut buffer)?;
     if buffer.len() as u64 > LIMIT {
-        return Err(io::Error::other("Table de plus de 8 Mio"));
+        return Err(io::Error::other(tr("Table de plus de 8 Mio")));
     }
     let mut table = Table::parse(&buffer)?;
     if table.name.is_empty() {
@@ -85,12 +87,14 @@ impl Decoded {
     pub fn choose(&mut self) {
         if let Some(path) = crate::locations::Thingy
             .dialog()
-            .add_filter("Table Thingy", &["tbl"])
-            .add_filter("Tous les fichiers", &["*"])
+            .add_filter(tr("Table Thingy"), &["tbl"])
+            .add_filter(tr("Tous les fichiers"), &["*"])
             .pick_file()
         {
             self.visible = true;
-            self.loading = Some(Job::named("Chargement de la table", move |_| load(path)));
+            self.loading = Some(Job::named(tr("Chargement de la table"), move |_| {
+                load(path)
+            }));
         }
     }
     fn content(&mut self, ui: &mut Ui, t: &Tab) {
@@ -122,9 +126,9 @@ impl Decoded {
         let before = (self.encoding, self.custom);
         ui.horizontal_wrapped(|ui| {
             let label = if self.custom {
-                "Table .tbl"
+                tr("Table .tbl")
             } else {
-                self.encoding.name()
+                tr(self.encoding.name())
             };
             crate::encodings::chooser("decode-format", 163., label).show_ui(ui, |ui| {
                 let current = (!self.custom).then_some(self.encoding);
@@ -140,17 +144,17 @@ impl Decoded {
                     ui.close();
                 }
             });
-            if ui.button("Charger une table…").clicked() {
+            if ui.button(tr("Charger une table…")).clicked() {
                 self.choose();
             }
-            ui.checkbox(&mut self.show_controls, "Afficher les contrôles");
+            ui.checkbox(&mut self.show_controls, tr("Afficher les contrôles"));
         });
         if before != (self.encoding, self.custom) {
             self.reset();
             ui.ctx().request_repaint();
         }
         if self.loading.is_some() {
-            ui.label(small("Lecture de la table…"));
+            ui.label(small(tr("Lecture de la table…")));
             ui.ctx().request_repaint_after(Duration::from_millis(32));
             return;
         }
@@ -165,20 +169,20 @@ impl Decoded {
         {
             ui.horizontal_wrapped(|ui| {
                 ui.label(RichText::new(&table.name).color(colors().value).strong());
-                ui.label(small(format!("{} entrées", table.entries())));
+                ui.label(small(say!("{} entrées" => "{} entries", table.entries())));
             });
         }
         if range.is_empty() {
-            ui.label(small(
+            ui.label(small(tr(
                 "Sélectionnez des octets ou placez le curseur avant la fin du document.",
-            ));
+            )));
             return;
         }
         ui.horizontal_wrapped(|ui| {
             ui.label(small(if selection.is_some() {
-                "Sélection"
+                tr("Sélection")
             } else {
-                "Depuis le curseur"
+                tr("Depuis le curseur")
             }));
             ui.label(mono(
                 format!(
@@ -188,7 +192,9 @@ impl Decoded {
                 ),
                 colors().accent,
             ));
-            ui.label(small(format!("{} octets", range.end - range.start)));
+            ui.label(small(
+                say!("{} octets" => "{} bytes", range.end - range.start),
+            ));
         });
         if self.page.is_none() {
             let r = self.offset..range.end;
@@ -225,24 +231,25 @@ impl Decoded {
         let mut go = None;
         ui.horizontal_wrapped(|ui| {
             if ui
-                .add_enabled(!self.previous.is_empty(), Button::new("Précédente"))
+                .add_enabled(!self.previous.is_empty(), Button::new(tr("Précédente")))
                 .clicked()
             {
                 go = Some(false);
             }
             ui.label(small(format!("Page {}", self.previous.len() + 1)));
             if ui
-                .add_enabled(page.end < range.end, Button::new("Suivante"))
+                .add_enabled(page.end < range.end, Button::new(tr("Suivante")))
                 .clicked()
             {
                 go = Some(true);
             }
-            if ui.button("Copier la page").clicked() {
+            if ui.button(tr("Copier la page")).clicked() {
                 ui.ctx().copy_text(text.clone());
             }
             if page.unmapped > 0 {
                 ui.label(
-                    RichText::new(format!("{} inconnus", page.unmapped)).color(colors().warning),
+                    RichText::new(say!("{} inconnus" => "{} unknown", page.unmapped))
+                        .color(colors().warning),
                 );
             }
         });
@@ -265,8 +272,8 @@ impl Decoded {
                         );
                     });
             });
-        ui.label(small(format!(
-            "Page de {} octets   ·   {} séquences   ·   Début 0x{:X}",
+        ui.label(small(say!(
+            "Page de {} octets   ·   {} séquences   ·   Début 0x{:X}" => "{}-byte page   ·   {} sequences   ·   Start 0x{:X}",
             page.end - self.offset,
             page.units,
             t.base.display(self.offset)

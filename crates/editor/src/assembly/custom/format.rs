@@ -1,6 +1,8 @@
 //! No scripting or general-purpose format strings. Numeric expressions consist
 //! of sums of products of named fields, constants and the displayed address.
 use super::{Slots, Tables};
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 use std::sync::Arc;
 type Result<T> = std::result::Result<T, String>;
 
@@ -18,7 +20,7 @@ fn slot(key: &str, widths: &Slots) -> Result<usize> {
     {
         return Ok(*b as usize);
     }
-    Err(format!("champ « {key} » absent du masque"))
+    Err(say!("champ « {key} » absent du masque" => "field “{key}” missing from the mask"))
 }
 
 #[derive(Debug)]
@@ -27,7 +29,7 @@ pub(super) struct Expression(Vec<Vec<Atom>>);
 impl Expression {
     pub(super) fn parse(text: &str, widths: &Slots) -> Result<Self> {
         if text.len() > 128 {
-            return Err("expression trop longue".into());
+            return Err(tr("expression trop longue").into());
         }
         let mut terms = Vec::new();
         for sum in text.split('+') {
@@ -40,7 +42,7 @@ impl Expression {
                 } else if let Ok(n) = crate::number(value) {
                     Atom::Constant(n)
                 } else {
-                    return Err(format!("expression « {text} » non prise en charge"));
+                    return Err(say!("expression « {text} » non prise en charge" => "unsupported expression “{text}”"));
                 });
             }
             terms.push(factors);
@@ -72,25 +74,31 @@ impl Operand {
     fn parse(source: &str, widths: &Slots, tables: &Tables) -> Result<Self> {
         if let Some((name, index)) = source.split_once('[') {
             let id = slot(
-                index.strip_suffix(']').ok_or("crochet fermant attendu")?,
+                index
+                    .strip_suffix(']')
+                    .ok_or(tr("crochet fermant attendu"))?,
                 widths,
             )?;
             let rows = tables
                 .get(name)
-                .ok_or_else(|| format!("table « {name} » inconnue"))?;
+                .ok_or_else(|| say!("table « {name} » inconnue" => "unknown table “{name}”"))?;
             if (1u128 << widths[id]) > rows.len() as u128 {
-                return Err(format!("table « {name} » trop courte pour ce champ"));
+                return Err(
+                    say!("table « {name} » trop courte pour ce champ" => "table “{name}” is too short for this field"),
+                );
             }
             return Ok(Self::Table(rows.clone(), id));
         }
         let (expr, style) = source.split_once(':').unwrap_or((source, "d"));
         let Some((&base, width)) = style.as_bytes().split_last() else {
-            return Err("format numérique absent".into());
+            return Err(tr("format numérique absent").into());
         };
         if !matches!(base, b'd' | b'x' | b'X' | b'b' | b'o')
             || (!width.is_empty() && (width[0] != b'0' || !width.iter().all(u8::is_ascii_digit)))
         {
-            return Err(format!("format « {style} » non pris en charge"));
+            return Err(
+                say!("format « {style} » non pris en charge" => "unsupported format “{style}”"),
+            );
         }
         let width = if width.is_empty() {
             0
@@ -99,7 +107,7 @@ impl Operand {
                 .parse::<usize>()
                 .ok()
                 .filter(|&n| n <= 64)
-                .ok_or("largeur supérieure à 64")?
+                .ok_or(tr("largeur supérieure à 64"))?
         };
         Ok(Self::Number(Expression::parse(expr, widths)?, base, width))
     }
@@ -112,7 +120,7 @@ impl Operand {
             Self::Number(expr, style, width) => {
                 let value = expr
                     .eval(address, values)
-                    .ok_or("valeur hors des limites de 64 bits")?;
+                    .ok_or(tr("valeur hors des limites de 64 bits"))?;
                 match style {
                     b'X' => write!(out, "{value:0width$X}"),
                     b'x' => write!(out, "{value:0width$x}"),
@@ -143,15 +151,15 @@ pub(super) fn parse(source: &str, widths: &Slots, tables: &Tables) -> Result<Vec
                     match chars.next() {
                         Some('}') => break,
                         Some(ch) => key.push(ch),
-                        None => return Err("accolade fermante attendue".into()),
+                        None => return Err(tr("accolade fermante attendue").into()),
                     }
                 }
                 result.push(Operand::parse(&key, widths, tables)?);
                 if result.len() > 32 {
-                    return Err("trop de champs de format".into());
+                    return Err(tr("trop de champs de format").into());
                 }
             }
-            '}' => return Err("accolade fermante inattendue".into()),
+            '}' => return Err(tr("accolade fermante inattendue").into()),
             _ => literal.push(c),
         }
     }

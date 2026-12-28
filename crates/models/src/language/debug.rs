@@ -3,6 +3,8 @@ use super::{
     Budget, Error, Language, Result, arithmetic,
     parse::{self, Value},
 };
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 use std::{collections::BTreeMap, time::Instant};
 
 pub const MAX_EXPRESSION: usize = 256;
@@ -37,7 +39,7 @@ impl Frame {
     pub fn evaluate(&self, source: &str) -> Result<i128> {
         let line = self.location.line;
         if source.chars().count() > MAX_EXPRESSION {
-            return Err(Error::new(line, "Expression limitée à 256 caractères"));
+            return Err(Error::new(line, tr("Expression limitée à 256 caractères")));
         }
         let mut budget = Budget {
             consent: None,
@@ -98,7 +100,7 @@ impl Frame {
         let line = self.location.line;
         let lookup = |name: &str| {
             self.lookup(name).ok_or_else(|| {
-                Error::new(line, format!("Entier indisponible à cet arrêt · {name}"))
+                Error::new(line, say!("Entier indisponible à cet arrêt · {name}" => "Integer unavailable at this stop · {name}"))
             })
         };
         match expr {
@@ -121,10 +123,10 @@ impl Frame {
             }
             Value::Call(..) | Value::Member(..) => Err(Error::new(
                 line,
-                "Les appels de fonctions sont désactivés dans les expressions surveillées",
+                tr("Les appels de fonctions sont désactivés dans les expressions surveillées"),
             )),
             Value::Literal(..) | Value::Text(..) | Value::Real(_) => {
-                Err(Error::new(line, "Expression entière attendue"))
+                Err(Error::new(line, tr("Expression entière attendue")))
             }
         }
     }

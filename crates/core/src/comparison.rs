@@ -1,6 +1,8 @@
 //! Comparaison incrémentale de deux plages. Les adresses restent propres à chaque source.
 pub mod merge;
 use crate::Snapshot;
+use crate::language::tr;
+use crate::say;
 use similar::{Algorithm, DiffTag, capture_diff_slices};
 use std::{io, ops::Range};
 
@@ -84,8 +86,8 @@ impl Builder {
         }
         let i = self.out.rows.len();
         if i >= self.options.max_rows {
-            return Err(io::Error::other(format!(
-                "Limite de {i} lignes dépassée. Réduisez les plages ou augmentez la limite."
+            return Err(io::Error::other(say!(
+                "Limite de {i} lignes dépassée. Réduisez les plages ou augmentez la limite." => "Limit of {i} rows exceeded. Reduce the ranges or raise the limit."
             )));
         }
         if !equal {
@@ -212,7 +214,7 @@ pub fn compare(
         || options.quick_match > options.window
         || !(1..=1_000_000).contains(&options.max_rows)
     {
-        return Err(io::Error::other("Paramètres de comparaison invalides"));
+        return Err(io::Error::other(tr("Paramètres de comparaison invalides")));
     }
     let mut builder = Builder {
         out: Report::default(),
@@ -233,7 +235,7 @@ pub fn compare(
         ) {
             return Err(io::Error::new(
                 io::ErrorKind::Interrupted,
-                "Comparaison interrompue",
+                tr("Comparaison interrompue"),
             ));
         }
         if l == 0 || r == 0 {

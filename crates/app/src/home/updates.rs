@@ -80,12 +80,12 @@ enum Status {
 impl Feed {
     fn normalized(mut self) -> io::Result<Self> {
         if self.releases.len() > 100 {
-            return Err(io::Error::other("Trop de versions dans la réponse"));
+            return Err(io::Error::other(tr("Trop de versions dans la réponse")));
         }
         let input = self.releases.len();
         self.releases.retain(|r| r.version().is_some());
         if input > 0 && self.releases.is_empty() {
-            return Err(io::Error::other("Aucune étiquette de version reconnue"));
+            return Err(io::Error::other(tr("Aucune étiquette de version reconnue")));
         }
         self.releases.sort_by(|a, b| {
             b.version()
@@ -115,7 +115,7 @@ impl Feed {
         let mut bytes = vec![];
         File::open(path)?.take(LIMIT + 1).read_to_end(&mut bytes)?;
         if bytes.len() as u64 > LIMIT {
-            return Err(io::Error::other("Copie des versions trop grande"));
+            return Err(io::Error::other(tr("Copie des versions trop grande")));
         }
         serde_json::from_slice::<Self>(&bytes)?.normalized()
     }
@@ -130,7 +130,7 @@ fn check(path: &Path, download: impl FnOnce(&str, u64) -> io::Result<Vec<u8>>) -
     .normalized()?;
     let encoded = serde_json::to_vec(&feed)?;
     if encoded.len() as u64 > LIMIT {
-        return Err(io::Error::other("Liste des versions trop grande"));
+        return Err(io::Error::other(tr("Liste des versions trop grande")));
     }
     config::write_atomic(path, |out| {
         use io::Write as _;
@@ -172,7 +172,7 @@ impl Updates {
         let root = self
             .root
             .as_ref()
-            .ok_or_else(|| io::Error::other("Profil absent"))?;
+            .ok_or_else(|| io::Error::other(tr("Profil absent")))?;
         config::save(&root.join(PREFERENCES), &prefs)?;
         if prefs.development != self.prefs.development {
             self.selected = 0;

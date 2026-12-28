@@ -1,4 +1,6 @@
 use super::*;
+use crate::interface::say;
+use crate::interface::tr;
 
 macro_rules! dialogs {
     ($($kind:ident => $name:literal),+ $(,)?) => {
@@ -8,7 +10,7 @@ macro_rules! dialogs {
         impl Kind {
             pub const ALL: &'static [Self] = &[$(Self::$kind),+];
             pub fn label(self) -> &'static str {
-                match self { $(Self::$kind => $name),+ }
+                match self { $(Self::$kind => tr($name)),+ }
             }
         }
     };
@@ -115,7 +117,7 @@ impl Kind {
             {
                 s.context.last.insert(self, folder.to_owned());
                 if let Err(e) = super::save_last(&s.context.last) {
-                    s.context.error = Some(format!("Dernier dossier non enregistré — {e}"));
+                    s.context.error = Some(say!("Dernier dossier non enregistré — {e}" => "Last folder not saved — {e}"));
                 }
             }
         });

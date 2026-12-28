@@ -1,5 +1,7 @@
 //! Static 010 #link inventory and fixed bindings. No path or symbol lookup.
 use super::{Budget, Error, Instant, Language, Limits, MAX_SOURCE, Result, include, parse};
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 use serde::Serialize;
 use std::{
     env::consts::{ARCH, OS},
@@ -100,8 +102,8 @@ fn library_note(name: &str, os: &str) -> Option<String> {
     if !name.contains('.') || name.ends_with(expected) || (os == "linux" && name.contains(".so.")) {
         return None;
     }
-    Some(format!(
-        "Extension à vérifier pour {os} · {expected} attendu"
+    Some(say!(
+        "Extension à vérifier pour {os} · {expected} attendu" => "Check the extension for {os} · expected {expected}"
     ))
 }
 
@@ -146,16 +148,17 @@ fn type_notes(program: &parse::Program, field: &str, result: bool, notes: &mut V
         || text && !compound
         || result && matches!(ty.as_str(), "void" | "char[]" | "wchar_t[]"))
     {
-        notes.push(format!("Type hors du profil documenté · {field}"));
+        notes.push(say!("Type hors du profil documenté · {field}" => "Type outside the documented profile · {field}"));
     }
     if matches!(ty.as_str(), "wchar_t" | "wstring" | "wchar_t[]") {
-        notes.push("Unités de 16 bits à vérifier côté bibliothèque".into());
+        notes.push(tr("Unités de 16 bits à vérifier côté bibliothèque").into());
     }
     if result && (text || ty.ends_with("[]")) {
-        notes.push("Retour de chaîne terminé par zéro à copier".into());
+        notes.push(tr("Retour de chaîne terminé par zéro à copier").into());
     }
     if !result && compound {
-        notes.push(format!("Argument par adresse · {field}"));
+        notes
+            .push(say!("Argument par adresse · {field}" => "Argument passed by address · {field}"));
     }
 }
 
@@ -163,7 +166,7 @@ fn type_notes(program: &parse::Program, field: &str, result: bool, notes: &mut V
 /// line map. Default expressions are parsed, never evaluated.
 pub fn inspect(source: &include::Expanded, script: bool) -> Result<Inventory> {
     if source.code.len() > MAX_SOURCE {
-        return Err(Error::new(1, "Source 010 trop longue"));
+        return Err(Error::new(1, tr("Source 010 trop longue")));
     }
     let mut budget = Budget {
         consent: None,
@@ -192,7 +195,7 @@ pub fn inspect(source: &include::Expanded, script: bool) -> Result<Inventory> {
             notes.push(note);
         }
         if super::api::supported(name) || script && super::api::script_profile(name).is_some() {
-            notes.push("Ce nom désigne aussi une fonction intégrée".into());
+            notes.push(tr("Ce nom désigne aussi une fonction intégrée").into());
         }
         type_notes(&program, &f.result, true, &mut notes);
         for param in &f.parameters {

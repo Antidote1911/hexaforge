@@ -1,3 +1,5 @@
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{App, Tab, addressing::Base, bookmarks::ReportMark, tab::hex_string, theme::*};
 use eframe::egui::*;
 use hexaforge_core::{Snapshot, patch};
@@ -29,40 +31,46 @@ impl Options {
         }
     }
     pub fn show(&mut self, ui: &mut Ui, t: &Tab) -> bool {
-        ui.heading("Exporter un rapport Markdown");
+        ui.heading(tr("Exporter un rapport Markdown"));
         ui.add_space(6.);
         ui.horizontal_wrapped(|ui| {
             ui.label(mono(t.title(), colors().accent));
-            ui.label(small(format!(
-                "{} octets   ·   Révision {}",
+            ui.label(small(say!(
+                "{} octets   ·   Révision {}" => "{} bytes   ·   Revision {}",
                 t.doc.len(),
                 t.doc.revision()
             )));
         });
         ui.separator();
-        ui.label("Le rapport indique la source, la taille et la base d’adresse.");
+        ui.label(tr(
+            "Le rapport indique la source, la taille et la base d’adresse.",
+        ));
         ui.add_enabled(
             t.source_path().is_some(),
-            Checkbox::new(&mut self.path, "Ajouter le chemin complet"),
+            Checkbox::new(&mut self.path, tr("Ajouter le chemin complet")),
         );
         let changes = t.doc.dirty() || t.mapping.is_some();
         let kind = if t.mapping.is_some() {
-            "Régions de données mappées"
+            tr("Régions de données mappées")
         } else {
-            "Données superposées depuis l’enregistrement"
+            tr("Données superposées depuis l’enregistrement")
         };
         ui.add_enabled(changes, Checkbox::new(&mut self.changes, kind));
         ui.add_enabled_ui(self.changes && changes, |ui| {
             ui.horizontal_wrapped(|ui| {
-                ui.label("Aperçu par plage");
-                ui.add(DragValue::new(&mut self.width).range(1..=64).suffix(" o"));
-                ui.label(small("Jusqu’à 10 000 plages, puis bilan."));
+                ui.label(tr("Aperçu par plage"));
+                ui.add(
+                    DragValue::new(&mut self.width)
+                        .range(1..=64)
+                        .suffix(tr(" o")),
+                );
+                ui.label(small(tr("Jusqu’à 10 000 plages, puis bilan.")));
             });
         });
         let has_marks = t.book.for_report(t.cursor.pos).next().is_some();
         ui.add_enabled(
             has_marks,
-            Checkbox::new(&mut self.marks, "Signets visibles et notes"),
+            Checkbox::new(&mut self.marks, tr("Signets visibles et notes")),
         );
         let fields = t.structure.snapshot(t.doc.revision());
         ui.add_enabled(
@@ -70,25 +78,25 @@ impl Options {
             Checkbox::new(
                 &mut self.fields,
                 fields.map_or_else(
-                    || "Analyse structurée · aucun résultat à jour".into(),
-                    |r| format!("Champs, valeurs et commentaires · {}", r.model.label()),
+                    || tr("Analyse structurée · aucun résultat à jour").into(),
+                    |r| say!("Champs, valeurs et commentaires · {}" => "Fields, values and comments · {}", tr(r.model.label())),
                 ),
             ),
         );
         ui.add_space(5.);
-        ui.label(small(
+        ui.label(small(tr(
             "Les octets et les valeurs sélectionnés seront écrits en clair dans le rapport.",
-        ));
+        )));
         if !self.error.is_empty() {
             ui.colored_label(colors().warning, &self.error);
         }
         ui.separator();
         ui.horizontal(|ui| {
-            if ui.button("Annuler").clicked() {
+            if ui.button(tr("Annuler")).clicked() {
                 ui.close();
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                ui.add(Button::new("Enregistrer le rapport…").fill(colors().selection))
+                ui.add(Button::new(tr("Enregistrer le rapport…")).fill(colors().selection))
                     .clicked()
             })
             .inner
@@ -164,7 +172,10 @@ fn check(keep: bool) -> io::Result<()> {
     if keep {
         Ok(())
     } else {
-        Err(io::Error::new(io::ErrorKind::Interrupted, "Export annulé"))
+        Err(io::Error::new(
+            io::ErrorKind::Interrupted,
+            tr("Export annulé"),
+        ))
     }
 }
 
@@ -173,15 +184,15 @@ impl Plan {
         Self {
             title: t.title(),
             source: if let Some(m) = &t.mapping {
-                m.format.label()
+                tr(m.format.label())
             } else if t.section.is_some() {
-                "Vue de plage"
+                tr("Vue de plage")
             } else if t.doc.path().is_none() {
-                "Document en mémoire"
+                tr("Document en mémoire")
             } else if t.doc.following() {
-                "Fichier suivi en direct"
+                tr("Fichier suivi en direct")
             } else {
-                "Fichier local"
+                tr("Fichier local")
             },
             path: t
                 .source_path()
@@ -221,44 +232,66 @@ impl Plan {
         self.data.check_sources()?;
         writeln!(
             out,
-            "# Rapport HexaForge · {}\n\n## Source\n",
-            escape(&self.title)
+            "{}",
+            hexaforge_core::say!("# Rapport HexaForge · {}\n\n## Source\n" => "# HexaForge report · {}\n\n## Source\n",
+                escape(&self.title)
+            )
         )?;
         writeln!(out, "- Type · {}", self.source)?;
         if let Some(path) = &self.path {
-            writeln!(out, "- Chemin · {}", escape(path))?;
+            writeln!(
+                out,
+                "{}",
+                hexaforge_core::say!("- Chemin · {}" => "- Path · {}", escape(path))
+            )?;
         }
-        writeln!(out, "- Taille · {} octets", self.data.len())?;
-        writeln!(out, "- Adresse de base · `0x{:X}`", self.base.0)?;
         writeln!(
             out,
-            "- Ordre des octets · {}",
-            if self.big {
-                "Big endian"
-            } else {
-                "Little endian"
-            }
+            "{}",
+            hexaforge_core::say!("- Taille · {} octets" => "- Size · {} bytes", self.data.len())
         )?;
         writeln!(
             out,
-            "- Révision · {}{}",
-            self.revision,
-            if self.dirty {
-                " (modifications en mémoire)"
-            } else {
-                ""
-            }
+            "{}",
+            hexaforge_core::say!("- Adresse de base · `0x{:X}`" => "- Base address · `0x{:X}`", self.base.0)
+        )?;
+        writeln!(
+            out,
+            "{}",
+            hexaforge_core::say!("- Ordre des octets · {}" => "- Byte order · {}",
+                if self.big {
+                    "Big endian"
+                } else {
+                    "Little endian"
+                }
+            )
+        )?;
+        writeln!(
+            out,
+            "{}",
+            hexaforge_core::say!("- Révision · {}{}" => "- Revision · {}{}",
+                self.revision,
+                if self.dirty {
+                    tr(" (modifications en mémoire)")
+                } else {
+                    ""
+                }
+            )
         )?;
         if let Some(saved) = &self.saved {
             saved.check_sources()?;
             writeln!(
                 out,
-                "\n## Données superposées\n\nComparaison aux mêmes offsets physiques avec le dernier enregistrement. Les aperçus montrent au plus {} octets par plage.\n",
-                self.width
+                "{}",
+                hexaforge_core::say!("\n## Données superposées\n\nComparaison aux mêmes offsets physiques avec le dernier enregistrement. Les aperçus montrent au plus {} octets par plage.\n" => "\n## Overlaid data\n\nComparison with the last save at the same physical offsets. Previews show at most {} bytes per range.\n",
+                    self.width
+                )
             )?;
             writeln!(
                 out,
-                "| Adresse | Longueur | Avant | Maintenant |\n|---|---:|---|---|"
+                "{}",
+                hexaforge_core::say!("| Adresse | Longueur | Avant | Maintenant |\n|---|---:|---|---|" => "| Address | Length | Before | Now |\n|---|---:|---|---|"
+                )
             )?;
             let mut rows = 0u64;
             let mut bytes = 0u64;
@@ -284,17 +317,25 @@ impl Plan {
             )?;
             writeln!(
                 out,
-                "\n{rows} plage(s) différentes, {bytes} octet(s) concernés."
+                "{}",
+                hexaforge_core::say!("\n{rows} plage(s) différentes, {bytes} octet(s) concernés." => "\nDifferent ranges: {rows}, affected bytes: {bytes}."
+                )
             )?;
             if rows > 10000 {
-                writeln!(out, "\nSeules les 10 000 premières plages sont affichées.")?;
+                writeln!(
+                    out,
+                    "{}",
+                    hexaforge_core::say!("\nSeules les 10 000 premières plages sont affichées." => "\nOnly the first 10,000 ranges are shown.")
+                )?;
             }
             saved.check_sources()?;
         }
         if let Some(regions) = &self.regions {
             writeln!(
                 out,
-                "\n## Régions mappées\n\n| Adresse | Longueur | Aperçu |\n|---|---:|---|"
+                "{}",
+                hexaforge_core::say!("\n## Régions mappées\n\n| Adresse | Longueur | Aperçu |\n|---|---:|---|" => "\n## Mapped regions\n\n| Address | Length | Preview |\n|---|---:|---|"
+                )
             )?;
             for (i, span) in regions.iter().take(10000).enumerate() {
                 if i.is_multiple_of(32) {
@@ -310,15 +351,19 @@ impl Plan {
             }
             writeln!(
                 out,
-                "\n{} régions, {} affichées.",
-                regions.len(),
-                regions.len().min(10000)
+                "{}",
+                hexaforge_core::say!("\n{} régions, {} affichées." => "\n{} regions, {} shown.",
+                    regions.len(),
+                    regions.len().min(10000)
+                )
             )?;
         }
         if !self.marks.is_empty() {
             writeln!(
                 out,
-                "\n## Signets\n\n| Adresse | Taille | Nom | Type | Couleur | Note |\n|---|---:|---|---|---|---|"
+                "{}",
+                hexaforge_core::say!("\n## Signets\n\n| Adresse | Taille | Nom | Type | Couleur | Note |\n|---|---:|---|---|---|---|" => "\n## Bookmarks\n\n| Address | Size | Name | Type | Color | Note |\n|---|---:|---|---|---|---|"
+                )
             )?;
             for (i, m) in self.marks.iter().enumerate() {
                 if i.is_multiple_of(32) {
@@ -339,8 +384,10 @@ impl Plan {
         if let Some(report) = &self.fields {
             writeln!(
                 out,
-                "\n## Analyse structurée · {}\n\n| Adresse | Taille en bits | Champ | Type | Valeur | Commentaire | Diagnostic |\n|---|---:|---|---|---|---|---|",
-                escape(report.model.label())
+                "{}",
+                hexaforge_core::say!("\n## Analyse structurée · {}\n\n| Adresse | Taille en bits | Champ | Type | Valeur | Commentaire | Diagnostic |\n|---|---:|---|---|---|---|---|" => "\n## Structured analysis · {}\n\n| Address | Size in bits | Field | Type | Value | Comment | Diagnostic |\n|---|---:|---|---|---|---|---|",
+                    escape(tr(report.model.label()))
+                )
             )?;
             self.field(&report.root, out, &mut 0, progress)?;
         }

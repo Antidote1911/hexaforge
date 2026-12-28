@@ -1,4 +1,5 @@
 use capstone::{Endian, prelude::*};
+use hexaforge_core::language::tr;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Cpu {
@@ -15,12 +16,12 @@ impl Cpu {
     pub const PREVIEWS: [Self; 5] = [X86, X64, Arm, Thumb, Arm64];
     pub fn name(self) -> &'static str {
         match self {
-            X16 => "x86 16 bits",
-            X86 => "x86 32 bits",
-            X64 => "x86 64 bits",
-            Arm => "ARM 32 bits",
+            X16 => tr("x86 16 bits"),
+            X86 => tr("x86 32 bits"),
+            X64 => tr("x86 64 bits"),
+            Arm => tr("ARM 32 bits"),
             Thumb => "Thumb",
-            Arm64 => "ARM 64 bits",
+            Arm64 => tr("ARM 64 bits"),
         }
     }
     fn engine(self, big: bool, att: bool) -> capstone::CsResult<Capstone> {

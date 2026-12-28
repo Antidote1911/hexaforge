@@ -1,5 +1,7 @@
 use super::*;
 use crate::Control;
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 
 impl Field {
     fn protect(&mut self) {
@@ -33,7 +35,9 @@ impl Field {
         {
             return Err(Error::new(
                 line,
-                "Couleur attendue sur 3 ou 4 octets avec le même ordre de lecture et d’écriture",
+                tr(
+                    "Couleur attendue sur 3 ou 4 octets avec le même ordre de lecture et d’écriture",
+                ),
             ));
         }
         let mut offsets = [0; 4];
@@ -45,7 +49,10 @@ impl Field {
                     .iter()
                     .find(|f| f.name == map[i])
                     .ok_or_else(|| {
-                        Error::new(line, format!("Composante inconnue « {} »", map[i]))
+                        Error::new(
+                            line,
+                            say!("Composante inconnue « {} »" => "Unknown component “{}”", map[i]),
+                        )
                     })?
             } else {
                 &self.children[i]
@@ -57,12 +64,12 @@ impl Field {
             {
                 return Err(Error::new(
                     line,
-                    "Chaque composante de couleur doit occuper un octet entier",
+                    tr("Chaque composante de couleur doit occuper un octet entier"),
                 ));
             }
             let offset = (channel.range.start - self.range.start) as u8;
             if offsets[..i].contains(&offset) {
-                return Err(Error::new(line, "Composantes de couleur superposées"));
+                return Err(Error::new(line, tr("Composantes de couleur superposées")));
             }
             offsets[i] = offset;
             rgba[i] = channel.integer.unwrap() as u8;
@@ -131,7 +138,7 @@ impl Engine<'_, '_> {
         }
         Err(Error::new(
             d.line,
-            "Cycle ou profondeur excessive dans les alias",
+            tr("Cycle ou profondeur excessive dans les alias"),
         ))
     }
 
@@ -150,7 +157,7 @@ impl Engine<'_, '_> {
             && f.children.is_empty()
             && matches!(self.program.types.get(ty), Some(Definition::Group { .. }))
         {
-            f.diagnostic = Some("Structure ou union vide".into());
+            f.diagnostic = Some(tr("Structure ou union vide").into());
         }
         let width = f.range.end - f.range.start;
         let one_bit = f.bit_range.as_ref().is_some_and(|b| b.end - b.start == 1);
@@ -162,7 +169,7 @@ impl Engine<'_, '_> {
         {
             return Err(Error::new(
                 line,
-                "Les conversions de couleur nécessitent edit=color",
+                tr("Les conversions de couleur nécessitent edit=color"),
             ));
         }
         match edit {
@@ -171,19 +178,21 @@ impl Engine<'_, '_> {
                 let value = f
                     .integer
                     .filter(|_| f.bit_range.is_none() || one_bit)
-                    .ok_or_else(|| Error::new(line, "Une case attend un entier ou un seul bit"))?;
+                    .ok_or_else(|| {
+                        Error::new(line, tr("Une case attend un entier ou un seul bit"))
+                    })?;
                 f.control = Some(Control::Check(value != 0));
                 f.kind = None;
             }
             Some(Edit::Color) => f.set_color(style, line)?,
             Some(Edit::Flags) => {
                 let Some(Definition::Enum { names, .. }) = self.program.types.get(ty) else {
-                    return Err(Error::new(line, "edit=flags attend une énumération"));
+                    return Err(Error::new(line, tr("edit=flags attend une énumération")));
                 };
                 if names.is_empty() || names.len() > 128 {
                     return Err(Error::new(
                         line,
-                        "Une énumération de drapeaux doit contenir 1 à 128 entrées",
+                        tr("Une énumération de drapeaux doit contenir 1 à 128 entrées"),
                     ));
                 }
                 let bit_width = f
@@ -218,7 +227,9 @@ impl Engine<'_, '_> {
             let bits = u64::try_from(n)
                 .ok()
                 .filter(|v| *v <= mask)
-                .ok_or_else(|| Error::new(line, "Drapeau hors de la largeur de l’énumération"))?;
+                .ok_or_else(|| {
+                    Error::new(line, tr("Drapeau hors de la largeur de l’énumération"))
+                })?;
             if (bits == 0 && value == 0) || (bits != 0 && value & bits == bits) {
                 labels.push(label.as_str());
                 rest &= !bits;
@@ -226,7 +237,7 @@ impl Engine<'_, '_> {
         }
         let cost = labels.iter().map(|s| s.len() + 3).sum::<usize>();
         if cost > self.budget.limits.value_bytes.min(65536) {
-            return Err(Error::new(line, "Liste de drapeaux trop longue"));
+            return Err(Error::new(line, tr("Liste de drapeaux trop longue")));
         }
         self.budget.charge(line, cost + 32)?;
         let mut text = labels.join(" | ");

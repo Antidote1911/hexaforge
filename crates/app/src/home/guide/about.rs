@@ -1,4 +1,5 @@
 use super::*;
+use crate::interface::tr;
 use crate::{identify::Library, locations, text_view::tree};
 use std::path::Path;
 
@@ -50,8 +51,8 @@ fn folders(ui: &mut Ui, library: &Library) {
         path(ui, tr("Grammaires Tree-sitter"), &folder);
     }
     for (name, dirs) in [
-        ("Inclusions", locations::includes()),
-        ("Ressources", locations::resources()),
+        (tr("Inclusions"), locations::includes()),
+        (tr("Ressources"), locations::resources()),
     ] {
         ui.separator();
         if dirs.is_empty() {
@@ -115,11 +116,11 @@ impl About {
         ui.add_space(6.);
         ui.horizontal_wrapped(|ui| {
             for (section, name) in [
-                (Libraries, "Bibliothèques"),
+                (Libraries, tr("Bibliothèques")),
                 (Extensions, "Extensions"),
-                (Folders, "Dossiers"),
-                (Authors, "Contributeurs"),
-                (History, "Révisions"),
+                (Folders, tr("Dossiers")),
+                (Authors, tr("Contributeurs")),
+                (History, tr("Révisions")),
             ] {
                 if ui
                     .selectable_value(&mut self.section, section, tr(name))

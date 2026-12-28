@@ -29,7 +29,7 @@ fn preview(ui: &mut Ui, value: &Swatches) {
         .show(ui, |ui| {
             ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
-                ui.label(mono("ADRESSE", c.muted));
+                ui.label(mono(tr("ADRESSE"), c.muted));
                 ui.add_space(18.);
                 ui.label(mono("00 01 02 03 04 05 06 07   08 09 0A 0B", c.muted));
                 ui.add_space(6.);
@@ -75,9 +75,9 @@ fn choice(ui: &mut Ui, name: &str, palette: Swatches, value: &mut Swatches) -> R
     response
 }
 pub(crate) fn swatches(ui: &mut Ui, value: &mut Swatches) {
-    for (light, title) in [(false, "SOMBRES"), (true, "CLAIRS")] {
+    for (light, title) in [(false, tr("SOMBRES")), (true, tr("CLAIRS"))] {
         ui.horizontal_wrapped(|ui| {
-            caption(ui, title);
+            caption(ui, tr(title));
             for (name, palette) in THEMES {
                 let c = Colors::from(palette);
                 if c.light() != light {
@@ -90,7 +90,7 @@ pub(crate) fn swatches(ui: &mut Ui, value: &mut Swatches) {
     let external = files::list(ui.ctx());
     if !external.is_empty() {
         ui.horizontal_wrapped(|ui| {
-            caption(ui, "FICHIERS");
+            caption(ui, tr("FICHIERS"));
             for (i, theme) in external.iter().enumerate() {
                 match &theme.theme {
                     Ok(palette) => {
@@ -112,7 +112,7 @@ pub(crate) fn swatches(ui: &mut Ui, value: &mut Swatches) {
         .chain(external.iter().filter_map(|t| t.theme.clone().ok()))
         .any(|palette| palette == *value)
     {
-        ui.label(small("Personnalisé"));
+        ui.label(small(tr("Personnalisé")));
     }
     ui.add_space(6.);
     preview(ui, value);
@@ -130,7 +130,7 @@ pub(crate) fn swatches(ui: &mut Ui, value: &mut Swatches) {
                     Layout::left_to_right(Align::Center),
                     |ui| {
                         ui.set_min_width(210.);
-                        ui.label(LABELS[i]);
+                        ui.label(tr(LABELS[i]));
                     },
                 );
                 if i % 2 == 1 {
@@ -144,26 +144,26 @@ fn palette(ui: &mut Ui, theme: &mut ThemeFile) -> io::Result<()> {
     swatches(ui, &mut theme.palette);
     ui.separator();
     ui.horizontal_wrapped(|ui| {
-        ui.checkbox(&mut theme.compact, "Commandes compactes");
+        ui.checkbox(&mut theme.compact, tr("Commandes compactes"));
         ui.add_space(12.);
         ui.add(slider(
-            Slider::new(&mut theme.corners, 0..=12).text("Arrondi des angles"),
+            Slider::new(&mut theme.corners, 0..=12).text(tr("Arrondi des angles")),
         ));
     });
     ui.add_space(5.);
     ui.horizontal_wrapped(|ui| -> io::Result<()> {
-        if ui.button("Importer…").clicked()
+        if ui.button(tr("Importer…")).clicked()
             && let Some(path) = crate::locations::ThemeIn
                 .dialog()
-                .add_filter("Thème HexaForge", &["json"])
+                .add_filter(tr("Thème HexaForge"), &["json"])
                 .pick_file()
         {
             *theme = files::read(&path, theme)?.1;
         }
-        if ui.button("Exporter…").clicked()
+        if ui.button(tr("Exporter…")).clicked()
             && let Some(path) = crate::locations::ThemeOut
                 .dialog()
-                .add_filter("Thème HexaForge", &["json"])
+                .add_filter(tr("Thème HexaForge"), &["json"])
                 .set_file_name("theme.json")
                 .save_file()
         {
@@ -172,7 +172,7 @@ fn palette(ui: &mut Ui, theme: &mut ThemeFile) -> io::Result<()> {
             config::write_atomic(&path, |f| io::Write::write_all(f, &bytes))?;
             files::refresh();
         }
-        ui.label(small("Couleurs, style et tailles de police."));
+        ui.label(small(tr("Couleurs, style et tailles de police.")));
         Ok(())
     })
     .inner?;
@@ -216,12 +216,12 @@ fn palette(ui: &mut Ui, theme: &mut ThemeFile) -> io::Result<()> {
 }
 
 fn typography(ui: &mut Ui, settings: &mut Settings) -> io::Result<()> {
-    ui.label(small("Chaque zone conserve sa propre taille. Les valeurs, la grille et le texte utilisent des polices à chasse fixe."));
+    ui.label(small(tr("Chaque zone conserve sa propre taille. Les valeurs, la grille et le texte utilisent des polices à chasse fixe.")));
     ui.add_space(8.);
     for (i, path) in settings.fonts.iter_mut().enumerate() {
         let (min, max) = LIMITS[i];
         ui.horizontal_wrapped(|ui| -> io::Result<()> {
-            ui.add_sized([85., 24.], Label::new(NAMES[i]).halign(Align::Min));
+            ui.add_sized([85., 24.], Label::new(tr(NAMES[i])).halign(Align::Min));
             ui.add(slider(
                 Slider::new(&mut settings.theme.sizes[i], min..=max).suffix(" pt"),
             ));
@@ -229,20 +229,20 @@ fn typography(ui: &mut Ui, settings: &mut Settings) -> io::Result<()> {
                 .as_ref()
                 .and_then(|p| p.file_name())
                 .and_then(|p| p.to_str())
-                .unwrap_or("Intégrée");
+                .unwrap_or(tr("Intégrée"));
             ui.add_sized([135., 23.], Label::new(label).truncate())
                 .on_hover_text(label);
-            if ui.button("Choisir…").clicked()
+            if ui.button(tr("Choisir…")).clicked()
                 && let Some(file) = crate::locations::Font
                     .dialog()
-                    .add_filter("Police", &["ttf", "otf"])
+                    .add_filter(tr("Police"), &["ttf", "otf"])
                     .pick_file()
             {
                 read_font(&file, i > 0)?;
                 *path = Some(file);
             }
             if ui
-                .add_enabled(path.is_some(), Button::new("Rétablir"))
+                .add_enabled(path.is_some(), Button::new(tr("Rétablir")))
                 .clicked()
             {
                 *path = None;
@@ -257,15 +257,15 @@ fn typography(ui: &mut Ui, settings: &mut Settings) -> io::Result<()> {
             FontId::monospace(size)
         };
         let sample = [
-            "Fichier   Édition   Recherche   Affichage",
+            tr("Fichier   Édition   Recherche   Affichage"),
             "UInt32     0x1234ABCD    305441741",
             "0000FF10    48 65 78 61 46 6F 72 67",
-            "struct Mesure { u32 valeur; };",
+            tr("struct Mesure { u32 valeur; };"),
         ][i];
         ui.add(Label::new(RichText::new(sample).font(font).color(colors().value)).truncate());
         ui.separator();
     }
-    ui.label(small("Choisissez un fichier TTF ou OTF local. Le changement de police prend effet à l’application des réglages."));
+    ui.label(small(tr("Choisissez un fichier TTF ou OTF local. Le changement de police prend effet à l’application des réglages.")));
     Ok(())
 }
 
@@ -281,11 +281,16 @@ impl Appearance {
             crate::settings::modal(ctx, crate::settings::Page::Appearance, modified, |ui| {
                 let rect = ctx.content_rect();
                 ui.set_width(crate::settings::width(ctx));
-                ui.heading("Apparence");
+                ui.heading(tr("Apparence"));
                 ui.horizontal_wrapped(|ui| {
-                    for (i, label) in ["Thème et couleurs", "Polices", "Éditeur", "Fenêtre"]
-                        .iter()
-                        .enumerate()
+                    for (i, label) in [
+                        tr("Thème et couleurs"),
+                        tr("Polices"),
+                        tr("Éditeur"),
+                        tr("Fenêtre"),
+                    ]
+                    .iter()
+                    .enumerate()
                     {
                         if ui.selectable_value(&mut self.page, i, *label).clicked() {
                             self.error.clear();
@@ -314,7 +319,7 @@ impl Appearance {
                                 Ok(())
                             }
                             _ => {
-                                ui.label(small("ÉCHELLE DE L’INTERFACE"));
+                                ui.label(small(tr("ÉCHELLE DE L’INTERFACE")));
                                 ui.horizontal_wrapped(|ui| {
                                     ui.add(slider(
                                         Slider::new(&mut draft.zoom, 75..=200)
@@ -330,15 +335,18 @@ impl Appearance {
                                     tr("Afficher la réglette d’échelle en bas à droite"),
                                 );
                                 ui.add_space(10.);
-                                ui.label(small("RENDU"));
-                                ui.checkbox(&mut draft.antialias, "Lisser les contours des formes");
+                                ui.label(small(tr("RENDU")));
+                                ui.checkbox(
+                                    &mut draft.antialias,
+                                    tr("Lisser les contours des formes"),
+                                );
                                 ui.checkbox(
                                     &mut draft.pixel_grid,
-                                    "Aligner le texte et les traits sur les pixels",
+                                    tr("Aligner le texte et les traits sur les pixels"),
                                 );
                                 ui.horizontal_wrapped(|ui| {
-                                    ui.label("Limite d’images par seconde");
-                                    ui.selectable_value(&mut draft.max_fps, 0, "Auto");
+                                    ui.label(tr("Limite d’images par seconde"));
+                                    ui.selectable_value(&mut draft.max_fps, 0, tr("Auto"));
                                     for fps in [30, 60, 90, 120, 144, 240] {
                                         ui.selectable_value(
                                             &mut draft.max_fps,
@@ -347,25 +355,28 @@ impl Appearance {
                                         );
                                     }
                                 });
-                                ui.label(small(
+                                ui.label(small(tr(
                                     "Un curseur animé continue à se rafraîchir au repos.",
-                                ));
+                                )));
                                 ui.add_space(10.);
-                                ui.label(small("BUREAU"));
-                                ui.checkbox(&mut draft.fullscreen, "Plein écran");
+                                ui.label(small(tr("BUREAU")));
+                                ui.checkbox(&mut draft.fullscreen, tr("Plein écran"));
                                 ui.checkbox(
                                     &mut draft.decorations,
-                                    "Décorations natives de la fenêtre",
+                                    tr("Décorations natives de la fenêtre"),
                                 );
-                                ui.checkbox(&mut draft.on_top, "Garder la fenêtre au premier plan");
+                                ui.checkbox(
+                                    &mut draft.on_top,
+                                    tr("Garder la fenêtre au premier plan"),
+                                );
                                 #[cfg(target_os = "linux")]
                                 ui.checkbox(
                                     &mut draft.desktop_menu,
-                                    "Partager les menus avec le bureau (AppMenu sous X11)",
+                                    tr("Partager les menus avec le bureau (AppMenu sous X11)"),
                                 );
-                                ui.label(small(
+                                ui.label(small(tr(
                                     "Le gestionnaire de fenêtres peut limiter ces options.",
-                                ));
+                                )));
                                 Ok(())
                             }
                         };
@@ -378,7 +389,7 @@ impl Appearance {
                 }
                 ui.separator();
                 ui.horizontal_wrapped(|ui| {
-                    if ui.button("Tout rétablir").clicked() {
+                    if ui.button(tr("Tout rétablir")).clicked() {
                         draft = Settings::default();
                         self.error.clear();
                     }

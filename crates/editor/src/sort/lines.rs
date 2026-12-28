@@ -2,6 +2,8 @@ use super::{
     Encoding, Key, MAX_KEY, MAX_ROWS, Progress, Range, Rows, Snapshot, check, io, number::Number,
 };
 use crate::text::Decoder;
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Delimited {
@@ -62,9 +64,9 @@ impl Record {
         self.nonspace |= !c.is_whitespace();
         self.bytes += c.len_utf8();
         if self.bytes > MAX_KEY {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Ligne ou enregistrement CSV supérieur à 4 Mio après décodage",
-            ));
+            )));
         }
         let Some(csv) = csv else {
             self.body.push(c);
@@ -88,13 +90,15 @@ impl Record {
                     self.next_field(csv)
                 }
             } else {
-                return Err(io::Error::other(format!(
-                    "Séparateur attendu après les guillemets à 0x{at:X}"
+                return Err(io::Error::other(say!(
+                    "Séparateur attendu après les guillemets à 0x{at:X}" => "Expected a separator after the quotation marks at 0x{at:X}"
                 )));
             }
         } else if csv.quotes && c == '"' {
             if !self.body.is_empty() {
-                return Err(io::Error::other(format!("Guillemet inattendu à 0x{at:X}")));
+                return Err(io::Error::other(
+                    say!("Guillemet inattendu à 0x{at:X}" => "Unexpected quotation mark at 0x{at:X}"),
+                ));
             }
             self.quoted = true;
         } else {
@@ -108,8 +112,8 @@ impl Record {
     }
     fn finish(mut self, settings: &Lines, at: u64) -> io::Result<Key> {
         if self.quoted || self.after_quote != 0 {
-            return Err(io::Error::other(format!(
-                "Champ CSV incomplet dans l’enregistrement à 0x{at:X}"
+            return Err(io::Error::other(say!(
+                "Champ CSV incomplet dans l’enregistrement à 0x{at:X}" => "Incomplete CSV field in the record at 0x{at:X}"
             )));
         }
         if let Some(csv) = &settings.csv {
@@ -147,7 +151,9 @@ impl Lines {
         progress: Progress<'_>,
     ) -> io::Result<Rows> {
         if self.column == 0 {
-            return Err(io::Error::other("La première colonne porte le numéro 1"));
+            return Err(io::Error::other(tr(
+                "La première colonne porte le numéro 1",
+            )));
         }
         if let Some(csv) = &self.csv
             && (csv.field == 0
@@ -156,9 +162,9 @@ impl Lines {
                 || csv.separator.contains(['\n', '\r', '\u{85}'])
                 || (csv.quotes && csv.separator.contains('"')))
         {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Choisissez un champ à partir de 1 et un séparateur valide de 1 à 64 octets",
-            ));
+            )));
         }
         let bom = self.encoding.bom();
         if scope.start == 0
@@ -175,7 +181,7 @@ impl Lines {
         let mut header = self.header;
         let mut finish = |r: Record, body_end: u64, next: u64| -> io::Result<()> {
             if rows.endings.len() >= MAX_ROWS {
-                return Err(io::Error::other("Limite de 500 000 lignes par tri"));
+                return Err(io::Error::other(tr("Limite de 500 000 lignes par tri")));
             }
             let empty = r.bytes == 0 || (self.trim && !r.nonspace);
             let key = r.finish(self, line)?;

@@ -1,3 +1,4 @@
+use crate::interface::tr;
 use crate::{
     Tab,
     identify::matches_name,
@@ -71,7 +72,7 @@ impl Stamp {
     pub fn read(path: &Path) -> io::Result<Self> {
         let meta = fs::metadata(path)?;
         if !meta.is_file() {
-            return Err(io::Error::other("Fichier ordinaire attendu"));
+            return Err(io::Error::other(tr("Fichier ordinaire attendu")));
         }
         Ok(Self {
             len: meta.len(),
@@ -139,7 +140,7 @@ impl Source {
         let path = self
             .path
             .as_ref()
-            .ok_or_else(|| io::Error::other("Chemin absent"))?;
+            .ok_or_else(|| io::Error::other(tr("Chemin absent")))?;
         self.stamp = Some(Stamp::read(path)?);
         let doc = if let Some(options) = self.mapped {
             records::open_with(path, options, progress)?.document
@@ -152,7 +153,9 @@ impl Source {
         if let (Some(stamp), Some(path)) = (&self.stamp, &self.path)
             && &Stamp::read(path)? != stamp
         {
-            return Err(io::Error::other("Le fichier a changé depuis la recherche"));
+            return Err(io::Error::other(tr(
+                "Le fichier a changé depuis la recherche",
+            )));
         }
         Ok(())
     }
@@ -181,7 +184,7 @@ pub(super) struct Report {
     pub listed: u64,
 }
 fn cancel() -> io::Error {
-    io::Error::new(io::ErrorKind::Interrupted, "Recherche annulée")
+    io::Error::new(io::ErrorKind::Interrupted, tr("Recherche annulée"))
 }
 fn check(progress: Progress<'_>, done: u64, total: u64) -> io::Result<()> {
     if progress(done, total) {
@@ -216,9 +219,9 @@ struct Inputs<'a> {
 impl Inputs<'_> {
     fn push(&mut self, source: Source, error: Option<String>) -> io::Result<()> {
         if self.rows.len() >= MAX_FILES {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Plus de 20 000 fichiers. Affinez les masques ou le périmètre.",
-            ));
+            )));
         }
         self.rows.push((source, error));
         Ok(())
@@ -256,7 +259,7 @@ impl Inputs<'_> {
         while let Some(dir) = pending.pop() {
             check(progress, 0, 1)?;
             if !self.spec.follow && dir.symlink_metadata().is_ok_and(|m| m.is_symlink()) {
-                self.issue(dir, io::Error::other("Dossier symbolique ignoré"))?;
+                self.issue(dir, io::Error::other(tr("Dossier symbolique ignoré")))?;
                 continue;
             }
             let dir = match dir.canonicalize() {
@@ -279,9 +282,9 @@ impl Inputs<'_> {
             for entry in iter {
                 self.entries += 1;
                 if self.entries > MAX_ENTRIES {
-                    return Err(io::Error::other(
+                    return Err(io::Error::other(tr(
                         "Parcours limité à 100 000 entrées. Choisissez un dossier plus précis.",
-                    ));
+                    )));
                 }
                 if self.entries.is_multiple_of(32) {
                     check(progress, 0, 1)?;
@@ -343,12 +346,12 @@ fn enumerate(
         Scope::Open => {}
         Scope::Directory => {
             if spec.directory.as_os_str().is_empty() {
-                return Err(io::Error::other("Choisissez un dossier"));
+                return Err(io::Error::other(tr("Choisissez un dossier")));
             }
             inputs.walk(spec.directory.clone(), "*", spec.recursive, progress)?;
         }
         Scope::Project => {
-            let p = project.ok_or_else(|| io::Error::other("Aucun projet ouvert"))?;
+            let p = project.ok_or_else(|| io::Error::other(tr("Aucun projet ouvert")))?;
             for (file, options) in p.members {
                 check(progress, 0, 1)?;
                 inputs.add(file, options)?;

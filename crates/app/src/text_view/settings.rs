@@ -1,4 +1,5 @@
 use super::*;
+use crate::interface::tr;
 use eframe::egui::{ComboBox, DragValue, Ui};
 use hexaforge_editor::text::cleanup::Cleanup;
 use serde::{Deserialize, Serialize};
@@ -39,12 +40,12 @@ impl Default for CodeOptions {
 }
 impl CodeOptions {
     pub fn show(&mut self, ui: &mut Ui) {
-        ui.label(crate::theme::small(
+        ui.label(crate::theme::small(tr(
             "Dans les vues texte Pattern et Binary Template",
-        ));
+        )));
         ui.separator();
         ui.horizontal_wrapped(|ui| {
-            ui.checkbox(&mut self.limited, "Limiter la liste de résultats à");
+            ui.checkbox(&mut self.limited, tr("Limiter la liste de résultats à"));
             ui.add_enabled(
                 self.limited,
                 DragValue::new(&mut self.maximum)
@@ -52,34 +53,34 @@ impl CodeOptions {
                     .suffix(" occurrences"),
             );
         });
-        ui.label(crate::theme::small(
+        ui.label(crate::theme::small(tr(
             "Un aperçu tronqué interdit le remplacement du lot entier.",
-        ));
+        )));
         ui.separator();
         ui.checkbox(
             &mut self.auto,
-            "Reprendre l’indentation après Entrée et indenter après une accolade",
+            tr("Reprendre l’indentation après Entrée et indenter après une accolade"),
         );
         ui.horizontal(|ui| {
-            ui.checkbox(&mut self.spaces, "Insérer des espaces avec Tab");
+            ui.checkbox(&mut self.spaces, tr("Insérer des espaces avec Tab"));
             ui.add_enabled(
                 self.spaces,
                 DragValue::new(&mut self.step)
                     .range(1..=16)
-                    .suffix(" espaces"),
+                    .suffix(tr(" espaces")),
             );
         });
         ui.separator();
-        ui.strong("À l’enregistrement");
+        ui.strong(tr("À l’enregistrement"));
         ui.checkbox(
             &mut self.trim,
-            "Supprimer les espaces et les tabulations en fin de ligne",
+            tr("Supprimer les espaces et les tabulations en fin de ligne"),
         );
-        ui.checkbox(&mut self.final_break, "Terminer la dernière ligne");
+        ui.checkbox(&mut self.final_break, tr("Terminer la dernière ligne"));
         ui.horizontal(|ui| {
-            ui.label("Fins de ligne");
+            ui.label(tr("Fins de ligne"));
             let options = [
-                (Separator::Keep, "Conserver"),
+                (Separator::Keep, tr("Conserver")),
                 (Separator::Lf, "LF"),
                 (Separator::CrLf, "CRLF"),
                 (Separator::Cr, "CR"),
@@ -92,7 +93,7 @@ impl CodeOptions {
                     }
                 });
         });
-        ui.label(crate::theme::small("Nettoyage limité à 1 Mio. Les modifications forment une seule étape d’annulation. Les octets non valides interrompent le nettoyage."));
+        ui.label(crate::theme::small(tr("Nettoyage limité à 1 Mio. Les modifications forment une seule étape d’annulation. Les octets non valides interrompent le nettoyage.")));
     }
     fn limit(self) -> Option<u64> {
         self.limited.then_some(self.maximum.clamp(1, 100000))

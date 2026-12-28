@@ -1,4 +1,5 @@
 use super::*;
+use crate::interface::tr;
 use crate::{locations, secondary, theme::*};
 use eframe::egui::*;
 
@@ -429,7 +430,7 @@ impl Manager {
             Command::Choose => {
                 if let Some(path) = locations::Model
                     .dialog()
-                    .add_filter("Modèles et scripts", &["1sc", "bt", "hexpat", "pat"])
+                    .add_filter(tr("Modèles et scripts"), &["1sc", "bt", "hexpat", "pat"])
                     .pick_file()
                 {
                     panel.confirm = Some(Install::prepare(path)?);
@@ -439,10 +440,10 @@ impl Manager {
                 let install = panel
                     .confirm
                     .take()
-                    .ok_or_else(|| invalid("Aucun fichier à installer"))?;
+                    .ok_or_else(|| invalid(tr("Aucun fichier à installer")))?;
                 let profile = self.profile.clone();
                 panel.adding = Some(Job::finishing(
-                    "Installation d’une ressource",
+                    tr("Installation d’une ressource"),
                     move |_| install.apply(profile),
                 ));
                 panel.history = false;
@@ -458,7 +459,7 @@ impl Manager {
                     .items
                     .iter()
                     .find(|i| i.key.filename == panel.selected)
-                    .ok_or_else(|| invalid("Ressource introuvable"))?;
+                    .ok_or_else(|| invalid(tr("Ressource introuvable")))?;
                 checked(&self.profile, &item.key, &item.sha)?;
                 if matches!(cmd, Command::Save) {
                     let mut rule = panel.draft.clone();

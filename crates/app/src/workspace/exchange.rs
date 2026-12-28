@@ -1,4 +1,5 @@
 use super::*;
+use crate::interface::tr;
 use crate::workspace::Kind;
 use std::{
     collections::HashMap,
@@ -66,7 +67,7 @@ fn parse(s: &str, name: &str) -> io::Result<Workspace> {
         }
     }
     if !list.contains_key(EDITOR) && !active.contains_key(EDITOR) {
-        return Err(io::Error::other("Disposition .hexlyt non reconnue"));
+        return Err(io::Error::other(tr("Disposition .hexlyt non reconnue")));
     }
     let mut w = Workspace {
         name: name.into(),
@@ -107,14 +108,14 @@ fn parse(s: &str, name: &str) -> io::Result<Workspace> {
 }
 pub(super) fn load(path: &Path) -> io::Result<Workspace> {
     if !path.metadata()?.is_file() {
-        return Err(io::Error::other("Fichier de disposition attendu"));
+        return Err(io::Error::other(tr("Fichier de disposition attendu")));
     }
     let mut body = String::new();
     File::open(path)?
         .take(MAX_SIZE + 1)
         .read_to_string(&mut body)?;
     if body.len() as u64 > MAX_SIZE {
-        return Err(io::Error::other("Disposition supérieure à 2 Mio"));
+        return Err(io::Error::other(tr("Disposition supérieure à 2 Mio")));
     }
     parse(
         &body,
@@ -243,7 +244,7 @@ fn encode(w: &Workspace) -> io::Result<String> {
 pub(super) fn save(path: &Path, w: &Workspace) -> io::Result<()> {
     let parent = path
         .parent()
-        .ok_or_else(|| io::Error::other("Dossier parent absent"))?;
+        .ok_or_else(|| io::Error::other(tr("Dossier parent absent")))?;
     let mut tmp = tempfile::NamedTempFile::new_in(parent)?;
     tmp.write_all(encode(w)?.as_bytes())?;
     tmp.as_file().sync_all()?;

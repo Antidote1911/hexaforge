@@ -1,3 +1,4 @@
+use crate::language::tr;
 use crate::{Document, Snapshot, storage::Disk};
 use std::{io, sync::Arc};
 
@@ -18,7 +19,7 @@ impl Preload {
             if !progress(snapshot.len(), self.size) {
                 return Err(io::Error::new(
                     io::ErrorKind::Interrupted,
-                    "Chargement en mémoire annulé, accès direct conservé",
+                    tr("Chargement en mémoire annulé, accès direct conservé"),
                 ));
             }
             let n = (self.size - snapshot.len()).min(1 << 20) as usize;
@@ -26,8 +27,9 @@ impl Preload {
                 break;
             }
             let mut buf = Vec::new();
-            buf.try_reserve_exact(n)
-                .map_err(|_| io::Error::other("Mémoire insuffisante pour charger le fichier"))?;
+            buf.try_reserve_exact(n).map_err(|_| {
+                io::Error::other(tr("Mémoire insuffisante pour charger le fichier"))
+            })?;
             buf.resize(n, 0);
             self.disk.read(snapshot.len(), &mut buf)?;
             snapshot = snapshot.concat(&Snapshot::bytes(buf))?;
@@ -44,14 +46,13 @@ impl Document {
         self.current().disk.is_some()
     }
     pub fn preload(&self) -> io::Result<Preload> {
-        let disk =
-            self.current().disk.clone().ok_or_else(|| {
-                io::Error::other("Cette source n’est pas un fichier en accès direct")
-            })?;
+        let disk = self.current().disk.clone().ok_or_else(|| {
+            io::Error::other(tr("Cette source n’est pas un fichier en accès direct"))
+        })?;
         if self.history_len() != 1 || self.revision() != 0 || self.changed_on_disk() {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Le document doit être rechargé pour passer en mémoire",
-            ));
+            )));
         }
         Ok(Preload {
             disk,
@@ -68,9 +69,9 @@ impl Document {
                 .as_ref()
                 .is_some_and(|file| Arc::ptr_eq(file, &ready.disk))
         {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Le document a changé pendant le chargement",
-            ));
+            )));
         }
         self.saved_bytes = ready.snapshot.clone();
         let initial = &mut self.history[0];

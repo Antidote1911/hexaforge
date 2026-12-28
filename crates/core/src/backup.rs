@@ -1,3 +1,4 @@
+use crate::language::tr;
 use std::{
     io,
     path::{Path, PathBuf},
@@ -22,12 +23,14 @@ impl Backup {
         if let Naming::Append(s) | Naming::Replace(s) = &self.naming
             && (s.trim_matches('.').trim().is_empty() || s.contains(['/', '\\', '\0']))
         {
-            return Err(io::Error::other("Extension de sauvegarde invalide"));
+            return Err(io::Error::other(tr("Extension de sauvegarde invalide")));
         }
         if let Some(dir) = &self.directory
             && !dir.is_dir()
         {
-            return Err(io::Error::other("Le dossier de sauvegarde n’existe pas"));
+            return Err(io::Error::other(tr(
+                "Le dossier de sauvegarde n’existe pas",
+            )));
         }
         Ok(())
     }
@@ -37,10 +40,10 @@ impl Backup {
             .directory
             .as_deref()
             .or_else(|| original.parent())
-            .ok_or_else(|| io::Error::other("Dossier introuvable"))?;
+            .ok_or_else(|| io::Error::other(tr("Dossier introuvable")))?;
         let name = original
             .file_name()
-            .ok_or_else(|| io::Error::other("Nom de fichier manquant"))?;
+            .ok_or_else(|| io::Error::other(tr("Nom de fichier manquant")))?;
         let mut path = dir.canonicalize()?.join(name);
         match &self.naming {
             Naming::Keep => {}
@@ -69,6 +72,6 @@ impl Backup {
                 Ok(_) => {}
             }
         }
-        Err(io::Error::other("Aucun nom de sauvegarde disponible"))
+        Err(io::Error::other(tr("Aucun nom de sauvegarde disponible")))
     }
 }

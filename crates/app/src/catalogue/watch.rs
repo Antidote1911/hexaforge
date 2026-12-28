@@ -1,6 +1,7 @@
 //! One explicitly chosen source, a verified offline snapshot, and an
 //! independent opt-in for daily checks. Checks never install resources.
 use super::*;
+use crate::interface::tr;
 use crate::services::Settings;
 use std::{
     io::{BufRead, BufReader, Write},
@@ -33,7 +34,7 @@ impl Origin {
     fn parse(value: &str) -> io::Result<Self> {
         let value = value.trim();
         if value.is_empty() || value.len() > 4096 || value.chars().any(char::is_control) {
-            return Err(invalid("Indiquez un fichier ou une adresse HTTPS"));
+            return Err(invalid(tr("Indiquez un fichier ou une adresse HTTPS")));
         }
         let source = if value.contains("://") {
             Self::Https(value.to_owned())
@@ -50,14 +51,18 @@ impl Origin {
         }
     }
     fn extension(&self) -> io::Result<String> {
-        let bad = || invalid("Adresse HTTPS attendue, sans identifiant, paramètres ni fragment");
+        let bad = || {
+            invalid(tr(
+                "Adresse HTTPS attendue, sans identifiant, paramètres ni fragment",
+            ))
+        };
         let suffix = match self {
             Self::File(path) if path.is_absolute() => path
                 .extension()
                 .and_then(|v| v.to_str())
                 .unwrap_or_default()
                 .to_ascii_lowercase(),
-            Self::File(_) => return Err(invalid("Chemin de catalogue incomplet")),
+            Self::File(_) => return Err(invalid(tr("Chemin de catalogue incomplet"))),
             Self::Https(url) => {
                 let uri = url.parse::<ureq::http::Uri>().map_err(|_| bad())?;
                 if uri.scheme_str() != Some("https")
@@ -80,7 +85,7 @@ impl Origin {
         };
         match suffix.as_str() {
             "hfpkg" | "hflist" | "xml" => Ok(suffix),
-            _ => Err(invalid("Choisissez une source .hfpkg, .hflist ou .xml")),
+            _ => Err(invalid(tr("Choisissez une source .hfpkg, .hflist ou .xml"))),
         }
     }
 
@@ -94,18 +99,19 @@ impl Origin {
 
     fn entries(&self, bytes: &[u8]) -> io::Result<Vec<Entry>> {
         if bytes.is_empty() || bytes.len() as u64 > self.max()? {
-            return Err(invalid("Catalogue vide ou trop volumineux"));
+            return Err(invalid(tr("Catalogue vide ou trop volumineux")));
         }
         let entries = match self.extension()?.as_str() {
             "hflist" => lists::decode(bytes)?,
             "xml" => legacy::parse(
-                std::str::from_utf8(bytes).map_err(|_| invalid("Catalogue XML UTF-8 attendu"))?,
+                std::str::from_utf8(bytes)
+                    .map_err(|_| invalid(tr("Catalogue XML UTF-8 attendu")))?,
                 None,
             )?,
             _ => source::checked_package(bytes)?,
         };
         if entries.is_empty() {
-            return Err(invalid("Catalogue vide"));
+            return Err(invalid(tr("Catalogue vide")));
         }
         Ok(entries)
     }
@@ -126,7 +132,7 @@ impl Header {
         let path = profile.join(CACHE);
         let meta = path.symlink_metadata()?;
         if !meta.is_file() || meta.len() > MAX_SOURCE + HEADER_LIMIT {
-            return Err(invalid("Copie du catalogue incorrecte"));
+            return Err(invalid(tr("Copie du catalogue incorrecte")));
         }
         let mut input = BufReader::new(fs::File::open(path)?);
         let mut line = Vec::new();
@@ -135,12 +141,12 @@ impl Header {
             .take(HEADER_LIMIT)
             .read_until(b'\n', &mut line)?;
         if line.pop() != Some(b'\n') {
-            return Err(invalid("En-tête de catalogue incomplet"));
+            return Err(invalid(tr("En-tête de catalogue incomplet")));
         }
         let header: Self = serde_json::from_slice(&line)?;
         header.origin.extension()?;
         if header.count > MAX_ITEMS || header.updates > header.count || header.sha256.len() != 64 {
-            return Err(invalid("En-tête de catalogue incorrect"));
+            return Err(invalid(tr("En-tête de catalogue incorrect")));
         }
         Ok((header, input))
     }
@@ -148,7 +154,7 @@ impl Header {
     fn write(&self, profile: &Path, bytes: &[u8]) -> io::Result<()> {
         let line = serde_json::to_vec(self)?;
         if line.len() as u64 >= HEADER_LIMIT {
-            return Err(invalid("En-tête de catalogue trop long"));
+            return Err(invalid(tr("En-tête de catalogue trop long")));
         }
         config::write_atomic(&profile.join(CACHE), |out| {
             out.write_all(&line)?;
@@ -174,7 +180,7 @@ pub(super) fn cached(roots: &Roots) -> io::Result<Vec<Entry>> {
     let (header, input) = Header::read(&roots.profile)?;
     let bytes = read_limited(input, header.origin.max()?)?;
     if digest(&bytes, Algorithm::Sha256)? != header.sha256 {
-        return Err(invalid("La copie du catalogue a changé sur disque"));
+        return Err(invalid(tr("La copie du catalogue a changé sur disque")));
     }
     header.origin.entries(&bytes)
 }
@@ -185,7 +191,7 @@ fn check(
     fetch: impl FnOnce(&str, u64) -> io::Result<Vec<u8>>,
     progress: &mut dyn FnMut(u64, u64) -> bool,
 ) -> io::Result<Header> {
-    let cancelled = || io::Error::new(io::ErrorKind::Interrupted, "Vérification interrompue");
+    let cancelled = || io::Error::new(io::ErrorKind::Interrupted, tr("Vérification interrompue"));
     if !progress(0, 100) {
         return Err(cancelled());
     }

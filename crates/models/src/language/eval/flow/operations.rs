@@ -1,6 +1,8 @@
 //! Numeric transformations share the editor's typed operation plans.
 //! A histogram is a local array, with no mapped address in the source.
 use super::*;
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 use hexaforge_core::statistics::Statistics;
 use hexaforge_editor::operations::{Kind as Operand, Op, Settings};
 
@@ -51,7 +53,7 @@ impl Engine<'_, '_> {
         if !(4..=6).contains(&args.len()) {
             return Err(Error::new(
                 at.line,
-                "HexOperation attend de 4 à 6 arguments",
+                tr("HexOperation attend de 4 à 6 arguments"),
             ));
         }
         let code = self.value(&args[0], parent, at)?;
@@ -101,7 +103,7 @@ impl Engine<'_, '_> {
         if len > 65536 {
             return Err(Error::new(
                 at.line,
-                "HexOperation limitée à 64 Kio par appel",
+                tr("HexOperation limitée à 64 Kio par appel"),
             ));
         }
         let Ok(plan) = settings.plan(range.clone()) else {
@@ -143,7 +145,7 @@ impl Engine<'_, '_> {
         else {
             return Err(Error::new(
                 at.line,
-                "Tableau local int64 sans initialiseur attendu",
+                tr("Tableau local int64 sans initialiseur attendu"),
             ));
         };
         let n = self.value(capacity, parent, at)?;
@@ -151,7 +153,7 @@ impl Engine<'_, '_> {
         if n == 0 || n > max as u64 {
             return Err(Error::new(
                 at.line,
-                format!("Taille du tableau int64 attendue entre 1 et {max}"),
+                say!("Taille du tableau int64 attendue entre 1 et {max}" => "Expected an int64 array size between 1 and {max}"),
             ));
         }
         let slot = self.record_local(ty, name, n.into(), *fixed, at.line, parent)?;
@@ -195,7 +197,7 @@ impl Engine<'_, '_> {
                 .data
                 .get(index)
                 .map(|&v| v.into())
-                .ok_or_else(|| Error::new(line, "Indice du tableau int64 hors limites")),
+                .ok_or_else(|| Error::new(line, tr("Indice du tableau int64 hors limites"))),
         )
     }
 
@@ -207,7 +209,10 @@ impl Engine<'_, '_> {
         {
             return Ok(&mut array.data);
         }
-        Err(Error::new(line, "Tableau int64 local modifiable attendu"))
+        Err(Error::new(
+            line,
+            tr("Tableau int64 local modifiable attendu"),
+        ))
     }
 
     pub(super) fn assign_integer_element(&mut self, key: &str, n: i128, line: usize) -> Result<()> {
@@ -216,7 +221,8 @@ impl Engine<'_, '_> {
         *self
             .writable_integers(&name, line)?
             .get_mut(index)
-            .ok_or_else(|| Error::new(line, "Indice du tableau int64 hors limites"))? = n as i64;
+            .ok_or_else(|| Error::new(line, tr("Indice du tableau int64 hors limites")))? =
+            n as i64;
         Ok(())
     }
 
@@ -224,7 +230,7 @@ impl Engine<'_, '_> {
         let [start, size, Value::Name(dest)] = args else {
             return Err(Error::new(
                 at.line,
-                "Histogram attend une position, une taille et un tableau int64[256]",
+                tr("Histogram attend une position, une taille et un tableau int64[256]"),
             ));
         };
         let start = self.value(start, parent, at)?;
@@ -233,7 +239,7 @@ impl Engine<'_, '_> {
         if self.writable_integers(dest, at.line)?.len() < 256 {
             return Err(Error::new(
                 at.line,
-                "Histogram requiert au moins 256 compteurs",
+                tr("Histogram requiert au moins 256 compteurs"),
             ));
         }
         let (total, counts) = if size == 0 {

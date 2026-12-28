@@ -118,66 +118,69 @@ impl Ruler {
     }
     pub fn menu(&mut self, ui: &mut Ui) {
         ui.set_min_width(316.);
-        ui.checkbox(&mut self.visible, "Afficher la règle des colonnes");
+        ui.checkbox(&mut self.visible, tr("Afficher la règle des colonnes"));
         ui.add_enabled_ui(self.visible, |ui| {
-            ui.checkbox(&mut self.one_based, "Numéroter les colonnes à partir de 1");
+            ui.checkbox(
+                &mut self.one_based,
+                tr("Numéroter les colonnes à partir de 1"),
+            );
             ui.horizontal(|ui| {
-                ui.label("Une graduation tous les");
+                ui.label(tr("Une graduation tous les"));
                 ui.add(
                     DragValue::new(&mut self.interval)
                         .range(1..=64)
-                        .suffix(" o"),
+                        .suffix(tr(" o")),
                 );
             });
         });
         ui.separator();
-        ui.label(small("Unité de la colonne d’adresses"));
+        ui.label(small(tr("Unité de la colonne d’adresses")));
         ui.horizontal(|ui| {
             for (unit, label) in [
-                (Unit::Byte, "Octet"),
-                (Unit::Line, "Ligne"),
-                (Unit::Sector, "Secteur"),
-                (Unit::Word, "Mot 16 bits"),
+                (Unit::Byte, tr("Octet")),
+                (Unit::Line, tr("Ligne")),
+                (Unit::Sector, tr("Secteur")),
+                (Unit::Word, tr("Mot 16 bits")),
             ] {
                 ui.selectable_value(&mut self.unit, unit, label);
             }
         });
         ui.horizontal(|ui| {
-            ui.radio_value(&mut self.decimal, false, "Hexadécimal");
-            ui.radio_value(&mut self.decimal, true, "Décimal");
+            ui.radio_value(&mut self.decimal, false, tr("Hexadécimal"));
+            ui.radio_value(&mut self.decimal, true, tr("Décimal"));
         });
         ui.horizontal(|ui| {
-            ui.label("Chiffres minimum");
+            ui.label(tr("Chiffres minimum"));
             ui.add(DragValue::new(&mut self.digits).range(1..=20));
         });
         ui.horizontal(|ui| {
-            ui.label("Groupes de chiffres");
-            for (n, title) in [(0, "Aucun"), (2, "2"), (3, "3"), (4, "4")] {
+            ui.label(tr("Groupes de chiffres"));
+            for (n, title) in [(0, tr("Aucun")), (2, "2"), (3, "3"), (4, "4")] {
                 ui.selectable_value(&mut self.group, n, title);
             }
         });
         ui.separator();
         ui.horizontal(|ui| {
-            ui.label("Diviser toutes les");
+            ui.label(tr("Diviser toutes les"));
             ui.add(
                 DragValue::new(&mut self.divider)
                     .range(0..=1_000_000)
-                    .suffix(" lignes"),
+                    .suffix(tr(" lignes")),
             );
-            ui.label(small("0 = sans"));
+            ui.label(small(tr("0 = sans")));
         });
-        ui.checkbox(&mut self.boundaries, "Marquer les limites de secteurs");
+        ui.checkbox(&mut self.boundaries, tr("Marquer les limites de secteurs"));
         ui.horizontal(|ui| {
-            ui.label("Secteur par défaut");
+            ui.label(tr("Secteur par défaut"));
             ui.add(
                 DragValue::new(&mut self.sector)
                     .range(1..=1u64 << 30)
-                    .suffix(" o"),
+                    .suffix(tr(" o")),
             );
         });
-        ui.label(small(
+        ui.label(small(tr(
             "La taille définie dans Aller à prévaut pour cet onglet.",
-        ));
+        )));
     }
 }
 

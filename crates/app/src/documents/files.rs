@@ -1,4 +1,6 @@
 use super::*;
+use crate::interface::say;
+use crate::interface::tr;
 use std::process::{Command, Stdio};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -33,9 +35,9 @@ pub struct FileRequest {
 impl FileRequest {
     pub fn new(operation: FileAction, t: &Tab) -> io::Result<Self> {
         if !operation.enabled(t) {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Vérifiez les modifications, le suivi et la disponibilité du fichier enregistré",
-            ));
+            )));
         }
         let path = system_path(t, false)?;
         Ok(Self {
@@ -48,9 +50,9 @@ impl FileRequest {
     pub fn show(&mut self, ui: &mut Ui, first: bool) -> (&'static str, bool, bool) {
         ui.set_width((ui.ctx().content_rect().width() - 60.).clamp(345., 520.));
         ui.heading(match self.operation {
-            Rename => "Renommer le fichier sur disque",
-            Trash => "Mettre le fichier à la corbeille ?",
-            Mail => "Préparer un courriel avec le fichier ?",
+            Rename => tr("Renommer le fichier sur disque"),
+            Trash => tr("Mettre le fichier à la corbeille ?"),
+            Mail => tr("Préparer un courriel avec le fichier ?"),
         });
         ui.add_space(6.);
         ui.add(
@@ -61,7 +63,7 @@ impl FileRequest {
         ui.add_space(8.);
         match self.operation {
             Rename => {
-                ui.label("Nouveau nom dans le même dossier");
+                ui.label(tr("Nouveau nom dans le même dossier"));
                 let input = ui.add(
                     TextEdit::singleline(&mut self.name)
                         .desired_width(f32::INFINITY)
@@ -70,27 +72,27 @@ impl FileRequest {
                 if first {
                     input.request_focus();
                 }
-                ui.label(small("Les octets modifiés restent en mémoire. Aucun fichier existant ne sera remplacé."));
+                ui.label(small(tr("Les octets modifiés restent en mémoire. Aucun fichier existant ne sera remplacé.")));
                 (
-                    "Renommer",
+                    tr("Renommer"),
                     !self.name.trim().is_empty()
                         && self.path.file_name() != Some(self.name.as_ref()),
                     true,
                 )
             }
             Trash => {
-                ui.label("Le bureau déplacera le fichier dans la corbeille. Toutes ses vues seront fermées et l’historique d’édition sera perdu.");
-                ui.label(small(
+                ui.label(tr("Le bureau déplacera le fichier dans la corbeille. Toutes ses vues seront fermées et l’historique d’édition sera perdu."));
+                ui.label(small(tr(
                     "Vous pourrez le restaurer depuis la corbeille du bureau.",
-                ));
-                ("Mettre à la corbeille", true, false)
+                )));
+                (tr("Mettre à la corbeille"), true, false)
             }
             Mail => {
-                ui.label("L’application de messagerie s’ouvrira avec la version enregistrée sur disque en pièce jointe. Les modifications en mémoire restent dans l’éditeur.");
-                ui.label(small(
+                ui.label(tr("L’application de messagerie s’ouvrira avec la version enregistrée sur disque en pièce jointe. Les modifications en mémoire restent dans l’éditeur."));
+                ui.label(small(tr(
                     "Vous choisissez le destinataire et décidez de l’envoi dans la messagerie.",
-                ));
-                ("Ouvrir la messagerie", true, false)
+                )));
+                (tr("Ouvrir la messagerie"), true, false)
             }
         }
     }
@@ -113,8 +115,8 @@ fn run(mut cmd: Command) -> io::Result<()> {
         return Ok(());
     }
     let reason = String::from_utf8_lossy(&out.stderr);
-    Err(io::Error::other(format!(
-        "Opération refusée par le bureau ({}) · {}",
+    Err(io::Error::other(say!(
+        "Opération refusée par le bureau ({}) · {}" => "Operation rejected by the desktop ({}) · {}",
         out.status,
         reason.trim().chars().take(350).collect::<String>()
     )))
@@ -128,9 +130,9 @@ impl App {
             || !request.operation.enabled(t)
             || t.doc.changed_on_disk()
         {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "La source a changé. Vérifiez le fichier avant de continuer.",
-            ));
+            )));
         }
         if request.operation == Mail {
             let cmd = compose(old);
@@ -142,20 +144,22 @@ impl App {
             .iter()
             .any(|other| other.id != t.id && other.source_path() == Some(old))
         {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Fermez les autres documents liés à ce fichier avant de continuer",
-            ));
+            )));
         }
         if request.operation == Trash {
             self.closing = Some(self.active);
             let path = request.path.clone();
             let mut cmd = command("gio");
             cmd.args(["trash", "--"]).arg(&path);
-            self.tabs[self.active].save =
-                Some(Job::finishing("Déplacement à la corbeille", move |_| {
+            self.tabs[self.active].save = Some(Job::finishing(
+                tr("Déplacement à la corbeille"),
+                move |_| {
                     run(cmd)?;
                     Ok(Completion::Trashed(path))
-                }));
+                },
+            ));
             return Ok(());
         }
         let name = Path::new(&request.name);
@@ -164,7 +168,9 @@ impl App {
             || request.name.contains(['/', '\\'])
             || request.name.chars().any(char::is_control)
         {
-            return Err(io::Error::other("Saisissez un nom de fichier sans chemin"));
+            return Err(io::Error::other(tr(
+                "Saisissez un nom de fichier sans chemin",
+            )));
         }
         let next = old.with_file_name(name);
         if next == old {
@@ -175,12 +181,12 @@ impl App {
             .iter()
             .any(|other| other.source_path() == Some(&next))
         {
-            return Err(io::Error::other("La destination est déjà ouverte"));
+            return Err(io::Error::other(tr("La destination est déjà ouverte")));
         }
         if self.books.annotated().any(|entry| entry.path == next) {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Ce chemin contient déjà des signets. Choisissez un autre nom pour les conserver.",
-            ));
+            )));
         }
         self.projects.check_rename(old, &next)?;
         self.books.flush(&mut self.tabs[self.active])?;
@@ -188,7 +194,7 @@ impl App {
         let next = t.doc.rename_file(name)?;
         t.protection = Default::default();
         t.language = hexaforge_models::language::Language::from_path(&next);
-        self.message = format!("Fichier renommé — {}", next.display());
+        self.message = say!("Fichier renommé — {}" => "File renamed — {}", next.display());
         let mut errors = Vec::new();
         for r in [
             self.files.move_path(old, Some(&next)),
@@ -201,8 +207,8 @@ impl App {
             }
         }
         if !errors.is_empty() {
-            self.message.push_str(&format!(
-                " · Métadonnées à vérifier — {}",
+            self.message.push_str(&say!(
+                " · Métadonnées à vérifier — {}" => " · Metadata to check — {}",
                 errors.join(" · ")
             ));
         }

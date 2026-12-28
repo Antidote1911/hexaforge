@@ -1,5 +1,6 @@
 //! Name resolution for Pattern Language declarations and references.
 use super::*;
+use hexaforge_core::language::tr;
 
 #[derive(Default)]
 pub(super) struct ScopeNames {
@@ -66,7 +67,7 @@ impl Parser<'_> {
             name.push_str("::");
             name.push_str(&self.identifier()?);
             if name.len() > 512 {
-                return Err(self.error("Nom qualifié trop long"));
+                return Err(self.error(tr("Nom qualifié trop long")));
             }
         }
         Ok(name)
@@ -86,7 +87,7 @@ impl Parser<'_> {
         let name = self.path()?;
         self.expect("{")?;
         if self.names.outer.len() >= 16 || self.names.namespace.len() + name.len() > 510 {
-            return Err(self.error("Espace de noms trop profond"));
+            return Err(self.error(tr("Espace de noms trop profond")));
         }
         self.names.outer.push(self.names.namespace.clone());
         if fallback && !self.names.namespace.is_empty() {

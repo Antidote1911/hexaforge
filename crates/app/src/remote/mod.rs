@@ -39,9 +39,9 @@ fn check_path(path: &str) -> io::Result<()> {
             .chars()
             .any(|c| c.is_control() || matches!(c,'\u{202a}'..='\u{202e}'|'\u{2066}'..='\u{2069}'))
     {
-        return Err(io::Error::other(
+        return Err(io::Error::other(tr(
             "Chemin distant vide, trop long ou contenant des caractères de contrôle",
-        ));
+        )));
     }
     Ok(())
 }
@@ -78,7 +78,7 @@ fn receive_file(
     write: impl FnOnce(&mut dyn Write) -> io::Result<()>,
 ) -> io::Result<Snapshot> {
     if size > MAX_SIZE {
-        return Err(io::Error::other("Fichier distant limité à 512 Mio"));
+        return Err(io::Error::other(tr("Fichier distant limité à 512 Mio")));
     }
     Cache::default().generate(size, 8 << 20, None, write)
 }

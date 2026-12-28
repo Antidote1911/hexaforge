@@ -1,4 +1,5 @@
 use super::*;
+use crate::interface::tr;
 use crate::theme::*;
 use eframe::egui::*;
 
@@ -130,9 +131,9 @@ impl Journal {
         ui.separator();
         ui.horizontal(|ui| {
             for (title, w) in [
-                ("Temps", sizes[0]),
-                ("Gravité", sizes[1]),
-                ("Composant", sizes[2]),
+                (tr("Temps"), sizes[0]),
+                (tr("Gravité"), sizes[1]),
+                (tr("Composant"), sizes[2]),
             ] {
                 if w > 0. {
                     ui.add_sized([w, 19.], Label::new(small(tr(title))));

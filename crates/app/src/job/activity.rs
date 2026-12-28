@@ -1,4 +1,5 @@
 use super::*;
+use crate::interface::say;
 use crate::interface::tr;
 use crate::theme::*;
 use eframe::egui::*;
@@ -127,7 +128,7 @@ impl Activity {
             .filter(|r| r.job.outcome.get().is_none())
             .count();
         let label = if count > 0 {
-            format!("Tâches · {count}")
+            say!("Tâches · {count}" => "Tasks · {count}")
         } else {
             tr("Tâches").into()
         };
@@ -138,7 +139,9 @@ impl Activity {
         };
         let response = ui
             .add(Button::new(RichText::new(label).color(color)).frame(false))
-            .on_hover_text("Afficher les travaux en cours et les 32 derniers résultats");
+            .on_hover_text(tr(
+                "Afficher les travaux en cours et les 32 derniers résultats",
+            ));
         if response.clicked() {
             self.visible = !self.visible;
             self.notice = None;
@@ -176,9 +179,12 @@ impl Activity {
                     .filter(|r| r.job.outcome.get().is_none())
                     .count();
                 ui.horizontal_wrapped(|ui| {
-                    ui.label(mono(format!("{running} en cours"), colors().accent));
+                    ui.label(mono(
+                        say!("{running} en cours" => "{running} running"),
+                        colors().accent,
+                    ));
                     ui.separator();
-                    ui.label(small("HISTORIQUE DE LA SESSION"));
+                    ui.label(small(tr("HISTORIQUE DE LA SESSION")));
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         if ui
                             .add_enabled(
@@ -195,7 +201,7 @@ impl Activity {
                 ui.separator();
                 if log.rows.is_empty() {
                     ui.add_space(12.);
-                    ui.label(small("Aucune tâche à afficher."));
+                    ui.label(small(tr("Aucune tâche à afficher.")));
                     ui.add_space(12.);
                 }
                 ScrollArea::vertical()
@@ -238,7 +244,7 @@ impl Activity {
                                                     .show_percentage(),
                                             );
                                             if row.job.stop.load(Ordering::Relaxed) {
-                                                ui.label(small("Arrêt demandé"));
+                                                ui.label(small(tr("Arrêt demandé")));
                                             } else if row.cancel
                                                 && ui.button(tr("Annuler")).clicked()
                                             {
@@ -247,9 +253,9 @@ impl Activity {
                                         }
                                     });
                                     if result.is_none() && row.blocking {
-                                        ui.label(small(
+                                        ui.label(small(tr(
                                             "La fermeture attend la fin de cette tâche.",
-                                        ));
+                                        )));
                                     }
                                 });
                                 ui.separator();
@@ -271,10 +277,10 @@ fn duration(t: Duration) -> String {
 }
 fn summary(status: &Outcome) -> (&'static str, Color32) {
     match status {
-        Outcome::Permission => ("Autorisation requise", colors().accent),
-        Outcome::Success => ("Terminée", colors().value),
-        Outcome::Canceled => ("Annulée", colors().muted),
-        Outcome::Failed(_) => ("Échec", colors().warning),
+        Outcome::Permission => (tr("Autorisation requise"), colors().accent),
+        Outcome::Success => (tr("Terminée"), colors().value),
+        Outcome::Canceled => (tr("Annulée"), colors().muted),
+        Outcome::Failed(_) => (tr("Échec"), colors().warning),
     }
 }
 #[cfg(test)]

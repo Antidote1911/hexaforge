@@ -1,3 +1,4 @@
+use crate::interface::tr;
 use std::{
     io::{self, Read, Write},
     process::{Command as Process, Stdio},
@@ -37,7 +38,7 @@ pub(super) fn magic(
             let mut buf = vec![];
             output.by_ref().take(8193).read_to_end(&mut buf)?;
             if buf.len() > 8192 {
-                return Err(io::Error::other("Réponse de Magic trop volumineuse"));
+                return Err(io::Error::other(tr("Réponse de Magic trop volumineuse")));
             }
             Ok(buf)
         });
@@ -52,12 +53,12 @@ pub(super) fn magic(
                     let _ = child.kill();
                     let _ = child.wait();
                     return Err(other.err().unwrap_or_else(|| {
-                        io::Error::new(io::ErrorKind::TimedOut, "Délai de Magic dépassé")
+                        io::Error::new(io::ErrorKind::TimedOut, tr("Délai de Magic dépassé"))
                     }));
                 }
             }
         };
-        let interrupted = |_| io::Error::other("Communication avec Magic interrompue");
+        let interrupted = |_| io::Error::other(tr("Communication avec Magic interrompue"));
         let bytes = reader.join().map_err(interrupted)??;
         if let Err(e) = writer.join().map_err(interrupted)?
             && e.kind() != io::ErrorKind::BrokenPipe
@@ -65,9 +66,9 @@ pub(super) fn magic(
             return Err(e);
         }
         if !status.success() {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Base Magic indisponible ou incompatible avec file",
-            ));
+            )));
         }
         Ok(bytes)
     })?;

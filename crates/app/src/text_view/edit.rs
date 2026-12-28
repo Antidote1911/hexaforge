@@ -1,4 +1,5 @@
 use super::*;
+use crate::interface::tr;
 use crate::{documents::Completion, range_edit};
 use hexaforge_core::scratch::Cache;
 use hexaforge_editor::text::rewrite::{
@@ -185,9 +186,9 @@ impl Lines {
     }
     fn span(&self, first: u64, last: u64) -> io::Result<Span> {
         if first == 0 || last > self.count() {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Aucune ligne voisine dans cette direction",
-            ));
+            )));
         }
         if let Some(idx) = &self.idx {
             let start = idx.line(first)?.start;
@@ -221,9 +222,9 @@ impl Tab {
         budget: range_edit::Settings,
     ) -> io::Result<()> {
         if !self.text.visible || self.save.is_some() || !self.doc.capabilities().overwrite {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Ouvrez un document modifiable en vue texte",
-            ));
+            )));
         }
         let lines = Lines::new(self)?;
         let idx = lines.idx.as_ref().unwrap();
@@ -256,7 +257,7 @@ impl Tab {
             }
         };
         if range.is_empty() {
-            return Err(io::Error::other("Sélectionnez le texte à transformer"));
+            return Err(io::Error::other(tr("Sélectionnez le texte à transformer")));
         }
         let plan = Rewrite {
             change,
@@ -266,7 +267,7 @@ impl Tab {
         };
         let source = self.doc.snapshot().clone();
         budget.validate()?;
-        self.save = Some(Job::blocking("Édition de lignes", move |progress| {
+        self.save = Some(Job::blocking(tr("Édition de lignes"), move |progress| {
             let percent = |n: u64, total: u64| (5000 * n as u128 / total.max(1) as u128) as u64;
             let size = plan.run(&source, &mut io::sink(), &mut |n, total| {
                 progress(percent(n, total), 10000)
@@ -274,7 +275,7 @@ impl Tab {
             let old = plan.range.end - plan.range.start;
             (source.len() - old)
                 .checked_add(size)
-                .ok_or_else(|| io::Error::other("Texte converti trop grand"))?;
+                .ok_or_else(|| io::Error::other(tr("Texte converti trop grand")))?;
             let block =
                 cache.generate(size, budget.limit(), budget.directory.as_deref(), |out| {
                     plan.run(&source, out, &mut |n, total| {
@@ -293,7 +294,7 @@ impl Tab {
         let idx = lines
             .idx
             .as_ref()
-            .ok_or_else(|| io::Error::other("Vue texte requise"))?;
+            .ok_or_else(|| io::Error::other(tr("Vue texte requise")))?;
         let row = idx.locate(self.cursor.pos)?;
         let r = if line {
             lines.span(row.number, row.number)?.whole()
@@ -306,7 +307,9 @@ impl Tab {
     }
     pub fn edit_lines(&mut self, cmd: Command) -> io::Result<()> {
         if self.save.is_some() || !cmd.enabled(self) {
-            return Err(io::Error::other("Commande indisponible sur cette source"));
+            return Err(io::Error::other(tr(
+                "Commande indisponible sur cette source",
+            )));
         }
         let len = self.doc.len();
         let selection = self.cursor.selection(len);

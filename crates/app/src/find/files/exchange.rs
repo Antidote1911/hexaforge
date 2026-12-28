@@ -1,4 +1,5 @@
 use super::scan::{MAX_FILES, MAX_HITS, Report, Row, Source, Spec};
+use crate::interface::tr;
 use hexaforge_core::Output;
 use hexaforge_search::Matches;
 use serde::{Deserialize, Serialize};
@@ -29,7 +30,7 @@ fn check(progress: Progress<'_>, at: u64, total: u64) -> io::Result<()> {
     } else {
         Err(io::Error::new(
             io::ErrorKind::Interrupted,
-            "Échange CSV annulé",
+            tr("Échange CSV annulé"),
         ))
     }
 }
@@ -44,7 +45,7 @@ fn write(report: &Report, out: &mut dyn Write, progress: Progress<'_>) -> io::Re
                 None => String::new(),
                 Some(path) => path
                     .to_str()
-                    .ok_or_else(|| io::Error::other("Chemin non représentable en UTF-8"))?
+                    .ok_or_else(|| io::Error::other(tr("Chemin non représentable en UTF-8")))?
                     .to_owned(),
             },
             nom: row.source.name.clone(),
@@ -73,7 +74,7 @@ fn write(report: &Report, out: &mut dyn Write, progress: Progress<'_>) -> io::Re
 }
 pub(super) fn export(report: &Report, path: &Path, progress: Progress<'_>) -> io::Result<()> {
     if report.rows.is_empty() {
-        return Err(io::Error::other("Aucune ligne à exporter"));
+        return Err(io::Error::other(tr("Aucune ligne à exporter")));
     }
     let target = path.canonicalize().unwrap_or_else(|_| path.to_owned());
     if report
@@ -81,9 +82,9 @@ pub(super) fn export(report: &Report, path: &Path, progress: Progress<'_>) -> io
         .iter()
         .any(|r| r.source.path.as_ref() == Some(&target))
     {
-        return Err(io::Error::other(
+        return Err(io::Error::other(tr(
             "Choisissez une destination distincte des fichiers du résultat",
-        ));
+        )));
     }
     Output::new(path)?.write(None, false, progress, |out, progress| {
         write(report, out, progress)
@@ -92,7 +93,7 @@ pub(super) fn export(report: &Report, path: &Path, progress: Progress<'_>) -> io
 }
 
 fn inconsistent() -> io::Error {
-    io::Error::other("Groupe CSV incohérent ou adresses non ordonnées")
+    io::Error::other(tr("Groupe CSV incohérent ou adresses non ordonnées"))
 }
 fn append(report: &mut Report, entry: Entry, addresses: &[u64]) -> io::Result<()> {
     if report.rows.len() >= MAX_FILES
@@ -109,9 +110,9 @@ fn append(report: &mut Report, entry: Entry, addresses: &[u64]) -> io::Result<()
     report.width = entry.taille;
     let path = (!entry.fichier.is_empty()).then(|| PathBuf::from(entry.fichier));
     if path.as_ref().is_some_and(|p| !p.is_absolute()) {
-        return Err(io::Error::other(
+        return Err(io::Error::other(tr(
             "Le chemin du résultat CSV doit être absolu",
-        ));
+        )));
     }
     let source = Source {
         name: entry.nom,
@@ -142,12 +143,12 @@ pub(super) fn import(path: &Path, progress: Progress<'_>) -> io::Result<Report> 
     let file = File::open(path)?;
     let size = file.metadata()?.len();
     if size > MAX_CSV {
-        return Err(io::Error::other("Import CSV limité à 128 Mio"));
+        return Err(io::Error::other(tr("Import CSV limité à 128 Mio")));
     }
     let mut reader = csv::Reader::from_reader(file.take(MAX_CSV + 1));
     let mut report = Report {
         spec: Spec {
-            input: "Résultats importés".into(),
+            input: tr("Résultats importés").into(),
             ..Spec::default()
         },
         imported: true,
@@ -182,7 +183,9 @@ pub(super) fn import(path: &Path, progress: Progress<'_>) -> io::Result<Report> 
         }
         if let Some(at) = offset {
             if report.listed >= MAX_HITS {
-                return Err(io::Error::other("Plus d’un million d’adresses dans le CSV"));
+                return Err(io::Error::other(tr(
+                    "Plus d’un million d’adresses dans le CSV",
+                )));
             }
             addresses.push(at);
             report.listed += 1;
@@ -190,9 +193,9 @@ pub(super) fn import(path: &Path, progress: Progress<'_>) -> io::Result<Report> 
     }
     append(&mut report, previous.ok_or_else(inconsistent)?, &addresses)?;
     if reader.position().byte() != size {
-        return Err(io::Error::other(
+        return Err(io::Error::other(tr(
             "Le fichier CSV a changé pendant la lecture",
-        ));
+        )));
     }
     report.spec.count = report.total > 0 && report.listed == 0;
     check(progress, 1, 1)?;

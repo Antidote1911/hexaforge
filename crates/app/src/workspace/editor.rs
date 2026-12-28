@@ -1,9 +1,10 @@
 use super::*;
+use crate::interface::tr;
 
 impl Draft {
     pub(super) fn insert(&mut self, mut w: Workspace) {
         if self.data.profiles.len() >= 32 {
-            self.error = "Limite de 32 espaces de travail".into();
+            self.error = tr("Limite de 32 espaces de travail").into();
             return;
         }
         let stem = w.name.chars().take(55).collect::<String>();
@@ -28,7 +29,7 @@ impl Draft {
             crate::locations::ImportSpace
         })
         .dialog()
-        .add_filter("Disposition ImHex et HexaForge", &["hexlyt"]);
+        .add_filter(tr("Disposition ImHex et HexaForge"), &["hexlyt"]);
         let result = if save {
             let Some(mut path) = dlg.set_file_name("Espace.hexlyt").save_file() else {
                 return;
@@ -49,16 +50,16 @@ impl Draft {
     }
     fn top(&mut self, ui: &mut Ui) {
         ui.horizontal_wrapped(|ui| {
-            ui.heading("Espaces de travail");
+            ui.heading(tr("Espaces de travail"));
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if ui
-                    .button("Exporter…")
-                    .on_hover_text("Exporter la disposition au format .hexlyt")
+                    .button(tr("Exporter…"))
+                    .on_hover_text(tr("Exporter la disposition au format .hexlyt"))
                     .clicked()
                 {
                     self.io(true);
                 }
-                if ui.button("Importer…").clicked() {
+                if ui.button(tr("Importer…")).clicked() {
                     self.io(false);
                 }
             });
@@ -74,21 +75,21 @@ impl Draft {
                         ui.selectable_value(&mut self.data.active, i, &w.name);
                     }
                 });
-            if ui.button("Dupliquer").clicked() {
+            if ui.button(tr("Dupliquer")).clicked() {
                 let mut next = self.data.current().clone();
                 next.locked = false;
                 self.insert(next);
             }
-            if ui.button("Nouveau").clicked() {
+            if ui.button(tr("Nouveau")).clicked() {
                 self.insert(Workspace {
-                    name: "Espace".into(),
+                    name: tr("Espace").into(),
                     ..Default::default()
                 });
             }
             if ui
                 .add_enabled(
                     self.data.profiles.len() > 1 && !self.data.current().locked,
-                    Button::new("Supprimer"),
+                    Button::new(tr("Supprimer")),
                 )
                 .clicked()
             {
@@ -96,37 +97,38 @@ impl Draft {
                 self.data.active = self.data.active.saturating_sub(1);
             }
             let w = self.data.current_mut();
-            ui.checkbox(&mut w.locked, "Verrouiller").on_hover_text(
-                "Garder cette disposition et ses dimensions lors de la prochaine ouverture",
-            );
+            ui.checkbox(&mut w.locked, tr("Verrouiller"))
+                .on_hover_text(tr(
+                    "Garder cette disposition et ses dimensions lors de la prochaine ouverture",
+                ));
         });
         let w = self.data.current_mut();
         ui.add_enabled_ui(!w.locked, |ui| {
             ui.horizontal_wrapped(|ui| {
-                ui.label("Nom");
+                ui.label(tr("Nom"));
                 ui.add(
                     TextEdit::singleline(&mut w.name)
                         .desired_width(135.)
                         .char_limit(64),
                 );
-                if ui.button("Rétablir").clicked() {
+                if ui.button(tr("Rétablir")).clicked() {
                     *w = Workspace {
                         name: w.name.clone(),
                         ..Workspace::default()
                     };
                 }
-                if ui.button("Tout masquer").clicked() {
+                if ui.button(tr("Tout masquer")).clicked() {
                     for slot in &mut w.slots {
                         slot.visible = false;
                     }
                     w.mini = false;
                     w.tree = false;
                 }
-                ui.checkbox(&mut w.mini, "Mini-carte");
+                ui.checkbox(&mut w.mini, tr("Mini-carte"));
             });
         });
         ui.add_space(5.);
-        ui.label(small("L’ordre va du bord extérieur vers la grille. Les positions et les tailles des fenêtres flottantes sont mémorisées."));
+        ui.label(small(tr("L’ordre va du bord extérieur vers la grille. Les positions et les tailles des fenêtres flottantes sont mémorisées.")));
     }
     fn slots(&mut self, ui: &mut Ui) {
         let w = self.data.current_mut();
@@ -139,27 +141,33 @@ impl Draft {
                 .spacing([12., 5.])
                 .min_col_width(22.)
                 .show(ui, |ui| {
-                    for t in ["Panneau", "Ancrage", "Taille", "Ordre", "Options"] {
+                    for t in [
+                        tr("Panneau"),
+                        tr("Ancrage"),
+                        tr("Taille"),
+                        tr("Ordre"),
+                        "Options",
+                    ] {
                         ui.label(small(t));
                     }
                     ui.end_row();
                     for (i, s) in w.slots.iter_mut().enumerate() {
-                        ui.checkbox(&mut s.visible, s.kind.name());
+                        ui.checkbox(&mut s.visible, tr(s.kind.name()));
                         ComboBox::from_id_salt(("side", i))
                             .width(95.)
-                            .selected_text(s.edge.label())
+                            .selected_text(tr(s.edge.label()))
                             .show_ui(ui, |ui| {
                                 for edge in s.edges() {
-                                    ui.selectable_value(&mut s.edge, edge, edge.label());
+                                    ui.selectable_value(&mut s.edge, edge, tr(edge.label()));
                                 }
                             });
                         if s.edge == Floating {
-                            if ui.small_button("Recentrer").clicked() {
+                            if ui.small_button(tr("Recentrer")).clicked() {
                                 s.position = [140., 132.];
                                 s.window = Slot::new(s.kind).window;
                             }
                         } else if s.kind.compact() {
-                            ui.label(small("Auto"));
+                            ui.label(small(tr("Auto")));
                         } else {
                             let (min, _, max) = s.kind.limits();
                             ui.add(
@@ -170,11 +178,14 @@ impl Draft {
                             );
                         }
                         ui.horizontal(|ui| {
-                            if ui.add_enabled(i > 0, Button::new("Haut").small()).clicked() {
+                            if ui
+                                .add_enabled(i > 0, Button::new(tr("Haut")).small())
+                                .clicked()
+                            {
                                 swap = Some((i, i - 1));
                             }
                             if ui
-                                .add_enabled(i + 1 < len, Button::new("Bas").small())
+                                .add_enabled(i + 1 < len, Button::new(tr("Bas")).small())
                                 .clicked()
                             {
                                 swap = Some((i, i + 1));
@@ -187,17 +198,17 @@ impl Draft {
                             TextSearch => {
                                 ComboBox::from_id_salt("special-search")
                                     .selected_text(if w.constants {
-                                        "Constantes"
+                                        tr("Constantes")
                                     } else if w.expressions {
                                         "Expressions"
                                     } else {
-                                        "Chaînes"
+                                        tr("Chaînes")
                                     })
                                     .show_ui(ui, |ui| {
                                         for (expr, constants, label) in [
-                                            (false, false, "Chaînes"),
+                                            (false, false, tr("Chaînes")),
                                             (true, false, "Expressions"),
-                                            (false, true, "Constantes"),
+                                            (false, true, tr("Constantes")),
                                         ] {
                                             if ui
                                                 .selectable_label(
@@ -232,7 +243,7 @@ impl Workspaces {
         ui.menu_button(
             (
                 crate::icons::Icon::Command(crate::Action::WorkspaceSettings).atom(),
-                "Changer d’espace",
+                tr("Changer d’espace"),
             ),
             |ui| {
                 for (i, w) in self.data.profiles.iter().enumerate() {
@@ -278,14 +289,17 @@ impl Workspaces {
                     if !valid {
                         ui.colored_label(
                             colors().warning,
-                            "Chaque espace doit porter un nom distinct.",
+                            tr("Chaque espace doit porter un nom distinct."),
                         );
                     }
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         apply = ui
-                            .add_enabled(valid, Button::new("Appliquer").fill(colors().selection))
+                            .add_enabled(
+                                valid,
+                                Button::new(tr("Appliquer")).fill(colors().selection),
+                            )
                             .clicked();
-                        cancel = ui.button("Annuler").clicked();
+                        cancel = ui.button(tr("Annuler")).clicked();
                     });
                 });
             });

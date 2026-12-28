@@ -91,14 +91,16 @@ impl Settings {
             ui,
             tr("Inclusions de modèles"),
             &mut self.includes,
-            "Le dossier du modèle est prioritaire. Chaque lecture exige votre autorisation.",
+            tr("Le dossier du modèle est prioritaire. Chaque lecture exige votre autorisation."),
         );
         ui.separator();
         roots(
             ui,
             tr("Dossiers de ressources"),
             &mut self.resources,
-            "HexaForge recherche aussi les modèles .bt, .pat et .hexpat dans ces dossiers et leurs sous-dossiers models.",
+            tr(
+                "HexaForge recherche aussi les modèles .bt, .pat et .hexpat dans ces dossiers et leurs sous-dossiers models.",
+            ),
         );
     }
 }
@@ -107,12 +109,12 @@ impl Start {
     fn label(self) -> &'static str {
         match self {
             Self::Automatic => "Automatique",
-            Self::Working => "Dossier de travail",
+            Self::Working => tr("Dossier de travail"),
             Self::Document => "Document actif",
-            Self::Project => "Projet actif",
-            Self::Last => "Dernier dossier utilisé",
-            Self::Fixed => "Dossier fixe",
-            Self::System => "Choix du système",
+            Self::Project => tr("Projet actif"),
+            Self::Last => tr("Dernier dossier utilisé"),
+            Self::Fixed => tr("Dossier fixe"),
+            Self::System => tr("Choix du système"),
         }
     }
 }
@@ -127,15 +129,15 @@ impl Dialogs {
         ui.horizontal_wrapped(|ui| {
             ui.add(
                 TextEdit::singleline(&mut self.filter)
-                    .hint_text("Filtrer les dialogues…")
+                    .hint_text(tr("Filtrer les dialogues…"))
                     .desired_width(214.),
             );
-            ui.checkbox(&mut self.custom, "Personnalisés");
-            if ui.button("Tout rétablir").clicked() {
+            ui.checkbox(&mut self.custom, tr("Personnalisés"));
+            if ui.button(tr("Tout rétablir")).clicked() {
                 settings.dialogs.clear();
             }
         });
-        ui.label(small("Automatique privilégie le dossier suggéré par la commande, puis celui de travail. Seul « Dernier dossier utilisé » mémorise un chemin après validation."));
+        ui.label(small(tr("Automatique privilégie le dossier suggéré par la commande, puis celui de travail. Seul « Dernier dossier utilisé » mémorise un chemin après validation.")));
         ui.separator();
         let needle = self.filter.to_lowercase();
         let mut count = 0;
@@ -195,7 +197,7 @@ impl Dialogs {
                     let fixed = rule.start == Start::Fixed;
                     settings.dialogs.insert(kind, rule);
                     if fixed && settings.dialogs[&kind].folder.is_none() {
-                        ui.colored_label(colors().warning, "Choisissez le dossier initial.");
+                        ui.colored_label(colors().warning, tr("Choisissez le dossier initial."));
                     } else if settings.dialogs[&kind].start != Start::System {
                         let suggested = STATE.with_borrow(|s| {
                             settings
@@ -204,7 +206,7 @@ impl Dialogs {
                                 .map(PathBuf::from)
                         });
                         let name = suggested.map_or_else(
-                            || "Dossier de la commande ou du système".into(),
+                            || tr("Dossier de la commande ou du système").into(),
                             |d| d.display().to_string(),
                         );
                         ui.add(Label::new(small(&name)).truncate())
@@ -214,7 +216,7 @@ impl Dialogs {
             });
         }
         if count == 0 {
-            ui.label(small("Aucun dialogue correspondant"));
+            ui.label(small(tr("Aucun dialogue correspondant")));
         }
     }
 }

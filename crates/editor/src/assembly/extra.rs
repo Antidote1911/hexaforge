@@ -1,4 +1,5 @@
 //! Small ABI for the backends not exposed by capstone-rs 0.14.
+use hexaforge_core::language::tr;
 use std::{
     ffi::{CStr, c_void},
     io,
@@ -25,7 +26,7 @@ impl Decoder {
         // allocated decoder or null. Drop is the sole owner of its lifetime.
         NonNull::new(unsafe { hf_arch_open(family, variant as u32, big.into()) })
             .map(Self)
-            .ok_or_else(|| io::Error::other("Mode indisponible dans Capstone 6"))
+            .ok_or_else(|| io::Error::other(tr("Mode indisponible dans Capstone 6")))
     }
     pub fn next(&mut self, data: &[u8], address: u64) -> Option<(usize, String)> {
         let mut text = [0; 512];

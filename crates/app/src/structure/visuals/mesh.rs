@@ -2,6 +2,7 @@ mod data;
 mod render;
 
 use super::*;
+use crate::interface::tr;
 use data::{Geometry, Input};
 use render::{Frame, View};
 use std::sync::Arc;
@@ -111,9 +112,9 @@ impl Bindings {
                 ui.end_row();
                 for (i, (name, format)) in [
                     ("Indices", ""),
-                    ("Normales", "Float32 × 3"),
-                    ("Couleurs", "RGB8 / RGBA8"),
-                    ("Coordonnées UV", "Float32 × 2"),
+                    (tr("Normales"), "Float32 × 3"),
+                    (tr("Couleurs"), "RGB8 / RGBA8"),
+                    (tr("Coordonnées UV"), "Float32 × 2"),
                     ("Texture", "PNG · JPEG · GIF · WebP · BMP"),
                 ]
                 .into_iter()

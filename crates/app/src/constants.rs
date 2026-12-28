@@ -1,3 +1,5 @@
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{
     Tab,
     addressing::Base,
@@ -53,18 +55,18 @@ impl Catalog {
             vec![serde_json::from_str(data)?]
         };
         if groups.is_empty() {
-            return Err(io::Error::other("Catalogue vide"));
+            return Err(io::Error::other(tr("Catalogue vide")));
         }
         for group in groups {
             if group.name.trim().is_empty() || group.name.len() > 512 || group.values.is_empty() {
-                return Err(io::Error::other(
+                return Err(io::Error::other(tr(
                     "Nom de groupe manquant, trop long ou groupe vide",
-                ));
+                )));
             }
             if group.values.len() + self.entries.len() > catalog::MAX_PATTERNS {
-                return Err(io::Error::other(
+                return Err(io::Error::other(tr(
                     "Maximum de 4 096 constantes par recherche",
-                ));
+                )));
             }
             let id = self
                 .groups
@@ -80,8 +82,8 @@ impl Catalog {
                     || item.desc.len() > 4096
                     || item.value.len() > 16384
                 {
-                    return Err(io::Error::other(format!(
-                        "Entrée vide ou trop longue dans « {} »",
+                    return Err(io::Error::other(say!(
+                        "Entrée vide ou trop longue dans « {} »" => "Entry is empty or too long in “{}”",
                         group.name
                     )));
                 }
@@ -105,8 +107,8 @@ impl Catalog {
         let mut budget = MAX_JSON;
         for path in paths {
             if !path.is_file() {
-                return Err(io::Error::other(format!(
-                    "Fichier attendu — {}",
+                return Err(io::Error::other(say!(
+                    "Fichier attendu — {}" => "Expected a file — {}",
                     path.display()
                 )));
             }
@@ -116,7 +118,7 @@ impl Catalog {
                 .read_to_string(&mut input)?;
             budget = budget
                 .checked_sub(input.len())
-                .ok_or_else(|| io::Error::other("Catalogues limités à 4 Mio au total"))?;
+                .ok_or_else(|| io::Error::other(tr("Catalogues limités à 4 Mio au total")))?;
             catalog
                 .add(&input)
                 .map_err(|e| io::Error::other(format!("{} — {e}", path.display())))?;
@@ -262,7 +264,7 @@ impl Search {
         if self.run.is_some_and(|r| r != revision) {
             self.reset();
             self.scope = None;
-            self.error = "Document modifié. Relancez la recherche de constantes.".into();
+            self.error = tr("Document modifié. Relancez la recherche de constantes.").into();
         }
     }
     fn start(&mut self, doc: &hexaforge_core::Document) {
@@ -272,7 +274,7 @@ impl Search {
         let range = self.scope.clone().unwrap_or(0..doc.len());
         let source = doc.snapshot().clone();
         let alignment = self.alignment.max(1);
-        self.job = Some(Job::named("Recherche de constantes", move |progress| {
+        self.job = Some(Job::named(tr("Recherche de constantes"), move |progress| {
             Catalog::load(&paths)?.search(&source, range, alignment, progress)
         }));
     }
@@ -299,14 +301,14 @@ pub fn show(ui: &mut Ui, t: &mut Tab, visible: &mut bool) {
     let mut launch = false;
     let selection = t.cursor.selection(t.doc.len());
     ui.horizontal_wrapped(|ui| {
-        ui.strong("Constantes");
+        ui.strong(tr("Constantes"));
         if ui
-            .add_enabled(state.job.is_none(), Button::new("Catalogues…"))
-            .on_hover_text("Choisir un ou plusieurs fichiers JSON")
+            .add_enabled(state.job.is_none(), Button::new(tr("Catalogues…")))
+            .on_hover_text(tr("Choisir un ou plusieurs fichiers JSON"))
             .clicked()
             && let Some(files) = crate::locations::Constants
                 .dialog()
-                .add_filter("Catalogue JSON", &["json"])
+                .add_filter(tr("Catalogue JSON"), &["json"])
                 .pick_files()
         {
             state.reset();
@@ -315,7 +317,7 @@ pub fn show(ui: &mut Ui, t: &mut Tab, visible: &mut bool) {
         }
         match state.files.as_slice() {
             [] => {
-                ui.label(small("Formats intégrés"));
+                ui.label(small(tr("Formats intégrés")));
             }
             paths => {
                 let name = if paths.len() == 1 {
@@ -325,7 +327,7 @@ pub fn show(ui: &mut Ui, t: &mut Tab, visible: &mut bool) {
                         .to_string_lossy()
                         .to_string()
                 } else {
-                    format!("{} catalogues", paths.len())
+                    say!("{} catalogues" => "{} catalogs", paths.len())
                 };
                 ui.add(Label::new(small(name)).truncate()).on_hover_text(
                     paths
@@ -335,25 +337,25 @@ pub fn show(ui: &mut Ui, t: &mut Tab, visible: &mut bool) {
                         .collect::<Vec<_>>()
                         .join("\n"),
                 );
-                if ui.small_button("Formats intégrés").clicked() {
+                if ui.small_button(tr("Formats intégrés")).clicked() {
                     state.reset();
                     state.files.clear();
                     state.filter.clear();
                 }
             }
         }
-        ui.label("Alignement");
+        ui.label(tr("Alignement"));
         ui.add(
             DragValue::new(&mut state.alignment)
                 .range(1..=1 << 30)
-                .suffix(" o"),
+                .suffix(tr(" o")),
         )
-        .on_hover_text("Offsets physiques multiples de cette valeur");
+        .on_hover_text(tr("Offsets physiques multiples de cette valeur"));
         let mut limited = state.scope.is_some();
         if ui
             .add_enabled(
                 limited || selection.is_some(),
-                Checkbox::new(&mut limited, "Sélection"),
+                Checkbox::new(&mut limited, tr("Sélection")),
             )
             .changed()
         {
@@ -361,7 +363,7 @@ pub fn show(ui: &mut Ui, t: &mut Tab, visible: &mut bool) {
         }
         if limited
             && ui
-                .add_enabled(selection.is_some(), Button::new("Actualiser"))
+                .add_enabled(selection.is_some(), Button::new(tr("Actualiser")))
                 .clicked()
         {
             state.scope = selection;
@@ -373,12 +375,12 @@ pub fn show(ui: &mut Ui, t: &mut Tab, visible: &mut bool) {
             launch = ui
                 .add_enabled(
                     !t.doc.is_empty(),
-                    Button::new("Rechercher").fill(colors().selection),
+                    Button::new(tr("Rechercher")).fill(colors().selection),
                 )
                 .clicked();
         }
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            if ui.button("×").on_hover_text("Fermer").clicked() {
+            if ui.button("×").on_hover_text(tr("Fermer")).clicked() {
                 *visible = false;
                 state.job = None;
             }
@@ -392,25 +394,25 @@ pub fn show(ui: &mut Ui, t: &mut Tab, visible: &mut bool) {
     }
     let Some(list) = &state.result else {
         if state.job.is_none() && state.error.is_empty() {
-            ui.label(small("Les formats intégrés reconnaissent des signatures d’images, d’archives et de fichiers audio. Vous pouvez charger vos propres groupes JSON."));
+            ui.label(small(tr("Les formats intégrés reconnaissent des signatures d’images, d’archives et de fichiers audio. Vous pouvez charger vos propres groupes JSON.")));
         }
         return;
     };
     ui.horizontal_wrapped(|ui|{
         let old=state.group;
         ComboBox::from_id_salt("constant-group").width(152.)
-            .selected_text(old.map_or("Tous les groupes",|g|&list.catalog.groups[g]))
+            .selected_text(old.map_or(tr("Tous les groupes"),|g|&list.catalog.groups[g]))
             .show_ui(ui,|ui|{
-                ui.selectable_value(&mut state.group,None,"Tous les groupes");
+                ui.selectable_value(&mut state.group,None,tr("Tous les groupes"));
                 for (i,name) in list.catalog.groups.iter().enumerate(){ui.selectable_value(&mut state.group,Some(i),name);}
             });
-        let mut filter=ui.add(TextEdit::singleline(&mut state.filter).hint_text("Nom, description ou octets").desired_width(218.).char_limit(1024)).changed() || state.group!=old;
-        if !state.filter.is_empty() && ui.small_button("Effacer").clicked(){state.filter.clear();filter=true;}
+        let mut filter=ui.add(TextEdit::singleline(&mut state.filter).hint_text(tr("Nom, description ou octets")).desired_width(218.).char_limit(1024)).changed() || state.group!=old;
+        if !state.filter.is_empty() && ui.small_button(tr("Effacer")).clicked(){state.filter.clear();filter=true;}
         if filter {state.indices=list.filter(state.group,&state.filter);state.table.invalidate();}
-        ui.label(mono(format!("{} / {} résultats",state.indices.len(),list.hits.len()),colors().accent));
-        ui.label(small(format!("{} motifs",list.catalog.entries.len())));
-        if list.truncated {ui.colored_label(colors().warning,"Résultats partiels").on_hover_text("Limite de 100 000 résultats ou de 8 Mio d’octets atteinte. Réduisez la plage ou le catalogue.");}
-        if list.alignment!=state.alignment || state.scope.clone().unwrap_or(0..t.doc.len())!=list.range{ui.colored_label(colors().warning,"Relancer pour actualiser");}
+        ui.label(mono(say!("{} / {} résultats" => "{} / {} results",state.indices.len(),list.hits.len()),colors().accent));
+        ui.label(small(say!("{} motifs" => "{} patterns",list.catalog.entries.len())));
+        if list.truncated {ui.colored_label(colors().warning,tr("Résultats partiels")).on_hover_text(tr("Limite de 100 000 résultats ou de 8 Mio d’octets atteinte. Réduisez la plage ou le catalogue."));}
+        if list.alignment!=state.alignment || state.scope.clone().unwrap_or(0..t.doc.len())!=list.range{ui.colored_label(colors().warning,tr("Relancer pour actualiser"));}
     });
     let rows = Rows {
         list,
@@ -421,7 +423,7 @@ pub fn show(ui: &mut Ui, t: &mut Tab, visible: &mut bool) {
         let span = list.hits[state.indices[i]].span.clone();
         t.clear_columns();
         t.cursor.select(span);
-        t.reason = Some("Constante");
+        t.reason = Some(tr("Constante"));
     }
 }
 

@@ -1,6 +1,8 @@
 mod classify;
 pub(crate) mod fullscreen;
 mod magic;
+use crate::interface::say;
+use crate::interface::tr;
 use magic::magic;
 mod rules;
 pub(crate) use rules::{catalogue_reason, matches_name, valid_catalogue_criteria};
@@ -96,7 +98,7 @@ impl Library {
         if let Some(result) = Job::poll(&mut self.job) {
             self.generation += 1;
             self.catalog = Arc::new(result.unwrap_or_else(|e| {
-                *message = format!("Lecture du dossier de modèles impossible — {e}");
+                *message = say!("Lecture du dossier de modèles impossible — {e}" => "Unable to read the template folder — {e}");
                 rules::Catalog::default()
             }));
         }
@@ -209,8 +211,8 @@ fn signature(bytes: &[u8]) -> Option<Known> {
     if let Ok(model) = Model::detect(bytes) {
         let (mime, ext, reason) = match model {
             Model::Bmp => ("image/bmp", "bmp", "42 4D"),
-            Model::Wave => ("audio/x-wav", "wav", "RIFF à 0 et WAVE à 8"),
-            Model::Zip => ("application/zip", "zip", "PK et en-tête ZIP"),
+            Model::Wave => ("audio/x-wav", "wav", tr("RIFF à 0 et WAVE à 8")),
+            Model::Zip => ("application/zip", "zip", tr("PK et en-tête ZIP")),
             _ => return None,
         };
         return Some(Known {
@@ -227,7 +229,7 @@ fn signature(bytes: &[u8]) -> Option<Known> {
         }
         [0xff, 0xd8, 0xff, ..] => ("JPEG", "image/jpeg", "jpg/jpeg", "FF D8 FF"),
         [b'G', b'I', b'F', b'8', b'7' | b'9', b'a', ..] => {
-            ("GIF", "image/gif", "gif", "GIF87a ou GIF89a")
+            ("GIF", "image/gif", "gif", tr("GIF87a ou GIF89a"))
         }
         [b'%', b'P', b'D', b'F', b'-', ..] => ("PDF", "application/pdf", "pdf", "%PDF-"),
         [0x1f, 0x8b, 8, ..] => ("GZIP", "application/gzip", "gz", "1F 8B 08"),
@@ -246,7 +248,7 @@ fn signature(bytes: &[u8]) -> Option<Known> {
             b'B',
             b'P',
             ..,
-        ] => ("WebP", "image/webp", "webp", "RIFF à 0 et WEBP à 8"),
+        ] => ("WebP", "image/webp", "webp", tr("RIFF à 0 et WEBP à 8")),
         _ => return None,
     };
     Some(Known {
@@ -267,11 +269,12 @@ impl Input {
         let data = self.source.preview(self.origin, SAMPLE)?;
         info.sampled = data.len();
         if data.is_empty() {
-            info.label = "Vide".into();
-            info.description = "Aucune donnée à identifier".into();
+            info.label = tr("Vide").into();
+            info.description = tr("Aucune donnée à identifier").into();
             return Ok(info);
         }
-        let cancel = || io::Error::new(io::ErrorKind::Interrupted, "Identification interrompue");
+        let cancel =
+            || io::Error::new(io::ErrorKind::Interrupted, tr("Identification interrompue"));
         let known = signature(&data);
         let total = rules.len() as u64 + 4;
         for (i, opt) in [
@@ -316,14 +319,14 @@ impl Input {
                 .push_str(&format!(" · Signature {}", k.reason));
             if let Some(model) = k.model {
                 info.suggestions.push(Suggestion {
-                    title: format!("{} intégré", model.label()),
+                    title: say!("{} intégré" => "Built-in {}", model.label()),
                     why: format!("Signature {}", k.reason),
                     command: Choice::Builtin(model),
                 });
             }
         } else {
             info.label = if info.mime.starts_with("text/") {
-                "Texte".into()
+                tr("Texte").into()
             } else if !info.extensions.is_empty() {
                 info.extensions
                     .split('/')
@@ -337,7 +340,7 @@ impl Input {
                 "Format".into()
             };
             if info.description.is_empty() {
-                info.description = "Signature inconnue".into();
+                info.description = tr("Signature inconnue").into();
             }
         }
         for (i, rule) in rules.iter().enumerate() {
@@ -380,9 +383,9 @@ impl Detection {
         };
         rows.push(("Identification", info.description.clone()));
         for (name, value) in [
-            ("Type MIME", &info.mime),
+            (tr("Type MIME"), &info.mime),
             ("Extensions", &info.extensions),
-            ("Créateur / type Apple", &info.apple),
+            (tr("Créateur / type Apple"), &info.apple),
         ] {
             if !value.is_empty() {
                 rows.push((name, value.clone()));
@@ -409,13 +412,13 @@ impl Detection {
         } else {
             (
                 "Format".into(),
-                "Identification du document".into(),
+                tr("Identification du document").into(),
                 colors().muted,
             )
         };
         if ui
             .add(Button::new(RichText::new(label).color(color)).frame(false))
-            .on_hover_text(format!("{hint}\nFormat et suggestions de modèles"))
+            .on_hover_text(say!("{hint}\nFormat et suggestions de modèles" => "{hint}\nFormat and template suggestions"))
             .clicked()
         {
             self.visible = !self.visible;
@@ -424,11 +427,11 @@ impl Detection {
     pub fn show(&mut self, ui: &mut Ui, library: &Library) -> Option<Choice> {
         let mut choice = None;
         ui.horizontal_wrapped(|ui| {
-            if ui.button("×").on_hover_text("Fermer").clicked() {
+            if ui.button("×").on_hover_text(tr("Fermer")).clicked() {
                 self.visible = false;
             }
             ui.label(
-                RichText::new("Identification")
+                RichText::new(tr("Identification"))
                     .strong()
                     .color(colors().accent),
             );
@@ -441,7 +444,7 @@ impl Detection {
                 }
                 None => {
                     ui.spinner();
-                    ui.label("Lecture des signatures…");
+                    ui.label(tr("Lecture des signatures…"));
                 }
             }
         });
@@ -462,46 +465,51 @@ impl Detection {
                     );
                     ui.separator();
                 }
-                ui.label(small(format!("{} octets examinés", info.sampled)));
+                ui.label(small(
+                    say!("{} octets examinés" => "{} bytes examined", info.sampled),
+                ));
                 if info.fallback {
-                    ui.colored_label(colors().warning, "Magic indisponible · signatures internes");
+                    ui.colored_label(
+                        colors().warning,
+                        tr("Magic indisponible · signatures internes"),
+                    );
                 }
             });
         }
         ui.horizontal_wrapped(|ui| {
             if ui
-                .button("Magic et YARA…")
-                .on_hover_text("Classer avec des bases et des règles locales")
+                .button(tr("Magic et YARA…"))
+                .on_hover_text(tr("Classer avec des bases et des règles locales"))
                 .clicked()
             {
                 choice = Some(Choice::Classify);
             }
-            ui.menu_button("Dossier de modèles", |ui| {
+            ui.menu_button(tr("Dossier de modèles"), |ui| {
                 ui.set_width(350.);
                 ui.label(small(library.folder.as_ref().map_or_else(
-                    || "Dossier models de la configuration".into(),
+                    || tr("Dossier models de la configuration").into(),
                     |p| p.display().to_string(),
                 )));
-                ui.label(format!(
-                    "{} modèles avec critères de détection",
+                ui.label(say!(
+                    "{} modèles avec critères de détection" => "{} templates with detection criteria",
                     library.catalog.rules.len()
                 ));
-                if ui.button("Choisir un dossier…").clicked() {
+                if ui.button(tr("Choisir un dossier…")).clicked() {
                     choice = Some(Choice::Folder);
                     ui.close();
                 }
-                if ui.button("Actualiser").clicked() {
+                if ui.button(tr("Actualiser")).clicked() {
                     choice = Some(Choice::Refresh);
                     ui.close();
                 }
-                if ui.button("Rétablir le dossier par défaut").clicked() {
+                if ui.button(tr("Rétablir le dossier par défaut")).clicked() {
                     choice = Some(Choice::Reset);
                     ui.close();
                 }
             });
             if let Some(info) = self.info() {
                 if info.suggestions.is_empty() {
-                    ui.label(small("Aucun modèle correspondant"));
+                    ui.label(small(tr("Aucun modèle correspondant")));
                 }
                 for s in info.suggestions.iter().take(3) {
                     ui.separator();
@@ -512,7 +520,7 @@ impl Detection {
                         .on_hover_text(&s.why);
                 }
                 if info.suggestions.len() > 3 {
-                    ui.menu_button("Tous les modèles", |ui| {
+                    ui.menu_button(tr("Tous les modèles"), |ui| {
                         ui.set_width(410.);
                         ScrollArea::vertical().max_height(280.).show(ui, |ui| {
                             for s in &info.suggestions {

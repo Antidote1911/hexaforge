@@ -1,3 +1,4 @@
+use crate::language::tr;
 use std::io;
 
 /// Parameters use the normal (unreflected) polynomial, without the leading bit.
@@ -40,15 +41,15 @@ impl Crc {
     }
     pub fn validate(self) -> io::Result<()> {
         if !(1..=64).contains(&self.width) {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Largeur du CRC attendue entre 1 et 64 bits",
-            ));
+            )));
         }
         let limit = u64::MAX >> (64 - self.width);
         if self.polynomial == 0 || (self.polynomial | self.initial | self.xor_out) > limit {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Polynôme nul ou paramètre hors largeur du CRC",
-            ));
+            )));
         }
         Ok(())
     }

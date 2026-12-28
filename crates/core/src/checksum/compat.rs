@@ -1,4 +1,5 @@
 //! Owned handle to the limited HashLibPlus adapter in native/compat.cpp.
+use crate::language::tr;
 use std::{
     ffi::{CStr, c_char, c_void},
     io,
@@ -15,7 +16,7 @@ unsafe extern "C" {
 pub(super) struct Digest(NonNull<c_void>);
 
 fn failure() -> io::Error {
-    io::Error::other("Échec du calcul de compatibilité HashLibPlus")
+    io::Error::other(tr("Échec du calcul de compatibilité HashLibPlus"))
 }
 
 impl Digest {

@@ -1,5 +1,7 @@
 use super::*;
 use crate::cli::{pl, tools::prepare_010 as prepare};
+use crate::interface::say;
+use crate::interface::tr;
 use hexaforge_models::language::{self, Language, include::Expanded, script};
 use std::sync::Arc;
 
@@ -18,16 +20,16 @@ fn directory_listing(
 ) -> io::Result<std::collections::BTreeMap<String, language::EntryKind>> {
     let meta = path.symlink_metadata()?;
     if !meta.is_dir() {
-        return Err(io::Error::other(
+        return Err(io::Error::other(tr(
             "Dossier ordinaire attendu pour --list-directory",
-        ));
+        )));
     }
     let mut names = std::collections::BTreeMap::new();
     for (i, entry) in path.read_dir()?.enumerate() {
         if i >= 1024 {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "--list-directory est limité à 1 024 entrées",
-            ));
+            )));
         }
         let entry = entry?;
         let ty = entry.file_type()?;
@@ -41,9 +43,11 @@ fn directory_listing(
         let name = entry
             .file_name()
             .into_string()
-            .map_err(|_| io::Error::other("Nom de fichier non UTF-8"))?;
+            .map_err(|_| io::Error::other(tr("Nom de fichier non UTF-8")))?;
         if !language::valid_virtual_name(&name) {
-            return Err(io::Error::other("Nom incompatible avec le dossier virtuel"));
+            return Err(io::Error::other(tr(
+                "Nom incompatible avec le dossier virtuel",
+            )));
         }
         names.insert(name, kind);
     }
@@ -86,7 +90,7 @@ impl Batch {
         let window = self
             .docs
             .get_mut(self.active)
-            .ok_or_else(|| io::Error::other("Aucun document actif"))?;
+            .ok_or_else(|| io::Error::other(tr("Aucun document actif")))?;
         let doc = &mut window.doc;
         let mut req = pl::request(doc.path(), &call.path, doc.len());
         if let Some(path) = call.listing {
@@ -132,13 +136,13 @@ impl Batch {
                 script::run(invocation, doc.snapshot(), req, &mut |_, _| true).map_err(failure)?;
             console(&result.output, out)?;
             if result.code < 0 {
-                return Err(io::Error::other(format!(
-                    "Arrêt du script · code {}",
+                return Err(io::Error::other(say!(
+                    "Arrêt du script · code {}" => "Script stopped · code {}",
                     result.code
                 )));
             }
             if !result.changes.is_empty() {
-                result.apply(doc, "Script du lot")?;
+                result.apply(doc, tr("Script du lot"))?;
                 self.equal = None;
             }
             self.code = Some(result.code);
@@ -150,7 +154,7 @@ impl Batch {
             )
         } else {
             let language = Language::from_path(&call.path)
-                .ok_or_else(|| io::Error::other("Modèle .bt, .hexpat ou .pat attendu"))?;
+                .ok_or_else(|| io::Error::other(tr("Modèle .bt, .hexpat ou .pat attendu")))?;
             req.language = language;
             let (report, template) = match language {
                 Language::Template => {
@@ -188,8 +192,10 @@ impl Batch {
             let suffix = if count > 1 { "s" } else { "" };
             writeln!(
                 out,
-                "Modèle · {} · {count} champ{suffix} de premier niveau",
-                call.path.display()
+                "{}",
+                hexaforge_core::say!("Modèle · {} · {count} champ{suffix} de premier niveau" => "Template · {} · {count} top-level field{suffix}",
+                    call.path.display()
+                )
             )?;
             window.template = template;
             Ok(())

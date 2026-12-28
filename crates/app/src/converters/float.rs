@@ -1,4 +1,5 @@
 use super::*;
+use crate::interface::tr;
 use half::f16;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -113,12 +114,12 @@ impl Fields {
 
     fn class(self, f: Format) -> &'static str {
         match self.exponent {
-            0 if self.fraction == 0 => "Zéro",
-            0 => "Sous-normal",
-            exp if exp != f.max_exponent() => "Normalisé",
-            _ if self.fraction == 0 => "Infini",
-            _ if self.fraction >> (f.fraction_bits() - 1) != 0 => "NaN silencieux",
-            _ => "NaN signalant",
+            0 if self.fraction == 0 => tr("Zéro"),
+            0 => tr("Sous-normal"),
+            exp if exp != f.max_exponent() => tr("Normalisé"),
+            _ if self.fraction == 0 => tr("Infini"),
+            _ if self.fraction >> (f.fraction_bits() - 1) != 0 => tr("NaN silencieux"),
+            _ => tr("NaN signalant"),
         }
     }
 

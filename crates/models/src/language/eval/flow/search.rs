@@ -2,6 +2,8 @@
 //! are relative to the script window, even for a nonzero search start.
 mod strings;
 use super::*;
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 use hexaforge_editor::{inspector::Number, text::expressions};
 use regex::bytes::{Regex, RegexBuilder};
 use std::fmt::Write;
@@ -26,7 +28,7 @@ fn push(hits: &mut Vec<Hit>, hit: Hit, budget: &mut Budget<'_>, line: usize) -> 
     if hits.len() == expressions::MAX_MATCHES {
         return Err(Error::new(
             line,
-            "Plus de 100 000 résultats, réduisez la plage de recherche",
+            tr("Plus de 100 000 résultats, réduisez la plage de recherche"),
         ));
     }
     budget.charge(line, 3 * size_of::<Hit>())?;
@@ -220,7 +222,7 @@ impl Engine<'_, '_> {
                         binary::Buffer::Mapped(_, range) => range.end - range.start,
                     };
                     if len > 65536 {
-                        return Err(Error::new(at.line, "Motif limité à 64 Kio"));
+                        return Err(Error::new(at.line, tr("Motif limité à 64 Kio")));
                     }
                     self.budget.charge(at.line, len as usize)?;
                     return Ok(Data {
@@ -266,7 +268,7 @@ impl Engine<'_, '_> {
     }
 
     fn query(&mut self, args: &[Value], replace: bool, parent: &str, at: Place) -> Result<Query> {
-        let bad = || Error::new(at.line, "Arguments incorrects pour la recherche");
+        let bad = || Error::new(at.line, tr("Arguments incorrects pour la recherche"));
         if !(if replace { 2..=11 } else { 1..=9 }).contains(&args.len()) {
             return Err(bad());
         }
@@ -300,9 +302,9 @@ impl Engine<'_, '_> {
             return Err(Error::new(
                 at.line,
                 if replace {
-                    "Remplacement limité à 64 Kio"
+                    tr("Remplacement limité à 64 Kio")
                 } else {
-                    "Recherche limitée à 4 Mio"
+                    tr("Recherche limitée à 4 Mio")
                 },
             ));
         }
@@ -378,9 +380,14 @@ impl Engine<'_, '_> {
                 [arg] => match self.value(arg, parent, at)? {
                     0 => false,
                     1 => true,
-                    _ => return Err(Error::new(at.line, "Direction de recherche incorrecte")),
+                    _ => return Err(Error::new(at.line, tr("Direction de recherche incorrecte"))),
                 },
-                _ => return Err(Error::new(at.line, "FindNext attend au plus une direction")),
+                _ => {
+                    return Err(Error::new(
+                        at.line,
+                        tr("FindNext attend au plus une direction"),
+                    ));
+                }
             };
             let Some(cursor) = &mut self.search else {
                 return Ok(-1);
@@ -425,7 +432,7 @@ impl Engine<'_, '_> {
         if size > 65536 {
             return Err(Error::new(
                 at.line,
-                "Résultat de ReplaceAll supérieur à 64 Kio",
+                tr("Résultat de ReplaceAll supérieur à 64 Kio"),
             ));
         }
         self.budget.charge(at.line, size)?;
@@ -458,7 +465,7 @@ impl Engine<'_, '_> {
         let bad = || {
             Error::new(
                 line,
-                format!("Membre ou indice de recherche invalide « {key} »"),
+                say!("Membre ou indice de recherche invalide « {key} »" => "Invalid search member or index “{key}”"),
             )
         };
         let get = || {
@@ -495,7 +502,10 @@ impl Engine<'_, '_> {
                 let i = self.visible_scope(name).unwrap();
                 Ok(self.locals[i].results[name].hits.clone())
             }
-            _ => Err(Error::new(at.line, format!("Résultat {ty} attendu"))),
+            _ => Err(Error::new(
+                at.line,
+                say!("Résultat {ty} attendu" => "Expected a {ty} result"),
+            )),
         }
     }
 
@@ -513,7 +523,7 @@ impl Engine<'_, '_> {
             None => Arc::default(),
         };
         let slot = self.record_local(ty, name, hits.len() as i128, fixed, at.line, parent)?;
-        self.recorded[slot].text = Some(format!("{} résultat(s)", hits.len()));
+        self.recorded[slot].text = Some(say!("{} résultat(s)" => "Results: {}", hits.len()));
         self.locals
             .last_mut()
             .unwrap()
@@ -533,11 +543,11 @@ impl Engine<'_, '_> {
         let r = &self.locals[i].results[name];
         let (slot, ty) = (r.slot, r.ty);
         if i < self.protected_scopes || self.recorded[slot].fixed {
-            return Err(Error::new(at.line, "Résultats de recherche protégés"));
+            return Err(Error::new(at.line, tr("Résultats de recherche protégés")));
         }
         let hits = self.search_results(ty, expr, parent, at)?;
         self.recorded[slot].value = hits.len() as i128;
-        self.recorded[slot].text = Some(format!("{} résultat(s)", hits.len()));
+        self.recorded[slot].text = Some(say!("{} résultat(s)" => "Results: {}", hits.len()));
         self.locals[i].results.get_mut(name).unwrap().hits = hits;
         Ok(())
     }

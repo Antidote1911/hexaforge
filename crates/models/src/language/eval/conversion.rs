@@ -1,6 +1,8 @@
 use super::*;
 use crate::language::EnvValue;
 use hexaforge_core::checksum::Crc;
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 use hexaforge_editor::{
     symbols,
     text::{Decoder, Encoding, table::Table},
@@ -21,7 +23,7 @@ impl Codec {
             return Ok(Self::Builtin(enc));
         }
         if name.len() > MAX {
-            return Err(Error::new(line, "Table limitée à 64 Kio"));
+            return Err(Error::new(line, tr("Table limitée à 64 Kio")));
         }
         // Account for the decoding trie and the inverse map used during encoding.
         budget.charge(line, name.len() * 64 + 512)?;
@@ -39,7 +41,7 @@ impl Codec {
                 while let Some(c) = decoder.character()? {
                     s.push(c);
                     if s.len() > MAX {
-                        return Err(std::io::Error::other("Texte décodé limité à 64 Kio"));
+                        return Err(std::io::Error::other(tr("Texte décodé limité à 64 Kio")));
                     }
                 }
                 Ok(s)
@@ -73,7 +75,7 @@ impl Engine<'_, '_> {
         let value = self.pattern_value(expr, parent, at)?;
         let data = value
             .bytes()
-            .ok_or_else(|| Error::new(at.line, "Champ ou chaîne attendus"))?;
+            .ok_or_else(|| Error::new(at.line, tr("Champ ou chaîne attendus")))?;
         self.memory.reserve_copy(data.len() as u64, at.line)?;
         Ok(data.to_vec())
     }
@@ -91,12 +93,14 @@ impl Engine<'_, '_> {
             "builtin::std::hash::crc16" => 16,
             "builtin::std::hash::crc32" => 32,
             "builtin::std::hash::crc64" => 64,
-            _ => return Err(Error::new(line, "Fonction CRC inconnue")),
+            _ => return Err(Error::new(line, tr("Fonction CRC inconnue"))),
         };
         let [source, init, poly, xor, rin, rout] = args else {
             return Err(Error::new(
                 line,
-                "CRC · données, valeur initiale, polynôme, XOR final et deux réflexions attendus",
+                tr(
+                    "CRC · données, valeur initiale, polynôme, XOR final et deux réflexions attendus",
+                ),
             ));
         };
         let data = self.pattern_data(source, parent, at)?;
@@ -128,14 +132,14 @@ impl Engine<'_, '_> {
             ("builtin::hex::dec::demangle", [value]) => {
                 let text = self.pattern_string(value, parent, at)?;
                 if text.len() > symbols::MAX_INPUT {
-                    return Err(Error::new(line, "Symbole limité à 4 096 octets"));
+                    return Err(Error::new(line, tr("Symbole limité à 4 096 octets")));
                 }
                 EnvValue::Text(symbols::name(&text).unwrap_or(text))
             }
             ("builtin::hex::dec::decode", [value, enc]) => {
                 let data = self.pattern_data(value, parent, at)?;
                 if data.len() > MAX {
-                    return Err(Error::new(line, "Décodage limité à 64 Kio"));
+                    return Err(Error::new(line, tr("Décodage limité à 64 Kio")));
                 }
                 let encoding = self.pattern_string(enc, parent, at)?;
                 let codec = Codec::new(&encoding, self.budget, line)?;
@@ -147,14 +151,14 @@ impl Engine<'_, '_> {
                 let codec = Codec::new(&encoding, self.budget, line)?;
                 let data = codec.encode(&text).map_err(invalid)?;
                 if data.len() > MAX {
-                    return Err(Error::new(line, "Encodage limité à 64 Kio"));
+                    return Err(Error::new(line, tr("Encodage limité à 64 Kio")));
                 }
                 EnvValue::Bytes(data.into())
             }
             _ => {
                 return Err(Error::new(
                     line,
-                    format!("Arguments incorrects pour {name}"),
+                    say!("Arguments incorrects pour {name}" => "Invalid arguments for {name}"),
                 ));
             }
         };

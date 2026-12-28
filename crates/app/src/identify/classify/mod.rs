@@ -3,6 +3,8 @@ mod scan;
 mod tests;
 mod ui;
 
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{job::Job, theme::colors};
 use eframe::egui::Color32;
 use hexaforge_core::Snapshot;
@@ -29,9 +31,9 @@ impl Files {
                 new.push(path);
             }
             if new.len() > limit {
-                return Err(io::Error::other(
+                return Err(io::Error::other(tr(
                     "Limite de 4 bases Magic et 16 fichiers YARA par onglet",
-                ));
+                )));
             }
         }
         *list = new;
@@ -125,7 +127,7 @@ impl Classification {
             .is_some_and(|previous| !previous.same_root(source))
         {
             self.clear();
-            self.message = "Le contenu a changé. Relancez la classification.".into();
+            self.message = tr("Le contenu a changé. Relancez la classification.").into();
         }
     }
     pub fn poll(&mut self) {
@@ -151,24 +153,24 @@ impl Classification {
     pub(super) fn properties(&self, rows: &mut Vec<(&'static str, String)>) {
         let Some(report) = &self.report else { return };
         rows.push((
-            "Plage classée",
-            format!(
-                "0x{:X} · {} octets",
+            tr("Plage classée"),
+            say!(
+                "0x{:X} · {} octets" => "0x{:X} · {} bytes",
                 report.range.start,
                 report.range.end - report.range.start
             ),
         ));
-        rows.extend(report.bases.iter().cloned().map(|s| ("Base Magic", s)));
+        rows.extend(report.bases.iter().cloned().map(|s| (tr("Base Magic"), s)));
         if !report.rules.is_empty() {
             rows.push((
-                "Règles YARA",
-                format!("{} sur {}", report.matched(), report.rules.len()),
+                tr("Règles YARA"),
+                say!("{} sur {}" => "{} of {}", report.matched(), report.rules.len()),
             ));
             for rule in report.rules.iter().filter(|r| r.matched).take(16) {
                 rows.push((
                     "Classification",
-                    format!(
-                        "{} · {} · {} plage(s)",
+                    say!(
+                        "{} · {} · {} plage(s)" => "{} · {} · ranges: {}",
                         rule.file,
                         rule.name,
                         rule.hits.len()
@@ -177,9 +179,9 @@ impl Classification {
             }
             if report.matched() > 16 {
                 rows.push((
-                    "Autres règles",
-                    format!(
-                        "{} dans la fenêtre de classification",
+                    tr("Autres règles"),
+                    say!(
+                        "{} dans la fenêtre de classification" => "{} in the classification window",
                         report.matched() - 16
                     ),
                 ));

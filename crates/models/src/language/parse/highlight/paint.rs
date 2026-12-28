@@ -1,5 +1,6 @@
 use super::{Options, Pattern, Program, Style};
 use hexaforge_core::Snapshot;
+use hexaforge_core::language::tr;
 use hexaforge_editor::text::{Decoder, Encoding};
 use std::io;
 
@@ -22,7 +23,7 @@ struct Scan {
 impl Scan {
     fn tick(&mut self) -> io::Result<()> {
         self.remaining = self.remaining.checked_sub(1).ok_or_else(|| {
-            io::Error::other("Limite de calcul des règles de coloration atteinte")
+            io::Error::other(tr("Limite de calcul des règles de coloration atteinte"))
         })?;
         Ok(())
     }
@@ -156,7 +157,7 @@ impl Line {
             }
             if let Some(style) = style {
                 if scan.spans.len() >= 100_000 {
-                    return Err(io::Error::other("Coloration limitée à 100 000 plages"));
+                    return Err(io::Error::other(tr("Coloration limitée à 100 000 plages")));
                 }
                 scan.spans.push(Span {
                     start: self.offsets[from],
@@ -179,7 +180,9 @@ impl Program {
         progress: &mut dyn FnMut(u64, u64) -> bool,
     ) -> io::Result<Vec<Span>> {
         if source.len() > 1 << 20 {
-            return Err(io::Error::other("Coloration par modèle limitée à 1 Mio"));
+            return Err(io::Error::other(tr(
+                "Coloration par modèle limitée à 1 Mio",
+            )));
         }
         let mut rd = Decoder::new(source, start..source.len(), encoding)?;
         let mut scan = Scan {
@@ -197,7 +200,7 @@ impl Program {
                 if !progress(at, source.len()) {
                     return Err(io::Error::new(
                         io::ErrorKind::Interrupted,
-                        "Coloration annulée",
+                        tr("Coloration annulée"),
                     ));
                 }
                 next = at + 8192;
@@ -225,7 +228,7 @@ impl Program {
         if !progress(source.len(), source.len()) {
             return Err(io::Error::new(
                 io::ErrorKind::Interrupted,
-                "Coloration annulée",
+                tr("Coloration annulée"),
             ));
         }
         Ok(scan.spans)

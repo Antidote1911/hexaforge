@@ -3,6 +3,8 @@
 use super::flow::Numeric;
 use super::*;
 use crate::language::Sections;
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 pub(super) const PREFIX: &str = "builtin::std::core::";
 
 #[derive(Clone, Default)]
@@ -134,8 +136,8 @@ impl Reflection {
 }
 
 fn color(v: u64, line: usize) -> Result<[u8; 3]> {
-    let n =
-        u32::try_from(v).map_err(|_| Error::new(line, "Couleur hors de la plage de 32 bits"))?;
+    let n = u32::try_from(v)
+        .map_err(|_| Error::new(line, tr("Couleur hors de la plage de 32 bits")))?;
     let [red, green, blue, _] = n.to_le_bytes();
     Ok([red, green, blue])
 }
@@ -146,7 +148,7 @@ impl Engine<'_, '_> {
         if !self.memory.reflection.fields.contains_key(&path) {
             return Err(Error::new(
                 at.line,
-                format!("Champ non disponible « {path} »"),
+                say!("Champ non disponible « {path} »" => "Field unavailable “{path}”"),
             ));
         }
         Ok(path)
@@ -181,7 +183,7 @@ impl Engine<'_, '_> {
                     _ => {
                         return Err(Error::data(
                             line,
-                            "Indice d’argument d’attribut hors limites",
+                            tr("Indice d’argument d’attribut hors limites"),
                         ));
                     }
                 }
@@ -189,7 +191,7 @@ impl Engine<'_, '_> {
             _ => {
                 return Err(Error::new(
                     line,
-                    format!("Arguments incorrects pour {name}"),
+                    say!("Arguments incorrects pour {name}" => "Invalid arguments for {name}"),
                 ));
             }
         };
@@ -209,7 +211,7 @@ impl Engine<'_, '_> {
         let invalid = || {
             Error::new(
                 line,
-                format!("Fonction ou arguments non pris en charge « {name} »"),
+                say!("Fonction ou arguments non pris en charge « {name} »" => "Unsupported function or arguments “{name}”"),
             )
         };
         let n = match (op, args) {
@@ -315,7 +317,7 @@ impl Engine<'_, '_> {
                 if !self.program.functions.contains_key(&target) {
                     return Err(Error::new(
                         line,
-                        format!("Fonction de modèle inconnue « {target} »"),
+                        say!("Fonction de modèle inconnue « {target} »" => "Unknown template function “{target}”"),
                     ));
                 }
                 return self.call(&target, rest, parent, at);

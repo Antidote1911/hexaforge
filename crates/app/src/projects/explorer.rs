@@ -1,5 +1,6 @@
 use super::{Folder, Job, PathBuf};
 use crate::identify::matches_name;
+use crate::interface::tr;
 use eframe::egui::Context;
 use std::{collections::HashMap, fs, io, time::SystemTime};
 
@@ -27,14 +28,14 @@ impl Section {
     ];
     pub fn label(self) -> &'static str {
         match self {
-            Self::Project => "Contenu du projet",
-            Self::Open => "Onglets ouverts",
-            Self::Favorites => "Fichiers favoris",
-            Self::Projects => "Projets récents",
-            Self::Recent => "Fichiers récents",
-            Self::Annotated => "Fichiers annotés",
-            Self::Directory => "Parcourir un dossier",
-            Self::Sync(_) => "Dossier synchronisé",
+            Self::Project => tr("Contenu du projet"),
+            Self::Open => tr("Onglets ouverts"),
+            Self::Favorites => tr("Fichiers favoris"),
+            Self::Projects => tr("Projets récents"),
+            Self::Recent => tr("Fichiers récents"),
+            Self::Annotated => tr("Fichiers annotés"),
+            Self::Directory => tr("Parcourir un dossier"),
+            Self::Sync(_) => tr("Dossier synchronisé"),
         }
     }
 }
@@ -68,7 +69,7 @@ pub(super) fn list(
         };
         for item in items {
             if !progress(seen, 100000) {
-                return Err(io::Error::other("Parcours annulé"));
+                return Err(io::Error::other(tr("Parcours annulé")));
             }
             seen += 1;
             if seen > 100000 || listing.paths.len() >= 20000 {
@@ -126,7 +127,7 @@ impl Explorer {
     }
     pub fn scan(&mut self, folder: Folder) {
         self.reset();
-        self.scan = Some(Job::named("Analyse des dossiers", move |progress| {
+        self.scan = Some(Job::named(tr("Analyse des dossiers"), move |progress| {
             list(&folder, progress)
         }));
     }
@@ -156,7 +157,7 @@ impl Explorer {
             .cloned()
             .collect();
         if !missing.is_empty() {
-            self.fetching = Some(Job::named("Chargement des fichiers", move |progress| {
+            self.fetching = Some(Job::named(tr("Chargement des fichiers"), move |progress| {
                 let mut dates = HashMap::new();
                 let total = missing.len() as u64;
                 for (i, p) in missing.into_iter().enumerate() {

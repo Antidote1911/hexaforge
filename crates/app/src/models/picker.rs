@@ -1,4 +1,5 @@
 use super::*;
+use crate::interface::say;
 use crate::{identify::Library, interface::tr, preferences::Files};
 use std::path::{Path, PathBuf};
 
@@ -303,7 +304,7 @@ impl App {
     ) -> io::Result<()> {
         let tab = &self.tabs[source];
         if target == Some(tab.id) {
-            return Err(io::Error::other("Choisissez deux onglets distincts"));
+            return Err(io::Error::other(tr("Choisissez deux onglets distincts")));
         }
         let id = tab.id;
         let path = tab.doc.path().map(Path::to_owned);
@@ -329,12 +330,11 @@ impl App {
 
     fn picked_model(&mut self, target: Option<TabId>, source: Source) -> io::Result<()> {
         if target.is_some() && find(&self.tabs, target).is_none() {
-            return Err(io::Error::other("La cible est fermée"));
+            return Err(io::Error::other(tr("La cible est fermée")));
         }
         let index = match source {
-            Source::Tab(id) => {
-                find(&self.tabs, Some(id)).ok_or_else(|| io::Error::other("Le modèle est fermé"))?
-            }
+            Source::Tab(id) => find(&self.tabs, Some(id))
+                .ok_or_else(|| io::Error::other(tr("Le modèle est fermé")))?,
             Source::File(path) => {
                 // Reuse an open editor, including unsaved edits, regardless of the duplicate-view setting.
                 let resolved = path.canonicalize().unwrap_or_else(|_| path.clone());
@@ -346,8 +346,8 @@ impl App {
                     i
                 } else {
                     if !path.is_file() {
-                        return Err(io::Error::other(format!(
-                            "Modèle introuvable — {}",
+                        return Err(io::Error::other(say!(
+                            "Modèle introuvable — {}" => "Template not found — {}",
                             path.display()
                         )));
                     }
@@ -370,7 +370,7 @@ impl App {
             Pick::Browse(target) => {
                 if let Some(path) = crate::locations::Model
                     .dialog()
-                    .add_filter("Modèles binaires", &["hexpat", "pat", "bt"])
+                    .add_filter(tr("Modèles binaires"), &["hexpat", "pat", "bt"])
                     .pick_file()
                 {
                     self.picked_model(Some(target), Source::File(path))?;

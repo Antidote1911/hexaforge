@@ -1,4 +1,6 @@
 use super::code::Language::{self, C, Java};
+use crate::interface::say;
+use crate::interface::tr;
 use std::io;
 
 #[derive(Clone, Copy)]
@@ -17,7 +19,9 @@ impl<'a> Reader<'a> {
         let read = &self.text[..self.text.len() - self.rest.len()];
         let line = 1 + read.bytes().filter(|&b| b == b'\n').count();
         let col = 1 + read.rsplit('\n').next().unwrap_or("").chars().count();
-        io::Error::other(format!("Ligne {line}, colonne {col} · {detail}"))
+        io::Error::other(
+            say!("Ligne {line}, colonne {col} · {detail}" => "Line {line}, column {col} · {detail}"),
+        )
     }
     fn skip(&mut self) -> io::Result<()> {
         loop {
@@ -27,7 +31,7 @@ impl<'a> Reader<'a> {
             } else if let Some(block) = self.rest.strip_prefix("/*") {
                 self.rest = block
                     .split_once("*/")
-                    .ok_or_else(|| self.error("Commentaire non terminé"))?
+                    .ok_or_else(|| self.error(tr("Commentaire non terminé")))?
                     .1;
             } else {
                 return Ok(());
@@ -46,7 +50,7 @@ impl<'a> Reader<'a> {
         if self.consume(token)? {
             return Ok(());
         }
-        Err(self.error(&format!("« {token} » attendu")))
+        Err(self.error(&say!("« {token} » attendu" => "Expected “{token}”")))
     }
     fn word(&mut self) -> io::Result<&'a str> {
         self.skip()?;
@@ -57,7 +61,7 @@ impl<'a> Reader<'a> {
             .count();
         let (word, rest) = self.rest.split_at(n);
         if word.is_empty() {
-            return Err(self.error("Identifiant ou valeur attendu"));
+            return Err(self.error(tr("Identifiant ou valeur attendu")));
         }
         self.rest = rest;
         Ok(word)
@@ -65,7 +69,7 @@ impl<'a> Reader<'a> {
     fn name(&mut self) -> io::Result<()> {
         let name = self.word()?;
         if name.as_bytes()[0].is_ascii_digit() {
-            return Err(self.error("Nom de tableau invalide"));
+            return Err(self.error(tr("Nom de tableau invalide")));
         }
         Ok(())
     }
@@ -77,7 +81,7 @@ impl<'a> Reader<'a> {
                 "unsigned" | "signed" if self.word()? == "char" => return Ok(C),
                 "char" | "uint8_t" | "int8_t" | "BYTE" => return Ok(C),
                 "byte" => return Ok(Java),
-                _ => return Err(self.error("Déclaration de tableau d’octets attendue")),
+                _ => return Err(self.error(tr("Déclaration de tableau d’octets attendue"))),
             }
         }
     }
@@ -86,7 +90,7 @@ impl<'a> Reader<'a> {
             return Ok(None);
         }
         if self.kind()? != lang {
-            return Err(self.error("Langage différent du format choisi"));
+            return Err(self.error(tr("Langage différent du format choisi")));
         }
         let mut size = None;
         if lang == Java && self.consume("[")? {
@@ -97,18 +101,19 @@ impl<'a> Reader<'a> {
             self.require("[")?;
             if !self.consume("]")? {
                 if lang == Java {
-                    return Err(self.error("Crochets vides attendus"));
+                    return Err(self.error(tr("Crochets vides attendus")));
                 }
                 let dim = self.word()?;
-                size =
-                    Some(integer(dim, C).ok_or_else(|| self.error("Taille de tableau invalide"))?);
+                size = Some(
+                    integer(dim, C).ok_or_else(|| self.error(tr("Taille de tableau invalide")))?,
+                );
                 self.require("]")?;
             }
         }
         self.require("=")?;
         if lang == Java && !self.consume("{")? {
             if self.word()? != "new" || self.word()? != "byte" {
-                return Err(self.error("new byte[] attendu"));
+                return Err(self.error(tr("new byte[] attendu")));
             }
             self.require("[")?;
             self.require("]")?;
@@ -123,7 +128,7 @@ impl<'a> Reader<'a> {
             .rest
             .chars()
             .next()
-            .ok_or_else(|| self.error("Caractère attendu"))?;
+            .ok_or_else(|| self.error(tr("Caractère attendu")))?;
         self.rest = &self.rest[c.len_utf8()..];
         let value = match c {
             '\\' => {
@@ -132,7 +137,7 @@ impl<'a> Reader<'a> {
                     .bytes()
                     .next()
                     .filter(u8::is_ascii)
-                    .ok_or_else(|| self.error("Échappement invalide"))?;
+                    .ok_or_else(|| self.error(tr("Échappement invalide")))?;
                 self.rest = &self.rest[1..];
                 match b {
                     b'n' => 10,
@@ -148,15 +153,19 @@ impl<'a> Reader<'a> {
                         self.rest = &self.text[at..];
                         self.escaped(8, 1, 3)?
                     }
-                    _ => return Err(self.error("Échappement non pris en charge")),
+                    _ => return Err(self.error(tr("Échappement non pris en charge"))),
                 }
             }
-            '\'' | '\n' | '\r' => return Err(self.error("Caractère invalide")),
+            '\'' | '\n' | '\r' => return Err(self.error(tr("Caractère invalide"))),
             c if c.is_ascii() => c as u8,
-            _ => return Err(self.error("Caractère non ASCII ambigu, utilisez sa valeur numérique")),
+            _ => {
+                return Err(self.error(tr(
+                    "Caractère non ASCII ambigu, utilisez sa valeur numérique",
+                )));
+            }
         };
         if !self.rest.starts_with('\'') {
-            return Err(self.error("Un seul caractère est attendu"));
+            return Err(self.error(tr("Un seul caractère est attendu")));
         }
         self.rest = &self.rest[1..];
         Ok(value)
@@ -169,17 +178,17 @@ impl<'a> Reader<'a> {
             .take_while(|c| c.is_digit(radix))
             .count();
         if n < min {
-            return Err(self.error("Échappement incomplet"));
+            return Err(self.error(tr("Échappement incomplet")));
         }
         let v = u8::from_str_radix(&self.rest[..n], radix)
-            .map_err(|_| self.error("Échappement hors d’un octet"))?;
+            .map_err(|_| self.error(tr("Échappement hors d’un octet")))?;
         self.rest = &self.rest[n..];
         Ok(v)
     }
     fn value(&mut self, lang: Language) -> io::Result<u8> {
         if self.consume("(")? {
             if self.kind()? != lang {
-                return Err(self.error("Conversion de type invalide"));
+                return Err(self.error(tr("Conversion de type invalide")));
             }
             self.require(")")?;
         }
@@ -194,7 +203,8 @@ impl<'a> Reader<'a> {
         let start = *self;
         let number = integer(self.word()?, lang)
             .filter(|n| *n <= if negative { 128 } else { 255 })
-            .ok_or_else(|| start.error("Octet attendu, de −128 à 255"))? as u8;
+            .ok_or_else(|| start.error(tr("Octet attendu, de −128 à 255")))?
+            as u8;
         Ok(if negative {
             number.wrapping_neg()
         } else {
@@ -277,13 +287,13 @@ pub fn decode(text: &str, lang: Language) -> io::Result<Vec<u8>> {
     r.consume(";")?;
     r.skip()?;
     if !r.rest.is_empty() {
-        return Err(r.error("Un seul tableau est accepté"));
+        return Err(r.error(tr("Un seul tableau est accepté")));
     }
     if let Some(n) = size
         && n != bytes.len() as u64
     {
-        return Err(r.error(&format!(
-            "Taille déclarée de {n} octets, {} valeurs fournies",
+        return Err(r.error(&say!(
+            "Taille déclarée de {n} octets, {} valeurs fournies" => "Declared size of {n} bytes, {} values provided",
             bytes.len()
         )));
     }

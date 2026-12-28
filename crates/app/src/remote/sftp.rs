@@ -1,6 +1,7 @@
 //! Read-only SFTP v3 over the OpenSSH subsystem. Paths are length-prefixed
 //! protocol strings, including spaces, quotes, and glob characters.
 use super::{Entry, FileKind, check_path, receive_file};
+use crate::interface::tr;
 use hexaforge_core::Snapshot;
 use std::io::{self, Read, Write};
 
@@ -15,7 +16,7 @@ const NAME: u8 = 104;
 const ATTRS: u8 = 105;
 
 fn invalid() -> io::Error {
-    io::Error::other("Réponse SFTP invalide ou incomplète")
+    io::Error::other(tr("Réponse SFTP invalide ou incomplète"))
 }
 
 fn string(bytes: &[u8]) -> Vec<u8> {
@@ -40,7 +41,7 @@ impl<'a> Fields<'a> {
     }
     fn text(&mut self) -> io::Result<&'a str> {
         std::str::from_utf8(self.bytes()?)
-            .map_err(|_| io::Error::other("Nom SFTP non représentable en UTF-8"))
+            .map_err(|_| io::Error::other(tr("Nom SFTP non représentable en UTF-8")))
     }
     fn attrs(&mut self) -> io::Result<Attributes> {
         let flags = self.number()?;
@@ -102,12 +103,12 @@ impl Packet {
                 return Ok(data);
             }
             return Err(io::Error::other(match code {
-                1 => "Fin du fichier SFTP prématurée",
-                2 => "Fichier ou dossier distant introuvable",
-                3 => "Accès refusé par le serveur SFTP",
-                4 => "Le serveur SFTP a refusé l’opération",
-                8 => "Opération non prise en charge par le serveur SFTP",
-                _ => "Échec de la requête SFTP",
+                1 => tr("Fin du fichier SFTP prématurée"),
+                2 => tr("Fichier ou dossier distant introuvable"),
+                3 => tr("Accès refusé par le serveur SFTP"),
+                4 => tr("Le serveur SFTP a refusé l’opération"),
+                8 => tr("Opération non prise en charge par le serveur SFTP"),
+                _ => tr("Échec de la requête SFTP"),
             }));
         }
         if self.kind != expected {
@@ -133,7 +134,9 @@ impl<R: Read, W: Write> Client<R, W> {
         client.send(1, 3, &[])?;
         let version = client.receive()?;
         if version.kind != 2 || version.id != 3 {
-            return Err(io::Error::other("Le serveur doit accepter SFTP version 3"));
+            return Err(io::Error::other(tr(
+                "Le serveur doit accepter SFTP version 3",
+            )));
         }
         Ok(client)
     }
@@ -223,9 +226,9 @@ impl<R: Read, W: Write> Client<R, W> {
             let n = rows.number()? as usize;
             wire += reply.bytes.len();
             if n == 0 || entries.len() + n > MAX_ENTRIES + 2 || wire > 8 << 20 {
-                return Err(io::Error::other(
+                return Err(io::Error::other(tr(
                     "Dossier SFTP trop volumineux ou réponse vide",
-                ));
+                )));
             }
             for _ in 0..n {
                 let name = rows.text()?;
@@ -290,13 +293,13 @@ impl<R: Read, W: Write> Client<R, W> {
             .payload(ATTRS)?
             .attrs()?;
         if initial.kind != FileKind::Regular {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Choisissez un fichier ordinaire, sans lien symbolique",
-            ));
+            )));
         }
         let size = initial.size.ok_or_else(invalid)?;
         let handle = self.open(path, false)?;
-        let changed = || io::Error::other("Le fichier distant a changé pendant la lecture");
+        let changed = || io::Error::other(tr("Le fichier distant a changé pendant la lecture"));
         if initial != self.call(8, &handle)?.payload(ATTRS)?.attrs()? {
             return Err(changed());
         }

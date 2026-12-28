@@ -1,4 +1,5 @@
 use super::*;
+use crate::interface::tr;
 use hexaforge_editor::inspector::time::{datetime, dos_date, dos_time, filetime, ole};
 
 const DATE: &str = "%Y-%m-%d %H:%M:%S%.f";
@@ -22,8 +23,8 @@ fn rows(bytes: &[u8], big: bool) -> Vec<(&'static str, Option<String>)> {
     let raw = u64::from_le_bytes(b);
     match bytes.len() {
         2 => vec![
-            ("Date DOS", dos_date(raw as u16)),
-            ("Heure DOS", dos_time(raw as u16)),
+            (tr("Date DOS"), dos_date(raw as u16)),
+            (tr("Heure DOS"), dos_time(raw as u16)),
         ],
         4 => vec![
             ("Unix · Int32 · s", unix(raw as i32 as i64, 1)),

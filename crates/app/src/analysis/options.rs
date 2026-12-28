@@ -108,7 +108,7 @@ impl Draft {
                     .range(0..=u64::MAX)
                     .suffix(tr(" o")),
             );
-            if ui.button("Auto").clicked() {
+            if ui.button(tr("Auto")).clicked() {
                 self.block = 0;
             }
         });

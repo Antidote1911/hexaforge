@@ -1,5 +1,7 @@
 use super::*;
 use crate::language::string::Units;
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 
 pub(super) fn read_kind(name: &str) -> Option<Kind> {
     Some(match name {
@@ -30,14 +32,14 @@ impl Engine<'_, '_> {
             _ => {
                 return Err(Error::new(
                     at.line,
-                    "Lecture entière · une adresse au maximum",
+                    tr("Lecture entière · une adresse au maximum"),
                 ));
             }
         };
         let bytes = self.bytes(Place { pos, ..at }, kind.width(&[]) as u64)?;
         kind.decode(&bytes, at.big)
             .and_then(|v| v.parse().ok())
-            .ok_or_else(|| Error::new(at.line, "Lecture entière invalide"))
+            .ok_or_else(|| Error::new(at.line, tr("Lecture entière invalide")))
     }
 
     // Interpret a small, checked formatting language. Model text never enters
@@ -49,7 +51,7 @@ impl Engine<'_, '_> {
         at: Place,
     ) -> Result<Units> {
         let Some((template, rest)) = args.split_first() else {
-            return Err(Error::new(at.line, "Format attendu pour Str"));
+            return Err(Error::new(at.line, tr("Format attendu pour Str")));
         };
         let template = self.string_value(template, parent, at)?;
         let fmt = template.string();
@@ -71,7 +73,7 @@ impl Engine<'_, '_> {
             while let Some(c) = chars.next_if(|c| c.is_ascii_digit()) {
                 width = width * 10 + (c as usize - '0' as usize);
                 if width > cap {
-                    return Err(Error::new(at.line, "Largeur de format trop grande"));
+                    return Err(Error::new(at.line, tr("Largeur de format trop grande")));
                 }
             }
             let mut precision = None;
@@ -80,7 +82,7 @@ impl Engine<'_, '_> {
                 while let Some(c) = chars.next_if(|c| c.is_ascii_digit()) {
                     n = 10 * n + (c as usize - '0' as usize);
                     if n > 64 {
-                        return Err(Error::new(at.line, "Précision limitée à 64 chiffres"));
+                        return Err(Error::new(at.line, tr("Précision limitée à 64 chiffres")));
                     }
                 }
                 precision = Some(n);
@@ -93,10 +95,10 @@ impl Engine<'_, '_> {
             }
             let code = chars
                 .next()
-                .ok_or_else(|| Error::new(at.line, "Format Str incomplet"))?;
+                .ok_or_else(|| Error::new(at.line, tr("Format Str incomplet")))?;
             let arg = args
                 .next()
-                .ok_or_else(|| Error::new(at.line, "Argument de Str manquant"))?;
+                .ok_or_else(|| Error::new(at.line, tr("Argument de Str manquant")))?;
             let value = if matches!(code, 'f' | 'e' | 'E') {
                 let n = self.numeric(arg, parent, at)?.float();
                 let p = precision.unwrap_or(6);
@@ -109,7 +111,10 @@ impl Engine<'_, '_> {
                     format!("{mantissa}{code}{exponent:+03}")
                 }
             } else if precision.is_some() {
-                return Err(Error::new(at.line, "Précision réservée aux formats réels"));
+                return Err(Error::new(
+                    at.line,
+                    tr("Précision réservée aux formats réels"),
+                ));
             } else if code == 's' {
                 self.string_value(arg, parent, at)?.string()
             } else {
@@ -119,7 +124,7 @@ impl Engine<'_, '_> {
                     'c' => u32::try_from(v)
                         .ok()
                         .and_then(char::from_u32)
-                        .ok_or_else(|| Error::new(at.line, "Caractère invalide dans Str"))?
+                        .ok_or_else(|| Error::new(at.line, tr("Caractère invalide dans Str")))?
                         .to_string(),
                     'u' => (v as u64).to_string(),
                     'X' => format!("{:X}", v as u64),
@@ -128,14 +133,14 @@ impl Engine<'_, '_> {
                     _ => {
                         return Err(Error::new(
                             at.line,
-                            format!("Conversion Str non prise en charge · %{code}"),
+                            say!("Conversion Str non prise en charge · %{code}" => "Unsupported Str conversion · %{code}"),
                         ));
                     }
                 }
             };
             let padding = width.saturating_sub(value.chars().count());
             if text.len() + padding + value.len() > cap {
-                return Err(Error::new(at.line, "Texte formaté trop long"));
+                return Err(Error::new(at.line, tr("Texte formaté trop long")));
             }
             let negative = zero && value.starts_with('-');
             if negative {
@@ -145,7 +150,7 @@ impl Engine<'_, '_> {
             text.push_str(if negative { &value[1..] } else { &value });
         }
         if args.next().is_some() {
-            return Err(Error::new(at.line, "Trop d’arguments pour Str"));
+            return Err(Error::new(at.line, tr("Trop d’arguments pour Str")));
         }
         Ok(Units::from_str(&text, template.wide))
     }

@@ -1,3 +1,4 @@
+use crate::interface::say;
 use crate::interface::tr;
 use crate::{config, job::Job, theme::*};
 use eframe::egui::*;
@@ -22,9 +23,9 @@ pub(crate) enum Settings {
 
 fn manual(address: &str) -> io::Result<Proxy> {
     let invalid = || {
-        io::Error::other(
+        io::Error::other(tr(
             "Indiquez le protocole, l’hôte et le port du proxy, sans identifiant ni chemin.",
-        )
+        ))
     };
     let (scheme, endpoint) = address.split_once("://").ok_or_else(invalid)?;
     if address.len() > 320
@@ -110,8 +111,8 @@ fn download_response(
 ) -> io::Result<Vec<u8>> {
     use io::Read;
     if response.status().as_u16() != 200 {
-        return Err(io::Error::other(format!(
-            "Le service a répondu HTTP {}",
+        return Err(io::Error::other(say!(
+            "Le service a répondu HTTP {}" => "The service returned HTTP {}",
             response.status().as_u16()
         )));
     }
@@ -121,9 +122,9 @@ fn download_response(
         .as_reader()
         .take(limit + 1)
         .read_to_end(&mut bytes)
-        .map_err(|_| io::Error::other("Téléchargement interrompu"))?;
+        .map_err(|_| io::Error::other(tr("Téléchargement interrompu")))?;
     if bytes.is_empty() || bytes.len() as u64 > limit {
-        return Err(io::Error::other("Réponse vide ou trop volumineuse"));
+        return Err(io::Error::other(tr("Réponse vide ou trop volumineuse")));
     }
     Ok(bytes)
 }
@@ -137,9 +138,9 @@ pub(crate) fn connection_error(e: ureq::Error) -> io::Error {
         ureq::Error::ConnectProxyFailed(_) => {
             io::Error::other(tr("Connexion refusée par le proxy"))
         }
-        ureq::Error::StatusCode(code) => {
-            io::Error::other(format!("Le service a répondu HTTP {code}"))
-        }
+        ureq::Error::StatusCode(code) => io::Error::other(
+            say!("Le service a répondu HTTP {code}" => "The service returned HTTP {code}"),
+        ),
         // Error details from a proxy or the environment can include private data.
         _ => io::Error::other(tr(
             "Connexion impossible. Vérifiez le réseau, le proxy et les certificats.",
@@ -268,13 +269,13 @@ impl Editor {
             });
             match &mut self.settings {
                 Settings::Offline => { ui.label(small(tr("Aucune requête vers un service en ligne."))); }
-                Settings::Direct => { ui.label(small("Connexion sans proxy, même si les variables d’environnement en indiquent un.")); }
+                Settings::Direct => { ui.label(small(tr("Connexion sans proxy, même si les variables d’environnement en indiquent un."))); }
                 Settings::Environment => {
-                    ui.label(small("Lecture de ALL_PROXY, HTTPS_PROXY ou HTTP_PROXY et des exceptions NO_PROXY. Les valeurs restent dans l’environnement."));
+                    ui.label(small(tr("Lecture de ALL_PROXY, HTTPS_PROXY ou HTTP_PROXY et des exceptions NO_PROXY. Les valeurs restent dans l’environnement.")));
                 }
                 Settings::Proxy{address} => {
                     ui.add(TextEdit::singleline(address).hint_text("http://proxy.example:8080").char_limit(320).desired_width(f32::INFINITY));
-                    ui.label(small("HTTP, HTTPS, SOCKS5 ou SOCKS5H avec port obligatoire. Utilisez l’environnement pour un proxy avec authentification."));
+                    ui.label(small(tr("HTTP, HTTPS, SOCKS5 ou SOCKS5H avec port obligatoire. Utilisez l’environnement pour un proxy avec authentification.")));
                 }
             }
         });
@@ -301,14 +302,14 @@ impl Editor {
             }
             if self.pending.is_some() {
                 ui.spinner();
-                ui.label(small("Connexion en cours…"));
+                ui.label(small(tr("Connexion en cours…")));
                 ui.ctx().request_repaint_after(Duration::from_millis(100));
             } else if let Err(e) = validation {
                 ui.colored_label(colors().warning, e.to_string());
             } else if let Some(result) = &self.result {
                 match result {
                     Ok(code) => {
-                        ui.colored_label(colors().value, format!("Connexion établie · HTTP {code}"))
+                        ui.colored_label(colors().value, say!("Connexion établie · HTTP {code}" => "Connection established · HTTP {code}"))
                     }
                     Err(e) => ui.colored_label(colors().warning, e.to_string()),
                 };

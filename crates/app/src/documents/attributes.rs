@@ -1,4 +1,5 @@
 use super::*;
+use crate::interface::tr;
 use std::ffi::OsString;
 
 #[derive(Default)]
@@ -36,15 +37,19 @@ fn permissions(ui: &mut Ui, path: &Path) -> io::Result<()> {
         .spacing(vec2(17., 8.))
         .striped(true)
         .show(ui, |ui| {
-            for title in ["Classe", "Lecture", "Écriture", "Exécution"] {
+            for title in [tr("Classe"), tr("Lecture"), tr("Écriture"), tr("Exécution")] {
                 ui.label(small(title));
             }
             ui.end_row();
-            for (name, shift) in [("Propriétaire", 6), ("Groupe", 3), ("Autres", 0)] {
+            for (name, shift) in [
+                (tr("Propriétaire"), 6),
+                (tr("Groupe"), 3),
+                (tr("Autres"), 0),
+            ] {
                 ui.label(name);
                 for flag in rights(mode, shift) {
                     ui.label(mono(
-                        if flag { "Oui" } else { "Non" },
+                        if flag { tr("Oui") } else { tr("Non") },
                         if flag { colors().value } else { colors().muted },
                     ));
                 }
@@ -52,7 +57,7 @@ fn permissions(ui: &mut Ui, path: &Path) -> io::Result<()> {
             }
         });
     ui.add_space(12.);
-    ui.label(small("BITS SPÉCIAUX"));
+    ui.label(small(tr("BITS SPÉCIAUX")));
     ui.horizontal_wrapped(|ui| {
         for (bit, label) in [(0o4000, "setuid"), (0o2000, "setgid"), (0o1000, "sticky")] {
             let enabled = mode & bit != 0;
@@ -67,20 +72,20 @@ fn permissions(ui: &mut Ui, path: &Path) -> io::Result<()> {
         }
     });
     ui.add_space(8.);
-    ui.label(small("Les listes de contrôle d’accès, le montage et les règles du système peuvent modifier les droits effectifs."));
+    ui.label(small(tr("Les listes de contrôle d’accès, le montage et les règles du système peuvent modifier les droits effectifs.")));
     Ok(())
 }
 #[cfg(not(unix))]
 fn permissions(ui: &mut Ui, path: &Path) -> io::Result<()> {
     let ro = path.metadata()?.permissions().readonly();
     ui.label(if ro {
-        "Fichier marqué en lecture seule"
+        tr("Fichier marqué en lecture seule")
     } else {
-        "Attribut de lecture seule désactivé"
+        tr("Attribut de lecture seule désactivé")
     });
-    ui.label(small(
+    ui.label(small(tr(
         "Les classes de permissions Unix ne sont pas exposées par ce système.",
-    ));
+    )));
     Ok(())
 }
 
@@ -92,9 +97,9 @@ mod native {
     const MAX: usize = 1 << 20;
     fn buffer(size: usize) -> io::Result<Vec<u8>> {
         if size > MAX {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Attribut ou liste de noms de plus de 1 Mio",
-            ));
+            )));
         }
         Ok(vec![0; size.max(1)])
     }
@@ -120,12 +125,12 @@ mod native {
 mod native {
     use super::*;
     pub(super) fn names(_: &Path) -> io::Result<Vec<OsString>> {
-        Err(io::Error::other(
+        Err(io::Error::other(tr(
             "Attributs étendus indisponibles sur cette plateforme",
-        ))
+        )))
     }
     pub(super) fn get(_: &Path, _: &OsString) -> io::Result<Vec<u8>> {
-        Err(io::Error::other("Attribut indisponible"))
+        Err(io::Error::other(tr("Attribut indisponible")))
     }
 }
 fn as_text(bytes: &[u8]) -> Option<&str> {
@@ -145,7 +150,7 @@ fn hex_rows(data: &[u8], start: usize) -> String {
 impl Details {
     pub fn tabs(&mut self, ui: &mut Ui) -> usize {
         ui.horizontal_wrapped(|ui| {
-            for (page, label) in ["Général", "Droits", "Attributs étendus"]
+            for (page, label) in [tr("Général"), tr("Droits"), tr("Attributs étendus")]
                 .into_iter()
                 .enumerate()
             {
@@ -167,8 +172,8 @@ impl Details {
     }
     fn attributes(&mut self, ui: &mut Ui, path: &Path) -> io::Result<()> {
         ui.horizontal_wrapped(|ui| {
-            ui.label(small("ATTRIBUTS DU FICHIER SUR DISQUE"));
-            if ui.button("Actualiser").clicked() {
+            ui.label(small(tr("ATTRIBUTS DU FICHIER SUR DISQUE")));
+            if ui.button(tr("Actualiser")).clicked() {
                 self.names = None;
                 self.value = None;
                 self.selected = 0;
@@ -180,7 +185,7 @@ impl Details {
             .as_ref()
             .map_err(|e| io::Error::new(e.kind(), e.to_string()))?;
         if names.is_empty() {
-            ui.label("Aucun attribut étendu accessible.");
+            ui.label(tr("Aucun attribut étendu accessible."));
             return Ok(());
         }
         let before = self.selected;
@@ -219,11 +224,11 @@ impl Details {
             ui.add_enabled_ui(text.is_some(), |ui| {
                 ui.selectable_value(&mut self.hex, false, "UTF-8");
             });
-            ui.selectable_value(&mut self.hex, true, "Hexadécimal");
-            if ui.button("Copier le nom").clicked() {
+            ui.selectable_value(&mut self.hex, true, tr("Hexadécimal"));
+            if ui.button(tr("Copier le nom")).clicked() {
                 ui.ctx().copy_text(key.to_string_lossy().to_string());
             }
-            if ui.button("Copier la valeur").clicked() {
+            if ui.button(tr("Copier la valeur")).clicked() {
                 ui.ctx().copy_text(if self.hex {
                     tab::hex_string(bytes)
                 } else {
@@ -233,7 +238,7 @@ impl Details {
         });
         ui.add_space(5.);
         if bytes.is_empty() {
-            ui.label(small("Valeur vide"));
+            ui.label(small(tr("Valeur vide")));
             return Ok(());
         }
         let page = if self.hex { 256 } else { 4096 };
@@ -261,7 +266,7 @@ impl Details {
         if bytes.len() > page {
             ui.horizontal_wrapped(|ui| {
                 if ui
-                    .add_enabled(self.offset > 0, Button::new("Précédent"))
+                    .add_enabled(self.offset > 0, Button::new(tr("Précédent")))
                     .clicked()
                 {
                     self.offset = self.offset.saturating_sub(page);
@@ -275,7 +280,7 @@ impl Details {
                     colors().muted,
                 ));
                 if ui
-                    .add_enabled(end < bytes.len(), Button::new("Suivant"))
+                    .add_enabled(end < bytes.len(), Button::new(tr("Suivant")))
                     .clicked()
                 {
                     self.offset += page;

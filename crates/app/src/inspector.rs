@@ -1,5 +1,5 @@
 use crate::interface::say;
-use crate::interface::tr;
+use crate::interface::{Language, tr};
 mod fraction;
 mod instruction;
 mod text;
@@ -8,8 +8,23 @@ use crate::{dialog::Dialog, tab::Tab, theme::*};
 use eframe::egui::*;
 use hexaforge_editor::inspector::{Kind, TYPES};
 use hexaforge_models::Model;
-use std::{collections::HashSet, io};
+use std::{borrow::Cow, collections::HashSet, io};
 
+/// Displayed name of a row. The French one is the key of the saved order and hidden rows.
+fn title(name: &str) -> Cow<'_, str> {
+    if Language::current() == Language::Fr {
+        return name.into();
+    }
+    if let Some(encoding) = name.strip_prefix("Car. ") {
+        return say!("Car. {encoding}" => "Char. {encoding}").into();
+    }
+    match (tr(name), name.strip_prefix("Texte ")) {
+        (same, Some(encoding)) if same == name => {
+            say!("Texte {encoding}" => "{encoding} text").into()
+        }
+        (text, _) => text.into(),
+    }
+}
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
 enum Group {
     #[default]
@@ -613,7 +628,7 @@ pub fn show(ui: &mut Ui, tab: &mut Tab) -> io::Result<Option<Dialog>> {
                         tab.doc.replace(
                             pos..pos + 1,
                             vec![transform.byte(data[0] ^ (1 << i))],
-                            tr("Inversion d’un bit"),
+                            "Inversion d’un bit",
                         )?;
                         tab.cursor.go(pos, false, tab.doc.len());
                     }
@@ -674,7 +689,7 @@ pub fn show(ui: &mut Ui, tab: &mut Tab) -> io::Result<Option<Dialog>> {
                 let name = p.text(
                     pos2(r.left() + 6., y),
                     Align2::LEFT_CENTER,
-                    if matches!(row.group, Group::Other | Group::Numbers) { tr(&row.name) } else { &row.name },
+                    title(&row.name),
                     FontId::proportional(ui_size()),
                     colors().muted,
                 );
@@ -805,7 +820,7 @@ pub fn show(ui: &mut Ui, tab: &mut Tab) -> io::Result<Option<Dialog>> {
                         ui.ctx().copy_text(value.clone());
                     }
                     response
-                        .on_hover_text(say!("{}    ·    {} o\n{value}" => "{}    ·    {} B\n{value}", row.name, row.width));
+                        .on_hover_text(say!("{}    ·    {} o\n{value}" => "{}    ·    {} B\n{value}", title(&row.name), row.width));
                 } else {
                     response.on_hover_text(tr("Valeur indisponible ou incomplète"));
                 }

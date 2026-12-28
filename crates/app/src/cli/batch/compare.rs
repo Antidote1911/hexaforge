@@ -1,4 +1,6 @@
 use super::*;
+use crate::interface::say;
+use crate::interface::tr;
 use hexaforge_core::comparison::{self, Options};
 use std::ops::Range;
 
@@ -24,7 +26,7 @@ impl Region {
         };
         let end = end
             .filter(|&n| n >= self.start && n <= len)
-            .ok_or_else(|| io::Error::other("Plage de comparaison hors limites"))?;
+            .ok_or_else(|| io::Error::other(tr("Plage de comparaison hors limites")))?;
         Ok(self.start..end)
     }
 }
@@ -42,7 +44,7 @@ impl Pair {
         let a = parts.next().unwrap();
         let b = parts.next().unwrap_or_default();
         if a.is_empty() || b.is_empty() {
-            return Err(io::Error::other("Comparaison attendue · -compare:A::B"));
+            return Err(io::Error::other(tr("Comparaison attendue · -compare:A::B")));
         }
         let mut pair = Self::new(Some(a.into()), b.into());
         for arg in parts
@@ -65,8 +67,8 @@ impl Pair {
                         "sa" | "sb" => pair.regions[usize::from(key == "sb")].start = value,
                         "za" | "zb" => pair.regions[usize::from(key == "zb")].len = Some(value),
                         _ => {
-                            return Err(io::Error::other(format!(
-                                "Option de comparaison inconnue · {key}"
+                            return Err(io::Error::other(say!(
+                                "Option de comparaison inconnue · {key}" => "Unknown comparison option · {key}"
                             )));
                         }
                     }
@@ -97,8 +99,10 @@ impl Batch {
         b.check_sources()?;
         writeln!(
             out,
-            "Comparaison · {} différences",
-            report.differences.len()
+            "{}",
+            hexaforge_core::say!("Comparaison · {} différences" => "Comparison · {} differences",
+                report.differences.len()
+            )
         )?;
         for &i in report.differences.iter().take(16) {
             let row = &report.rows[i];

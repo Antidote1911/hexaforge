@@ -1,6 +1,8 @@
 //! Pause only on an actual call to a supported function. The interpreter keeps
 //! its stack, debugger and prior output, and never opens a library from a path.
 use super::*;
+use crate::interface::say;
+use crate::interface::tr;
 use language::native::{Binding, Consent};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 
@@ -194,12 +196,15 @@ impl Runner {
             Ok(allow)
         };
         let allowed = decide().unwrap_or_else(|e| {
-            self.log(format!("Appel natif annulé · {e}"), true);
+            self.log(
+                say!("Appel natif annulé · {e}" => "Native call canceled · {e}"),
+                true,
+            );
             false
         });
         if prompt.answer.send(allowed).is_ok() && allowed {
             self.log(
-                format!("Appels natifs autorisés · {}", prompt.request.library()),
+                say!("Appels natifs autorisés · {}" => "Native calls allowed · {}", prompt.request.library()),
                 false,
             );
         }

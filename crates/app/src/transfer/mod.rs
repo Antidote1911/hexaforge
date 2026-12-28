@@ -5,6 +5,8 @@ pub(crate) mod format;
 pub mod image;
 mod markdown;
 mod uu;
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{Action, App, Tab, config, documents::Completion, job::Job, tab::hex_string, theme::*};
 use code::Language;
 use eframe::egui::*;
@@ -24,11 +26,11 @@ pub(crate) fn read_input(path: &std::path::Path) -> io::Result<String> {
     let mut data = String::new();
     let f = std::fs::File::open(path)?;
     if !f.metadata()?.is_file() {
-        return Err(io::Error::other("Fichier texte ordinaire attendu"));
+        return Err(io::Error::other(tr("Fichier texte ordinaire attendu")));
     }
     f.take(MAX_TEXT as u64 + 1).read_to_string(&mut data)?;
     if data.len() > MAX_TEXT {
-        return Err(io::Error::other("Entrée textuelle limitée à 32 Mio"));
+        return Err(io::Error::other(tr("Entrée textuelle limitée à 32 Mio")));
     }
     Ok(data)
 }
@@ -169,7 +171,7 @@ impl Transfer {
         if let Some(path) = &self.path
             && let Err(e) = config::save(path, &self.prefs)
         {
-            *message = format!("Paramètres de transfert non enregistrés — {e}");
+            *message = say!("Paramètres de transfert non enregistrés — {e}" => "Transfer settings not saved — {e}");
         }
     }
     pub fn paste(
@@ -180,7 +182,7 @@ impl Transfer {
         single: Option<bool>,
     ) -> io::Result<()> {
         if t.save.is_some() || !t.doc.capabilities().editable() {
-            return Err(io::Error::other("Collage indisponible"));
+            return Err(io::Error::other(tr("Collage indisponible")));
         }
         if let Some(r) = t.cursor.selection(t.doc.len()) {
             let n = r.end - r.start;
@@ -203,7 +205,7 @@ impl Transfer {
                         t.doc.replace_snapshot(
                             r.clone(),
                             Snapshot::repeated(bytes, n)?,
-                            "Remplir la sélection",
+                            tr("Remplir la sélection"),
                         )?;
                         t.cursor.select(r);
                         return Ok(());
@@ -216,15 +218,15 @@ impl Transfer {
                 t.doc.replace(
                     r.start..r.start + count,
                     bytes.into_iter().take(count as usize).collect(),
-                    "Collage limité",
+                    tr("Collage limité"),
                 )?;
                 t.cursor.select(r.start..r.start + count);
                 return Ok(());
             }
         } else if limit {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Sélectionnez une plage pour limiter le collage",
-            ));
+            )));
         }
         t.cursor.write(&mut t.doc, bytes, "Collage")
     }
@@ -255,23 +257,23 @@ impl Export {
         })
     }
     fn show(&mut self, ui: &mut Ui, t: &Tab) -> bool {
-        ui.heading("Copier et exporter");
+        ui.heading(tr("Copier et exporter"));
         ui.add_space(5.);
         ui.horizontal(|ui| {
             ui.selectable_value(
                 &mut self.whole,
                 false,
                 if t.cursor.selection(t.doc.len()).is_some() {
-                    "Sélection"
+                    tr("Sélection")
                 } else {
-                    "Octet actif"
+                    tr("Octet actif")
                 },
             );
-            ui.selectable_value(&mut self.whole, true, "Document entier");
+            ui.selectable_value(&mut self.whole, true, tr("Document entier"));
             let r = self.range(t);
             ui.label(mono(
-                format!(
-                    "0x{:08X}   ·   {} octets",
+                say!(
+                    "0x{:08X}   ·   {} octets" => "0x{:08X}   ·   {} bytes",
                     t.base.display(r.start),
                     r.end - r.start
                 ),
@@ -280,17 +282,17 @@ impl Export {
         });
         ui.separator();
         ui.horizontal_wrapped(|ui| {
-            ui.label("Format");
+            ui.label(tr("Format"));
             ComboBox::from_id_salt("transfer-format")
                 .width(176.)
                 .height(345.)
-                .selected_text(self.format.label())
+                .selected_text(tr(self.format.label()))
                 .show_ui(ui, |ui| {
                     for fmt in Format::DATA.into_iter().chain(Format::VIEWS) {
-                        ui.selectable_value(&mut self.format, fmt, fmt.label());
+                        ui.selectable_value(&mut self.format, fmt, tr(fmt.label()));
                     }
                     ui.separator();
-                    ui.label(small("TABLEAUX D’OCTETS"));
+                    ui.label(small(tr("TABLEAUX D’OCTETS")));
                     for lang in Language::ALL {
                         ui.selectable_value(&mut self.format, Format::Code(lang), lang.label());
                     }
@@ -301,7 +303,7 @@ impl Export {
                 Format::Base64,
                 Format::Code(Language::Rust),
             ] {
-                ui.selectable_value(&mut self.format, fmt, fmt.label());
+                ui.selectable_value(&mut self.format, fmt, tr(fmt.label()));
             }
         });
         let r = self.range(t);
@@ -312,15 +314,15 @@ impl Export {
                     ui.add(
                         DragValue::new(&mut style.width)
                             .range(1..=256)
-                            .suffix(" octets / ligne"),
+                            .suffix(tr(" octets / ligne")),
                     );
                     ui.add(
                         DragValue::new(&mut style.spaces)
                             .range(0..=8)
-                            .prefix("Espaces "),
+                            .prefix(tr("Espaces ")),
                     );
                     if !matches!(self.format, Format::Decimal | Format::Binary) {
-                        ui.checkbox(&mut style.upper, "Majuscules");
+                        ui.checkbox(&mut style.upper, tr("Majuscules"));
                     }
                 }
                 ui.selectable_value(&mut style.crlf, false, "LF");
@@ -329,14 +331,14 @@ impl Export {
         }
         if self.format.address() {
             ui.horizontal(|ui| {
-                ui.label("Adresse de départ");
+                ui.label(tr("Adresse de départ"));
                 ui.add(
                     TextEdit::singleline(&mut self.address)
                         .font(TextStyle::Monospace)
                         .desired_width(191.)
                         .hint_text(format!("0x{:08X}", t.base.display(r.start))),
                 );
-                if ui.button("Automatique").clicked() {
+                if ui.button(tr("Automatique")).clicked() {
                     self.address.clear();
                 }
             });
@@ -347,9 +349,9 @@ impl Export {
             .render(t)
             .and_then(|render| render.text(&t.doc.snapshot().subrange(shown.clone())?));
         ui.label(small(if shown.end < r.end {
-            "APERÇU  ·  384 PREMIERS OCTETS"
+            tr("APERÇU  ·  384 PREMIERS OCTETS")
         } else {
-            "APERÇU"
+            tr("APERÇU")
         }));
         let valid = preview.is_ok();
         Frame::new()
@@ -377,14 +379,14 @@ impl Export {
         ui.separator();
         let mut run = false;
         ui.horizontal(|ui| {
-            if ui.button("Annuler").clicked() {
+            if ui.button(tr("Annuler")).clicked() {
                 ui.close();
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if ui
                     .add_enabled(
                         valid && t.save.is_none(),
-                        Button::new("Exporter…").fill(if self.file {
+                        Button::new(tr("Exporter…")).fill(if self.file {
                             colors().selection
                         } else {
                             colors().surface
@@ -398,7 +400,7 @@ impl Export {
                 if ui
                     .add_enabled(
                         valid,
-                        Button::new("Copier").fill(if self.file {
+                        Button::new(tr("Copier")).fill(if self.file {
                             colors().surface
                         } else {
                             colors().selection
@@ -439,15 +441,15 @@ impl Import {
     }
     fn show(&mut self, ui: &mut Ui, t: &Tab) -> bool {
         ui.heading(if self.new {
-            "Importer des données textuelles"
+            tr("Importer des données textuelles")
         } else {
-            "Collage spécial"
+            tr("Collage spécial")
         });
         let old = self.format;
         ui.horizontal_wrapped(|ui| {
             for format in Format::INPUT {
                 if !matches!(format, Format::Code(_)) {
-                    ui.selectable_value(&mut self.format, format, format.label());
+                    ui.selectable_value(&mut self.format, format, tr(format.label()));
                 }
             }
         });
@@ -456,12 +458,12 @@ impl Import {
                 ui.selectable_value(
                     &mut self.format,
                     Format::Code(lang),
-                    format!("Tableau {}", lang.label()),
+                    say!("Tableau {}" => "{} array", lang.label()),
                 );
             }
             if let Some(lang) = self.detected {
-                ui.label(small(format!(
-                    "Tableau {} détecté automatiquement",
+                ui.label(small(say!(
+                    "Tableau {} détecté automatiquement" => "{} array detected automatically",
                     lang.label()
                 )));
             }
@@ -471,7 +473,7 @@ impl Import {
             self.error.clear();
         }
         ui.separator();
-        ui.label(small("OCTETS DÉCODÉS"));
+        ui.label(small(tr("OCTETS DÉCODÉS")));
         let mut valid = false;
         match &self.decoded {
             Ok(data) if !data.is_empty() => {
@@ -480,10 +482,10 @@ impl Import {
                     hex_string(&data[..data.len().min(64)]),
                     colors().value,
                 ));
-                ui.label(small(format!("{} octets", data.len())));
+                ui.label(small(say!("{} octets" => "{} bytes", data.len())));
             }
             Ok(_) => {
-                ui.colored_label(colors().warning, "Aucun octet à importer");
+                ui.colored_label(colors().warning, tr("Aucun octet à importer"));
             }
             Err(e) => {
                 ui.colored_label(colors().warning, e.to_string());
@@ -492,38 +494,42 @@ impl Import {
         if !self.new {
             let sel = t.cursor.selection(t.doc.len());
             ui.horizontal_wrapped(|ui| {
-                ui.selectable_value(&mut self.limit, false, "Coller tout");
-                ui.selectable_value(&mut self.limit, true, "Limiter à la sélection");
+                ui.selectable_value(&mut self.limit, false, tr("Coller tout"));
+                ui.selectable_value(&mut self.limit, true, tr("Limiter à la sélection"));
                 if let Some(r) = sel.as_ref() {
-                    ui.label(small(format!("{} octets sélectionnés", r.end - r.start)));
+                    ui.label(small(
+                        say!("{} octets sélectionnés" => "{} bytes selected", r.end - r.start),
+                    ));
                 }
             });
             if self.limit && sel.is_none() {
-                ui.colored_label(colors().warning, "La sélection est vide.");
+                ui.colored_label(colors().warning, tr("La sélection est vide."));
                 valid = false;
             }
             ui.horizontal_wrapped(|ui| {
-                ui.label("Octet unique");
-                ui.selectable_value(&mut self.single, Single::Ask, "Demander");
-                ui.selectable_value(&mut self.single, Single::Once, "Une fois");
-                ui.selectable_value(&mut self.single, Single::Fill, "Remplir la sélection");
+                ui.label(tr("Octet unique"));
+                ui.selectable_value(&mut self.single, Single::Ask, tr("Demander"));
+                ui.selectable_value(&mut self.single, Single::Once, tr("Une fois"));
+                ui.selectable_value(&mut self.single, Single::Fill, tr("Remplir la sélection"));
             });
-            ui.label(small("Ce choix est mémorisé pour les collages suivants."));
+            ui.label(small(tr(
+                "Ce choix est mémorisé pour les collages suivants.",
+            )));
         }
         if !self.error.is_empty() {
             ui.colored_label(colors().warning, &self.error);
         }
         ui.separator();
         ui.horizontal(|ui| {
-            if ui.button("Annuler").clicked() {
+            if ui.button(tr("Annuler")).clicked() {
                 ui.close();
             }
             ui.add_enabled(
                 valid,
                 Button::new(if self.new {
-                    "Ouvrir dans un nouvel onglet"
+                    tr("Ouvrir dans un nouvel onglet")
                 } else {
-                    "Coller"
+                    tr("Coller")
                 })
                 .fill(colors().selection),
             )
@@ -560,7 +566,7 @@ impl App {
                     self.clipboard.text()?
                 };
                 if source.len() > MAX_TEXT {
-                    return Err(io::Error::other("Entrée textuelle limitée à 32 Mio"));
+                    return Err(io::Error::other(tr("Entrée textuelle limitée à 32 Mio")));
                 }
                 Form::Input(Import::new(source, prefs, new))
             }
@@ -591,7 +597,7 @@ impl App {
             let Some(path) = crate::locations::ExportText
                 .dialog()
                 .set_file_name(format!("export.{ext}"))
-                .add_filter(form.format.label(), &[ext])
+                .add_filter(tr(form.format.label()), &[ext])
                 .save_file()
             else {
                 return Ok(false);
@@ -599,20 +605,20 @@ impl App {
             self.export_format(renderer, source, path)?;
         } else {
             if source.len() > self.clipboard.source_limit() && renderer.format != Format::Address {
-                return Err(io::Error::other(
+                return Err(io::Error::other(tr(
                     "Limite de copie dépassée. Utilisez Exporter.",
-                ));
+                )));
             }
             let mut out = TextBuffer(Vec::new());
             renderer.write(&source, &mut out, &mut |_, _| true)?;
             let text = String::from_utf8(out.0).map_err(io::Error::other)?;
             if text.contains('\0') {
-                return Err(io::Error::other(
+                return Err(io::Error::other(tr(
                     "Le texte contient un caractère nul. Choisissez la chaîne échappée ou exportez un fichier.",
-                ));
+                )));
             }
             self.clipboard.set_text(ctx, text)?;
-            self.message = "Texte copié".into();
+            self.message = tr("Texte copié").into();
         }
         self.transfer.prefs.format = form.format;
         self.transfer.prefs.styles = form.styles.clone();
@@ -639,22 +645,23 @@ impl App {
         + 'static,
     ) -> io::Result<()> {
         if self.tabs[self.active].save.is_some() {
-            return Err(io::Error::other("Écriture en cours"));
+            return Err(io::Error::other(tr("Écriture en cours")));
         }
         if let Ok(p) = path.canonicalize()
             && self.tabs.iter().any(|t| t.source_path() == Some(&p))
         {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Choisissez une destination qui n’est pas déjà ouverte",
-            ));
+            )));
         }
         let dest = Output::new(&path)?;
         let backup = self.files.options().backup();
         let preserve = self.files.options().preserve_time;
-        self.tabs[self.active].save = Some(Job::blocking("Export des données", move |progress| {
-            let backup = dest.write(backup.as_ref(), preserve, progress, produce)?;
-            Ok(Completion::Exported { path, backup })
-        }));
+        self.tabs[self.active].save =
+            Some(Job::blocking(tr("Export des données"), move |progress| {
+                let backup = dest.write(backup.as_ref(), preserve, progress, produce)?;
+                Ok(Completion::Exported { path, backup })
+            }));
         Ok(())
     }
     fn import_format(&mut self, form: &mut Import) -> io::Result<()> {
@@ -662,7 +669,7 @@ impl App {
         if form.new {
             self.new_tab();
             let t = &mut self.tabs[self.active];
-            t.doc.replace(0..0, bytes, "Import de texte")?;
+            t.doc.replace(0..0, bytes, tr("Import de texte"))?;
             t.cursor.go(0, false, t.doc.len());
         } else {
             let t = &mut self.tabs[self.active];
@@ -683,7 +690,7 @@ impl App {
         let modal = crate::secondary::modal(
             ctx,
             Id::unique("transfer"),
-            "Copier, coller et exporter",
+            tr("Copier, coller et exporter"),
             |ui| {
                 ui.set_width((ctx.content_rect().width() - 70.).clamp(300., 644.));
                 match &mut form {
@@ -738,22 +745,22 @@ impl App {
                         remember,
                         limit,
                     } => {
-                        ui.heading("Coller un octet");
+                        ui.heading(tr("Coller un octet"));
                         let t = &mut self.tabs[self.active];
                         let n = t
                             .cursor
                             .selection(t.doc.len())
                             .map_or(0, |r| r.end - r.start);
-                        ui.label(format!("La sélection contient {n} octets. Comment utiliser la valeur 0x{value:02X} ?"));
-                        ui.checkbox(remember, "Mémoriser ce choix");
+                        ui.label(say!("La sélection contient {n} octets. Comment utiliser la valeur 0x{value:02X} ?" => "The selection contains {n} bytes. How should the value 0x{value:02X} be used?"));
+                        ui.checkbox(remember, tr("Mémoriser ce choix"));
                         ui.separator();
                         ui.horizontal(|ui| {
-                            if ui.button("Annuler").clicked() {
+                            if ui.button(tr("Annuler")).clicked() {
                                 ui.close();
                             }
                             for (fill, label) in [
-                                (false, "Coller une fois"),
-                                (true, "Remplir toute la sélection"),
+                                (false, tr("Coller une fois")),
+                                (true, tr("Remplir toute la sélection")),
                             ] {
                                 if ui.button(label).clicked() {
                                     if *remember {
@@ -785,9 +792,9 @@ struct TextBuffer(Vec<u8>);
 impl io::Write for TextBuffer {
     fn write(&mut self, data: &[u8]) -> io::Result<usize> {
         if self.0.len() + data.len() > MAX_TEXT {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Représentation supérieure à 32 Mio. Utilisez Exporter.",
-            ));
+            )));
         }
         self.0.extend_from_slice(data);
         Ok(data.len())

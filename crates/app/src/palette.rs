@@ -1,5 +1,6 @@
 pub(crate) mod desk;
 mod external;
+use crate::interface::say;
 use crate::interface::tr;
 use crate::{Action, App, Tab, icons::Icon, tab::hex_string, theme::*, toolbar};
 pub(crate) use desk::Calculator;
@@ -22,7 +23,7 @@ impl Mode {
         match self {
             Self::Actions => tr("Commande, onglet ou raccourci…"),
             Self::Tabs => tr("Nom ou chemin du fichier…"),
-            Self::Jump => "0x1000, +32, <16 ou @0x10",
+            Self::Jump => tr("0x1000, +32, <16 ou @0x10"),
             Self::Calculate => tr("Exemple   (taille - offset) / 4"),
             Self::Web => "https://example.org/",
             Self::System if cfg!(windows) => r"C:\Windows\System32\notepad.exe",
@@ -205,12 +206,12 @@ impl Integers {
     }
     fn calculate(&mut self, line: &mut Line, ui: &mut Ui, t: &Tab, enter: bool) {
         ui.horizontal_wrapped(|ui| {
-            ui.label(small("LARGEUR"));
+            ui.label(small(tr("LARGEUR")));
             for n in [8, 16, 32, 64] {
                 ui.selectable_value(&mut self.width, n, format!("{n} bits"));
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                ui.label(small("Clic pour copier"));
+                ui.label(small(tr("Clic pour copier")));
             });
         });
         let result = (!line.query.trim().is_empty())
@@ -219,12 +220,12 @@ impl Integers {
             Some(Ok(value)) => {
                 let mut save = enter;
                 let values = representations(value, self.width);
-                let mut labels = vec![("Décimal", value.to_string())];
+                let mut labels = vec![(tr("Décimal"), value.to_string())];
                 if let Ok([_, hex, oct, bin]) = &values {
                     labels.extend([
-                        ("Hexadécimal", hex.clone()),
+                        (tr("Hexadécimal"), hex.clone()),
                         ("Octal", oct.clone()),
-                        ("Binaire", bin.clone()),
+                        (tr("Binaire"), bin.clone()),
                     ]);
                 }
                 Frame::new()
@@ -270,8 +271,8 @@ impl Integers {
                 ui.horizontal_wrapped(|ui| {
                     if value >= 0 {
                         ui.label(mono(
-                            format!(
-                                "{:.3} Kio    {:.3} Mio    {:.3} Gio",
+                            say!(
+                                "{:.3} Kio    {:.3} Mio    {:.3} Gio" => "{:.3} KiB    {:.3} MiB    {:.3} GiB",
                                 value as f64 / 1024.,
                                 value as f64 / 1048576.,
                                 value as f64 / 1073741824.
@@ -280,7 +281,7 @@ impl Integers {
                         ));
                     }
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        save |= ui.button("Mémoriser").clicked();
+                        save |= ui.button(tr("Mémoriser")).clicked();
                     });
                 });
                 if save {
@@ -292,24 +293,24 @@ impl Integers {
                 ui.colored_label(colors().warning, e.to_string());
             }
             None => {
-                ui.label(small(
+                ui.label(small(tr(
                     "Saisissez un entier ou une expression. Exemple   1,5 Mio + 0x200",
-                ));
+                )));
             }
         }
-        ui.label(small("Variables   offset   adresse   taille   selection   ans     ·     +  −  *  /  %  <<  >>  &  |  ^  ~"));
+        ui.label(small(tr("Variables   offset   adresse   taille   selection   ans     ·     +  −  *  /  %  <<  >>  &  |  ^  ~")));
         ui.separator();
         ui.horizontal(|ui| {
-            ui.strong("Calculs récents");
+            ui.strong(tr("Calculs récents"));
             if !self.history.is_empty() && ui.small_button(tr("Effacer")).clicked() {
                 self.history.clear();
                 line.seed = None;
             }
         });
         if self.history.is_empty() {
-            ui.label(small(
+            ui.label(small(tr(
                 "Entrée mémorise le résultat. La variable ans le reprend dans le calcul suivant.",
-            ));
+            )));
         }
         let mut recall = None;
         ScrollArea::vertical().max_height(139.).show(ui, |ui| {
@@ -320,7 +321,7 @@ impl Integers {
                     }
                     if ui
                         .button(mono(record.result.to_string(), colors().accent))
-                        .on_hover_text("Réutiliser le résultat")
+                        .on_hover_text(tr("Réutiliser le résultat"))
                         .clicked()
                     {
                         recall = Some(record.result.to_string());
@@ -331,7 +332,7 @@ impl Integers {
                                 .frame(false)
                                 .truncate(),
                         )
-                        .on_hover_text("Reprendre l’expression")
+                        .on_hover_text(tr("Reprendre l’expression"))
                         .clicked()
                     {
                         recall = Some(record.expression.clone());
@@ -534,7 +535,7 @@ impl App {
                                         .unwrap_or_default();
                                     let row = Entry {
                                         target: Target::Jump(pos),
-                                        title: format!("Aller à 0x{:08X}", t.base.display(pos)),
+                                        title: say!("Aller à 0x{:08X}" => "Go to 0x{:08X}", t.base.display(pos)),
                                         detail: preview,
                                         enabled: true,
                                     };

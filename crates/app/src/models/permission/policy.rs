@@ -104,7 +104,8 @@ impl Rules {
     }
 
     fn validate(&self) -> io::Result<()> {
-        let invalid = || io::Error::other("Règles d’autorisation incorrectes ou trop nombreuses");
+        let invalid =
+            || io::Error::other(tr("Règles d’autorisation incorrectes ou trop nombreuses"));
         if self.entries.len() > MAX_RULES {
             return Err(invalid());
         }
@@ -140,7 +141,11 @@ impl Policy {
         let load = || -> io::Result<Rules> {
             match path.symlink_metadata() {
                 Ok(m) if m.is_file() => (),
-                Ok(_) => return Err(io::Error::other("Fichier d’autorisations non ordinaire")),
+                Ok(_) => {
+                    return Err(io::Error::other(tr(
+                        "Fichier d’autorisations non ordinaire",
+                    )));
+                }
                 Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Rules::default()),
                 Err(e) => return Err(e),
             }
@@ -148,7 +153,7 @@ impl Policy {
             let mut data = Vec::new();
             file.take(LIMIT + 1).read_to_end(&mut data)?;
             if data.len() as u64 > LIMIT {
-                return Err(io::Error::other("Autorisations limitées à 1 Mio"));
+                return Err(io::Error::other(tr("Autorisations limitées à 1 Mio")));
             }
             let rules: Rules = serde_json::from_slice(&data)?;
             rules.validate()?;
@@ -185,7 +190,7 @@ impl Policy {
         rules.entries.retain(|r| r.decision != Decision::Ask);
         rules.validate()?;
         if serde_json::to_vec_pretty(&rules)?.len() as u64 >= LIMIT {
-            return Err(io::Error::other("Autorisations limitées à 1 Mio"));
+            return Err(io::Error::other(tr("Autorisations limitées à 1 Mio")));
         }
         if let Some(path) = &self.path {
             if let Some(dir) = path.parent() {
@@ -193,21 +198,22 @@ impl Policy {
             }
             let lock_path = path.with_extension("lock");
             if lock_path.symlink_metadata().is_ok_and(|m| !m.is_file()) {
-                return Err(io::Error::other("Verrou d’autorisations incorrect"));
+                return Err(io::Error::other(tr("Verrou d’autorisations incorrect")));
             }
             let lock = File::options()
                 .write(true)
                 .create(true)
                 .truncate(false)
                 .open(lock_path)?;
-            lock.try_lock()
-                .map_err(|_| io::Error::other("Enregistrement des autorisations déjà en cours"))?;
+            lock.try_lock().map_err(|_| {
+                io::Error::other(tr("Enregistrement des autorisations déjà en cours"))
+            })?;
             let mut current = Self::default();
             let _ = current.load(path.clone());
             let result = if current.rules != self.rules {
-                Err(io::Error::other(
+                Err(io::Error::other(tr(
                     "Les autorisations ont changé dans une autre fenêtre. Fermez puis rouvrez les réglages.",
-                ))
+                )))
             } else {
                 config::save(path, &rules)
             };
@@ -283,9 +289,9 @@ impl Policy {
                                 ui.horizontal_wrapped(|ui| {
                                     ui.strong(r.key.action.label());
                                     for (choice, label) in [
-                                        (Decision::Ask, "Demander"),
-                                        (Decision::Deny, "Refuser"),
-                                        (Decision::Allow, "Autoriser"),
+                                        (Decision::Ask, tr("Demander")),
+                                        (Decision::Deny, tr("Refuser")),
+                                        (Decision::Allow, tr("Autoriser")),
                                     ] {
                                         ui.selectable_value(&mut r.decision, choice, tr(label));
                                     }

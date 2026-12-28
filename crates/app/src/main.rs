@@ -88,6 +88,8 @@ mod widgets;
 mod wiki;
 mod workspace;
 
+use crate::interface::say;
+use crate::interface::tr;
 use diagnostics::Severity;
 use dialog::{Answer, Dialog, Prompt};
 use documents::{Batch, Completion};
@@ -105,12 +107,16 @@ use tab::Tab;
 use theme::*;
 
 fn main() -> eframe::Result {
+    let _language = cli::startup_language().enter();
     text_view::tree::worker::dispatch();
     let mut startup = match cli::start() {
         Ok(Some(startup)) => startup,
         Ok(None) => return Ok(()),
         Err(e) => {
-            eprintln!("HexaForge — {e}\nUtilisez --help pour consulter les options.");
+            eprintln!(
+                "{}",
+                hexaforge_core::say!("HexaForge — {e}\nUtilisez --help pour consulter les options." => "HexaForge — {e}\nUse --help to see the options.")
+            );
             std::process::exit(2);
         }
     };
@@ -148,14 +154,14 @@ fn main() -> eframe::Result {
             #[cfg(target_os = "linux")]
             {
                 let backend = app.desktop.init(cc);
-                app.journal.push(Severity::Info, "Bureau", backend);
+                app.journal.push(Severity::Info, tr("Bureau"), backend);
             }
             app.clipboard = clipboard::SystemClipboard::connect();
             if let Err(e) = app.appearance.load(&cc.egui_ctx) {
-                app.message = format!("Apparence — {e}");
+                app.message = say!("Apparence — {e}" => "Appearance — {e}");
             }
             if let Err(e) = app.views.load() {
-                app.message = format!("Fenêtres — {e}");
+                app.message = say!("Fenêtres — {e}" => "Windows — {e}");
             }
             if let Some(language) = startup.language {
                 app.views.set_language(language);
@@ -164,68 +170,74 @@ fn main() -> eframe::Result {
                 cc.egui_ctx.set_zoom_factor(scale);
             }
             if let Err(e) = app.programs.load() {
-                app.message = format!("Programmes externes indisponibles — {e}");
+                app.message = say!("Programmes externes indisponibles — {e}" => "External programs unavailable — {e}");
             }
             if let Err(e) = app.checksums.load() {
-                app.message = format!("Profils de calcul indisponibles — {e}");
+                app.message = say!("Profils de calcul indisponibles — {e}" => "Calculation profiles unavailable — {e}");
             }
             match services::Settings::startup(startup.quiet || startup.safe_profile.is_some()) {
                 Ok((settings, first)) => {
                     app.services = settings;
                     app.first_services = first;
                 }
-                Err(e) => app.message = format!("Services en ligne désactivés — {e}"),
+                Err(e) => {
+                    app.message = say!("Services en ligne désactivés — {e}" => "Online services disabled — {e}")
+                }
             }
             if let Err(e) = locations::load() {
-                app.message = format!("Dossiers indisponibles — {e}");
+                app.message = say!("Dossiers indisponibles — {e}" => "Folders unavailable — {e}");
             }
             if let Err(e) = app.catalogue.load_settings() {
-                app.message = format!("Catalogue — {e}");
+                app.message = say!("Catalogue — {e}" => "Catalog — {e}");
             }
             if let Err(e) = app.library.load() {
-                app.message = format!("Dossier de modèles indisponible — {e}");
+                app.message = say!("Dossier de modèles indisponible — {e}" => "Template folder unavailable — {e}");
             }
             if let Err(e) = app.transfer.load() {
                 app.message = e.to_string();
             }
             if let Err(e) = app.files.load() {
-                app.message = format!("Préférences indisponibles — {e}");
+                app.message =
+                    say!("Préférences indisponibles — {e}" => "Preferences unavailable — {e}");
             }
             if let Err(e) = app.favorites.load() {
-                app.message = format!("Favoris des champs indisponibles — {e}");
+                app.message = say!("Favoris des champs indisponibles — {e}" => "Field favorites unavailable — {e}");
             }
             if let Err(e) = app.books.load() {
-                app.message = format!("Signets indisponibles — {e}");
+                app.message = say!("Signets indisponibles — {e}" => "Bookmarks unavailable — {e}");
             }
             if let Err(e) = app.keys.load() {
-                app.message = format!("Raccourcis indisponibles — {e}");
+                app.message =
+                    say!("Raccourcis indisponibles — {e}" => "Shortcuts unavailable — {e}");
             }
             if let Err(e) = app.learning.load() {
-                app.message = format!("Mode simplifié — {e}");
+                app.message = say!("Mode simplifié — {e}" => "Simple mode — {e}");
             }
             if let Err(e) = app.toolbar.load() {
-                app.message = format!("Réglages de la barre d’outils indisponibles — {e}");
+                app.message = say!("Réglages de la barre d’outils indisponibles — {e}" => "Toolbar settings unavailable — {e}");
             }
             match grid::LayoutOptions::load() {
                 Ok(layout) => {
                     app.layout = layout;
                     app.store_layout = true;
                 }
-                Err(e) => app.message = format!("Réglages de grille indisponibles — {e}"),
+                Err(e) => {
+                    app.message = say!("Réglages de grille indisponibles — {e}" => "Grid settings unavailable — {e}")
+                }
             }
             if let Err(e) = app.projects.load(app.files.options().remember) {
-                app.message = format!("Projets indisponibles — {e}");
+                app.message = say!("Projets indisponibles — {e}" => "Projects unavailable — {e}");
             }
             if let Err(e) = app
                 .profiles
                 .load()
                 .and_then(|_| app.profiles.attach(&mut app.tabs[0]))
             {
-                app.message = format!("Profils indisponibles — {e}");
+                app.message = say!("Profils indisponibles — {e}" => "Profiles unavailable — {e}");
             }
             app.spaces = spaces;
             if let Some(e) = layout_error {
-                app.message = format!("Disposition indisponible — {e}");
+                app.message = say!("Disposition indisponible — {e}" => "Layout unavailable — {e}");
             }
             app.models.manual_only = startup.safe_profile.is_some();
             if let Err(e) = app.extensions.load(app.models.manual_only) {
@@ -240,22 +252,25 @@ fn main() -> eframe::Result {
                     );
                 }
                 Ok(None) => {}
-                Err(e) => app.message = format!("Réinitialisation interrompue — {e}"),
+                Err(e) => {
+                    app.message =
+                        say!("Réinitialisation interrompue — {e}" => "Reset interrupted — {e}")
+                }
             }
             app.models.quiet = startup.quiet;
             if let Err(e) = app.models.load_permissions() {
-                app.message = format!("Autorisations des modèles indisponibles · {e}");
+                app.message = say!("Autorisations des modèles indisponibles · {e}" => "Template permissions unavailable · {e}");
             }
             if let Err(e) = app.launchers.load(app.models.manual_only) {
-                app.message = format!("Lancements automatiques désactivés — {e}");
+                app.message = say!("Lancements automatiques désactivés — {e}" => "Automatic launches disabled — {e}");
             }
             app.refresh_launchers();
             app.startup = startup;
             if let Err(e) = app.home.updates.restore() {
-                app.message = format!("Mises à jour — {e}");
+                app.message = say!("Mises à jour — {e}" => "Updates — {e}");
             }
             if let Err(e) = app.load_home() {
-                app.message = format!("Démarrage — {e}");
+                app.message = say!("Démarrage — {e}" => "Startup — {e}");
             }
             app.journal
                 .banner(Severity::Warning, "Démarrage", &app.message);
@@ -265,7 +280,8 @@ fn main() -> eframe::Result {
             app.dispatch(&cc.egui_ctx);
             app.apply_workspace();
             if let Err(e) = app.recovery.startup() {
-                app.message = format!("Récupération indisponible — {e}");
+                app.message =
+                    say!("Récupération indisponible — {e}" => "Recovery unavailable — {e}");
             }
             Ok(Box::new(app))
         }),
@@ -515,7 +531,7 @@ impl App {
         setup(ctx);
         let mut message = String::new();
         let formatting = formatting::Profiles::load().unwrap_or_else(|e| {
-            message = format!("Profils de formatage · {e}");
+            message = say!("Profils de formatage · {e}" => "Formatting profiles · {e}");
             Default::default()
         });
         Self {
@@ -635,11 +651,11 @@ impl App {
     }
     fn import_file(&mut self, path: PathBuf) {
         if self.import.is_some() {
-            self.message = "Import déjà en cours".into();
+            self.message = tr("Import déjà en cours").into();
             return;
         }
         let options = self.files.options().records.import;
-        self.import = Some(Job::named("Import de données", move |progress| {
+        self.import = Some(Job::named(tr("Import de données"), move |progress| {
             let image = records::open_with(&path, options, progress)
                 .map_err(|e| io::Error::new(e.kind(), format!("{} — {e}", path.display())))?;
             Ok(cli::Imported::Image(path, Box::new(image)))
@@ -672,7 +688,7 @@ impl App {
         {
             match crate::models::debugger::points(path) {
                 Ok(points) => tab.breakpoints = points,
-                Err(e) => self.message = format!("Points d’arrêt · {e}"),
+                Err(e) => self.message = say!("Points d’arrêt · {e}" => "Breakpoints · {e}"),
             }
         }
         if let Err(e) = self.profiles.attach(&mut tab) {
@@ -708,7 +724,7 @@ impl App {
     fn close(&mut self) {
         let t = &self.tabs[self.active];
         if t.save.is_some() {
-            self.message = "Enregistrement en cours".into();
+            self.message = tr("Enregistrement en cours").into();
         } else if t.doc.dirty() {
             self.close_dirty();
         } else {
@@ -721,24 +737,25 @@ impl App {
             && let Err(e) = self.flush_project()
         {
             self.projects.visible = true;
-            self.message = format!("Fermeture suspendue · projet — {e}");
+            self.message =
+                say!("Fermeture suspendue · projet — {e}" => "Closing suspended · project — {e}");
             return;
         }
         if !self.quitting
             && let Err(e) = self.save_session()
         {
-            self.message = format!("Session non sauvegardée — {e}");
+            self.message = say!("Session non sauvegardée — {e}" => "Session not saved — {e}");
         }
         if !self.quitting {
             self.remember_documents(true);
         }
         if let Err(e) = self.spaces.flush() {
-            self.message = format!("Disposition non enregistrée — {e}");
+            self.message = say!("Disposition non enregistrée — {e}" => "Layout not saved — {e}");
         }
         self.quitting = true;
         if let Some(i) = self.tabs.iter().position(|t| t.save.is_some()) {
             self.active = i;
-            self.message = "Enregistrement en cours avant fermeture".into();
+            self.message = tr("Enregistrement en cours avant fermeture").into();
         } else if self.tasks.blocking() > 0 {
             ctx.request_repaint_after(Duration::from_millis(40));
         } else if let Some(i) = self.tabs.iter().position(|t| t.doc.dirty()) {
@@ -760,7 +777,9 @@ impl App {
         } else {
             !caps.save
         } {
-            return Err(io::Error::other("Enregistrement interdit sur cette source"));
+            return Err(io::Error::other(tr(
+                "Enregistrement interdit sur cette source",
+            )));
         }
         let path = if let Some(path) = t.doc.path()
             && !save_as
@@ -796,9 +815,9 @@ impl App {
                 .enumerate()
                 .any(|(i, t)| i != self.active && t.source_path() == Some(&p))
         {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Destination déjà ouverte dans un autre onglet",
-            ));
+            )));
         }
         let t = &mut self.tabs[self.active];
         t.clean_model(self.files.options().code)?;
@@ -806,7 +825,7 @@ impl App {
         let backup = self.files.options().backup();
         let preserve = self.files.options().preserve_time;
         self.tabs[self.active].save = Some(Job::blocking(
-            format!("Enregistrement · {}", t.title()),
+            say!("Enregistrement · {}" => "Saving · {}", t.title()),
             move |progress| {
                 plan.run_with_options(backup.as_ref(), preserve, progress)
                     .map(Completion::Saved)
@@ -873,7 +892,7 @@ impl App {
                         }
                     }
                     Ok(Completion::Formatted(plan)) => match plan.apply(t) {
-                        Ok(()) => self.message = "Texte formaté".into(),
+                        Ok(()) => self.message = tr("Texte formaté").into(),
                         Err(e) => {
                             self.message = e.to_string();
                             self.quitting = false;
@@ -886,8 +905,8 @@ impl App {
                                 t.clear_columns();
                                 t.cursor.select(range);
                                 t.invalidate();
-                                self.message = format!(
-                                    "Tri terminé · {count} élément(s) conservé(s) · {removed} supprimé(s)"
+                                self.message = say!(
+                                    "Tri terminé · {count} élément(s) conservé(s) · {removed} supprimé(s)" => "Sort complete · {count} kept · {removed} removed"
                                 );
                             }
                             Err(e) => {
@@ -903,7 +922,8 @@ impl App {
                                 t.cursor.go(at, false, t.doc.len());
                                 t.invalidate();
                             }
-                            self.message = format!("{n} ligne(s) supprimée(s)");
+                            self.message =
+                                say!("{n} ligne(s) supprimée(s)" => "Lines deleted: {n}");
                         }
                         Err(e) => {
                             self.message = e.to_string();
@@ -929,15 +949,15 @@ impl App {
                         }
                     }
                     Ok(Completion::Exported { path, backup }) => {
-                        self.message = format!("Export terminé — {}", path.display());
+                        self.message =
+                            say!("Export terminé — {}" => "Export complete — {}", path.display());
                         if let Some(p) = backup {
                             self.message
-                                .push_str(&format!("   ·   Copie de sécurité — {}", p.display()));
+                                .push_str(&say!("   ·   Copie de sécurité — {}" => "   ·   Backup — {}", p.display()));
                         }
                     }
                     Ok(Completion::Trashed(path)) => {
-                        self.message =
-                            format!("Fichier déplacé à la corbeille — {}", path.display());
+                        self.message = say!("Fichier déplacé à la corbeille — {}" => "File moved to trash — {}", path.display());
                         if let Err(e) = self.files.move_path(&path, None) {
                             self.message.push_str(&format!(" · {e}"));
                         }
@@ -965,8 +985,7 @@ impl App {
                     }
                     Ok(Completion::Saved(saved)) => {
                         if let Some(path) = &saved.backup {
-                            self.message =
-                                format!("Copie de sécurité enregistrée dans {}", path.display());
+                            self.message = say!("Copie de sécurité enregistrée dans {}" => "Backup saved to {}", path.display());
                         }
                         let old = t.doc.path().map(|p| p.to_owned());
                         if old.is_none() && t.is_script() {
@@ -1077,7 +1096,7 @@ impl App {
                 if let Dialog::Format(form) = &prompt.dialog {
                     self.formatting = form.applied();
                     if let Err(e) = self.formatting.save() {
-                        self.message = format!("Formatage appliqué, profils non enregistrés · {e}");
+                        self.message = say!("Formatage appliqué, profils non enregistrés · {e}" => "Formatting applied, profiles not saved · {e}");
                     }
                 }
                 if let Dialog::DiskFile(change) = &prompt.dialog
@@ -1098,7 +1117,7 @@ impl App {
         let len = t.doc.len();
         t.sync_columns();
         if t.save.is_some() && matches!(a, Undo | Redo | Cut | Paste | PasteText | Reload) {
-            return Err(io::Error::other("Enregistrement en cours"));
+            return Err(io::Error::other(tr("Enregistrement en cours")));
         }
         if matches!(
             a,
@@ -1171,10 +1190,10 @@ impl App {
                 if let Some(path) = crate::locations::ImportImage
                     .dialog()
                     .add_filter(
-                        "Intel HEX et Motorola S-Record",
+                        tr("Intel HEX et Motorola S-Record"),
                         &["hex", "ihex", "ihx", "srec", "s19", "s28", "s37", "mot"],
                     )
-                    .add_filter("Tous les fichiers", &["*"])
+                    .add_filter(tr("Tous les fichiers"), &["*"])
                     .pick_file()
                 {
                     self.import_file(path);
@@ -1193,7 +1212,7 @@ impl App {
             CopyPath => {
                 let path = t
                     .source_path()
-                    .ok_or_else(|| io::Error::other("Document sans chemin"))?;
+                    .ok_or_else(|| io::Error::other(tr("Document sans chemin")))?;
                 self.clipboard.set_text(ctx, path.display().to_string())?;
             }
             DiskFile(op) => {
@@ -1211,11 +1230,11 @@ impl App {
             All => t.cursor.select(0..len),
             Reverse => t.cursor.reverse(),
             Insert if t.doc.capabilities().can_insert() => t.cursor.insert = !t.cursor.insert,
-            Insert => return Err(io::Error::other("Insertion interdite sur cette source")),
+            Insert => return Err(io::Error::other(tr("Insertion interdite sur cette source"))),
             Rectangle => t.toggle_columns()?,
             Copy | Cut if t.columns.active() => {
                 if a == Cut && !t.doc.capabilities().can_delete() {
-                    return Err(io::Error::other("Suppression indisponible"));
+                    return Err(io::Error::other(tr("Suppression indisponible")));
                 }
                 let text = t.columns.block.as_ref().unwrap().copy(t.doc.snapshot())?;
                 self.clipboard.set_text(ctx, text)?;
@@ -1231,9 +1250,9 @@ impl App {
                 if a == Cut
                     && (!t.doc.capabilities().can_delete() || t.cursor.selection(len).is_none())
                 {
-                    return Err(io::Error::other(
+                    return Err(io::Error::other(tr(
                         "Sélectionnez des octets dans un document modifiable",
-                    ));
+                    )));
                 }
                 self.clipboard.copy_selection(ctx, t)?;
                 if a == Cut {
@@ -1284,8 +1303,8 @@ impl App {
                 let range = t
                     .cursor
                     .selection(len)
-                    .ok_or_else(|| io::Error::other("Sélectionnez une plage à ouvrir"))?;
-                let label = format!("Plage 0x{:X}", t.base.display(range.start));
+                    .ok_or_else(|| io::Error::other(tr("Sélectionnez une plage à ouvrir")))?;
+                let label = say!("Plage 0x{:X}" => "Range 0x{:X}", t.base.display(range.start));
                 self.open_range(range, label)?;
             }
             MarkRange(i) => {
@@ -1297,9 +1316,9 @@ impl App {
             Visualize => self.visual.toggle(),
             Pages => {
                 if t.text.visible {
-                    return Err(io::Error::other(
+                    return Err(io::Error::other(tr(
                         "La pagination est disponible en vue hexadécimale",
-                    ));
+                    )));
                 }
                 t.grid.pages.enabled ^= true;
                 t.cursor.reveal = true;
@@ -1324,7 +1343,9 @@ impl App {
             }
             ConvertText => {
                 if t.save.is_some() || !t.doc.capabilities().overwrite {
-                    return Err(io::Error::other("Document indisponible pour la conversion"));
+                    return Err(io::Error::other(tr(
+                        "Document indisponible pour la conversion",
+                    )));
                 }
                 self.prompt = Some(
                     Dialog::Conversion(Box::new(conversion::Form::new(
@@ -1337,12 +1358,12 @@ impl App {
             }
             Sort => {
                 if t.columns.active() {
-                    return Err(io::Error::other(
+                    return Err(io::Error::other(tr(
                         "Sélectionnez une plage continue pour le tri",
-                    ));
+                    )));
                 }
                 if t.save.is_some() || !t.doc.capabilities().overwrite || t.doc.is_empty() {
-                    return Err(io::Error::other("Aucune donnée modifiable"));
+                    return Err(io::Error::other(tr("Aucune donnée modifiable")));
                 }
                 self.prompt = Some(
                     Dialog::Sort(Box::new(sorting::Form::new(
@@ -1355,7 +1376,7 @@ impl App {
             }
             TransformValues => {
                 if t.save.is_some() || !t.doc.capabilities().overwrite || t.doc.is_empty() {
-                    return Err(io::Error::other("Aucune donnée modifiable"));
+                    return Err(io::Error::other(tr("Aucune donnée modifiable")));
                 }
                 self.prompt = Some(
                     Dialog::Operations(Box::new(operations::Form::new(
@@ -1369,15 +1390,15 @@ impl App {
             DeleteSelection if t.columns.active() => t.column_delete()?,
             DeleteSelection => {
                 if t.save.is_some() || t.cursor.selection(len).is_none() {
-                    return Err(io::Error::other(
+                    return Err(io::Error::other(tr(
                         "Sélectionnez des octets dans un document modifiable",
-                    ));
+                    )));
                 }
                 t.cursor.delete(&mut t.doc, false)?;
             }
             RangeEdit | RangeTask(_) => {
                 if t.save.is_some() || !t.doc.capabilities().editable() {
-                    return Err(io::Error::other("Modification indisponible"));
+                    return Err(io::Error::other(tr("Modification indisponible")));
                 }
                 self.prompt = Some(
                     Dialog::RangeEdit(Box::new(
@@ -1436,7 +1457,7 @@ impl App {
                 }
             }
             Next | Prev => {
-                t.reason = Some("Résultat");
+                t.reason = Some(tr("Résultat"));
                 if self.text_search == Some(Expressions) {
                     t.expressions.navigate(&mut t.cursor, a == Prev);
                 } else {
@@ -1588,7 +1609,7 @@ impl App {
                 } else if c.ascii
                     && let Some(sheet) = &t.charset
                 {
-                    c.write(&mut t.doc, sheet.encode(&s)?, "Saisie de caractères")?;
+                    c.write(&mut t.doc, sheet.encode(&s)?, tr("Saisie de caractères"))?;
                 } else {
                     c.type_text(&mut t.doc, &s)?;
                 }
@@ -1948,7 +1969,7 @@ impl App {
             if let Some(csv) = csv
                 && let Err(e) = self.export_file(
                     "caracteres",
-                    "Table de caractères",
+                    tr("Table de caractères"),
                     "csv",
                     move |out, _| out.write_all(csv.as_bytes()),
                 )
@@ -1981,7 +2002,7 @@ impl App {
         self.models.permission_modal(&ctx, &self.tabs);
         for tab in &mut self.tabs {
             if let Err(e) = self.books.flush(tab) {
-                self.message = format!("Signets non enregistrés — {e}");
+                self.message = say!("Signets non enregistrés — {e}" => "Bookmarks not saved — {e}");
             }
         }
         self.toolbar.modal(&ctx, &self.keys);
@@ -2015,16 +2036,16 @@ impl App {
             crate::secondary::modal(
                 &ctx,
                 Id::unique("finish-writers"),
-                "Finalisation des tâches en cours",
+                tr("Finalisation des tâches en cours"),
                 |ui| {
-                    ui.heading("Finalisation des tâches en cours");
+                    ui.heading(tr("Finalisation des tâches en cours"));
                     ui.horizontal(|ui| {
                         ui.spinner();
-                        ui.label(format!(
-                            "{} tâche(s) avant fermeture",
+                        ui.label(say!(
+                            "{} tâche(s) avant fermeture" => "Tasks before closing: {}",
                             self.tasks.blocking()
                         ));
-                        if ui.button("Rester dans l’éditeur").clicked() {
+                        if ui.button(tr("Rester dans l’éditeur")).clicked() {
                             self.quitting = false;
                         }
                     });
@@ -2035,10 +2056,15 @@ impl App {
             && !self.recovery.active()
             && let Some(job) = &self.tabs[self.active].save
         {
-            crate::secondary::modal(&ctx, Id::unique("save-progress"), "Enregistrement", |ui| {
-                ui.heading(self.tabs[self.active].title());
-                ui.horizontal(|ui| widgets::progress(ui, "Enregistrement", job));
-            });
+            crate::secondary::modal(
+                &ctx,
+                Id::unique("save-progress"),
+                tr("Enregistrement"),
+                |ui| {
+                    ui.heading(self.tabs[self.active].title());
+                    ui.horizontal(|ui| widgets::progress(ui, tr("Enregistrement"), job));
+                },
+            );
         }
     }
 }

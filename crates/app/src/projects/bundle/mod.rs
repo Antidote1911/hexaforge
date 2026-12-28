@@ -3,6 +3,8 @@
 mod tests;
 mod ui;
 use super::{Document, Manifest, Tab, explorer};
+use crate::interface::say;
+use crate::interface::tr;
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
@@ -26,7 +28,7 @@ impl Stamp {
         use std::os::unix::fs::MetadataExt;
         let m = path.symlink_metadata()?;
         if !m.is_file() {
-            return Err(io::Error::other("Fichier ordinaire requis"));
+            return Err(io::Error::other(tr("Fichier ordinaire requis")));
         }
         Ok(Self {
             size: m.len(),
@@ -46,8 +48,8 @@ impl Entry {
         if Stamp::read(&self.source).is_ok_and(|s| s == self.stamp) {
             Ok(())
         } else {
-            Err(io::Error::other(format!(
-                "Source modifiée ou absente · {}",
+            Err(io::Error::other(say!(
+                "Source modifiée ou absente · {}" => "Source modified or missing · {}",
                 self.source.display()
             )))
         }
@@ -67,7 +69,10 @@ fn report(progress: Progress<'_>, done: u64, total: u64) -> io::Result<()> {
     if progress(done, total.max(1)) {
         Ok(())
     } else {
-        Err(io::Error::new(io::ErrorKind::Interrupted, "Export annulé"))
+        Err(io::Error::new(
+            io::ErrorKind::Interrupted,
+            tr("Export annulé"),
+        ))
     }
 }
 fn blocked(tabs: &[Tab]) -> BTreeMap<PathBuf, &'static str> {
@@ -75,11 +80,11 @@ fn blocked(tabs: &[Tab]) -> BTreeMap<PathBuf, &'static str> {
     for tab in tabs {
         if let Some(path) = tab.source_path() {
             let reason = if tab.doc.dirty() {
-                "Enregistrez les modifications en attente"
+                tr("Enregistrez les modifications en attente")
             } else if tab.save.is_some() || tab.loading {
-                "Opération en cours"
+                tr("Opération en cours")
             } else if tab.external || tab.doc.changed_on_disk() {
-                "Rechargez la source modifiée sur disque"
+                tr("Rechargez la source modifiée sur disque")
             } else {
                 continue;
             };
@@ -99,7 +104,7 @@ fn read_model(path: &Path) -> io::Result<String> {
         .take(max as u64 + 1)
         .read_to_string(&mut text)?;
     if text.len() > max {
-        return Err(problem(path, "Modèle supérieur à 1 Mio"));
+        return Err(problem(path, tr("Modèle supérieur à 1 Mio")));
     }
     Ok(text)
 }
@@ -117,7 +122,7 @@ fn includes(root: &Path, files: &BTreeSet<PathBuf>) -> io::Result<()> {
                 if !files.contains(&file) {
                     return Err(problem(
                         &file,
-                        "Ajoutez ce fichier inclus au projet avant l’export",
+                        tr("Ajoutez ce fichier inclus au projet avant l’export"),
                     ));
                 }
                 known.insert(request.file, read_model(&file)?);
@@ -128,7 +133,7 @@ fn includes(root: &Path, files: &BTreeSet<PathBuf>) -> io::Result<()> {
 fn canonical(path: &Path) -> io::Result<PathBuf> {
     let path = path.canonicalize().map_err(|e| problem(path, e))?;
     if path.to_str().is_none() {
-        return Err(problem(&path, "Chemin non représentable en JSON"));
+        return Err(problem(&path, tr("Chemin non représentable en JSON")));
     }
     Ok(path)
 }
@@ -147,12 +152,12 @@ impl Plan {
         let base = canonical(
             project
                 .parent()
-                .ok_or_else(|| io::Error::other("Projet sans dossier"))?,
+                .ok_or_else(|| io::Error::other(tr("Projet sans dossier")))?,
         )?;
         for member in &mut data.members {
             member.path = canonical(&member.path)?;
             if !member.path.is_file() {
-                return Err(problem(&member.path, "Fichier ordinaire requis"));
+                return Err(problem(&member.path, tr("Fichier ordinaire requis")));
             }
             let parent = member.path.parent().unwrap().to_path_buf();
             roots.insert(if parent.starts_with(&base) {
@@ -175,12 +180,12 @@ impl Plan {
             if listing.skipped != 0 || listing.truncated {
                 return Err(problem(
                     &folder.path,
-                    "Parcours incomplet du dossier synchronisé",
+                    tr("Parcours incomplet du dossier synchronisé"),
                 ));
             }
             files.extend(listing.paths);
             if files.len() > 100_000 {
-                return Err(io::Error::other("Export limité à 100 000 fichiers"));
+                return Err(io::Error::other(tr("Export limité à 100 000 fichiers")));
             }
         }
         let mut parents = BTreeMap::new();
@@ -193,7 +198,7 @@ impl Plan {
             let (root, key) = path
                 .ancestors()
                 .find_map(|p| parents.get(p).map(|k| (p, k)))
-                .ok_or_else(|| problem(path, "Dossier de rattachement introuvable"))?;
+                .ok_or_else(|| problem(path, tr("Dossier de rattachement introuvable")))?;
             Ok(Path::new(key).join(path.strip_prefix(root).unwrap()))
         };
         let mut total = 0u64;
@@ -207,7 +212,7 @@ impl Plan {
             let stamp = Stamp::read(source).map_err(|e| problem(source, e))?;
             total = total
                 .checked_add(stamp.size)
-                .ok_or_else(|| io::Error::other("Taille cumulée trop grande"))?;
+                .ok_or_else(|| io::Error::other(tr("Taille cumulée trop grande")))?;
             entries.push(Entry {
                 source: source.clone(),
                 target: relative(source)?,
@@ -237,9 +242,9 @@ impl Plan {
     fn write(self, destination: &Path, progress: Progress<'_>) -> io::Result<PathBuf> {
         let dest = canonical(destination)?;
         if self.directories.iter().any(|p| dest.starts_with(p)) {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Choisissez une destination hors des dossiers synchronisés",
-            ));
+            )));
         }
         report(progress, 0, self.total)?;
         let stage = super::Stage::new(&dest)?;
@@ -257,7 +262,7 @@ impl Plan {
             let target = stage.path().join(&entry.target);
             fs::create_dir_all(target.parent().unwrap())?;
             if target.try_exists()? {
-                return Err(problem(&target, "Conflit de noms à destination"));
+                return Err(problem(&target, tr("Conflit de noms à destination")));
             }
             let doc = Document::open(&entry.source)?;
             doc.save_plan(&target)?

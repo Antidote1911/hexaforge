@@ -1,4 +1,6 @@
 use super::*;
+use crate::interface::say;
+use crate::interface::tr;
 use std::path::{Path, PathBuf};
 
 #[derive(Clone)]
@@ -25,8 +27,8 @@ impl Origin {
         let mut command = None;
         ui.horizontal_wrapped(|ui| {
             if ui
-                .button("Source")
-                .on_hover_text("Ouvrir le code du modèle")
+                .button(tr("Source"))
+                .on_hover_text(tr("Ouvrir le code du modèle"))
                 .clicked()
             {
                 command = Some(Command::InspectorSource(false));
@@ -37,7 +39,10 @@ impl Origin {
                     |(p, n)| (p.display().to_string(), *n),
                 );
                 if ui
-                    .button(RichText::new(format!("Ligne {line}")).color(colors().warning))
+                    .button(
+                        RichText::new(say!("Ligne {line}" => "Line {line}"))
+                            .color(colors().warning),
+                    )
                     .on_hover_text(format!("{name}\n{}", issue.message))
                     .clicked()
                 {
@@ -85,7 +90,7 @@ pub(super) fn line_range(bytes: &[u8], line: usize) -> io::Result<Range<u64>> {
     let mut start = 0;
     for _ in 1..line {
         let Some(n) = bytes[start..].iter().position(|b| *b == b'\n') else {
-            return Err(io::Error::other("La ligne du diagnostic n’existe plus"));
+            return Err(io::Error::other(tr("La ligne du diagnostic n’existe plus")));
         };
         start += n + 1;
     }
@@ -107,9 +112,9 @@ impl App {
             .structure
             .origin
             .clone()
-            .ok_or_else(|| io::Error::other("Aucune source associée"))?;
+            .ok_or_else(|| io::Error::other(tr("Aucune source associée")))?;
         let problem = link.problem.as_ref().filter(|_| diagnostic);
-        self.open_model_location(&link, problem, "Diagnostic du modèle")
+        self.open_model_location(&link, problem, tr("Diagnostic du modèle"))
     }
     pub(crate) fn open_variable_line(&mut self, index: usize, line: usize) -> io::Result<()> {
         let tab = &self.tabs[index];
@@ -117,11 +122,11 @@ impl App {
             .structure
             .origin
             .clone()
-            .ok_or_else(|| io::Error::other("Aucune source associée"))?;
+            .ok_or_else(|| io::Error::other(tr("Aucune source associée")))?;
         let report = tab
             .structure
             .snapshot(tab.doc.revision())
-            .ok_or_else(|| io::Error::other("Résultats périmés"))?;
+            .ok_or_else(|| io::Error::other(tr("Résultats périmés")))?;
         let (file, line) = report.variables.sources.location(line);
         let location = Problem {
             line,
@@ -129,7 +134,7 @@ impl App {
             base: file.and_then(|p| link.roots.get(p)).cloned(),
             message: String::new(),
         };
-        self.open_model_location(&link, Some(&location), "Source de la variable")
+        self.open_model_location(&link, Some(&location), tr("Source de la variable"))
     }
     fn open_model_location(
         &mut self,
@@ -146,12 +151,12 @@ impl App {
                 let base = problem
                     .and_then(|e| e.base.as_deref())
                     .or_else(|| root.and_then(Path::parent))
-                    .ok_or_else(|| io::Error::other("Dossier d’inclusion indisponible"))?;
+                    .ok_or_else(|| io::Error::other(tr("Dossier d’inclusion indisponible")))?;
                 let metadata = permission::open_relative(base, file)?.metadata()?;
                 if !metadata.is_file() || metadata.len() > language::MAX_SOURCE as u64 {
-                    return Err(io::Error::other(
+                    return Err(io::Error::other(tr(
                         "Source incluse indisponible ou trop grande",
-                    ));
+                    )));
                 }
                 (None, Some(base.join(file)), Some(*line))
             } else {
@@ -163,11 +168,11 @@ impl App {
         }) {
             self.active = idx;
         } else {
-            let path =
-                path.ok_or_else(|| io::Error::other("L’onglet du modèle sans nom a été fermé"))?;
+            let path = path
+                .ok_or_else(|| io::Error::other(tr("L’onglet du modèle sans nom a été fermé")))?;
             if !path.is_file() {
-                return Err(io::Error::other(format!(
-                    "Source introuvable — {}",
+                return Err(io::Error::other(say!(
+                    "Source introuvable — {}" => "Source not found — {}",
                     path.display()
                 )));
             }
@@ -182,7 +187,7 @@ impl App {
         t.text.model_syntax(link.language);
         if let Some(n) = line {
             if t.doc.len() > language::MAX_SOURCE as u64 {
-                return Err(io::Error::other("Modèle modifié, plus de 1 Mio"));
+                return Err(io::Error::other(tr("Modèle modifié, plus de 1 Mio")));
             }
             let source = t.doc.snapshot().slice(0..t.doc.len())?;
             let span = line_range(&source, n)?;
@@ -193,7 +198,7 @@ impl App {
                 t.cursor.select(span);
             }
             t.reason = Some(reason);
-            self.message = format!("{} · ligne {n}", t.title());
+            self.message = say!("{} · ligne {n}" => "{} · line {n}", t.title());
         }
         Ok(())
     }

@@ -1,4 +1,6 @@
 use super::{Options, Stored};
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{App, config, locations};
 use eframe::egui::Context;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
@@ -20,7 +22,7 @@ macro_rules! groups {
         pub(super) enum Group { $($kind),+ }
         impl Group {
             pub const ALL: &'static [Self] = &[$(Self::$kind),+];
-            pub fn label(self) -> &'static str { match self { $(Self::$kind => $label),+ } }
+            pub fn label(self) -> &'static str { match self { $(Self::$kind => tr($label)),+ } }
             fn file(self) -> &'static str { match self { $(Self::$kind => $file),+ } }
         }
     };
@@ -159,14 +161,16 @@ impl Group {
             Models => {
                 let v: Option<PathBuf> = decode(raw)?;
                 if v.as_ref().is_some_and(|p| !p.is_absolute() || !p.is_dir()) {
-                    return Err(io::Error::other("Dossier de modèles inaccessible"));
+                    return Err(io::Error::other(tr("Dossier de modèles inaccessible")));
                 }
                 serde_json::to_value(v)?
             }
             Explorer => {
                 let v: crate::projects::ExplorerLayout = decode(raw)?;
                 if v.first().is_none() {
-                    return Err(io::Error::other("Au moins une section doit rester visible"));
+                    return Err(io::Error::other(tr(
+                        "Au moins une section doit rester visible",
+                    )));
                 }
                 serde_json::to_value(v)?
             }
@@ -219,7 +223,7 @@ impl Group {
                     .unwrap_or_else(|| serde_json::json!({}));
                 let fields = stored
                     .as_object_mut()
-                    .ok_or_else(|| io::Error::other("Préférences de projet invalides"))?;
+                    .ok_or_else(|| io::Error::other(tr("Préférences de projet invalides")))?;
                 fields.insert("layout".into(), value);
                 return Ok(stored);
             }
@@ -245,8 +249,8 @@ impl Group {
 
 fn read(path: &Path) -> io::Result<Vec<u8>> {
     if !path.is_file() {
-        return Err(io::Error::other(format!(
-            "Fichier ordinaire requis — {}",
+        return Err(io::Error::other(say!(
+            "Fichier ordinaire requis — {}" => "Regular file required — {}",
             path.display()
         )));
     }
@@ -255,9 +259,9 @@ fn read(path: &Path) -> io::Result<Vec<u8>> {
         .take(LIMIT + 1)
         .read_to_end(&mut bytes)?;
     if bytes.len() as u64 > LIMIT {
-        return Err(io::Error::other(
+        return Err(io::Error::other(tr(
             "Fichier de préférences supérieur à 16 Mio",
-        ));
+        )));
     }
     Ok(bytes)
 }
@@ -266,8 +270,8 @@ fn current(root: &Path, group: Group) -> io::Result<Option<Vec<u8>>> {
     let path = root.join(group.file());
     match fs::symlink_metadata(&path) {
         Ok(meta) if meta.is_file() => read(&path).map(Some),
-        Ok(_) => Err(io::Error::other(format!(
-            "Fichier de configuration non ordinaire — {}",
+        Ok(_) => Err(io::Error::other(say!(
+            "Fichier de configuration non ordinaire — {}" => "Configuration file is not a regular file — {}",
             path.display()
         ))),
         Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
@@ -306,7 +310,7 @@ impl Archive {
     }
     pub fn new(groups: Values) -> io::Result<Self> {
         if groups.is_empty() {
-            return Err(io::Error::other("Sélectionnez au moins un groupe"));
+            return Err(io::Error::other(tr("Sélectionnez au moins un groupe")));
         }
         Ok(Self {
             format: FORMAT.into(),
@@ -317,20 +321,20 @@ impl Archive {
     pub fn open(path: &Path) -> io::Result<Self> {
         let data: Self = serde_json::from_slice(&read(path)?)?;
         if data.format != FORMAT || data.version != 1 {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Format ou version de préférences non pris en charge",
-            ));
+            )));
         }
         Self::new(data.groups)
     }
     pub fn export(&self, path: &Path) -> io::Result<()> {
         let bytes = serde_json::to_vec_pretty(self)?;
         if bytes.len() as u64 > LIMIT {
-            return Err(io::Error::other("Export supérieur à 16 Mio"));
+            return Err(io::Error::other(tr("Export supérieur à 16 Mio")));
         }
         let parent = path
             .parent()
-            .ok_or_else(|| io::Error::other("Destination invalide"))?;
+            .ok_or_else(|| io::Error::other(tr("Destination invalide")))?;
         let mut temp = tempfile::NamedTempFile::new_in(parent)?;
         temp.write_all(&bytes)?;
         temp.as_file().sync_all()?;
@@ -366,8 +370,8 @@ impl Archive {
         let result = (|| {
             for (group, old, next) in &changes {
                 if current(root, *group)? != *old {
-                    return Err(io::Error::other(format!(
-                        "{} — réglages modifiés sur disque",
+                    return Err(io::Error::other(say!(
+                        "{} — réglages modifiés sur disque" => "{} — settings changed on disk",
                         group.label()
                     )));
                 }
@@ -395,8 +399,8 @@ impl Archive {
                 errors.push(e.to_string());
             }
             if !errors.is_empty() {
-                return Err(io::Error::other(format!(
-                    "{cause} · Restauration incomplète — {}",
+                return Err(io::Error::other(say!(
+                    "{cause} · Restauration incomplète — {}" => "{cause} · Incomplete restore — {}",
                     errors.join(" · ")
                 )));
             }

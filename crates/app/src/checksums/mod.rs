@@ -1,6 +1,8 @@
 mod keys;
 mod options;
 mod picker;
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{Tab, config, job::Job, theme::*, timeline::TabId, widgets::progress};
 use eframe::egui::*;
 use hexaforge_core::checksum::{PROFILES, Report, calculate_with};
@@ -24,7 +26,7 @@ pub(crate) fn fixed_algorithm(name: &str) -> io::Result<hexaforge_core::checksum
     let key = canonical(name);
     let (index, _) = fixed_algorithms()
         .find(|(_, label)| canonical(label) == key)
-        .ok_or_else(|| io::Error::other("Calcul inconnu. Consultez --hash-list."))?;
+        .ok_or_else(|| io::Error::other(tr("Calcul inconnu. Consultez --hash-list.")))?;
     let mut profile = Profile::default();
     profile.enabled.fill(false);
     profile.enabled[index] = true;
@@ -97,7 +99,7 @@ impl Checksums {
     fn save(&mut self, remove: bool) -> io::Result<()> {
         let name = self.name.trim();
         if name.is_empty() {
-            return Err(io::Error::other("Donnez un nom au profil"));
+            return Err(io::Error::other(tr("Donnez un nom au profil")));
         }
         let mut saved = self.saved.clone();
         if remove {
@@ -110,9 +112,9 @@ impl Checksums {
         config::save(&config::path("checksums.json")?, &saved)?;
         self.saved = saved;
         self.message = if remove {
-            "Profil supprimé"
+            tr("Profil supprimé")
         } else {
-            "Profil enregistré"
+            tr("Profil enregistré")
         }
         .into();
         Ok(())
@@ -148,7 +150,7 @@ impl Checksums {
         let keys = self.keys.read(&self.profile)?;
         self.stamp = DocumentState::current(t, &self.profile);
         self.job = Some(Job::named(
-            format!("Empreintes · {}", t.title()),
+            say!("Empreintes · {}" => "Hashes · {}", t.title()),
             move |progress| {
                 calculate_with(
                     &input.source,
@@ -165,8 +167,8 @@ impl Checksums {
     fn profiles(&mut self, ui: &mut Ui) {
         ui.horizontal_wrapped(|ui| {
             let mut selected = false;
-            ui.menu_button("Profils", |ui| {
-                if ui.button("Réglages initiaux").clicked() {
+            ui.menu_button(tr("Profils"), |ui| {
+                if ui.button(tr("Réglages initiaux")).clicked() {
                     selected = true;
                     self.profile = Profile::default();
                     self.name.clear();
@@ -194,48 +196,54 @@ impl Checksums {
             ui.add(
                 TextEdit::singleline(&mut self.name)
                     .char_limit(64)
-                    .hint_text("Nom du profil")
+                    .hint_text(tr("Nom du profil"))
                     .desired_width(140.),
             );
             let exists = self.saved.contains_key(self.name.trim());
             if ui
                 .add_enabled(
                     !self.name.trim().is_empty(),
-                    Button::new(if exists { "Actualiser" } else { "Mémoriser" }),
+                    Button::new(if exists {
+                        tr("Actualiser")
+                    } else {
+                        tr("Mémoriser")
+                    }),
                 )
-                .on_hover_text("Le texte libre et les clés sont exclus du profil.")
+                .on_hover_text(tr("Le texte libre et les clés sont exclus du profil."))
                 .clicked()
                 && let Err(e) = self.save(false)
             {
                 self.message = e.to_string();
             }
             if exists
-                && ui.button("Supprimer").clicked()
+                && ui.button(tr("Supprimer")).clicked()
                 && let Err(e) = self.save(true)
             {
                 self.message = e.to_string();
             }
             ui.separator();
-            ui.toggle_value(&mut self.advanced, "Paramètres");
-            containers::menu::MenuButton::new("Calculs")
+            ui.toggle_value(&mut self.advanced, tr("Paramètres"));
+            containers::menu::MenuButton::new(tr("Calculs"))
                 .config(
                     containers::menu::MenuConfig::default()
                         .close_behavior(PopupCloseBehavior::CloseOnClickOutside),
                 )
                 .ui(ui, |ui| self.picker(ui));
-            ui.label(small(format!("{} actifs", self.profile.indices().count())));
+            ui.label(small(
+                say!("{} actifs" => "{} active", self.profile.indices().count()),
+            ));
         });
     }
     fn source(&mut self, ui: &mut Ui, t: &Tab) -> bool {
         let p = &mut self.profile;
         ui.horizontal_wrapped(|ui| {
-            ui.label(small("SOURCE"));
-            ui.selectable_value(&mut p.scope, Scope::Document, "Document");
+            ui.label(small(tr("SOURCE")));
+            ui.selectable_value(&mut p.scope, Scope::Document, tr("Document"));
             ui.add_enabled_ui(t.cursor.selection(t.doc.len()).is_some(), |ui| {
-                ui.selectable_value(&mut p.scope, Scope::Selection, "Sélection");
+                ui.selectable_value(&mut p.scope, Scope::Selection, tr("Sélection"));
             });
-            ui.selectable_value(&mut p.scope, Scope::Region, "Région");
-            ui.selectable_value(&mut p.scope, Scope::Text, "Texte UTF-8");
+            ui.selectable_value(&mut p.scope, Scope::Region, tr("Région"));
+            ui.selectable_value(&mut p.scope, Scope::Text, tr("Texte UTF-8"));
             if p.scope != Scope::Text {
                 ui.separator();
                 ui.add(Label::new(mono(t.source_name(), colors().accent)).truncate());
@@ -253,16 +261,16 @@ impl Checksums {
                                 .code_editor()
                                 .desired_rows(2)
                                 .desired_width(f32::INFINITY)
-                                .hint_text("Texte à identifier"),
+                                .hint_text(tr("Texte à identifier")),
                         )
                         .changed();
                 });
         }
         ui.horizontal_wrapped(|ui| {
             if p.scope == Scope::Region {
-                ui.label(small("De"));
+                ui.label(small(tr("De")));
                 field(ui, &mut p.start, 125.);
-                ui.label(small("à"));
+                ui.label(small(tr("à")));
                 field(ui, &mut p.end, 125.);
             } else if p.scope == Scope::Selection
                 && let Some(r) = t.cursor.selection(t.doc.len())
@@ -276,31 +284,31 @@ impl Checksums {
                     colors().accent,
                 ));
             }
-            ui.label(small("Exclure"));
+            ui.label(small(tr("Exclure")));
             ui.add(
                 TextEdit::singleline(&mut p.exclude)
                     .desired_width((ui.available_size_before_wrap().x - 18.).max(156.))
                     .font(TextStyle::Monospace)
                     .hint_text("0x10..0x13, 64, @82"),
             )
-            .on_hover_text("Bornes inclusives, @ pour un offset physique.");
+            .on_hover_text(tr("Bornes inclusives, @ pour un offset physique."));
         });
         changed
     }
     fn settings(&mut self, ui: &mut Ui) {
         let p = &mut self.profile;
         ui.horizontal_wrapped(|ui| {
-            ui.label(small("SOMMES"));
+            ui.label(small(tr("SOMMES")));
             for bits in [8, 16, 32, 64] {
                 ui.selectable_value(&mut p.precision, bits, bits.to_string());
             }
-            ui.label(small("bits en sortie"));
-            ui.checkbox(&mut p.fold, "Replier les retenues");
-            ui.label(small("Initiale"));
+            ui.label(small(tr("bits en sortie")));
+            ui.checkbox(&mut p.fold, tr("Replier les retenues"));
+            ui.label(small(tr("Initiale")));
             field(ui, &mut p.start_value, 115.);
         });
         ui.horizontal_wrapped(|ui| {
-            ui.checkbox(&mut p.enabled[CUSTOM], "CRC supplémentaire");
+            ui.checkbox(&mut p.enabled[CUSTOM], tr("CRC supplémentaire"));
             let c = &mut p.crc;
             ComboBox::from_id_salt("profile")
                 .width(173.)
@@ -320,17 +328,17 @@ impl Checksums {
                 .add(DragValue::new(&mut c.width).range(1..=64).suffix(" bits"))
                 .changed();
             changed |= ui
-                .checkbox(&mut c.reflect_in, "Réfléchir l’entrée")
+                .checkbox(&mut c.reflect_in, tr("Réfléchir l’entrée"))
                 .changed();
-            changed |= ui.checkbox(&mut c.reflect_out, "la sortie").changed();
+            changed |= ui.checkbox(&mut c.reflect_out, tr("la sortie")).changed();
             p.enabled[CUSTOM] |= changed;
         });
         ui.horizontal_wrapped(|ui| {
             let c = &mut p.crc;
             for (name, value) in [
-                ("Polynôme", &mut c.polynomial),
-                ("Initiale", &mut c.initial),
-                ("XOR final", &mut c.xor),
+                (tr("Polynôme"), &mut c.polynomial),
+                (tr("Initiale"), &mut c.initial),
+                (tr("XOR final"), &mut c.xor),
             ] {
                 ui.label(small(name));
                 p.enabled[CUSTOM] |= field(ui, value, 148.);
@@ -378,7 +386,7 @@ impl Checksums {
                 let ready = self.profile.enabled.contains(&true)
                     && (self.profile.scope == Scope::Text || !t.loading);
                 if ui
-                    .add_enabled(ready, Button::new("Calculer").fill(colors().selection))
+                    .add_enabled(ready, Button::new(tr("Calculer")).fill(colors().selection))
                     .clicked()
                     && let Err(e) = self.run(t)
                 {
@@ -386,14 +394,17 @@ impl Checksums {
                 }
             }
             if let Some(r) = &self.result {
-                ui.label(mono(format!("{} octets", r.bytes), colors().value));
+                ui.label(mono(
+                    say!("{} octets" => "{} bytes", r.bytes),
+                    colors().value,
+                ));
             }
             ui.separator();
             ui.selectable_value(&mut self.decimal, false, "Hex");
-            ui.selectable_value(&mut self.decimal, true, "Déc")
-                .on_hover_text("Valeurs numériques en décimal");
+            ui.selectable_value(&mut self.decimal, true, tr("Déc"))
+                .on_hover_text(tr("Valeurs numériques en décimal"));
             if ui
-                .add_enabled(self.result.is_some(), Button::new("Copier le tableau"))
+                .add_enabled(self.result.is_some(), Button::new(tr("Copier le tableau")))
                 .clicked()
             {
                 copy = Some(
@@ -405,8 +416,8 @@ impl Checksums {
                 );
             }
             if ui
-                .button("Effacer")
-                .on_hover_text("Effacer les résultats et les clés")
+                .button(tr("Effacer"))
+                .on_hover_text(tr("Effacer les résultats et les clés"))
                 .clicked()
             {
                 self.clear();
@@ -418,7 +429,7 @@ impl Checksums {
         ui.add_space(3.);
         let rows = self.rows();
         if rows.is_empty() {
-            ui.label(small("Choisissez au moins un algorithme dans Calculs."));
+            ui.label(small(tr("Choisissez au moins un algorithme dans Calculs.")));
         }
         let width = (ui.available_width() - 252.).max(200.);
         Grid::new("results")
@@ -426,8 +437,8 @@ impl Checksums {
             .striped(true)
             .spacing(vec2(12., 5.))
             .show(ui, |ui| {
-                ui.label(small("ALGORITHME"));
-                ui.label(small("RÉSULTAT"));
+                ui.label(small(tr("ALGORITHME")));
+                ui.label(small(tr("RÉSULTAT")));
                 ui.end_row();
                 for (name, value) in rows {
                     ui.add_sized([144., 22.], Label::new(name).halign(Align::Min).truncate())
@@ -460,14 +471,14 @@ impl Checksums {
                         .inner;
                     if !value.is_empty() {
                         response.context_menu(|ui| {
-                            if ui.button("Copier").clicked() {
+                            if ui.button(tr("Copier")).clicked() {
                                 copy = Some(value.clone());
                                 ui.close();
                             }
                         });
                     }
                     if ui
-                        .add_enabled(!value.is_empty(), Button::new("Copier"))
+                        .add_enabled(!value.is_empty(), Button::new(tr("Copier")))
                         .clicked()
                     {
                         copy = Some(value);

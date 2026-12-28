@@ -48,7 +48,7 @@ fn render(
         if !progress(y as u64, key.rows as u64) {
             return Err(io::Error::new(
                 io::ErrorKind::Interrupted,
-                "Mini-carte annulée",
+                tr("Mini-carte annulée"),
             ));
         }
         let line = scaled(y as u64, index.rows - 1, key.rows.saturating_sub(1) as u64);

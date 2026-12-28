@@ -1,5 +1,7 @@
 mod exchange;
 mod ui;
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{Tab, config, preferences::Recent, query::NUMBERS, tab::hex_string};
 use eframe::egui::Color32;
 pub use exchange::Format;
@@ -27,7 +29,7 @@ impl Mark {
     fn new(t: &Tab, quick: bool) -> io::Result<Self> {
         let span = t.cursor.selected_or_byte(t.doc.len());
         if span.is_empty() {
-            return Err(io::Error::other("Placez le curseur sur un octet"));
+            return Err(io::Error::other(tr("Placez le curseur sur un octet")));
         }
         let colors = [
             [39, 86, 109],
@@ -38,7 +40,7 @@ impl Mark {
         ];
         Ok(Self {
             name: if quick {
-                format!("Signet 0x{:X}", t.base.display(span.start))
+                say!("Signet 0x{:X}" => "Bookmark 0x{:X}", t.base.display(span.start))
             } else {
                 String::new()
             },
@@ -71,7 +73,7 @@ impl Mark {
     fn value(&self, t: &Tab) -> String {
         let r = self.span(t.cursor.pos);
         if r.end > t.doc.len() || r.is_empty() {
-            return "Hors du document".into();
+            return tr("Hors du document").into();
         }
         let kind = NUMBERS
             .iter()
@@ -81,7 +83,7 @@ impl Mark {
         let take = if kind.is_some() { 4 * width } else { 10 };
         let end = r.start.saturating_add(take as u64).min(r.end);
         let Ok(bytes) = t.doc.snapshot().slice(r.start..end) else {
-            return "Indisponible".into();
+            return tr("Indisponible").into();
         };
         let mut text = if let Some(kind) = kind {
             let values = bytes
@@ -157,7 +159,7 @@ impl Book {
         self.marks
             .get(id)
             .map(|m| (m.span(cursor), m.name.clone()))
-            .ok_or_else(|| io::Error::other("Signet introuvable"))
+            .ok_or_else(|| io::Error::other(tr("Signet introuvable")))
     }
     pub fn subset(&self, range: Range<u64>) -> Self {
         let marks = self
@@ -226,20 +228,20 @@ impl Tab {
         mut get: impl FnMut(u64) -> Range<u64>,
     ) -> io::Result<()> {
         if count == 0 || count > exchange::MAX_MARKS.saturating_sub(self.book.marks.len()) as u64 {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Les résultats doivent tenir dans la limite de 50 000 signets par document",
-            ));
+            )));
         }
         let mut batch = Vec::with_capacity(count as usize);
         for i in 0..count {
             let span = get(i);
             if span.is_empty() || span.end > self.doc.len() {
-                return Err(io::Error::other(
+                return Err(io::Error::other(tr(
                     "Impossible de créer un signet pour une occurrence vide ou hors du document",
-                ));
+                )));
             }
             batch.push(Mark {
-                name: format!("Résultat {} · 0x{:X}", i + 1, self.base.display(span.start)),
+                name: say!("Résultat {} · 0x{:X}" => "Result {} · 0x{:X}", i + 1, self.base.display(span.start)),
                 span,
                 quick: false,
                 note: String::new(),
@@ -267,7 +269,7 @@ impl Tab {
             .position(|m| m.quick && m.span.start == mark.span.start)
         {
             if self.book.marks[i].locked {
-                return Err(io::Error::other("Ce signet est verrouillé"));
+                return Err(io::Error::other(tr("Ce signet est verrouillé")));
             }
             self.book.marks.remove(i);
         } else {
@@ -291,9 +293,9 @@ impl Tab {
         } else {
             marks.iter().find(|r| r.start > pos).or(marks.first())
         }
-        .ok_or_else(|| io::Error::other("Aucun signet fixe dans le document"))?;
+        .ok_or_else(|| io::Error::other(tr("Aucun signet fixe dans le document")))?;
         self.cursor.select(span.clone());
-        self.reason = Some("Signet");
+        self.reason = Some(tr("Signet"));
         Ok(())
     }
 }

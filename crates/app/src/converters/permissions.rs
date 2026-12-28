@@ -1,4 +1,5 @@
 use super::*;
+use crate::interface::tr;
 
 const SPECIAL: [char; 3] = ['s', 's', 't'];
 
@@ -138,11 +139,20 @@ impl Mode {
             .spacing([14., 9.])
             .striped(false)
             .show(ui, |ui| {
-                for label in ["", "Lecture", "Écriture", "Exécution", "Spécial"] {
+                for label in [
+                    "",
+                    tr("Lecture"),
+                    tr("Écriture"),
+                    tr("Exécution"),
+                    tr("Spécial"),
+                ] {
                     ui.label(small(tr(label)));
                 }
                 ui.end_row();
-                for (i, who) in ["Propriétaire", "Groupe", "Autres"].into_iter().enumerate() {
+                for (i, who) in [tr("Propriétaire"), tr("Groupe"), tr("Autres")]
+                    .into_iter()
+                    .enumerate()
+                {
                     ui.label(tr(who));
                     for (j, label) in ["r", "w", "x", ["setuid", "setgid", "sticky"][i]]
                         .into_iter()

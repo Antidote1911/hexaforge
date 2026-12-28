@@ -2,6 +2,8 @@
 //! neither a live document nor any file access and cannot commit a change.
 use super::*;
 use crate::language::{Limits, pages::Windows, string::Units};
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 use std::time::{Duration, Instant};
 
 pub struct Writer {
@@ -28,14 +30,14 @@ impl Engine<'_, '_> {
         let Some(kind @ (Kind::Int(_) | Kind::Uint(_))) = f.kind else {
             return Err(Error::new(
                 at.line,
-                "write attend un champ entier de taille fixe",
+                tr("write attend un champ entier de taille fixe"),
             ));
         };
         if let Value::Name(key) = expr.as_ref() {
             let Some(function) = self.program.functions.get(key) else {
                 return Err(Error::new(
                     at.line,
-                    format!("Fonction d’écriture inconnue « {key} »"),
+                    say!("Fonction d’écriture inconnue « {key} »" => "Unknown write function “{key}”"),
                 ));
             };
             let valid = if let [target, text] = function.args.as_slice() {
@@ -50,7 +52,7 @@ impl Engine<'_, '_> {
             if !valid {
                 return Err(Error::new(
                     at.line,
-                    "Signature attendue · void écrire(Type &cible, string texte)",
+                    tr("Signature attendue · void écrire(Type &cible, string texte)"),
                 ));
             }
         }
@@ -75,7 +77,7 @@ impl Writer {
             ..Limits::default()
         };
         if input.len() > limits.value_bytes {
-            return Err(Error::new(self.line, "Texte de conversion trop long"));
+            return Err(Error::new(self.line, tr("Texte de conversion trop long")));
         }
         let mut budget = Budget {
             consent: None,

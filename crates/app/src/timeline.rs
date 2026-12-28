@@ -1,3 +1,5 @@
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{Action, Tab, tab::hex_string, theme::*};
 use eframe::egui::*;
 use std::io;
@@ -25,7 +27,7 @@ impl Visit {
             id: t.id,
             pos: t.cursor.pos,
             anchor: t.cursor.anchor,
-            reason: "Départ",
+            reason: tr("Départ"),
         }
     }
     fn same(&self, other: &Self) -> bool {
@@ -96,13 +98,17 @@ impl Timeline {
             Action::Back if self.back() => self.current - 1,
             Action::Forward if self.forward() => self.current + 1,
             Action::Visit(i) if i < self.points.len() => i,
-            _ => return Err(io::Error::other("Aucun autre saut dans cette direction")),
+            _ => {
+                return Err(io::Error::other(tr(
+                    "Aucun autre saut dans cette direction",
+                )));
+            }
         };
         let v = self.points[target];
         let index = tabs
             .iter()
             .position(|t| t.id == v.id)
-            .ok_or_else(|| io::Error::other("Onglet fermé"))?;
+            .ok_or_else(|| io::Error::other(tr("Onglet fermé")))?;
         let t = &mut tabs[index];
         let len = t.doc.len();
         t.cursor.go(v.pos, false, len);
@@ -114,7 +120,7 @@ impl Timeline {
     }
     pub fn menu(&self, ui: &mut Ui, tabs: &[Tab], action: &mut Option<Action>) {
         if self.points.is_empty() {
-            ui.label(small("Aucun déplacement"));
+            ui.label(small(tr("Aucun déplacement")));
             return;
         }
         let width = (ui.ctx().content_rect().width() - 60.).clamp(240., 520.);
@@ -132,9 +138,9 @@ impl Timeline {
                     };
                     let offset = v.pos.min(v.anchor.unwrap_or(v.pos)).min(t.doc.len());
                     let preview = match t.doc.snapshot().preview(offset, 8) {
-                        Ok(bytes) if bytes.is_empty() => "Fin du document".into(),
+                        Ok(bytes) if bytes.is_empty() => tr("Fin du document").into(),
                         Ok(bytes) => hex_string(&bytes),
-                        Err(_) => "Lecture impossible".into(),
+                        Err(_) => tr("Lecture impossible").into(),
                     };
                     let (rect, r) =
                         ui.allocate_exact_size(vec2(ui.available_width(), 40.), Sense::click());
@@ -167,7 +173,7 @@ impl Timeline {
                     painter.text(
                         rect.right_top() + vec2(-10., 3.),
                         Align2::RIGHT_TOP,
-                        format!("Ligne {}", offset / t.grid.cols.max(1)),
+                        say!("Ligne {}" => "Line {}", offset / t.grid.cols.max(1)),
                         FontId::proportional(13.),
                         colors().muted,
                     );

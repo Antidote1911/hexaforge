@@ -1,4 +1,6 @@
 use super::{Language, Parser, Result, Value};
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 use std::sync::Arc;
 pub(in super::super) type PatternAttributes =
     Arc<std::collections::BTreeMap<String, Option<String>>>;
@@ -113,7 +115,7 @@ impl Parser<'_> {
         let count = match self.peek() {
             "\"#%02X%02X%02X\"" | "\"#%02x%02x%02x\"" => 3,
             "\"#%02X%02X%02X%02X\"" | "\"#%02x%02x%02x%02x\"" => 4,
-            _ => return Err(self.error("Format de couleur #RRGGBB ou #RRGGBBAA attendu")),
+            _ => return Err(self.error(tr("Format de couleur #RRGGBB ou #RRGGBBAA attendu"))),
         };
         self.i += 1;
         let mut channels = Vec::new();
@@ -121,7 +123,7 @@ impl Parser<'_> {
             self.expect(",")?;
             let name = self.identifier()?;
             if channels.contains(&name) {
-                return Err(self.error("Composante de couleur en double"));
+                return Err(self.error(tr("Composante de couleur en double")));
             }
             channels.push(name);
         }
@@ -142,7 +144,9 @@ impl Parser<'_> {
                         "name" | "comment" | "color" | "pointer_base" => {
                             self.expect("(")?;
                             let Value::Text(value) = self.value()? else {
-                                return Err(self.error("Texte attendu dans l’attribut de rendu"));
+                                return Err(
+                                    self.error(tr("Texte attendu dans l’attribut de rendu"))
+                                );
                             };
                             self.expect(")")?;
                             argument = Some(value.clone());
@@ -158,20 +162,20 @@ impl Parser<'_> {
                                 }
                                 "color" if attrs.background.is_none() && value.len() == 6 => {
                                     let rgb = u32::from_str_radix(&value, 16)
-                                        .map_err(|_| self.error("Couleur RRVVBB attendue"))?;
+                                        .map_err(|_| self.error(tr("Couleur RRVVBB attendue")))?;
                                     attrs.background = Some(Arc::new(Value::Number(
                                         (rgb.swap_bytes() >> 8).into(),
                                     )));
                                 }
                                 _ => {
-                                    return Err(
-                                        self.error("Attribut répété ou couleur RRVVBB incorrecte")
-                                    );
+                                    return Err(self.error(tr(
+                                        "Attribut répété ou couleur RRVVBB incorrecte",
+                                    )));
                                 }
                             }
                         }
                         _ => {
-                            return Err(self.error(&format!("Attribut inconnu ou répété · {name}")));
+                            return Err(self.error(&say!("Attribut inconnu ou répété · {name}" => "Unknown or repeated attribute · {name}")));
                         }
                     }
                     Arc::make_mut(attrs.pattern.get_or_insert_with(Default::default))
@@ -225,7 +229,7 @@ impl Parser<'_> {
                         "true" => crate::Open::Expanded,
                         "false" => crate::Open::Collapsed,
                         "suppress" => crate::Open::Suppress,
-                        _ => return Err(self.error("Ouverture attendue · true, false ou suppress")),
+                        _ => return Err(self.error(tr("Ouverture attendue · true, false ou suppress"))),
                     });
                     self.i += 1;
                 }
@@ -258,7 +262,7 @@ impl Parser<'_> {
                         "flags" => Edit::Flags,
                         "color" => Edit::Color,
                         "none" => Edit::None,
-                        _ => return Err(self.error("Éditeur de champ inconnu")),
+                        _ => return Err(self.error(tr("Éditeur de champ inconnu"))),
                     });
                     self.i += 1;
                 }
@@ -296,11 +300,11 @@ impl Parser<'_> {
                         "decimalhex" => NumberFormat::Both,
                         "octal" => NumberFormat::Octal,
                         "binary" => NumberFormat::Binary,
-                        _ => return Err(self.error("Format numérique inconnu")),
+                        _ => return Err(self.error(tr("Format numérique inconnu"))),
                     });
                     self.i += 1;
                 }
-                _ => return Err(self.error(&format!("Attribut « {key} » inconnu ou répété"))),
+                _ => return Err(self.error(&say!("Attribut « {key} » inconnu ou répété" => "Unknown or repeated attribute “{key}”"))),
             }
             if self.eat(">") {
                 break;

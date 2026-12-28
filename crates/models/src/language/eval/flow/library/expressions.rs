@@ -1,4 +1,5 @@
 use super::*;
+use hexaforge_core::language::tr;
 
 const LIMIT: usize = 512 * 1024;
 
@@ -65,14 +66,17 @@ impl Engine<'_, '_> {
                 return Err(bad_arguments(name, at));
             };
             let (i, key) = self.target(key).ok_or_else(|| {
-                Error::new(at.line, "Variable entière locale attendue pour la taille")
+                Error::new(
+                    at.line,
+                    tr("Variable entière locale attendue pour la taille"),
+                )
             })?;
             let local = &self.locals[i].numbers[&key];
             if i < self.protected_scopes || local.fixed || (self.writing && i == 0 && key == "this")
             {
                 return Err(Error::new(
                     at.line,
-                    "Taille de correspondance protégée en écriture",
+                    tr("Taille de correspondance protégée en écriture"),
                 ));
             }
             Some((i, key))

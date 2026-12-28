@@ -1,4 +1,5 @@
 use super::*;
+use hexaforge_core::language::tr;
 
 fn reserve(f: &Field, depth: usize, at: Place, budget: &mut Budget<'_>) -> Result<()> {
     budget.field(
@@ -21,11 +22,14 @@ impl Engine<'_, '_> {
     pub(super) fn insert_pattern(&mut self, args: &[Value], frame: &mut Frame) -> Result<()> {
         let line = frame.at.line;
         let [expr] = args else {
-            return Err(Error::new(line, "Un champ à insérer attendu"));
+            return Err(Error::new(line, tr("Un champ à insérer attendu")));
         };
         let path = self.object_path(expr, &frame.parent, frame.at)?;
         let from = Field::by_path(&frame.fields, &path).ok_or_else(|| {
-            Error::new(line, "Choisissez un membre déjà déclaré dans cette portée")
+            Error::new(
+                line,
+                tr("Choisissez un membre déjà déclaré dans cette portée"),
+            )
         })?;
         if from.name.starts_with('[')
             || frame.counts.contains_key(&from.name)
@@ -33,7 +37,7 @@ impl Engine<'_, '_> {
         {
             return Err(Error::new(
                 line,
-                "Nom de champ absent ou en double à l’insertion",
+                tr("Nom de champ absent ou en double à l’insertion"),
             ));
         }
         let target = if frame.parent.is_empty() {
@@ -42,7 +46,7 @@ impl Engine<'_, '_> {
             format!("{}.{}", frame.parent, from.name)
         };
         if self.objects.contains_key(&target) {
-            return Err(Error::new(line, "Nom de champ déjà utilisé"));
+            return Err(Error::new(line, tr("Nom de champ déjà utilisé")));
         }
         reserve(from, frame.at.depth, frame.at, self.budget)?;
         let mut copy = from.clone();
@@ -67,7 +71,7 @@ impl Engine<'_, '_> {
         let suffix = field
             .path
             .strip_prefix(prefix)
-            .ok_or_else(|| Error::new(line, "Chemin de champ incompatible avec l’insertion"))?;
+            .ok_or_else(|| Error::new(line, tr("Chemin de champ incompatible avec l’insertion")))?;
         let path = format!("{target}{suffix}");
         let source = std::mem::replace(&mut field.path, path.clone());
         self.memory

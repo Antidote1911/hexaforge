@@ -1,4 +1,6 @@
 use super::*;
+use crate::interface::say;
+use crate::interface::tr;
 use hexaforge_editor::text::Decoder;
 use language::api::{self, Entry, Group};
 
@@ -92,18 +94,18 @@ impl Browser {
     }
     fn target(&self, tabs: &[Tab]) -> io::Result<usize> {
         let i = find(tabs, self.source).ok_or_else(|| {
-            io::Error::other("Ouvrez une source .bt ou .1sc pour insérer un appel.")
+            io::Error::other(tr("Ouvrez une source .bt ou .1sc pour insérer un appel."))
         })?;
         let t = &tabs[i];
         if !is_source(t) || t.doc.revision() != self.revision {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Source modifiée. Rouvrez l’aide depuis cet onglet.",
-            ));
+            )));
         }
         if t.save.is_some() || !t.doc.capabilities().can_insert() {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Insertion indisponible dans cette source.",
-            ));
+            )));
         }
         Ok(i)
     }
@@ -115,7 +117,7 @@ impl Browser {
         let tab = &mut tabs[i];
         let call = entry
             .call(self.overload)
-            .ok_or_else(|| io::Error::other("Signature indisponible"))?;
+            .ok_or_else(|| io::Error::other(tr("Signature indisponible")))?;
         let replace = self.existing();
         let text = if replace { entry.name } else { &call };
         let encoding = tab.text.encoding;
@@ -137,7 +139,7 @@ impl Browser {
             tab.cursor.select(s.range.clone());
         }
         tab.cursor.insert = true;
-        if let Err(e) = tab.write_text(text, "Insérer une fonction") {
+        if let Err(e) = tab.write_text(text, tr("Insérer une fonction")) {
             tab.cursor = old;
             return Err(e);
         }
@@ -173,7 +175,7 @@ impl Browser {
         ui.horizontal_wrapped(|ui| {
             let field = ui.add(
                 TextEdit::singleline(&mut self.search)
-                    .hint_text("Rechercher une fonction")
+                    .hint_text(tr("Rechercher une fonction"))
                     .desired_width(218.),
             );
             if std::mem::take(&mut self.focus) {
@@ -181,15 +183,15 @@ impl Browser {
             }
             let old = (self.group, self.available);
             ComboBox::from_id_salt("function-group")
-                .selected_text(self.group.map_or("Toutes · A à Z", Group::label))
+                .selected_text(self.group.map_or(tr("Toutes · A à Z"), Group::label))
                 .width(176.)
                 .show_ui(ui, |ui| {
-                    ui.selectable_value(&mut self.group, None, "Toutes · A à Z");
+                    ui.selectable_value(&mut self.group, None, tr("Toutes · A à Z"));
                     for g in Group::ALL {
                         ui.selectable_value(&mut self.group, Some(g), g.label());
                     }
                 });
-            ui.checkbox(&mut self.available, "Disponibles dans HexaForge");
+            ui.checkbox(&mut self.available, tr("Disponibles dans HexaForge"));
             if field.changed() || old != (self.group, self.available) {
                 self.scroll = true;
                 self.notice.clear();
@@ -265,20 +267,20 @@ impl Browser {
                         colors().warning
                     },
                     if supported.is_some() {
-                        "Disponible dans HexaForge"
+                        tr("Disponible dans HexaForge")
                     } else {
-                        "Référence 010 Editor"
+                        tr("Référence 010 Editor")
                     },
                 );
                 ui.label(
                     supported
                         .or_else(|| api::restriction(entry.name))
-                        .unwrap_or("Cet appel est réservé aux scripts .1sc dans HexaForge."),
+                        .unwrap_or(tr("Cet appel est réservé aux scripts .1sc dans HexaForge.")),
                 );
                 ui.separator();
                 let multiple = entry.signatures().count() > 1;
                 ui.label(small(if multiple {
-                    "SIGNATURES · CHOISIR UNE VARIANTE"
+                    tr("SIGNATURES · CHOISIR UNE VARIANTE")
                 } else {
                     "SIGNATURE"
                 }));
@@ -290,7 +292,7 @@ impl Browser {
                     }
                 }
                 ui.add_space(7.);
-                ui.label(small("APPEL · ARGUMENTS OBLIGATOIRES"));
+                ui.label(small(tr("APPEL · ARGUMENTS OBLIGATOIRES")));
                 ui.add(
                     Label::new(mono(entry.call(self.overload).unwrap(), colors().text))
                         .wrap()
@@ -327,23 +329,23 @@ impl App {
         let modal = crate::secondary::modal(
             ctx,
             Id::unique("function-reference"),
-            "Fonctions · 010 Editor",
+            tr("Fonctions · 010 Editor"),
             |ui| {
                 let rect = ctx.content_rect();
                 let width = (rect.width() - 56.).clamp(280., 846.);
                 let height = (rect.height() - 250.).clamp(154., 378.);
                 ui.set_width(width);
                 ui.horizontal(|ui| {
-                    ui.heading("Fonctions · 010 Editor");
+                    ui.heading(tr("Fonctions · 010 Editor"));
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        close = ui.button("Fermer").clicked();
+                        close = ui.button(tr("Fermer")).clicked();
                     });
                 });
                 help.filters(ui);
                 let entries = help.entries();
                 ui.separator();
                 if entries.is_empty() {
-                    ui.label("Aucune fonction ne correspond aux filtres.");
+                    ui.label(tr("Aucune fonction ne correspond aux filtres."));
                     ui.add_space(height);
                     return;
                 }
@@ -372,22 +374,22 @@ impl App {
                 let entry = api::find(help.name).unwrap();
                 let target = help.target(&self.tabs);
                 ui.horizontal_wrapped(|ui| {
-                    ui.label(small(format!(
-                        "{} / {} fonctions",
+                    ui.label(small(say!(
+                        "{} / {} fonctions" => "{} / {} functions",
                         entries.len(),
                         api::FUNCTIONS.len()
                     )));
-                    if ui.button("Copier l’appel").clicked() {
+                    if ui.button(tr("Copier l’appel")).clicked() {
                         let call = entry.call(help.overload).unwrap();
                         help.notice = match self.clipboard.set_text(ctx, call) {
-                            Ok(()) => "Appel copié".to_string(),
+                            Ok(()) => tr("Appel copié").to_string(),
                             Err(e) => e.to_string(),
                         };
                     }
                     let label = if help.existing() {
-                        "Remplacer le nom"
+                        tr("Remplacer le nom")
                     } else {
-                        "Insérer l’appel"
+                        tr("Insérer l’appel")
                     };
                     if ui
                         .add_enabled(target.is_ok(), Button::new(label).fill(colors().selection))

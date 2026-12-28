@@ -1,4 +1,6 @@
 use super::*;
+use crate::interface::say;
+use crate::interface::tr;
 use csv::{ReaderBuilder, StringRecord, Terminator, WriterBuilder};
 
 const TYPES: &[(&str, &str, u64)] = &[
@@ -18,7 +20,7 @@ fn parse_number(s: &str) -> io::Result<u64> {
     let s = s.trim();
     if let Some(hex) = s.strip_suffix(['h', 'H']) {
         return u64::from_str_radix(hex, 16)
-            .map_err(|_| io::Error::other("Nombre hexadécimal incorrect"));
+            .map_err(|_| io::Error::other(tr("Nombre hexadécimal incorrect")));
     }
     hexaforge_editor::number(s)
 }
@@ -28,7 +30,7 @@ fn color(s: &str) -> io::Result<Option<[u8; 3]>> {
     }
     let n = parse_number(s)?;
     if n > 0xFFFFFF {
-        return Err(io::Error::other("Couleur invalide"));
+        return Err(io::Error::other(tr("Couleur invalide")));
     }
     let [r, g, b, _] = (n as u32).to_le_bytes();
     Ok(Some([r, g, b]))
@@ -65,7 +67,9 @@ impl Columns {
                 .position(|v| v.trim().eq_ignore_ascii_case(s))
         };
         let required = |s: &str| {
-            find(s).ok_or_else(|| io::Error::other(format!("Colonne CSV manquante — {s}")))
+            find(s).ok_or_else(|| {
+                io::Error::other(say!("Colonne CSV manquante — {s}" => "Missing CSV column — {s}"))
+            })
         };
         Ok(Self {
             name: required("Name")?,
@@ -86,7 +90,9 @@ impl Columns {
         let (name, array) = name_count(&row[self.name]);
         let (name, array) = if let Some((_, _, width)) = kind {
             if !n.is_multiple_of(*width) {
-                return Err(io::Error::other(format!("Taille incompatible avec {ty}")));
+                return Err(io::Error::other(
+                    say!("Taille incompatible avec {ty}" => "Size incompatible with {ty}"),
+                ));
             }
             if array.is_some_and(|count| count != n / width) {
                 (&row[self.name], None)
@@ -105,7 +111,7 @@ impl Columns {
             let (f, b) = lower
                 .strip_prefix("fg:")
                 .and_then(|s| s.split_once("bg:"))
-                .ok_or_else(|| io::Error::other("Couleurs Fg/Bg attendues"))?;
+                .ok_or_else(|| io::Error::other(tr("Couleurs Fg/Bg attendues")))?;
             fg = color(f)?;
             bg = color(b)?;
         }
@@ -154,7 +160,7 @@ pub(super) fn read(data: &[u8], len: u64, big: bool, base: Base) -> io::Result<V
     for row in reader.records() {
         let row = row?;
         if marks.len() >= MAX_MARKS {
-            return Err(io::Error::other("Plus de 50 000 signets"));
+            return Err(io::Error::other(tr("Plus de 50 000 signets")));
         }
         let line = row.position().map_or(0, |p| p.line());
         let parse = || -> io::Result<Mark> {
@@ -164,7 +170,10 @@ pub(super) fn read(data: &[u8], len: u64, big: bool, base: Base) -> io::Result<V
                     name: name
                         .map(|i| row[i].trim())
                         .filter(|s| !s.is_empty())
-                        .map_or_else(|| format!("Occurrence à 0x{start:X}"), str::to_owned),
+                        .map_or_else(
+                            || say!("Occurrence à 0x{start:X}" => "Occurrence at 0x{start:X}"),
+                            str::to_owned,
+                        ),
                     span: span(start, parse_number(&row[size])?, len)?,
                     note: String::new(),
                     bg: [39, 86, 109],
@@ -182,7 +191,9 @@ pub(super) fn read(data: &[u8], len: u64, big: bool, base: Base) -> io::Result<V
             }
             columns.as_ref().unwrap().parse(&row, len, big)
         };
-        marks.push(parse().map_err(|err| io::Error::other(format!("Ligne CSV {line} — {err}")))?);
+        marks.push(parse().map_err(|err| {
+            io::Error::other(say!("Ligne CSV {line} — {err}" => "CSV line {line} — {err}"))
+        })?);
     }
     Ok(marks)
 }

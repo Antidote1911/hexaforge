@@ -1,4 +1,5 @@
 use super::*;
+use crate::interface::tr;
 use crate::{
     secondary,
     theme::{colors, mono, small},
@@ -88,7 +89,11 @@ impl Tool {
                         let input = ui.add(
                             TextEdit::singleline(&mut self.path)
                                 .desired_width(w)
-                                .hint_text(if browse { "." } else { "/dossier/mesures.bin" }),
+                                .hint_text(if browse {
+                                    "."
+                                } else {
+                                    tr("/dossier/mesures.bin")
+                                }),
                         );
                         if input.changed() {
                             self.clear();
@@ -97,11 +102,11 @@ impl Tool {
                             && !self.endpoint.host.trim().is_empty()
                             && (browse || !self.path.is_empty());
                         let label = if !browse {
-                            "Ouvrir"
+                            tr("Ouvrir")
                         } else if self.folder.is_some() {
-                            "Actualiser"
+                            tr("Actualiser")
                         } else {
-                            "Parcourir"
+                            tr("Parcourir")
                         };
                         let click = ui.add_enabled(ready, Button::new(tr(label))).clicked();
                         if click
@@ -219,10 +224,10 @@ impl Tool {
                 for &i in &indices[range] {
                     let item = &self.entries[i];
                     let kind = match item.kind {
-                        FileKind::Directory => "Dossier",
-                        FileKind::Regular => "Fichier",
-                        FileKind::Link => "Lien",
-                        FileKind::Other => "Autre",
+                        FileKind::Directory => tr("Dossier"),
+                        FileKind::Regular => tr("Fichier"),
+                        FileKind::Link => tr("Lien"),
+                        FileKind::Other => tr("Autre"),
                     };
                     let allowed = item.kind == FileKind::Directory
                         || item.kind == FileKind::Regular

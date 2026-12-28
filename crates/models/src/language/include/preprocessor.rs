@@ -1,6 +1,8 @@
 //! Binary Template directives share definitions across approved includes.
 //! Conditional blocks and comments must close within the file that opens them.
 use super::{BTreeMap, MAX_SOURCE};
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 
 type Result<T> = std::result::Result<T, String>;
 
@@ -48,7 +50,7 @@ fn name_end(s: &str) -> usize {
 
 fn identifier(s: &str) -> Result<&str> {
     if s.is_empty() || name_end(s) != s.len() || s.len() > 128 {
-        return Err("Nom de constante attendu".into());
+        return Err(tr("Nom de constante attendu").into());
     }
     Ok(s)
 }
@@ -141,7 +143,7 @@ impl Processor {
     ) -> Result<()> {
         *remaining = remaining
             .checked_sub(source.len() + 1)
-            .ok_or("Trop de substitutions de constantes")?;
+            .ok_or(tr("Trop de substitutions de constantes"))?;
         let data = source.as_bytes();
         let mut i = 0;
         let mut copied = 0;
@@ -158,8 +160,8 @@ impl Processor {
                 let name = &source[start..i];
                 if let Some((key, value)) = symbols.get_key_value(name) {
                     if stack.len() >= 32 || stack.contains(&key.as_str()) {
-                        return Err(format!(
-                            "Cycle ou profondeur excessive dans la constante « {name} »"
+                        return Err(say!(
+                            "Cycle ou profondeur excessive dans la constante « {name} »" => "Cycle or excessive depth in constant “{name}”"
                         ));
                     }
                     out.push_str(&source[copied..start]);
@@ -174,7 +176,7 @@ impl Processor {
         }
         out.push_str(&source[copied..]);
         if out.len() > MAX_SOURCE {
-            return Err("Source développée limitée à 1 Mio".into());
+            return Err(tr("Source développée limitée à 1 Mio").into());
         }
         Ok(())
     }
@@ -194,7 +196,7 @@ impl Processor {
         match key {
             "ifdef" | "ifndef" => {
                 if ctx.branches.len() >= 64 {
-                    return Err("Plus de 64 conditions imbriquées".into());
+                    return Err(tr("Plus de 64 conditions imbriquées").into());
                 }
                 let found = self.symbols.contains_key(identifier(arg)?);
                 ctx.branches.push(Branch {
@@ -204,29 +206,34 @@ impl Processor {
                 });
             }
             "else" if arg.is_empty() => {
-                let mut branch = ctx.branches.pop().ok_or("#else sans condition")?;
+                let mut branch = ctx.branches.pop().ok_or(tr("#else sans condition"))?;
                 if branch.otherwise {
-                    return Err("Deuxième #else pour la même condition".into());
+                    return Err(tr("Deuxième #else pour la même condition").into());
                 }
                 branch.enabled = ctx.active() && !branch.enabled;
                 branch.otherwise = true;
                 ctx.branches.push(branch);
             }
             "endif" if arg.is_empty() => {
-                ctx.branches.pop().ok_or("#endif sans condition")?;
+                ctx.branches.pop().ok_or(tr("#endif sans condition"))?;
             }
-            "else" | "endif" => return Err(format!("Argument inattendu après #{key}")),
+            "else" | "endif" => {
+                return Err(
+                    say!("Argument inattendu après #{key}" => "Unexpected argument after #{key}"),
+                );
+            }
             _ if !ctx.active() => (),
             "define" => {
                 let (name, value) = arg.split_at(name_end(arg));
                 let name = identifier(name)?;
                 if value.starts_with('(') {
-                    return Err(
-                        "Macros avec paramètres non prises en charge dans le dialecte 010".into(),
-                    );
+                    return Err(tr(
+                        "Macros avec paramètres non prises en charge dans le dialecte 010",
+                    )
+                    .into());
                 }
                 if self.symbols.len() >= 4096 && !self.symbols.contains_key(name) {
-                    return Err("Limite de 4 096 constantes".into());
+                    return Err(tr("Limite de 4 096 constantes").into());
                 }
                 self.symbols.insert(name.into(), value.trim().to_owned());
             }
@@ -250,20 +257,24 @@ impl Processor {
                     || quote_end(text.as_bytes(), 0) != text.len()
                     || text.len() > 1026
                 {
-                    return Err(format!(
-                        "#{key} attend un texte entre guillemets de 1 024 octets au maximum"
+                    return Err(say!(
+                        "#{key} attend un texte entre guillemets de 1 024 octets au maximum" => "#{key} expects quoted text of up to 1,024 bytes"
                     ));
                 }
                 let message = &text[1..text.len() - 1];
                 return match key {
                     "error" => Err(format!("#error · {message}")),
                     "warning" => Ok(Output::Warning(message.to_owned())),
-                    _ if message.is_empty() => Err("Nom de bibliothèque attendu".into()),
+                    _ if message.is_empty() => Err(tr("Nom de bibliothèque attendu").into()),
                     _ => Ok(Output::Code(format!("#link {text}"))),
                 };
             }
             "endlink" if arg.is_empty() => return Ok(Output::Code("#endlink".into())),
-            _ => return Err(format!("Directive 010 inconnue ou incorrecte · #{key}")),
+            _ => {
+                return Err(
+                    say!("Directive 010 inconnue ou incorrecte · #{key}" => "Unknown or invalid 010 directive · #{key}"),
+                );
+            }
         }
         Ok(Output::Blank)
     }

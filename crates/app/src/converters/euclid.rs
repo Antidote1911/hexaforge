@@ -1,4 +1,5 @@
 use super::*;
+use crate::interface::tr;
 use hexaforge_editor::calculator;
 
 #[derive(Debug)]
@@ -65,7 +66,7 @@ impl Euclid {
         let (Some(a), Some(b)) = (integer(&self.a), integer(&self.b)) else {
             warning(
                 ui,
-                "Expression invalide ou valeur absolue supérieure à 64 bits.",
+                tr("Expression invalide ou valeur absolue supérieure à 64 bits."),
             );
             return;
         };
@@ -87,7 +88,7 @@ impl Euclid {
                         ui.label(mono(&value, colors().value));
                         copy(ui, &value);
                     } else {
-                        warning(ui, "Dépassement de 64 bits");
+                        warning(ui, tr("Dépassement de 64 bits"));
                     }
                     ui.end_row();
                 }

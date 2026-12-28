@@ -1,6 +1,7 @@
 //! Extraction de chaînes sur les régions lisibles, sans joindre deux régions disjointes.
 use super::{Decoder, Encoding};
 use hexaforge_core::Snapshot;
+use hexaforge_core::language::tr;
 use regex::{Regex, RegexBuilder};
 use std::{io, ops::Range};
 use unicode_general_category::get_general_category;
@@ -88,14 +89,14 @@ pub struct Entry {
 impl Entry {
     pub fn text(&self, source: &Snapshot, encoding: Encoding) -> io::Result<String> {
         if self.range.end - self.range.start > COPY_LIMIT {
-            return Err(io::Error::other("Copie limitée à 16 Mio par chaîne"));
+            return Err(io::Error::other(tr("Copie limitée à 16 Mio par chaîne")));
         }
         let mut reader = Decoder::new(source, self.range.clone(), encoding)?;
         let mut value = String::new();
         while let Some(c) = reader.character()? {
             value.push(c);
             if value.len() as u64 > COPY_LIMIT {
-                return Err(io::Error::other("Le texte converti dépasse 16 Mio"));
+                return Err(io::Error::other(tr("Le texte converti dépasse 16 Mio")));
             }
         }
         Ok(value)
@@ -175,7 +176,9 @@ impl Options {
         progress: &mut dyn FnMut(u64, u64) -> bool,
     ) -> io::Result<List> {
         if !(1..=MAX_ROWS).contains(&self.limit) || self.min == 0 {
-            return Err(io::Error::other("Longueur minimale ou limite incorrecte"));
+            return Err(io::Error::other(tr(
+                "Longueur minimale ou limite incorrecte",
+            )));
         }
         let filter = if self.pattern.is_empty() {
             None
@@ -209,7 +212,7 @@ impl Options {
                     if !progress(consumed, total) {
                         return Err(io::Error::new(
                             io::ErrorKind::Interrupted,
-                            "Extraction annulée",
+                            tr("Extraction annulée"),
                         ));
                     }
                     checkpoint = consumed.saturating_add(32 << 10);
@@ -229,7 +232,7 @@ impl Options {
         if !progress(done, total) {
             return Err(io::Error::new(
                 io::ErrorKind::Interrupted,
-                "Extraction annulée",
+                tr("Extraction annulée"),
             ));
         }
         Ok(list)

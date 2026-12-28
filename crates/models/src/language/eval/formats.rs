@@ -1,4 +1,6 @@
 use super::*;
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 use hexaforge_editor::inspector::time;
 
 pub(super) enum Rendered {
@@ -35,8 +37,8 @@ impl Engine<'_, '_> {
         f.range.end += n as u64;
         f.color = [202, 166, 255];
         if matches!(kind, Format::Guid) {
-            let id =
-                time::guid(&data, at.big).ok_or_else(|| Error::new(at.line, "GUID incomplet"))?;
+            let id = time::guid(&data, at.big)
+                .ok_or_else(|| Error::new(at.line, tr("GUID incomplet")))?;
             f.value = format!("{{{id}}}");
             self.formats
                 .strings
@@ -62,7 +64,7 @@ impl Engine<'_, '_> {
         };
         // Invalid timestamps remain visible without moving the next field.
         f.value =
-            result.unwrap_or_else(|| format!("Valeur invalide (0x{raw:0width$X})", width = 2 * n));
+            result.unwrap_or_else(|| say!("Valeur invalide (0x{raw:0width$X})" => "Invalid value (0x{raw:0width$X})", width = 2 * n));
         if matches!(kind, Format::Ole) {
             self.memory
                 .reals

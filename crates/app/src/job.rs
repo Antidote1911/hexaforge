@@ -1,4 +1,5 @@
 mod activity;
+use crate::interface::tr;
 pub use activity::Activity;
 use std::{sync::OnceLock, time::Instant};
 
@@ -85,7 +86,7 @@ impl<T: Send + 'static> Job<T> {
                     !signal.stop.load(Ordering::Relaxed)
                 })
             }))
-            .unwrap_or_else(|_| Err(io::Error::other("Tâche interrompue")));
+            .unwrap_or_else(|_| Err(io::Error::other(tr("Tâche interrompue"))));
             if let Some(ctx) = wake {
                 let outcome = match &result {
                     Ok(value) => classify(value),
@@ -106,9 +107,9 @@ impl<T: Send + 'static> Job<T> {
     pub fn join(mut self) -> io::Result<T> {
         self.worker
             .take()
-            .ok_or_else(|| io::Error::other("Tâche terminée"))?
+            .ok_or_else(|| io::Error::other(tr("Tâche terminée")))?
             .join()
-            .unwrap_or_else(|_| Err(io::Error::other("Tâche interrompue")))
+            .unwrap_or_else(|_| Err(io::Error::other(tr("Tâche interrompue"))))
     }
     pub fn percent(&self) -> u32 {
         self.state.percent.load(Ordering::Relaxed)
@@ -127,7 +128,7 @@ impl<T: Send + 'static> Job<T> {
             self.worker
                 .take()?
                 .join()
-                .unwrap_or_else(|_| Err(io::Error::other("Tâche interrompue"))),
+                .unwrap_or_else(|_| Err(io::Error::other(tr("Tâche interrompue")))),
         )
     }
     pub fn poll(slot: &mut Option<Self>) -> Option<io::Result<T>> {

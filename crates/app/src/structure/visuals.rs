@@ -94,24 +94,26 @@ impl Views {
         let mut choice = here;
         for (name, value, hint) in [
             (
-                "Couleur RVB ou RVBA",
+                tr("Couleur RVB ou RVBA"),
                 rgba(field, source).map(Inline::Color),
-                "Trois ou quatre octets dans l’ordre du fichier, ou une couleur définie par le modèle.",
+                tr(
+                    "Trois ou quatre octets dans l’ordre du fichier, ou une couleur définie par le modèle.",
+                ),
             ),
             (
-                "Jauge en pourcentage",
+                tr("Jauge en pourcentage"),
                 percentage(field).map(Inline::Gauge),
-                "Valeur numérique attendue. La barre est limitée à 0–100 %.",
+                tr("Valeur numérique attendue. La barre est limitée à 0–100 %."),
             ),
             (
-                "Bouton vers la grille",
+                tr("Bouton vers la grille"),
                 span.then_some(Inline::Button(Mode::Grid)),
-                "Ouvrir les octets du champ sans les modifier.",
+                tr("Ouvrir les octets du champ sans les modifier."),
             ),
             (
-                "Bouton vers l’entropie",
+                tr("Bouton vers l’entropie"),
                 span.then_some(Inline::Button(Mode::Entropy)),
-                "Calculer l’entropie de la plage de ce champ.",
+                tr("Calculer l’entropie de la plage de ce champ."),
             ),
         ] {
             if ui

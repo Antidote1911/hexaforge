@@ -1,4 +1,6 @@
 use super::*;
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{dialog::Dialog, grid::Format, theme::*};
 use eframe::egui::*;
 use hexaforge_editor::number;
@@ -8,7 +10,7 @@ fn markdown(ui: &mut Ui, note: &str) {
     let mut cache = egui_commonmark::CommonMarkCache::default();
     egui_commonmark::CommonMarkViewer::new().show(ui, &mut cache, &note[..end]);
     if end < note.len() {
-        ui.label(small("Aperçu limité aux 32 premiers Kio."));
+        ui.label(small(tr("Aperçu limité aux 32 premiers Kio.")));
     }
 }
 
@@ -26,7 +28,7 @@ impl Form {
                 .book
                 .marks
                 .get(i)
-                .ok_or_else(|| io::Error::other("Signet introuvable"))?
+                .ok_or_else(|| io::Error::other(tr("Signet introuvable")))?
                 .clone(),
             None => Mark::new(t, false)?,
         };
@@ -43,46 +45,46 @@ impl Form {
     pub fn show(&mut self, ui: &mut Ui, first: bool) -> bool {
         ui.set_width(492.);
         ui.heading(if self.index.is_none() {
-            "Nouveau signet"
+            tr("Nouveau signet")
         } else {
-            "Modifier le signet"
+            tr("Modifier le signet")
         });
         ui.add_space(6.);
         let draft = &mut self.draft;
         let name = ui.add(
             TextEdit::singleline(&mut draft.name)
                 .desired_width(f32::INFINITY)
-                .hint_text("Nom du signet"),
+                .hint_text(tr("Nom du signet")),
         );
         if first {
             name.request_focus();
         }
         ui.horizontal(|ui| {
-            ui.label("Adresse");
+            ui.label(tr("Adresse"));
             ui.add_enabled(
                 !draft.follow,
                 TextEdit::singleline(&mut self.start)
                     .font(TextStyle::Monospace)
                     .desired_width(140.),
             );
-            ui.label("Longueur");
+            ui.label(tr("Longueur"));
             ui.add(
                 TextEdit::singleline(&mut self.length)
                     .font(TextStyle::Monospace)
                     .desired_width(114.),
             );
-            ui.label(small("octets"));
+            ui.label(small(tr("octets")));
         });
         ui.horizontal(|ui| {
             ComboBox::from_id_salt("mark-kind")
                 .width(125.)
                 .selected_text(if draft.type_name.is_empty() {
-                    "Octets"
+                    tr("Octets")
                 } else {
                     &draft.type_name
                 })
                 .show_ui(ui, |ui| {
-                    ui.selectable_value(&mut draft.type_name, String::new(), "Octets");
+                    ui.selectable_value(&mut draft.type_name, String::new(), tr("Octets"));
                     for &(label, _) in NUMBERS {
                         ui.selectable_value(&mut draft.type_name, label.to_string(), label);
                     }
@@ -91,15 +93,15 @@ impl Form {
                 ui.selectable_value(&mut draft.big, false, "LE");
                 ui.selectable_value(&mut draft.big, true, "BE");
             }
-            ui.checkbox(&mut draft.follow, "Suivre le curseur");
+            ui.checkbox(&mut draft.follow, tr("Suivre le curseur"));
         });
         ui.separator();
         ui.horizontal(|ui| {
-            ui.label("Fond");
+            ui.label(tr("Fond"));
             if ui.color_edit_button_srgb(&mut draft.bg).changed() {
                 draft.attributes.auto_bg = false;
             }
-            ui.label("Texte");
+            ui.label(tr("Texte"));
             if ui.color_edit_button_srgb(&mut draft.fg).changed() {
                 draft.attributes.auto_fg = false;
             }
@@ -111,10 +113,10 @@ impl Form {
                     .background_color(bg)
                     .color(fg),
             );
-            ui.checkbox(&mut draft.hidden, "Masquer la couleur");
+            ui.checkbox(&mut draft.hidden, tr("Masquer la couleur"));
         });
         ui.horizontal(|ui| {
-            ui.strong("Annotation");
+            ui.strong(tr("Annotation"));
             ui.label(small("Markdown"));
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 ui.checkbox(&mut self.preview, "Aperçu");
@@ -124,7 +126,7 @@ impl Form {
             TextEdit::multiline(&mut draft.note)
                 .desired_rows(3)
                 .desired_width(f32::INFINITY)
-                .hint_text("**Titre** · description, liste ou `valeur`"),
+                .hint_text(tr("**Titre** · description, liste ou `valeur`")),
         );
         if self.preview && !draft.note.trim().is_empty() {
             Frame::new()
@@ -152,18 +154,18 @@ impl Form {
         let end = start
             .checked_add(n)
             .filter(|&end| end > start && end <= t.doc.len())
-            .ok_or_else(|| io::Error::other("Plage vide ou hors du document"))?;
+            .ok_or_else(|| io::Error::other(tr("Plage vide ou hors du document")))?;
         if let Some((_, kind)) = NUMBERS.iter().find(|(name, _)| *name == mark.type_name)
             && !n.is_multiple_of(kind.width(&[]) as u64)
         {
-            return Err(io::Error::other(format!(
-                "La longueur doit être un multiple de {} octets",
+            return Err(io::Error::other(say!(
+                "La longueur doit être un multiple de {} octets" => "The length must be a multiple of {} bytes",
                 kind.width(&[])
             )));
         }
         mark.name = mark.name.trim().to_owned();
         if mark.name.is_empty() {
-            mark.name = format!("Signet 0x{:X}", t.base.display(start));
+            mark.name = say!("Signet 0x{:X}" => "Bookmark 0x{:X}", t.base.display(start));
         }
         if mark.span.end - mark.span.start != n {
             mark.attributes.array = None;
@@ -176,7 +178,7 @@ impl Form {
                 .marks
                 .get_mut(id)
                 .filter(|m| !m.locked)
-                .ok_or_else(|| io::Error::other("Signet verrouillé ou absent"))?;
+                .ok_or_else(|| io::Error::other(tr("Signet verrouillé ou absent")))?;
             *slot = mark;
         } else {
             t.book.marks.push(mark);
@@ -192,11 +194,11 @@ impl Store {
         ui.menu_button(
             (
                 crate::icons::Icon::Command(crate::Action::Bookmarks).atom(),
-                "Fichiers annotés",
+                tr("Fichiers annotés"),
             ),
             |ui| {
                 if self.books.is_empty() {
-                    ui.label(small("Aucun fichier annoté"));
+                    ui.label(small(tr("Aucun fichier annoté")));
                 }
                 ScrollArea::vertical().max_height(280.).show(ui, |ui| {
                     for b in &self.books {
@@ -209,7 +211,11 @@ impl Store {
                         let name = format!(
                             "{filename}   ·   {}{}",
                             b.marks.len(),
-                            if b.source.mapped { "   Régions" } else { "" }
+                            if b.source.mapped {
+                                tr("   Régions")
+                            } else {
+                                ""
+                            }
                         );
                         if ui
                             .button(name)
@@ -235,9 +241,9 @@ pub fn panel(
 ) -> Option<Dialog> {
     let mut prompt = None;
     ui.horizontal_wrapped(|ui| {
-        ui.strong("Signets");
+        ui.strong(tr("Signets"));
         ui.label(small(t.book.marks.len().to_string()));
-        if ui.button("+  Ajouter").clicked() {
+        if ui.button(tr("+  Ajouter")).clicked() {
             match Form::new(t, None) {
                 Ok(form) => prompt = Some(Dialog::Bookmark(Box::new(form))),
                 Err(e) => *message = e.to_string(),
@@ -246,17 +252,17 @@ pub fn panel(
         ui.add(
             TextEdit::singleline(&mut t.book.filter)
                 .desired_width(175.)
-                .hint_text("Filtrer les signets"),
+                .hint_text(tr("Filtrer les signets")),
         );
-        for (back, title) in [(true, "Précédent"), (false, "Suivant")] {
+        for (back, title) in [(true, tr("Précédent")), (false, tr("Suivant"))] {
             if ui.button(title).clicked()
                 && let Err(e) = t.next_mark(back)
             {
                 *message = e.to_string();
             }
         }
-        ui.menu_button("Échanger", |ui| {
-            if ui.button("Importer des signets…").clicked() {
+        ui.menu_button(tr("Échanger"), |ui| {
+            if ui.button(tr("Importer des signets…")).clicked() {
                 *action = Some(crate::Action::ImportMarks);
                 ui.close();
             }
@@ -276,11 +282,15 @@ pub fn panel(
             }
         });
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            if ui.button("×").on_hover_text("Fermer les signets").clicked() {
+            if ui
+                .button("×")
+                .on_hover_text(tr("Fermer les signets"))
+                .clicked()
+            {
                 *visible = false;
             }
             if ui
-                .add_enabled(!t.book.empty(), Button::new("Tout effacer…"))
+                .add_enabled(!t.book.empty(), Button::new(tr("Tout effacer…")))
                 .clicked()
             {
                 prompt = Some(Dialog::ClearBookmarks);
@@ -302,9 +312,9 @@ pub fn panel(
         .collect();
     if rows.is_empty() {
         ui.label(small(if t.book.empty() {
-            "Ajoutez un signet sur le curseur ou la sélection."
+            tr("Ajoutez un signet sur le curseur ou la sélection.")
         } else {
-            "Aucun signet correspondant."
+            tr("Aucun signet correspondant.")
         }));
         return prompt;
     }
@@ -369,33 +379,37 @@ pub fn panel(
                             if ui
                                 .add_enabled(
                                     !span.is_empty() && span.end <= t.doc.len(),
-                                    Button::new("Vue").small(),
+                                    Button::new(tr("Vue")).small(),
                                 )
-                                .on_hover_text(
+                                .on_hover_text(tr(
                                     "Ouvrir cette plage dans un nouvel onglet en lecture seule",
-                                )
+                                ))
                                 .clicked()
                             {
                                 *action = Some(crate::Action::MarkRange(id));
                             }
                             if ui
-                                .small_button(if m.hidden { "Afficher" } else { "Masquer" })
+                                .small_button(if m.hidden {
+                                    tr("Afficher")
+                                } else {
+                                    tr("Masquer")
+                                })
                                 .clicked()
                             {
                                 hide = Some(id);
                             }
                             if ui
                                 .small_button(if m.locked {
-                                    "Déverrouiller"
+                                    tr("Déverrouiller")
                                 } else {
-                                    "Verrouiller"
+                                    tr("Verrouiller")
                                 })
                                 .clicked()
                             {
                                 lock = Some(id);
                             }
                             if ui
-                                .add_enabled(!m.locked, Button::new("Modifier").small())
+                                .add_enabled(!m.locked, Button::new(tr("Modifier")).small())
                                 .clicked()
                                 && let Ok(f) = Form::new(t, Some(id))
                             {
@@ -403,7 +417,7 @@ pub fn panel(
                             }
                             if ui
                                 .add_enabled(!m.locked, Button::new("×").small())
-                                .on_hover_text("Supprimer")
+                                .on_hover_text(tr("Supprimer"))
                                 .clicked()
                             {
                                 remove = Some(id);
@@ -425,9 +439,9 @@ pub fn panel(
     if let Some(r) = go {
         if r.end <= t.doc.len() {
             t.cursor.select(r);
-            t.reason = Some("Signet");
+            t.reason = Some(tr("Signet"));
         } else {
-            *message = "Ce signet est hors du document".into();
+            *message = tr("Ce signet est hors du document").into();
         }
     }
     let book = &mut t.book;

@@ -1,3 +1,4 @@
+use crate::interface::tr;
 use crate::{Tab, addressing::Base};
 use hexaforge_core::{
     Snapshot,
@@ -47,9 +48,9 @@ mod flags {
     ) -> Result<[bool; COUNT], D::Error> {
         let values = Vec::<bool>::deserialize(input)?;
         if values.len() != NAMES.len() && values.len() != COUNT {
-            return Err(serde::de::Error::custom(
+            return Err(serde::de::Error::custom(tr(
                 "Nombre de calculs du profil incorrect",
-            ));
+            )));
         }
         let mut enabled = [false; COUNT];
         enabled[..values.len()].copy_from_slice(&values);
@@ -64,7 +65,7 @@ pub fn label(index: usize) -> &'static str {
     if let Some(extra) = extra_at(index) {
         extra.name()
     } else {
-        NAMES[index]
+        tr(NAMES[index])
     }
 }
 
@@ -114,7 +115,7 @@ impl CrcForm {
         self.parse()
             .ok()
             .and_then(|c| PROFILES.iter().find(|(_, p)| *p == c))
-            .map_or("CRC personnalisé", |p| p.0)
+            .map_or(tr("CRC personnalisé"), |p| p.0)
     }
 }
 
@@ -223,7 +224,7 @@ impl Profile {
             let begin = base.parse(a, cursor, len)?;
             let end = base.parse(b, cursor, len)?;
             if begin > end || end >= len {
-                return Err(io::Error::other("Plage inversée ou hors des données"));
+                return Err(io::Error::other(tr("Plage inversée ou hors des données")));
             }
             Ok(begin..end + 1)
         };
@@ -233,7 +234,7 @@ impl Profile {
             Scope::Selection => t
                 .cursor
                 .selection(len)
-                .ok_or_else(|| io::Error::other("Aucune sélection active"))?,
+                .ok_or_else(|| io::Error::other(tr("Aucune sélection active")))?,
         };
         let mut excluded = Vec::new();
         if !self.exclude.trim().is_empty() {

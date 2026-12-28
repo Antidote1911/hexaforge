@@ -1,4 +1,6 @@
 use super::*;
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 use hexaforge_core::{Access, Document, scratch::Cache};
 use hexaforge_editor::{
     sort::{Binary, Delimited, KeyType, Lines, Mode, Plan, Settings},
@@ -13,7 +15,12 @@ impl Engine<'_, '_> {
         parent: &str,
         at: Place,
     ) -> Result<i128> {
-        let bad = || Error::new(at.line, format!("Arguments incorrects pour {name}"));
+        let bad = || {
+            Error::new(
+                at.line,
+                say!("Arguments incorrects pour {name}" => "Invalid arguments for {name}"),
+            )
+        };
         let (mode, start, size, ascending) = match name {
             "SortRecords" if (2..=7).contains(&args.len()) => {
                 let record = self.value(&args[0], parent, at)?;
@@ -31,7 +38,7 @@ impl Engine<'_, '_> {
                         terminated: units == 0,
                         units: usize::try_from(units).map_err(|_| bad())?,
                     },
-                    _ => return Err(Error::new(at.line, "Type de clé de tri inconnu")),
+                    _ => return Err(Error::new(at.line, tr("Type de clé de tri inconnu"))),
                 };
                 (
                     Mode::Records(Binary {
@@ -100,7 +107,7 @@ impl Engine<'_, '_> {
         let range = self.tool_range(start, size, at)?;
         let n = range.end - range.start;
         if n > 65536 {
-            return Err(Error::new(at.line, "Tri limité à 64 Kio par appel"));
+            return Err(Error::new(at.line, tr("Tri limité à 64 Kio par appel")));
         }
         if n == 0 {
             return Ok(0);

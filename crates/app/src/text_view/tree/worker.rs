@@ -1,6 +1,8 @@
 //! Les grammaires natives s'exécutent dans un processus de courte durée.
 //! Ce processus limite l'impact d'un plantage, sans isoler les accès au système.
 use super::Syntax;
+use crate::interface::say;
+use crate::interface::tr;
 use serde::{Deserialize, Serialize};
 use std::{
     fs::File,
@@ -68,7 +70,9 @@ fn description(dir: &Path, key: &str) -> io::Result<String> {
         }
         let file = File::open(zip)?;
         if file.metadata()?.len() > 16 << 20 {
-            return Err(io::Error::other("Archive des syntaxes supérieure à 16 Mio"));
+            return Err(io::Error::other(tr(
+                "Archive des syntaxes supérieure à 16 Mio",
+            )));
         }
         let mut archive = zip::ZipArchive::new(file)?;
         archive
@@ -77,7 +81,7 @@ fn description(dir: &Path, key: &str) -> io::Result<String> {
             .read_to_string(&mut text)?;
     }
     if text.len() as u64 > MAX_DESCRIPTION {
-        return Err(io::Error::other("Description de plus de 512 Kio"));
+        return Err(io::Error::other(tr("Description de plus de 512 Kio")));
     }
     Ok(text)
 }
@@ -261,7 +265,7 @@ impl Analyzer<'_> {
     }
     fn parse(&mut self, key: &str, src: &[u8], base: usize, level: usize) -> io::Result<()> {
         if !valid(key) {
-            return Err(io::Error::other("Grammaire inconnue"));
+            return Err(io::Error::other(tr("Grammaire inconnue")));
         }
         // Declared before the tree so that it is unloaded after it.
         let lib;
@@ -270,7 +274,7 @@ impl Analyzer<'_> {
             (vec![Self::language(&lib, key)?], description(dir, key))
         } else {
             let grammar = super::grammars::find(key)
-                .ok_or_else(|| io::Error::other("Grammaire non intégrée"))?;
+                .ok_or_else(|| io::Error::other(tr("Grammaire non intégrée")))?;
             (grammar.load(), Ok(grammar.description()))
         };
         let limit = if self.dir.is_some() {
@@ -284,7 +288,7 @@ impl Analyzer<'_> {
             parser.set_language(&lang).map_err(io::Error::other)?;
             let tree = parser
                 .parse(src, None)
-                .ok_or_else(|| io::Error::other("Analyse interrompue"))?;
+                .ok_or_else(|| io::Error::other(tr("Analyse interrompue")))?;
             let clean = !tree.root_node().has_error();
             if clean || parsed.is_none() {
                 parsed = Some((lang, tree));
@@ -293,7 +297,7 @@ impl Analyzer<'_> {
                 break;
             }
         }
-        let (lang, tree) = parsed.ok_or_else(|| io::Error::other("Grammaire absente"))?;
+        let (lang, tree) = parsed.ok_or_else(|| io::Error::other(tr("Grammaire absente")))?;
         self.report
             .grammars
             .insert(key.to_owned(), lang.abi_version());
@@ -375,8 +379,8 @@ impl Analyzer<'_> {
             let query = match Query::new(&lang, &body) {
                 Ok(q) => q,
                 Err(e) => {
-                    self.warn(format!(
-                        "{key} · {section} · ligne {} · {}",
+                    self.warn(say!(
+                        "{key} · {section} · ligne {} · {}" => "{key} · {section} · line {} · {}",
                         e.row + 1,
                         e.message.chars().take(110).collect::<String>()
                     ));
@@ -505,14 +509,16 @@ fn run() -> io::Result<()> {
         .unwrap_or_default();
     let bundled = dir.as_os_str().is_empty();
     if !bundled && !dir.is_absolute() || !valid(&key) {
-        return Err(io::Error::other("Grammaire ou dossier invalide"));
+        return Err(io::Error::other(tr("Grammaire ou dossier invalide")));
     }
     let mut input = Vec::new();
     io::stdin()
         .take((MAX_INPUT + 1) as u64)
         .read_to_end(&mut input)?;
     if input.len() > MAX_INPUT {
-        return Err(io::Error::other("Source supérieure à 2 Mio après décodage"));
+        return Err(io::Error::other(tr(
+            "Source supérieure à 2 Mio après décodage",
+        )));
     }
     let report = analyze((!bundled).then_some(dir.as_path()), &key, &input)?;
     serde_json::to_writer(io::stdout().lock(), &report)?;

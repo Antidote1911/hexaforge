@@ -1,6 +1,7 @@
 //! Archives a profile so that the next launch starts from default values.
 //! Nothing is erased: the files move to a new folder of the same profile.
 use super::TEMPORARY;
+use crate::interface::say;
 use std::{
     ffi::{OsStr, OsString},
     fs, io,
@@ -70,8 +71,8 @@ pub(crate) fn relocate(dir: &Path, names: &[OsString]) -> io::Result<Option<Path
             for previous in names[..i].iter().rev() {
                 let _ = hexaforge_core::move_new(&backup.join(previous), &dir.join(previous));
             }
-            return Err(io::Error::other(format!(
-                "Échec sur {} · {error} · archive conservée dans {}",
+            return Err(io::Error::other(say!(
+                "Échec sur {} · {error} · archive conservée dans {}" => "Failed on {} · {error} · archive kept in {}",
                 AsRef::<OsStr>::as_ref(name).to_string_lossy(),
                 backup.display()
             )));

@@ -4,6 +4,7 @@ mod source;
 #[cfg(test)]
 mod tests;
 mod ui;
+use crate::interface::tr;
 use crate::{cli::pl, job::Job};
 use hexaforge_core::{Document, Saved, Snapshot};
 use hexaforge_editor::inspector::Kind;
@@ -74,9 +75,9 @@ impl Model {
         let report = language::evaluate(&self.code, snapshot, request, progress)
             .map_err(io::Error::other)?;
         if report.has_pages() {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Ce modèle comporte des champs différés · utilisez l’éditeur complet",
-            ));
+            )));
         }
         let mut fields = Vec::new();
         fn flatten(mut field: Field, fields: &mut Vec<Field>) {
@@ -92,9 +93,9 @@ impl Model {
             flatten(f, &mut fields);
         }
         if fields.is_empty() {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Le modèle ne présente aucun champ pour cette sauvegarde",
-            ));
+            )));
         }
         let mut console = report.variables.output.text;
         for message in report
@@ -111,7 +112,9 @@ impl Model {
 
     fn open(&self, path: &Path, progress: &mut dyn FnMut(u64, u64) -> bool) -> io::Result<Session> {
         if !path.metadata()?.is_file() {
-            return Err(io::Error::other("Fichier de sauvegarde ordinaire attendu"));
+            return Err(io::Error::other(tr(
+                "Fichier de sauvegarde ordinaire attendu",
+            )));
         }
         let doc = Document::open(path)?;
         if self.remote.is_none()
@@ -120,9 +123,9 @@ impl Model {
                 .canonicalize()
                 .is_ok_and(|model| doc.path() == Some(&model))
         {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Choisissez une sauvegarde distincte du modèle",
-            ));
+            )));
         }
         let table = self.read(doc.path().unwrap(), doc.snapshot(), progress)?;
         Ok(Session { doc, table })
@@ -135,14 +138,14 @@ impl Session {
             .table
             .fields
             .get(index)
-            .ok_or_else(|| io::Error::other("Champ introuvable"))?;
+            .ok_or_else(|| io::Error::other(tr("Champ introuvable")))?;
         let kind = editable(field)
             .filter(|_| self.doc.capabilities().overwrite)
-            .ok_or_else(|| io::Error::other("Champ en lecture seule"))?;
+            .ok_or_else(|| io::Error::other(tr("Champ en lecture seule")))?;
         let range = field.range.clone();
         let data = kind.encode(input, (range.end - range.start) as usize, field.big)?;
         if data == self.doc.snapshot().slice(range.clone())? {
-            return Err(io::Error::other("Valeur inchangée"));
+            return Err(io::Error::other(tr("Valeur inchangée")));
         }
         Ok(Update::Replace(range, data))
     }
@@ -153,7 +156,7 @@ impl Session {
             Update::Restore(i) => self
                 .doc
                 .history_snapshot(*i)
-                .ok_or_else(|| io::Error::other("Version introuvable"))?
+                .ok_or_else(|| io::Error::other(tr("Version introuvable")))?
                 .clone(),
             Update::Replace(range, data) => self
                 .doc
@@ -194,14 +197,15 @@ impl Session {
                 table,
             } => {
                 if self.doc.revision() != revision {
-                    return Err(io::Error::other(
+                    return Err(io::Error::other(tr(
                         "Sauvegarde modifiée pendant la validation",
-                    ));
+                    )));
                 }
                 match update {
                     Update::Restore(i) => self.doc.restore(i)?,
                     Update::Replace(range, data) => {
-                        self.doc.replace(range, data, "Modifier la sauvegarde")?
+                        self.doc
+                            .replace(range, data, tr("Modifier la sauvegarde"))?
                     }
                 }
                 self.table = table;
@@ -212,7 +216,7 @@ impl Session {
                     self.table = table;
                 }
             }
-            Done::Open(_) => return Err(io::Error::other("Ouverture déjà effectuée")),
+            Done::Open(_) => return Err(io::Error::other(tr("Ouverture déjà effectuée"))),
         }
         Ok(())
     }

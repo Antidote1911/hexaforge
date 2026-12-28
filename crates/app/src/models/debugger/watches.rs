@@ -1,4 +1,6 @@
 use super::*;
+use crate::interface::say;
+use crate::interface::tr;
 use language::debug::MAX_EXPRESSION;
 
 const MAX_WATCHES: usize = 16;
@@ -63,12 +65,12 @@ impl Watches {
 
     pub(super) fn show(&mut self, ui: &mut Ui, frame: &State, hex: bool) {
         ui.separator();
-        ui.label(small("ÉVALUATION RAPIDE"));
+        ui.label(small(tr("ÉVALUATION RAPIDE")));
         ui.horizontal(|ui| {
             let input = ui.add(
                 TextEdit::singleline(&mut self.draft)
                     .font(TextStyle::Monospace)
-                    .hint_text("Expression entière")
+                    .hint_text(tr("Expression entière"))
                     .char_limit(MAX_EXPRESSION)
                     .desired_width((ui.available_width() - 105.).max(125.)),
             );
@@ -77,9 +79,9 @@ impl Watches {
             }
             let enter = input.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
             if ui
-                .add_enabled(self.can_add(), Button::new("Surveiller"))
-                .on_hover_text("Suivre cette expression à chaque arrêt du débogueur")
-                .on_disabled_hover_text("Jusqu’à 16 expressions différentes par session")
+                .add_enabled(self.can_add(), Button::new(tr("Surveiller")))
+                .on_hover_text(tr("Suivre cette expression à chaque arrêt du débogueur"))
+                .on_disabled_hover_text(tr("Jusqu’à 16 expressions différentes par session"))
                 .clicked()
                 || enter
             {
@@ -93,7 +95,7 @@ impl Watches {
         if self.items.is_empty() {
             return;
         }
-        ui.label(small("EXPRESSIONS SURVEILLÉES"));
+        ui.label(small(tr("EXPRESSIONS SURVEILLÉES")));
         let mut remove = None;
         ScrollArea::vertical()
             .id_salt("watches")
@@ -103,7 +105,7 @@ impl Watches {
                     ui.horizontal(|ui| {
                         if ui
                             .small_button("×")
-                            .on_hover_text("Retirer de la surveillance")
+                            .on_hover_text(tr("Retirer de la surveillance"))
                             .clicked()
                         {
                             remove = Some(i);
@@ -116,7 +118,7 @@ impl Watches {
                                     .truncate()
                                     .sense(Sense::click()),
                             )
-                            .on_hover_text(format!("{name}\nReprendre dans l’évaluation rapide"))
+                            .on_hover_text(say!("{name}\nReprendre dans l’évaluation rapide" => "{name}\nReuse in quick evaluation"))
                             .clicked()
                         {
                             self.draft.clone_from(name);

@@ -1,5 +1,6 @@
 //! The interpreter and paused watches use identical overflow checks and lazy branches.
 use super::{Error, Result, parse::Value};
+use hexaforge_core::language::tr;
 
 pub(super) fn binary(op: &str, a: i128, b: i128, line: usize) -> Result<i128> {
     let flag = |x: bool| Some(i128::from(x));
@@ -7,11 +8,11 @@ pub(super) fn binary(op: &str, a: i128, b: i128, line: usize) -> Result<i128> {
         "+" => a.checked_add(b),
         "-" => a.checked_sub(b),
         "*" => a.checked_mul(b),
-        "/" | "%" if b == 0 => return Err(Error::data(line, "Division par zéro")),
+        "/" | "%" if b == 0 => return Err(Error::data(line, tr("Division par zéro"))),
         "/" => a.checked_div(b),
         "%" => a.checked_rem(b),
         "<<" | ">>" if !(0..=63).contains(&b) => {
-            return Err(Error::data(line, "Décalage hors limites"));
+            return Err(Error::data(line, tr("Décalage hors limites")));
         }
         "<<" => a.checked_mul(1i128 << (b as u32)),
         ">>" => Some(a >> (b as u32)),
@@ -26,9 +27,9 @@ pub(super) fn binary(op: &str, a: i128, b: i128, line: usize) -> Result<i128> {
         "<" => flag(a < b),
         "||" => flag(a != 0 || b != 0),
         "&&" => flag(a != 0 && b != 0),
-        _ => return Err(Error::new(line, "Opérateur inconnu")),
+        _ => return Err(Error::new(line, tr("Opérateur inconnu"))),
     };
-    out.ok_or_else(|| Error::data(line, "Dépassement de capacité du calcul entier"))
+    out.ok_or_else(|| Error::data(line, tr("Dépassement de capacité du calcul entier")))
 }
 
 pub(super) fn operation(
@@ -42,7 +43,7 @@ pub(super) fn operation(
             match op.as_str() {
                 "-" => x
                     .checked_neg()
-                    .ok_or_else(|| Error::data(line, "Négation hors limites")),
+                    .ok_or_else(|| Error::data(line, tr("Négation hors limites"))),
                 "~" => Ok(!x),
                 "!" => Ok(i128::from(x == 0)),
                 _ => Ok(x),
@@ -62,6 +63,6 @@ pub(super) fn operation(
             let branch = if evaluate(test)? != 0 { yes } else { no };
             evaluate(branch)
         }
-        _ => Err(Error::new(line, "Opération entière attendue")),
+        _ => Err(Error::new(line, tr("Opération entière attendue"))),
     }
 }

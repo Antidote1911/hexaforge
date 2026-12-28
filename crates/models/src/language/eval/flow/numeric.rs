@@ -1,4 +1,5 @@
 use super::*;
+use hexaforge_core::language::tr;
 use hexaforge_editor::inspector::Number;
 
 /// Preserve exact integer operations (including division) until a real operand
@@ -30,7 +31,7 @@ pub(in super::super) fn decoded_real(
     match kind.number(bytes, big) {
         Some(Number::Single(n)) => Ok(n.into()),
         Some(Number::Double(n)) => Ok(n),
-        _ => Err(Error::new(line, "Lecture de nombre réel invalide")),
+        _ => Err(Error::new(line, tr("Lecture de nombre réel invalide"))),
     }
 }
 
@@ -42,7 +43,10 @@ impl Numeric {
         if v.is_finite() {
             Ok(Real(v))
         } else {
-            Err(Error::data(line, "Nombre réel hors domaine ou non fini"))
+            Err(Error::data(
+                line,
+                tr("Nombre réel hors domaine ou non fini"),
+            ))
         }
     }
     pub(in super::super) fn float(self) -> f64 {
@@ -57,11 +61,11 @@ impl Numeric {
             Int(v) => Ok(v),
             Wide(_) => Err(Error::new(
                 line,
-                "Valeur u128 hors de la plage de calcul i128",
+                tr("Valeur u128 hors de la plage de calcul i128"),
             )),
             Real(_) => Err(Error::new(
                 line,
-                "Entier attendu, utilisez une conversion explicite du réel",
+                tr("Entier attendu, utilisez une conversion explicite du réel"),
             )),
         }
     }
@@ -111,11 +115,11 @@ impl Numeric {
                 "^" => a ^ b,
                 ">>" if b < 128 => a >> b,
                 "<<" if b < 128 => a << b,
-                "<<" | ">>" => return Err(Error::data(line, "Décalage hors limites")),
+                "<<" | ">>" => return Err(Error::data(line, tr("Décalage hors limites"))),
                 _ => {
                     return Err(Error::new(
                         line,
-                        "Valeur u128 hors de la plage de calcul i128",
+                        tr("Valeur u128 hors de la plage de calcul i128"),
                     ));
                 }
             };
@@ -126,19 +130,19 @@ impl Numeric {
             "+" => a + b,
             "-" => a - b,
             "*" => a * b,
-            "/" | "%" if b == 0.0 => return Err(Error::data(line, "Division par zéro")),
+            "/" | "%" if b == 0.0 => return Err(Error::data(line, tr("Division par zéro"))),
             "/" => a / b,
             "%" => a % b,
             "==" | "!=" | "<" | ">" | "<=" | ">=" => {
                 let order = a
                     .partial_cmp(&b)
-                    .ok_or_else(|| Error::data(line, "Nombre réel non comparable"))?;
+                    .ok_or_else(|| Error::data(line, tr("Nombre réel non comparable")))?;
                 return binary(op, order as i128, 0, line).map(Int);
             }
             "&&" | "||" => {
                 return binary(op, self.truth().into(), rhs.truth().into(), line).map(Int);
             }
-            _ => return Err(Error::new(line, "Opérateur réservé aux entiers")),
+            _ => return Err(Error::new(line, tr("Opérateur réservé aux entiers"))),
         };
         Self::real(n, line)
     }
@@ -182,7 +186,7 @@ impl Engine<'_, '_> {
             Real(_) => {
                 return Err(Error::data(
                     line,
-                    "Réel hors des limites de conversion entière",
+                    tr("Réel hors des limites de conversion entière"),
                 ));
             }
         };
@@ -228,10 +232,10 @@ impl Engine<'_, '_> {
                     ("-", Int(v)) => v
                         .checked_neg()
                         .map(Int)
-                        .ok_or_else(|| Error::data(at.line, "Négation hors limites")),
+                        .ok_or_else(|| Error::data(at.line, tr("Négation hors limites"))),
                     ("-", Real(v)) => Ok(Real(-v)),
                     ("-", Wide(v)) if v == 1 << 127 => Ok(Int(i128::MIN)),
-                    ("-", Wide(_)) => Err(Error::data(at.line, "Négation hors limites")),
+                    ("-", Wide(_)) => Err(Error::data(at.line, tr("Négation hors limites"))),
                     ("!", _) => Ok(Int((!a.truth()).into())),
                     ("~", Wide(v)) => Ok(Numeric::unsigned(!v)),
                     ("~", _) => Ok(Int(!a.integer(at.line)?)),
@@ -266,7 +270,7 @@ impl Engine<'_, '_> {
                 };
                 self.numeric(selected, parent, at)
             }
-            _ => Err(Error::new(at.line, "Opération numérique attendue")),
+            _ => Err(Error::new(at.line, tr("Opération numérique attendue"))),
         }
     }
 }

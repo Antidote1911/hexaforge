@@ -1,4 +1,6 @@
 mod data;
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{Tab, theme::*};
 pub use data::Sheet;
 use data::{Face, Library, simple, symbol};
@@ -64,7 +66,7 @@ impl Editor {
     fn import(&mut self) -> io::Result<()> {
         let Some(path) = crate::locations::Charset
             .dialog()
-            .add_filter("Table de caractères", &["csv", "txt"])
+            .add_filter(tr("Table de caractères"), &["csv", "txt"])
             .pick_file()
         else {
             return Ok(());
@@ -74,7 +76,7 @@ impl Editor {
             .take(65_537)
             .read_to_string(&mut csv)?;
         if csv.len() > 65_536 {
-            return Err(io::Error::other("Table de plus de 64 Kio"));
+            return Err(io::Error::other(tr("Table de plus de 64 Kio")));
         }
         let mut draft = self.draft.clone();
         draft.import(&csv)?;
@@ -87,7 +89,7 @@ impl Editor {
             .collect();
         draft.favorite = false;
         self.select(draft, None);
-        self.notice = "256 valeurs importées".into();
+        self.notice = tr("256 valeurs importées").into();
         Ok(())
     }
     fn commit(&mut self, t: &mut Tab) -> io::Result<()> {
@@ -115,7 +117,7 @@ impl Editor {
             t.charset = None;
         }
         self.select(Sheet::from_encoding(Encoding::Legacy(Page::Ansi)), None);
-        self.notice = "Table supprimée du catalogue".into();
+        self.notice = tr("Table supprimée du catalogue").into();
         Ok(())
     }
     fn choose(&mut self, ui: &mut Ui) {
@@ -123,13 +125,13 @@ impl Editor {
         ComboBox::from_id_salt("saved-table")
             .width(173.)
             .truncate()
-            .selected_text(self.original.as_deref().unwrap_or("Mes tables"))
+            .selected_text(self.original.as_deref().unwrap_or(tr("Mes tables")))
             .show_ui(ui, |ui| {
                 if self.library.items.is_empty() {
-                    ui.label(small("Aucune table enregistrée"));
+                    ui.label(small(tr("Aucune table enregistrée")));
                 }
                 let mut displayed = Vec::new();
-                for (rank, title) in ["FAVORIS", "RÉCENTES", "TOUTES LES TABLES"]
+                for (rank, title) in [tr("FAVORIS"), tr("RÉCENTES"), tr("TOUTES LES TABLES")]
                     .into_iter()
                     .enumerate()
                 {
@@ -168,17 +170,18 @@ impl Editor {
             });
         ComboBox::from_id_salt("base-page")
             .width(153.)
-            .selected_text("Nouvelle depuis…")
+            .selected_text(tr("Nouvelle depuis…"))
             .show_ui(ui, |ui| {
                 for enc in Encoding::ALL.into_iter().filter(|e| simple(*e)) {
-                    if ui.selectable_label(false, enc.name()).clicked() {
+                    if ui.selectable_label(false, tr(enc.name())).clicked() {
                         choice = Some((Sheet::from_encoding(enc), None));
                     }
                 }
             });
-        if ui.button("Dupliquer").clicked() {
+        if ui.button(tr("Dupliquer")).clicked() {
             let mut item = self.draft.clone();
-            item.name = format!("{} · copie", item.name.chars().take(54).collect::<String>());
+            item.name =
+                say!("{} · copie" => "{} · copy", item.name.chars().take(54).collect::<String>());
             item.favorite = false;
             choice = Some((item, None));
         }
@@ -186,8 +189,10 @@ impl Editor {
             self.select(sheet, name);
         }
         if ui
-            .button("Importer CSV…")
-            .on_hover_text("256 nombres en hexadécimal ou décimal. -1 conserve le symbole actuel.")
+            .button(tr("Importer CSV…"))
+            .on_hover_text(tr(
+                "256 nombres en hexadécimal ou décimal. -1 conserve le symbole actuel.",
+            ))
             .clicked()
             && let Err(e) = self.import()
         {
@@ -267,23 +272,23 @@ impl Editor {
     }
     fn settings(&mut self, ui: &mut Ui) {
         ui.set_width(282.);
-        ui.label(small("NOM DE LA TABLE"));
+        ui.label(small(tr("NOM DE LA TABLE")));
         ui.add(
             TextEdit::singleline(&mut self.draft.name)
                 .char_limit(64)
                 .desired_width(270.),
         );
         ui.horizontal(|ui| {
-            ui.label("Indicateur");
+            ui.label(tr("Indicateur"));
             ui.add(
                 TextEdit::singleline(&mut self.draft.indicator)
                     .char_limit(10)
                     .desired_width(101.),
             );
-            ui.checkbox(&mut self.draft.favorite, "Favori");
+            ui.checkbox(&mut self.draft.favorite, tr("Favori"));
         });
         ui.horizontal(|ui| {
-            ui.label("Police");
+            ui.label(tr("Police"));
             ComboBox::from_id_salt("table-face")
                 .width(114.)
                 .selected_text(self.draft.face.label())
@@ -300,10 +305,10 @@ impl Editor {
         });
         ui.checkbox(
             &mut self.draft.hide_high,
-            "Masquer les octets au-delà de 127",
+            tr("Masquer les octets au-delà de 127"),
         );
         ui.horizontal(|ui| {
-            ui.label("Symbole de remplacement");
+            ui.label(tr("Symbole de remplacement"));
             ComboBox::from_id_salt("missing-char")
                 .width(48.)
                 .selected_text(self.draft.fallback.to_string())
@@ -332,10 +337,10 @@ impl Editor {
             ui.add(
                 TextEdit::singleline(&mut self.input)
                     .desired_width(125.)
-                    .hint_text("A ou U+0041")
+                    .hint_text(tr("A ou U+0041"))
                     .char_limit(14),
             );
-            if ui.button("Changer").clicked() {
+            if ui.button(tr("Changer")).clicked() {
                 match symbol(&self.input) {
                     Ok(c) => {
                         self.draft.symbols[self.index] = c;
@@ -346,18 +351,18 @@ impl Editor {
                 }
             }
         });
-        ui.label(small(
+        ui.label(small(tr(
             "Saisissez un caractère, son code Unicode ou sa valeur décimale suivie de ,d.",
-        ));
+        )));
         ui.separator();
         ui.checkbox(
             &mut self.library.show_recent,
-            "Afficher les tables récentes",
+            tr("Afficher les tables récentes"),
         );
         if ui
             .add_enabled(
                 self.original.is_some(),
-                Button::new("Supprimer du catalogue…"),
+                Button::new(tr("Supprimer du catalogue…")),
             )
             .clicked()
         {
@@ -382,7 +387,7 @@ impl Editor {
                 ui.set_width(748.);
                 ui.horizontal_wrapped(|ui| {
                     self.choose(ui);
-                    if ui.button("Exporter CSV…").clicked() {
+                    if ui.button(tr("Exporter CSV…")).clicked() {
                         export = Some(self.draft.csv());
                     }
                 });
@@ -400,27 +405,27 @@ impl Editor {
                 ui.separator();
                 if self.confirm_delete {
                     ui.horizontal_wrapped(|ui| {
-                        ui.label("Supprimer la table enregistrée du catalogue ?");
-                        if ui.button("Supprimer").clicked()
+                        ui.label(tr("Supprimer la table enregistrée du catalogue ?"));
+                        if ui.button(tr("Supprimer")).clicked()
                             && let Err(e) = self.delete(t)
                         {
                             self.error = e.to_string();
                         }
-                        if ui.button("Annuler").clicked() {
+                        if ui.button(tr("Annuler")).clicked() {
                             self.confirm_delete = false;
                         }
                     });
                 } else {
                     ui.horizontal_wrapped(|ui| {
-                        ui.label(small(format!("Grille de {}", t.title())));
-                        if ui.button("Rétablir ASCII").clicked() {
+                        ui.label(small(say!("Grille de {}" => "Grid for {}", t.title())));
+                        if ui.button(tr("Rétablir ASCII")).clicked() {
                             t.charset = None;
                             self.open = false;
                         }
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                             if ui
                                 .add(
-                                    Button::new("Enregistrer et appliquer")
+                                    Button::new(tr("Enregistrer et appliquer"))
                                         .fill(colors().selection),
                                 )
                                 .clicked()
@@ -428,7 +433,7 @@ impl Editor {
                             {
                                 self.error = e.to_string();
                             }
-                            if ui.button("Annuler").clicked() {
+                            if ui.button(tr("Annuler")).clicked() {
                                 self.open = false;
                             }
                         });

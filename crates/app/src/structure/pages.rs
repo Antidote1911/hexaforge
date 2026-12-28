@@ -1,4 +1,6 @@
 use super::*;
+use crate::interface::say;
+use crate::interface::tr;
 use crate::job::Job;
 use hexaforge_models::language::Page;
 use std::{collections::BTreeMap, io};
@@ -106,7 +108,7 @@ impl Loader {
     pub(super) fn request(&mut self, report: Arc<Report>, path: String, start: u64, size: usize) {
         if self.job.is_none() {
             self.job = Some(Job::named(
-                "Lecture d’une page du modèle",
+                tr("Lecture d’une page du modèle"),
                 move |progress| {
                     report
                         .load_page(&path, start, size as u64, progress)
@@ -133,14 +135,14 @@ impl Structure {
                     self.last_cursor = cursor;
                 }
                 Ok(_) => (),
-                Err(e) => *message = format!("Page non chargée — {e}"),
+                Err(e) => *message = say!("Page non chargée — {e}" => "Page not loaded — {e}"),
             }
         }
         if let Some(job) = &self.loader.job {
             ui.horizontal(|ui| {
                 ui.spinner();
-                ui.label(small("Lecture en cours"));
-                if ui.small_button("Annuler").clicked() {
+                ui.label(small(tr("Lecture en cours")));
+                if ui.small_button(tr("Annuler")).clicked() {
                     job.cancel();
                 }
             });
@@ -154,7 +156,7 @@ fn navigation(ui: &mut Ui, page: &Page, size: u64, at: Option<u64>) -> Option<u6
     let mut go = None;
     ui.spacing_mut().item_spacing.x = 3.;
     if !page.array {
-        if page.loaded.is_empty() && ui.button("Charger").clicked() {
+        if page.loaded.is_empty() && ui.button(tr("Charger")).clicked() {
             go = Some(0);
         }
         return go;
@@ -166,7 +168,7 @@ fn navigation(ui: &mut Ui, page: &Page, size: u64, at: Option<u64>) -> Option<u6
     let resized = !empty && page.loaded != (start..start.saturating_add(size).min(page.total));
     if ui
         .add_enabled(!empty && number > 1, Button::new("‹"))
-        .on_hover_text("Page précédente")
+        .on_hover_text(tr("Page précédente"))
         .clicked()
     {
         go = Some((number - 2) * size);
@@ -182,7 +184,7 @@ fn navigation(ui: &mut Ui, page: &Page, size: u64, at: Option<u64>) -> Option<u6
                 .char_limit(20)
                 .font(TextStyle::Monospace),
         )
-        .on_hover_text(format!("Saisir une page entre 1 et {pages}, puis Entrée"));
+        .on_hover_text(say!("Saisir une page entre 1 et {pages}, puis Entrée" => "Enter a page from 1 to {pages}, then press Enter"));
     if input.lost_focus() {
         if ui.input(|i| i.key_pressed(Key::Enter))
             && let Ok(n) = target.parse::<u64>()
@@ -198,12 +200,12 @@ fn navigation(ui: &mut Ui, page: &Page, size: u64, at: Option<u64>) -> Option<u6
     if ui
         .add_enabled(
             empty || number < pages,
-            Button::new(if empty { "Charger" } else { "›" }),
+            Button::new(if empty { tr("Charger") } else { "›" }),
         )
         .on_hover_text(if empty {
-            "Charger les premiers éléments"
+            tr("Charger les premiers éléments")
         } else {
-            "Page suivante"
+            tr("Page suivante")
         })
         .clicked()
     {
@@ -211,8 +213,8 @@ fn navigation(ui: &mut Ui, page: &Page, size: u64, at: Option<u64>) -> Option<u6
     }
     if resized
         && ui
-            .small_button("Actualiser")
-            .on_hover_text("Recharger avec la nouvelle taille de page")
+            .small_button(tr("Actualiser"))
+            .on_hover_text(tr("Recharger avec la nouvelle taille de page"))
             .clicked()
     {
         go = Some(start);
@@ -220,8 +222,8 @@ fn navigation(ui: &mut Ui, page: &Page, size: u64, at: Option<u64>) -> Option<u6
     if let Some(index) = at
         && !page.loaded.contains(&index)
         && ui
-            .small_button("Ici")
-            .on_hover_text(format!("Charger la page de l’élément [{index}] au curseur"))
+            .small_button(tr("Ici"))
+            .on_hover_text(say!("Charger la page de l’élément [{index}] au curseur" => "Load the page for item [{index}] at the cursor"))
             .clicked()
     {
         go = Some(index / size * size);

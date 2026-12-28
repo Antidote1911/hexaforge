@@ -1,6 +1,8 @@
 mod decompress;
 use super::*;
 use crate::language::{Section, Sections, VirtualFile};
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 use std::ops::Range;
 
 const LIMIT: u64 = 8 << 20;
@@ -21,7 +23,7 @@ pub(super) struct Memory {
 }
 
 fn invalid(line: usize) -> Error {
-    Error::new(line, "Section calculée inconnue ou supprimée")
+    Error::new(line, tr("Section calculée inconnue ou supprimée"))
 }
 
 impl Memory {
@@ -63,7 +65,7 @@ impl Memory {
     pub(super) fn slice(&self, id: u64, range: Range<u64>, line: usize) -> Result<Vec<u8>> {
         let data = &self.get(id, line)?.data;
         if range.start > range.end || range.end > data.len() as u64 {
-            return Err(Error::data(line, "Lecture hors de la section"));
+            return Err(Error::data(line, tr("Lecture hors de la section")));
         }
         Ok(data[range.start as usize..range.end as usize].to_vec())
     }
@@ -83,7 +85,7 @@ impl Memory {
         if n > LIMIT || self.copied > COPY_BUDGET {
             return Err(Error::new(
                 line,
-                "Copies limitées à 8 Mio par bloc et 64 Mio par analyse",
+                tr("Copies limitées à 8 Mio par bloc et 64 Mio par analyse"),
             ));
         }
         Ok(())
@@ -93,7 +95,7 @@ impl Memory {
         if id == 0 {
             return Err(Error::new(
                 line,
-                "La section principale est en lecture seule",
+                tr("La section principale est en lecture seule"),
             ));
         }
         let section = self
@@ -104,7 +106,7 @@ impl Memory {
         if !section.fields.is_empty() || self.output.files.values().any(|f| f.section == id) {
             return Err(Error::new(
                 line,
-                "Terminez les copies avant de placer des champs dans la section",
+                tr("Terminez les copies avant de placer des champs dans la section"),
             ));
         }
         Ok(section)
@@ -112,7 +114,7 @@ impl Memory {
 
     fn resize(&mut self, id: u64, size: u64, line: usize, budget: &mut Budget<'_>) -> Result<()> {
         if size > LIMIT {
-            return Err(Error::new(line, "Section limitée à 8 Mio"));
+            return Err(Error::new(line, tr("Section limitée à 8 Mio")));
         }
         let data = &mut self.writable(id, line)?.data;
         budget.charge(line, (size as usize).saturating_sub(data.len()))?;
@@ -130,7 +132,7 @@ impl Memory {
     ) -> Result<()> {
         let end = offset
             .checked_add(bytes.len() as u64)
-            .ok_or_else(|| Error::new(line, "Position hors limites"))?;
+            .ok_or_else(|| Error::new(line, tr("Position hors limites")))?;
         let size = self.writable(id, line)?.data.len() as u64;
         if end > size {
             self.resize(id, end, line, budget)?;
@@ -143,7 +145,7 @@ impl Memory {
         if self.output.files.len() >= 512 || !crate::language::valid_virtual_name(path) {
             return Err(Error::new(
                 line,
-                "Chemin virtuel non valide ou limite de fichiers atteinte",
+                tr("Chemin virtuel non valide ou limite de fichiers atteinte"),
             ));
         }
         let entries = &self.output.files;
@@ -158,7 +160,7 @@ impl Memory {
                 .next()
                 .is_some_and(|(key, _)| key.starts_with(&prefix))
         {
-            return Err(Error::new(line, "Chemin virtuel déjà occupé"));
+            return Err(Error::new(line, tr("Chemin virtuel déjà occupé")));
         }
         Ok(())
     }
@@ -209,7 +211,7 @@ impl Engine<'_, '_> {
                 }
                 path
             }
-            _ => return Err(Error::new(at.line, "Référence de champ attendue")),
+            _ => return Err(Error::new(at.line, tr("Référence de champ attendue"))),
         };
         let scoped = (!parent.is_empty()).then(|| format!("{parent}.{path}"));
         scoped
@@ -217,7 +219,12 @@ impl Engine<'_, '_> {
             .and_then(|p| self.memory.spans.get(p))
             .or_else(|| self.memory.spans.get(&path))
             .cloned()
-            .ok_or_else(|| Error::new(at.line, format!("Champ non disponible « {path} »")))
+            .ok_or_else(|| {
+                Error::new(
+                    at.line,
+                    say!("Champ non disponible « {path} »" => "Field unavailable “{path}”"),
+                )
+            })
     }
 
     pub(super) fn span_bytes(
@@ -247,7 +254,7 @@ impl Engine<'_, '_> {
         if at.section != 0 && name != "builtin::std::mem::get_section_size" {
             return Err(Error::new(
                 line,
-                "Opération de section indisponible pendant sa lecture",
+                tr("Opération de section indisponible pendant sa lecture"),
             ));
         }
         if let Some(codec) = name
@@ -265,7 +272,7 @@ impl Engine<'_, '_> {
                 {
                     return Err(Error::new(
                         line,
-                        "Nom de section non valide ou limite de 128 sections atteinte",
+                        tr("Nom de section non valide ou limite de 128 sections atteinte"),
                     ));
                 }
                 self.budget.charge(line, 256 + label.len())?;
@@ -307,7 +314,7 @@ impl Engine<'_, '_> {
                 loc.pos = loc
                     .lower
                     .checked_add(start)
-                    .ok_or_else(|| Error::new(line, "Adresse de section hors limites"))?;
+                    .ok_or_else(|| Error::new(line, tr("Adresse de section hors limites")))?;
                 let data = self.bytes(loc, n)?;
                 self.memory.write(id, offset, &data, line, self.budget)?;
             }
@@ -322,7 +329,7 @@ impl Engine<'_, '_> {
                 let (section, range) = self.span(arg, parent, at)?;
                 let n = range.end - range.start;
                 if n > LIMIT {
-                    return Err(Error::new(line, "Fichier virtuel limité à 8 Mio"));
+                    return Err(Error::new(line, tr("Fichier virtuel limité à 8 Mio")));
                 }
                 self.budget.charge(line, n as usize + path.len() + 128)?;
                 let data = self.span_bytes(section, range.clone(), line)?;
@@ -339,7 +346,7 @@ impl Engine<'_, '_> {
             _ => {
                 return Err(Error::new(
                     line,
-                    format!("Fonction ou arguments non pris en charge « {name} »"),
+                    say!("Fonction ou arguments non pris en charge « {name} »" => "Unsupported function or arguments “{name}”"),
                 ));
             }
         }

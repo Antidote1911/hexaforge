@@ -5,6 +5,8 @@ mod patches;
 mod tests;
 mod ui;
 use super::{Document, Manifest, Stage, disk, storage::View};
+use crate::interface::say;
+use crate::interface::tr;
 use std::{
     collections::BTreeMap,
     fs, io,
@@ -25,7 +27,7 @@ fn check(progress: Progress<'_>, n: u64, total: u64) -> io::Result<()> {
     } else {
         Err(io::Error::new(
             io::ErrorKind::Interrupted,
-            "Migration annulée",
+            tr("Migration annulée"),
         ))
     }
 }
@@ -53,27 +55,32 @@ impl Source {
         if let Some(issue) = &self.issue {
             return Err(issue.clone());
         }
-        let path = self.path.as_deref().ok_or("Chemin absent ou invalide")?;
+        let path = self
+            .path
+            .as_deref()
+            .ok_or(tr("Chemin absent ou invalide"))?;
         if !self.selected {
-            return Err("Copie non demandée".into());
+            return Err(tr("Copie non demandée").into());
         }
         let name = path
             .file_name()
             .and_then(|s| s.to_str())
-            .ok_or("Nom de fichier invalide")?;
+            .ok_or(tr("Nom de fichier invalide"))?;
         disk::checked_name(name).map_err(|e| e.to_string())?;
         let meta = path.symlink_metadata().map_err(|e| {
             let reason = match e.kind() {
                 io::ErrorKind::NotFound => "introuvable".to_owned(),
-                io::ErrorKind::PermissionDenied => "lecture interdite".to_owned(),
+                io::ErrorKind::PermissionDenied => tr("lecture interdite").to_owned(),
                 _ => e.to_string(),
             };
-            format!("Fichier inaccessible · {name} — {reason}")
+            say!("Fichier inaccessible · {name} — {reason}" => "File inaccessible · {name} — {reason}")
         })?;
         if !meta.is_file() {
-            return Err("Lien ou fichier spécial non repris".into());
+            return Err(tr("Lien ou fichier spécial non repris").into());
         }
-        let doc = Document::open(path).map_err(|e| format!("Lecture impossible · {name} — {e}"))?;
+        let doc = Document::open(path).map_err(
+            |e| say!("Lecture impossible · {name} — {e}" => "Unable to read · {name} — {e}"),
+        )?;
         Ok((doc, name))
     }
 
@@ -105,8 +112,8 @@ impl Source {
                     member.open = true;
                 }
                 report.copied += 1;
-                let mut summary = format!(
-                    "{name}    ·    {} octet{}    ·    base 0x{:X}",
+                let mut summary = say!(
+                    "{name}    ·    {} octet{}    ·    base 0x{:X}" => "{name}    ·    {} byte{}    ·    base 0x{:X}",
                     doc.len(),
                     if doc.len() > 1 { "s" } else { "" },
                     self.base
@@ -122,7 +129,7 @@ impl Source {
             }
             Err(mut issue) => {
                 if edits.is_some() {
-                    issue.push_str("\nCorrectifs non appliqués · aucune copie");
+                    issue.push_str(tr("\nCorrectifs non appliqués · aucune copie"));
                 }
                 (true, issue)
             }
@@ -136,8 +143,8 @@ impl Source {
         }
         report.lines.push((
             warning,
-            format!(
-                "{group}    ·    {summary}\nAnnexes conservées · {}",
+            say!(
+                "{group}    ·    {summary}\nAnnexes conservées · {}" => "{group}    ·    {summary}\nAttachments kept · {}",
                 self.assets.len()
             ),
         ));
@@ -164,9 +171,9 @@ impl Plan {
             })?;
         }
         let path = stage.path().join("migration.txt");
-        let mut text = String::from(
+        let mut text = String::from(tr(
             "Migration du projet ImHex\nLes correctifs concernent uniquement les copies locales. Les annexes sont conservées dans leur format original.\n",
-        );
+        ));
         for (_, line) in &report.lines {
             text.push_str(&format!("\n{line}\n"));
         }

@@ -42,7 +42,7 @@ pub(crate) fn run(startup: Startup, launch: Launch) -> eframe::Result {
         #[cfg(target_os = "linux")]
         event_loop_builder: startup.display_hook(),
         viewport: ViewportBuilder::default()
-            .with_title("Éditeur de sauvegardes — HexaForge")
+            .with_title(tr("Éditeur de sauvegardes — HexaForge"))
             .with_inner_size([942., 596.])
             .with_min_inner_size([640., 410.]),
         ..Default::default()
@@ -114,15 +114,15 @@ impl Editor {
                 Done::Open(session) => {
                     self.session = Some(session);
                     self.form = Default::default();
-                    "Sauvegarde ouverte"
+                    tr("Sauvegarde ouverte")
                 }
                 other => {
                     let saved = matches!(other, Done::Save(..));
                     self.session.as_mut().unwrap().commit(other)?;
                     if saved {
-                        "Sauvegarde enregistrée"
+                        tr("Sauvegarde enregistrée")
                     } else {
-                        "Modification validée en mémoire"
+                        tr("Modification validée en mémoire")
                     }
                 }
             };
@@ -224,9 +224,9 @@ impl Editor {
         }
         ui.add_space(8.);
         let button = if self.file.is_some() {
-            "Appliquer à cette sauvegarde"
+            tr("Appliquer à cette sauvegarde")
         } else {
-            "Choisir une sauvegarde…"
+            tr("Choisir une sauvegarde…")
         };
         if ui.button(tr(button)).clicked() {
             action = Some(Action::Open);

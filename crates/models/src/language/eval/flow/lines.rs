@@ -2,6 +2,8 @@
 //! decoder and tab stops as the editor, grouping all wrapped rows of a line.
 use super::*;
 use crate::language::string::Units;
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 use hexaforge_editor::{
     lines::{Index, Row},
     text::Decoder,
@@ -66,7 +68,12 @@ impl Engine<'_, '_> {
         parent: &str,
         at: Place,
     ) -> Result<i128> {
-        let invalid = || Error::new(at.line, format!("Arguments incorrects pour {name}"));
+        let invalid = || {
+            Error::new(
+                at.line,
+                say!("Arguments incorrects pour {name}" => "Invalid arguments for {name}"),
+            )
+        };
         let err = |e: std::io::Error| Error::new(at.line, e.to_string());
         match (name, args.len()) {
             ("TextGetNumLines", 0)
@@ -142,14 +149,14 @@ impl Engine<'_, '_> {
         at: Place,
     ) -> Result<()> {
         let [buffer, row, options @ ..] = args else {
-            return Err(Error::new(at.line, "Tampon et ligne attendus"));
+            return Err(Error::new(at.line, tr("Tampon et ligne attendus")));
         };
         let wide = name == "TextWriteLineW";
         let units = self.string_value(buffer, parent, at)?;
         if units.wide != wide {
             return Err(Error::new(
                 at.line,
-                "Largeur de caractère incompatible avec le tampon",
+                tr("Largeur de caractère incompatible avec le tampon"),
             ));
         }
         let line = self.calculate(row, parent, at)?;
@@ -159,19 +166,19 @@ impl Engine<'_, '_> {
             _ => {
                 return Err(Error::new(
                     at.line,
-                    "Un seul indicateur de fin de ligne attendu",
+                    tr("Un seul indicateur de fin de ligne attendu"),
                 ));
             }
         };
         let Some(idx) = self.line_index(at)? else {
             return Err(Error::new(
                 at.line,
-                "Une vue texte est nécessaire pour écrire une ligne",
+                tr("Une vue texte est nécessaire pour écrire une ligne"),
             ));
         };
         let err = |e: std::io::Error| Error::new(at.line, e.to_string());
         let Some((start, last)) = logical(&idx, line).map_err(err)? else {
-            return Err(Error::new(at.line, "Ligne de texte absente"));
+            return Err(Error::new(at.line, tr("Ligne de texte absente")));
         };
         let data = &units.data[..units.len()];
         let end = if include { last.end } else { last.content_end };
@@ -187,19 +194,19 @@ impl Engine<'_, '_> {
         if !valid {
             return Err(Error::new(
                 at.line,
-                "Fin de ligne absente ou incompatible avec includeLinefeeds",
+                tr("Fin de ligne absente ou incompatible avec includeLinefeeds"),
             ));
         }
         let bytes = if wide {
             let s = String::from_utf16(data)
-                .map_err(|_| Error::new(at.line, "Chaîne UTF-16 invalide"))?;
+                .map_err(|_| Error::new(at.line, tr("Chaîne UTF-16 invalide")))?;
             idx.layout.encoding.bytes(&s).map_err(err)?
         } else {
             use hexaforge_editor::text::Encoding::*;
             if matches!(idx.layout.encoding, Utf16Le | Utf16Be | Utf32Le | Utf32Be) {
                 return Err(Error::new(
                     at.line,
-                    "Utilisez TextWriteLineW avec cet encodage",
+                    tr("Utilisez TextWriteLineW avec cet encodage"),
                 ));
             }
             data.iter().map(|&v| v as u8).collect()
@@ -229,7 +236,7 @@ impl Engine<'_, '_> {
         };
         let end = if include { last.end } else { last.content_end };
         let limit = self.budget.limits.value_bytes.min(65536) / out.width();
-        let excess = || Error::new(at.line, "Ligne trop longue pour le tampon du modèle");
+        let excess = || Error::new(at.line, tr("Ligne trop longue pour le tampon du modèle"));
         if wide {
             let mut reader =
                 Decoder::new(&idx.source, start..end, idx.layout.encoding).map_err(err)?;

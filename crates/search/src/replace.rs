@@ -1,6 +1,7 @@
 //! Non-overlapping replacement plans are indexed in the original revision.
 //! No output is published until the complete replacement has been prepared.
 use crate::Matches;
+use hexaforge_core::language::tr;
 use hexaforge_core::{PositionMap, Snapshot, scratch::Cache};
 use std::{io, ops::Range, path::Path};
 
@@ -54,7 +55,7 @@ impl Substitutions {
         let first = plan.original(0);
         let end = plan.original(plan.count() - 1) + before;
         if end > len {
-            return Err(io::Error::other("Résultat hors du document"));
+            return Err(io::Error::other(tr("Résultat hors du document")));
         }
         plan.span = first..end;
         let removed = plan.count() * before;
@@ -62,7 +63,7 @@ impl Substitutions {
             .count()
             .checked_mul(after)
             .and_then(|n| (len - removed).checked_add(n))
-            .ok_or_else(|| io::Error::other("Taille finale hors limites"))?;
+            .ok_or_else(|| io::Error::other(tr("Taille finale hors limites")))?;
         plan.output_len = output - (len - (end - first));
         Ok(plan)
     }
@@ -96,9 +97,9 @@ impl Substitutions {
         mut progress: impl FnMut(u64, u64) -> bool,
     ) -> io::Result<Snapshot> {
         if self.span.end > source.len() || value.len() as u64 != self.after {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Substitution incompatible avec le document",
-            ));
+            )));
         }
         let mut check = |n| {
             if progress(n, self.count()) {
@@ -106,7 +107,7 @@ impl Substitutions {
             } else {
                 Err(io::Error::new(
                     io::ErrorKind::Interrupted,
-                    "Remplacement annulé",
+                    tr("Remplacement annulé"),
                 ))
             }
         };

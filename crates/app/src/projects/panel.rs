@@ -1,6 +1,7 @@
 use super::layout::{Drag, Sort};
 use super::{Command, Folder, Projects, Section, Session, storage};
 use crate::icons::Icon;
+use crate::interface::say;
 use crate::interface::tr;
 use crate::{
     Action, Tab,
@@ -117,7 +118,7 @@ impl Projects {
                 ui.close();
                 if let Some(path) = crate::locations::Legacy
                     .dialog()
-                    .add_filter("Ancien projet ImHex", &["hexproj"])
+                    .add_filter(tr("Ancien projet ImHex"), &["hexproj"])
                     .pick_file()
                 {
                     *out = Some(Command::Open(path));
@@ -133,25 +134,25 @@ impl Projects {
                     choice(
                         ui,
                         out,
-                        "Projet seul (.1pj)…",
+                        tr("Projet seul (.1pj)…"),
                         Command::Export010(Format::Project),
                     );
                     choice(
                         ui,
                         out,
-                        "Projet et espace lié (.1pj + .1wk)…",
+                        tr("Projet et espace lié (.1pj + .1wk)…"),
                         Command::Export010(Format::Linked),
                     );
                     choice(
                         ui,
                         out,
-                        "Onglets ouverts (.1wk)…",
+                        tr("Onglets ouverts (.1wk)…"),
                         Command::Export010(Format::Workspace),
                     );
                     ui.separator();
-                    ui.label(small(
+                    ui.label(small(tr(
                         "Copie dans de nouveaux fichiers. Les onglets sont réunis dans un groupe.",
-                    ));
+                    )));
                 },
             );
             choice(
@@ -205,7 +206,7 @@ impl Projects {
                     );
                 });
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if ui.small_button("×").on_hover_text("Masquer").clicked() {
+                if ui.small_button("×").on_hover_text(tr("Masquer")).clicked() {
                     self.visible = false;
                 }
                 ui.menu_button(tr("Projet"), |ui| {
@@ -224,17 +225,17 @@ impl Projects {
         if let Some(job) = &self.loading {
             ui.horizontal(|ui| {
                 ui.spinner();
-                ui.label(format!("Ouverture   {} %", job.percent()));
+                ui.label(say!("Ouverture   {} %" => "Opening   {} %", job.percent()));
                 if ui.small_button(tr("Annuler")).clicked() {
                     job.cancel();
                 }
             });
         }
         let Some(s) = &mut self.current else {
-            ui.label(small("Session temporaire"));
+            ui.label(small(tr("Session temporaire")));
             if self.explorer.section == Section::Project {
                 ui.horizontal_wrapped(|ui| {
-                    if ui.button("Créer…").clicked() {
+                    if ui.button(tr("Créer…")).clicked() {
                         *action = Some(Action::NewProject);
                     }
                     if ui.button(tr("Ouvrir…")).clicked() {
@@ -248,18 +249,18 @@ impl Projects {
         ui.add(Label::new(RichText::new(title).heading().color(colors().accent)).truncate())
             .on_hover_text(s.path.display().to_string());
         if let Some(e) = &s.error {
-            ui.colored_label(colors().warning, "Échec de l’enregistrement");
+            ui.colored_label(colors().warning, tr("Échec de l’enregistrement"));
             ui.add(Label::new(small(e)).truncate()).on_hover_text(e);
             ui.horizontal_wrapped(|ui| {
-                if ui.button("Réessayer").clicked() {
+                if ui.button(tr("Réessayer")).clicked() {
                     *cmd = Some(Command::Save);
                 }
-                if ui.button("Copie…").clicked() {
+                if ui.button(tr("Copie…")).clicked() {
                     *cmd = Some(Command::SaveAs);
                 }
             });
             if ui
-                .small_button("Fermer sans enregistrer le projet")
+                .small_button(tr("Fermer sans enregistrer le projet"))
                 .clicked()
             {
                 *cmd = Some(Command::Close(true));
@@ -268,17 +269,22 @@ impl Projects {
             ui.horizontal_wrapped(|ui| {
                 if s.writing.is_some() {
                     ui.spinner();
-                    ui.label(small("Enregistrement…"));
+                    ui.label(small(tr("Enregistrement…")));
                 } else if s.pending.is_some() {
-                    ui.label(small("Modifications en attente").color(colors().warning));
+                    ui.label(small(tr("Modifications en attente")).color(colors().warning));
                 } else if s.imported() {
-                    ui.label(small("Import 010 Editor · original préservé").color(colors().value));
+                    ui.label(
+                        small(tr("Import 010 Editor · original préservé")).color(colors().value),
+                    );
                 } else {
-                    ui.label(small("Enregistré").color(colors().value));
+                    ui.label(small(tr("Enregistré")).color(colors().value));
                 }
                 let missing = s.data.members.iter().filter(|m| m.issue.is_some()).count();
                 if missing > 0 {
-                    ui.label(small(format!("{missing} à vérifier")).color(colors().warning));
+                    ui.label(
+                        small(say!("{missing} à vérifier" => "{missing} to check"))
+                            .color(colors().warning),
+                    );
                 }
             });
         }
@@ -294,7 +300,7 @@ impl Projects {
                 {
                     *cmd = Some(Command::Save);
                 }
-                if ui.small_button("Fermer sans enregistrer").clicked() {
+                if ui.small_button(tr("Fermer sans enregistrer")).clicked() {
                     *cmd = Some(Command::Close(true));
                 }
             });
@@ -329,7 +335,7 @@ impl Projects {
                 }
                 if !folders.is_empty() {
                     ui.separator();
-                    ui.label(small("Dossiers synchronisés"));
+                    ui.label(small(tr("Dossiers synchronisés")));
                     for (i, d) in folders.iter().enumerate() {
                         ui.selectable_value(&mut next, Section::Sync(i), name(&d.path))
                             .on_hover_text(d.path.display().to_string());
@@ -359,7 +365,7 @@ impl Projects {
             None
         };
         if sync.is_none()
-            && ui.button("Choisir la racine…").clicked()
+            && ui.button(tr("Choisir la racine…")).clicked()
             && let Some(p) = crate::locations::Root.dialog().pick_folder()
         {
             self.explorer.root = Some(Folder::new(p));
@@ -386,9 +392,9 @@ impl Projects {
                 .hint_text("*.bin;*.dat"),
         );
         let recurse = ui
-            .checkbox(&mut folder.recursive, "Sous-dossiers")
+            .checkbox(&mut folder.recursive, tr("Sous-dossiers"))
             .changed();
-        let refresh = ui.button("Actualiser").clicked() || recurse || mask.lost_focus();
+        let refresh = ui.button(tr("Actualiser")).clicked() || recurse || mask.lost_focus();
         let folder = folder.clone();
         if before != folder {
             self.explorer.reset();
@@ -402,7 +408,9 @@ impl Projects {
             self.explorer.scan(folder);
         }
         if let Some(i) = sync
-            && ui.small_button("Retirer le dossier du projet").clicked()
+            && ui
+                .small_button(tr("Retirer le dossier du projet"))
+                .clicked()
             && let Some(s) = &mut self.current
         {
             s.data.folders.remove(i);
@@ -416,11 +424,14 @@ impl Projects {
             ui.colored_label(colors().warning, e);
         }
         if self.explorer.results.truncated {
-            ui.colored_label(colors().warning, "Résultats limités · affinez le filtre");
+            ui.colored_label(
+                colors().warning,
+                tr("Résultats limités · affinez le filtre"),
+            );
         }
         if self.explorer.results.skipped > 0 {
-            ui.label(small(format!(
-                "{} entrées inaccessibles",
+            ui.label(small(say!(
+                "{} entrées inaccessibles" => "Inaccessible entries: {}",
                 self.explorer.results.skipped
             )));
         }
@@ -440,7 +451,7 @@ impl Projects {
                     project_menu(ui, cmd, named);
                     ui.separator();
                     if s.data.folders.len() < storage::MAX_FOLDERS
-                        && ui.button("Dossier synchronisé…").clicked()
+                        && ui.button(tr("Dossier synchronisé…")).clicked()
                     {
                         ui.close();
                         if let Some(path) = crate::locations::Sync.dialog().pick_folder() {
@@ -451,10 +462,10 @@ impl Projects {
                         }
                     }
                     ui.separator();
-                    ui.label("Groupe virtuel");
+                    ui.label(tr("Groupe virtuel"));
                     ui.add(
                         TextEdit::singleline(&mut self.group)
-                            .hint_text("Nom du groupe")
+                            .hint_text(tr("Nom du groupe"))
                             .char_limit(100)
                             .desired_width(165.),
                     );
@@ -464,7 +475,7 @@ impl Projects {
                             !g.is_empty()
                                 && s.data.groups.len() < 512
                                 && !s.data.groups.contains(&g),
-                            Button::new("Créer le groupe"),
+                            Button::new(tr("Créer le groupe")),
                         )
                         .clicked()
                     {
@@ -474,7 +485,7 @@ impl Projects {
                         ui.close();
                     }
                 });
-            ui.menu_button("Organiser", |ui| {
+            ui.menu_button(tr("Organiser"), |ui| {
                 choice(ui, cmd, tr("Gérer les fichiers…"), Command::ManageFiles);
                 choice(
                     ui,
@@ -484,18 +495,18 @@ impl Projects {
                 );
                 ui.separator();
                 if ui
-                    .checkbox(&mut s.data.auto_save, "Enregistrement automatique")
+                    .checkbox(&mut s.data.auto_save, tr("Enregistrement automatique"))
                     .changed()
                 {
                     s.changed();
                 }
                 if s.imported() {
-                    ui.label(small(
+                    ui.label(small(tr(
                         "Ce choix s’appliquera à la copie. Le XML d’origine est conservé.",
-                    ));
+                    )));
                 }
                 if ui
-                    .checkbox(&mut s.data.relative, "Chemins relatifs dans le dossier")
+                    .checkbox(&mut s.data.relative, tr("Chemins relatifs dans le dossier"))
                     .changed()
                 {
                     s.changed();
@@ -504,7 +515,7 @@ impl Projects {
                 for g in &s.data.groups {
                     ui.horizontal(|ui| {
                         ui.label(g);
-                        if ui.small_button("Dissoudre").clicked() {
+                        if ui.small_button(tr("Dissoudre")).clicked() {
                             remove = Some(g.clone());
                         }
                     });
@@ -528,7 +539,7 @@ impl Projects {
         });
         if !s.data.detached.is_empty()
             && ui
-                .button(format!("Analyses détachées ({})…", s.data.detached.len()))
+                .button(say!("Analyses détachées ({})…" => "Detached analyses ({})…", s.data.detached.len()))
                 .clicked()
         {
             *cmd = Some(Command::Detached);
@@ -583,7 +594,7 @@ impl Projects {
         ui.add(
             TextEdit::singleline(&mut self.explorer.filter)
                 .desired_width(f32::INFINITY)
-                .hint_text("Filtrer par nom ou chemin…"),
+                .hint_text(tr("Filtrer par nom ou chemin…")),
         );
         let section = self.explorer.section;
         let prefs = &mut self.library.layout;
@@ -591,22 +602,24 @@ impl Projects {
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing.x = 2.;
             ui.spacing_mut().button_padding.x = 4.;
-            ui.selectable_value(sort, Sort::Name, "Nom");
+            ui.selectable_value(sort, Sort::Name, tr("Nom"));
             ui.selectable_value(sort, Sort::Modified, "Date")
-                .on_hover_text("Dernière modification, de la plus récente à la plus ancienne");
+                .on_hover_text(tr(
+                    "Dernière modification, de la plus récente à la plus ancienne",
+                ));
             ui.selectable_value(
                 sort,
                 Sort::Original,
                 if matches!(section, Section::Projects | Section::Recent) {
-                    "Accès"
+                    tr("Accès")
                 } else if section == Section::Project {
                     tr("Manuel")
                 } else {
-                    "Ordre"
+                    tr("Ordre")
                 },
             )
             .on_hover_text(section.original());
-            ui.toggle_value(&mut prefs.paths, "Chemins");
+            ui.toggle_value(&mut prefs.paths, tr("Chemins"));
         });
         let sort = *sort;
         let manual = sort == Sort::Original && section == Section::Project;
@@ -615,7 +628,7 @@ impl Projects {
         }
         let prefs = *prefs;
         if manual {
-            ui.label(small("Glisser sur une ligne reprend son groupe."));
+            ui.label(small(tr("Glisser sur une ligne reprend son groupe.")));
         }
         let mut rows = self.rows(tabs, active, files, books);
         let filter = self.explorer.filter.to_lowercase();
@@ -644,7 +657,7 @@ impl Projects {
             });
         }
         ui.separator();
-        ui.label(small(format!("{} élément(s)", rows.len())));
+        ui.label(small(say!("{} élément(s)" => "Items: {}", rows.len())));
         let mut remove = None;
         let mut movement = None;
         let height = if prefs.paths {
@@ -702,13 +715,18 @@ impl Projects {
                                 mapped: r.mapped,
                             };
                             let label = if self.library.favorites.contains(&file) {
-                                "Retirer des favoris"
+                                tr("Retirer des favoris")
                             } else {
-                                "Ajouter aux favoris"
+                                tr("Ajouter aux favoris")
                             };
                             choice(ui, &mut cmd, label, Command::Favorite(file.clone()));
                             if self.current.is_some() && member.is_none() {
-                                choice(ui, &mut cmd, "Ajouter au projet", Command::AddPath(file));
+                                choice(
+                                    ui,
+                                    &mut cmd,
+                                    tr("Ajouter au projet"),
+                                    Command::AddPath(file),
+                                );
                             }
                         }
                         if let Some(idx) = member
@@ -811,27 +829,32 @@ fn member_menu(
     remove: &mut Option<usize>,
 ) {
     let label = if s.data.members[i].issue.is_some() {
-        "Relocaliser…"
+        tr("Relocaliser…")
     } else {
-        "Remplacer la source…"
+        tr("Remplacer la source…")
     };
     choice(ui, cmd, label, Command::Replace(i));
     if s.data.members[i].view.is_some() {
-        choice(ui, cmd, "Détacher en gardant l’analyse", Command::Detach(i));
-        choice(ui, cmd, "Appliquer l’analyse à…", Command::ApplyView(i));
+        choice(
+            ui,
+            cmd,
+            tr("Détacher en gardant l’analyse"),
+            Command::Detach(i),
+        );
+        choice(ui, cmd, tr("Appliquer l’analyse à…"), Command::ApplyView(i));
     }
     choice(
         ui,
         cmd,
-        "Copier le fichier dans le projet…",
+        tr("Copier le fichier dans le projet…"),
         Command::CopySource(i),
     );
     if !s.data.groups.is_empty() {
-        ui.menu_button("Déplacer dans", |ui| {
+        ui.menu_button(tr("Déplacer dans"), |ui| {
             let mut changed = false;
             let group = &mut s.data.members[i].group;
             changed |= ui
-                .selectable_value(group, String::new(), "Racine")
+                .selectable_value(group, String::new(), tr("Racine"))
                 .changed();
             for g in &s.data.groups {
                 changed |= ui.selectable_value(group, g.clone(), g).changed();
@@ -842,7 +865,7 @@ fn member_menu(
             }
         });
     }
-    if ui.button("Retirer du projet").clicked() {
+    if ui.button(tr("Retirer du projet")).clicked() {
         *remove = Some(i);
         ui.close();
     }
@@ -976,7 +999,7 @@ impl Row {
                 ui.label(self.path.display().to_string());
                 if let Some(e) = &self.issue {
                     ui.colored_label(colors().warning, e);
-                    ui.label("Clic droit pour relocaliser la source");
+                    ui.label(tr("Clic droit pour relocaliser la source"));
                 }
             })
     }

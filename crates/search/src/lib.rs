@@ -24,6 +24,7 @@ impl From<u64> for Options {
     }
 }
 use hexaforge_core::Snapshot;
+use hexaforge_core::language::tr;
 pub use index::Matches;
 use index::PAGE;
 use memchr::memmem::Finder;
@@ -62,10 +63,12 @@ fn literal(
     mut progress: impl FnMut(u64, u64) -> bool,
 ) -> io::Result<Matches> {
     if needle.is_empty() || needle.len() as u64 > BLOCK {
-        return Err(io::Error::other("Saisissez un motif de 1 octet à 1 Mio"));
+        return Err(io::Error::other(tr(
+            "Saisissez un motif de 1 octet à 1 Mio",
+        )));
     }
     if range.start > range.end || range.end > source.len() {
-        return Err(io::Error::other("Zone de recherche invalide"));
+        return Err(io::Error::other(tr("Zone de recherche invalide")));
     }
     let find = Finder::new(needle);
     let shift = period(needle);
@@ -155,7 +158,7 @@ fn blocks(
             if !progress(done + (pos - run.start), total) {
                 return Err(io::Error::new(
                     io::ErrorKind::Interrupted,
-                    "Recherche annulée",
+                    tr("Recherche annulée"),
                 ));
             }
             // Every possible start belongs to just one block. The extra bytes
@@ -192,9 +195,9 @@ fn check(source: &Snapshot, range: &Range<u64>, width: usize, alignment: u64) ->
         || range.start > range.end
         || range.end > source.len()
     {
-        return Err(io::Error::other(
+        return Err(io::Error::other(tr(
             "Taille, alignement ou plage de recherche invalide",
-        ));
+        )));
     }
     Ok(())
 }
@@ -274,7 +277,7 @@ pub fn scan_masked(
     let alignment = options.alignment;
     check(source, &range, values.len(), alignment)?;
     if values.len() != masks.len() {
-        return Err(io::Error::other("Masque de longueur incorrecte"));
+        return Err(io::Error::other(tr("Masque de longueur incorrecte")));
     }
     if options.whole_word.is_none() && alignment == 1 && masks.iter().all(|&m| m == 255) {
         return literal(source, range, values, options.limit, progress);
@@ -336,7 +339,7 @@ pub fn different(
         .into_iter()
         .find(|r| r.contains(&start))
     else {
-        return Err(io::Error::other("Adresse non mappée"));
+        return Err(io::Error::other(tr("Adresse non mappée")));
     };
     let mut value = [0];
     source.read(start, &mut value)?;
@@ -351,7 +354,7 @@ pub fn different(
         if !progress(done, total) {
             return Err(io::Error::new(
                 io::ErrorKind::Interrupted,
-                "Déplacement annulé",
+                tr("Déplacement annulé"),
             ));
         }
         let n = (total - done).min(BLOCK);

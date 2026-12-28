@@ -1,4 +1,5 @@
 use super::*;
+use crate::interface::say;
 use crate::interface::tr;
 use crate::{Action, icons::Icon, shortcuts::Keys, theme::*, toolbar};
 use eframe::egui::*;
@@ -82,7 +83,7 @@ impl Views {
                     tr("Droite").into()
                 }
             }
-            _ => format!("Flottant {}", group - 1),
+            _ => say!("Flottant {}" => "Floating {}", group - 1),
         }
     }
     fn frame_start(&mut self) {
@@ -236,13 +237,13 @@ impl App {
                 ui.scope_builder(UiBuilder::new().max_rect(panel), |ui| {
                     ui.vertical_centered(|ui| {
                         ui.label(
-                            RichText::new("Document vide")
+                            RichText::new(tr("Document vide"))
                                 .size(20.)
                                 .color(colors().text),
                         );
                         ui.add_space(6.);
                         ui.label(
-                            RichText::new("Saisissez des octets ou déposez un fichier ici.")
+                            RichText::new(tr("Saisissez des octets ou déposez un fichier ici."))
                                 .color(colors().muted),
                         );
                         ui.add_space(13.);

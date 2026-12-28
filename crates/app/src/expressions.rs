@@ -1,3 +1,5 @@
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{Tab, documents::Completion, job::Job, theme::*, widgets::progress};
 use eframe::egui::*;
 use hexaforge_editor::{
@@ -44,7 +46,7 @@ impl Expressions {
     pub fn invalidate(&mut self, revision: u64) {
         if self.revision.is_some_and(|r| r != revision) {
             self.reset();
-            self.status = "Le document a changé. Relancez la recherche.".into();
+            self.status = tr("Le document a changé. Relancez la recherche.").into();
         }
     }
     fn reset(&mut self) {
@@ -93,9 +95,10 @@ impl Expressions {
         self.status.clear();
         self.revision = Some(doc.revision());
         self.previous_scope = self.scope.clone();
-        self.job = Some(Job::named("Recherche par expression", move |progress| {
-            request.scan(source, range, progress)
-        }));
+        self.job = Some(Job::named(
+            tr("Recherche par expression"),
+            move |progress| request.scan(source, range, progress),
+        ));
         self.plan = None;
         self.included.all(true);
         self.current = None;
@@ -121,24 +124,24 @@ impl Expressions {
             .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
             .show(|ui| {
                 ui.set_width(270.);
-                ui.checkbox(&mut self.request.ignore_case, "Ignorer la casse");
-                ui.checkbox(&mut self.request.multiline, "^ et $ à chaque ligne");
+                ui.checkbox(&mut self.request.ignore_case, tr("Ignorer la casse"));
+                ui.checkbox(&mut self.request.multiline, tr("^ et $ à chaque ligne"));
                 ui.checkbox(
                     &mut self.request.dot_all,
-                    "Le point accepte aussi les retours",
+                    tr("Le point accepte aussi les retours"),
                 );
                 ui.separator();
-                ui.strong("Modèle de remplacement");
+                ui.strong(tr("Modèle de remplacement"));
                 for (code, label) in [
-                    (r"$0", "Occurrence entière"),
-                    (r"$1  \1", "Capture numérotée"),
-                    (r"${nom}", "Capture nommée"),
-                    (r"\U…\E", "Majuscules"),
-                    (r"\L…\E", "Minuscules"),
-                    (r"\u  \l", "Une lettre"),
-                    (r"\n  \r  \t", "Retours, tabulation"),
-                    (r"\x00", "Valeur hexadécimale"),
-                    (r"$$", "Signe dollar"),
+                    (r"$0", tr("Occurrence entière")),
+                    (r"$1  \1", tr("Capture numérotée")),
+                    (tr(r"${nom}"), tr("Capture nommée")),
+                    (r"\U…\E", tr("Majuscules")),
+                    (r"\L…\E", tr("Minuscules")),
+                    (r"\u  \l", tr("Une lettre")),
+                    (r"\n  \r  \t", tr("Retours, tabulation")),
+                    (r"\x00", tr("Valeur hexadécimale")),
+                    (r"$$", tr("Signe dollar")),
                 ] {
                     ui.horizontal(|ui| {
                         ui.add_sized([78., 18.], Label::new(mono(code, colors().accent)));
@@ -159,7 +162,7 @@ pub fn show(ui: &mut Ui, t: &mut Tab, visible: &mut bool, message: &mut String) 
     let mut launch = false;
     ui.horizontal_wrapped(|ui| {
         ui.strong(if state.request.wildcards.is_some() {
-            "Motif"
+            tr("Motif")
         } else {
             "Expression"
         });
@@ -168,9 +171,9 @@ pub fn show(ui: &mut Ui, t: &mut Tab, visible: &mut bool, message: &mut String) 
                 .font(TextStyle::Monospace)
                 .desired_width(277.)
                 .hint_text(if state.request.wildcards.is_some() {
-                    r"Capteur * - ?"
+                    tr(r"Capteur * - ?")
                 } else {
-                    r"(?P<nom>\w+)=(\d+)"
+                    tr(r"(?P<nom>\w+)=(\d+)")
                 }),
         );
         if std::mem::take(&mut state.focus) {
@@ -180,11 +183,11 @@ pub fn show(ui: &mut Ui, t: &mut Tab, visible: &mut bool, message: &mut String) 
         crate::encodings::chooser(
             "expression-encoding",
             133.,
-            state.request.encoding.map_or("Octets", Encoding::name),
+            state.request.encoding.map_or(tr("Octets"), Encoding::name),
         )
         .show_ui(ui, |ui| {
             if ui
-                .selectable_value(&mut state.request.encoding, None, "Octets")
+                .selectable_value(&mut state.request.encoding, None, tr("Octets"))
                 .clicked()
             {
                 ui.close();
@@ -194,8 +197,10 @@ pub fn show(ui: &mut Ui, t: &mut Tab, visible: &mut bool, message: &mut String) 
             }
         });
         if ui
-            .add_enabled(selection.is_some(), Button::new("Depuis sélection"))
-            .on_hover_text("Utiliser littéralement les données sélectionnées comme motif")
+            .add_enabled(selection.is_some(), Button::new(tr("Depuis sélection")))
+            .on_hover_text(tr(
+                "Utiliser littéralement les données sélectionnées comme motif",
+            ))
             .clicked()
             && let Some(r) = selection.clone()
         {
@@ -208,16 +213,16 @@ pub fn show(ui: &mut Ui, t: &mut Tab, visible: &mut bool, message: &mut String) 
             }
         }
         let mut wild = state.request.wildcards.is_some();
-        if ui.toggle_value(&mut wild, "Jokers").changed() {
+        if ui.toggle_value(&mut wild, tr("Jokers")).changed() {
             if state.maximum == 0 {
                 state.maximum = 32;
             }
             state.request.wildcards = wild.then_some(state.maximum);
         }
         state.parameters(ui);
-        ui.toggle_value(&mut state.replace, "Remplacer");
+        ui.toggle_value(&mut state.replace, tr("Remplacer"));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            if ui.button("×").on_hover_text("Fermer").clicked() {
+            if ui.button("×").on_hover_text(tr("Fermer")).clicked() {
                 *visible = false;
                 state.job = None;
             }
@@ -225,15 +230,15 @@ pub fn show(ui: &mut Ui, t: &mut Tab, visible: &mut bool, message: &mut String) 
     });
     if state.request.wildcards.is_some() {
         ui.horizontal_wrapped(|ui| {
-            ui.label("Longueur maximale de *");
+            ui.label(tr("Longueur maximale de *"));
             ui.add(DragValue::new(&mut state.maximum).range(1..=4096));
             let unit = if state.request.encoding.is_some() {
-                "caractère"
+                tr("caractère")
             } else {
-                "octet"
+                tr("octet")
             };
-            ui.label(small(format!(
-                r"? pour un {unit} · * pour zéro à {} · \? et \* pour les signes littéraux",
+            ui.label(small(say!(
+                "? pour un {unit} · * pour zéro à {} · \\? et \\* pour les signes littéraux" => "? for one {unit} · * for zero to {} · \\? and \\* for literal characters",
                 state.maximum
             )));
             state.request.wildcards = Some(state.maximum);
@@ -241,15 +246,15 @@ pub fn show(ui: &mut Ui, t: &mut Tab, visible: &mut bool, message: &mut String) 
     }
     if state.replace {
         ui.horizontal_wrapped(|ui| {
-            ui.label("Remplacer par");
+            ui.label(tr("Remplacer par"));
             let input = ui.add(
                 TextEdit::singleline(&mut state.replacement)
                     .font(TextStyle::Monospace)
                     .desired_width(342.)
-                    .hint_text("Vide pour supprimer"),
+                    .hint_text(tr("Vide pour supprimer")),
             );
             launch |= input.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
-            ui.label(small(r"$1   ${nom}   \U…\E   \L…\E"));
+            ui.label(small(tr(r"$1   ${nom}   \U…\E   \L…\E")));
         });
     }
     state.request.replace = state.replace.then(|| state.replacement.clone());
@@ -260,7 +265,7 @@ pub fn show(ui: &mut Ui, t: &mut Tab, visible: &mut bool, message: &mut String) 
         if ui
             .add_enabled(
                 within || selection.is_some(),
-                Checkbox::new(&mut within, "Dans la sélection"),
+                Checkbox::new(&mut within, tr("Dans la sélection")),
             )
             .changed()
         {
@@ -283,9 +288,9 @@ pub fn show(ui: &mut Ui, t: &mut Tab, visible: &mut bool, message: &mut String) 
             launch |= ui
                 .add(
                     Button::new(if state.replace {
-                        "Prévisualiser"
+                        tr("Prévisualiser")
                     } else {
-                        "Rechercher"
+                        tr("Rechercher")
                     })
                     .fill(colors().selection),
                 )
@@ -295,9 +300,12 @@ pub fn show(ui: &mut Ui, t: &mut Tab, visible: &mut bool, message: &mut String) 
             let outdated = p.request != state.request || state.previous_scope != state.scope;
             let n = p.hits.len();
             if p.limited {
-                ui.colored_label(colors().warning, format!("Aperçu limité à {n} résultats"));
+                ui.colored_label(
+                    colors().warning,
+                    say!("Aperçu limité à {n} résultats" => "Preview limited to {n} results"),
+                );
             } else if n == 0 {
-                ui.label(small("Aucun résultat"));
+                ui.label(small(tr("Aucun résultat")));
             } else {
                 ui.colored_label(
                     colors().value,
@@ -314,15 +322,15 @@ pub fn show(ui: &mut Ui, t: &mut Tab, visible: &mut bool, message: &mut String) 
                         Some(p.request.encoding.unwrap_or(t.text.encoding)),
                     );
                 }
-                if ui.button("Précédent").clicked() {
+                if ui.button(tr("Précédent")).clicked() {
                     step = Some(true);
                 }
-                if ui.button("Suivant").clicked() {
+                if ui.button(tr("Suivant")).clicked() {
                     step = Some(false);
                 }
             }
             if outdated {
-                ui.colored_label(colors().warning, "Relancer pour actualiser");
+                ui.colored_label(colors().warning, tr("Relancer pour actualiser"));
             } else if state.replace && n > 0 {
                 let editable = t.doc.capabilities().editable() && t.save.is_none();
                 if ui
@@ -331,7 +339,7 @@ pub fn show(ui: &mut Ui, t: &mut Tab, visible: &mut bool, message: &mut String) 
                             && state
                                 .current
                                 .is_some_and(|i| state.included.contains(i as u64)),
-                        Button::new("Remplacer"),
+                        Button::new(tr("Remplacer")),
                     )
                     .clicked()
                 {
@@ -342,9 +350,9 @@ pub fn show(ui: &mut Ui, t: &mut Tab, visible: &mut bool, message: &mut String) 
                     .add_enabled(
                         editable && !p.limited && k > 0,
                         Button::new(if k == n as u64 {
-                            "Tout remplacer"
+                            tr("Tout remplacer")
                         } else {
-                            "Remplacer les lignes cochées"
+                            tr("Remplacer les lignes cochées")
                         }),
                     )
                     .clicked()
@@ -365,7 +373,7 @@ pub fn show(ui: &mut Ui, t: &mut Tab, visible: &mut bool, message: &mut String) 
     }
     let Some(plan) = &state.plan else {
         if state.job.is_none() && state.status.is_empty() {
-            ui.label(small("Octets pour les données binaires, encodage pour le texte. Plage continue de 64 Mio maximum."));
+            ui.label(small(tr("Octets pour les données binaires, encodage pour le texte. Plage continue de 64 Mio maximum.")));
         }
         return;
     };
@@ -373,7 +381,7 @@ pub fn show(ui: &mut Ui, t: &mut Tab, visible: &mut bool, message: &mut String) 
         let plan = plan.clone();
         let choice = state.included.clone();
         t.save = Some(Job::blocking(
-            "Remplacement par expression",
+            tr("Remplacement par expression"),
             move |progress| {
                 plan.prepare_where(which, |i| choice.contains(i as u64), progress)
                     .map(Completion::Expression)
@@ -396,11 +404,15 @@ pub fn show(ui: &mut Ui, t: &mut Tab, visible: &mut bool, message: &mut String) 
         if replace {
             ui.add_space(24.);
         }
-        for (size, title) in [(154., "ADRESSE"), (65., "OCTETS"), (width, "OCCURRENCE")] {
+        for (size, title) in [
+            (154., tr("ADRESSE")),
+            (65., tr("OCTETS")),
+            (width, "OCCURRENCE"),
+        ] {
             ui.add_sized([size, 16.], Label::new(small(title)));
         }
         if replace {
-            ui.add_sized([width, 16.], Label::new(small("REMPLACEMENT")));
+            ui.add_sized([width, 16.], Label::new(small(tr("REMPLACEMENT"))));
         }
     });
     let mut scroll = ScrollArea::both().id_salt("expr-rows").auto_shrink(false);
@@ -472,7 +484,7 @@ pub fn show(ui: &mut Ui, t: &mut Tab, visible: &mut bool, message: &mut String) 
     }
     if let Some(i) = select {
         state.jump(&mut t.cursor, i);
-        t.reason = Some("Expression régulière");
+        t.reason = Some(tr("Expression régulière"));
     }
 }
 pub fn commit(t: &mut Tab, prepared: Prepared) -> io::Result<()> {
@@ -481,9 +493,9 @@ pub fn commit(t: &mut Tab, prepared: Prepared) -> io::Result<()> {
     t.invalidate();
     t.expressions.reset();
     t.expressions.status = if n == 1 {
-        "Une occurrence remplacée".into()
+        tr("Une occurrence remplacée").into()
     } else {
-        format!("{n} occurrences remplacées")
+        say!("{n} occurrences remplacées" => "{n} matches replaced")
     };
     Ok(())
 }

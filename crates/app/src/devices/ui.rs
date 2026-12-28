@@ -1,4 +1,5 @@
 use super::*;
+use crate::interface::tr;
 use crate::{
     locations, secondary,
     theme::{colors, mono, small},
@@ -59,7 +60,7 @@ fn physical(ui: &mut Ui, d: &Device) {
             info(ui, name, n);
         }
     }
-    info(ui, "Accès", tr(d.access.label()));
+    info(ui, tr("Accès"), tr(d.access.label()));
     if d.ro {
         info(ui, "Support", tr("Lecture seule"));
     }

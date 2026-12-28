@@ -32,7 +32,7 @@ fn candidates(
         if row.is_multiple_of(32) && !progress(row as u64, data.rows.len() as u64) {
             return Err(io::Error::new(
                 io::ErrorKind::Interrupted,
-                "Recherche interrompue",
+                tr("Recherche interrompue"),
             ));
         }
         let release = &item.entry.releases[0];

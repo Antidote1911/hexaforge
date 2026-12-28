@@ -1,4 +1,5 @@
 use super::*;
+use hexaforge_core::language::tr;
 use hexaforge_editor::text::{Decoder, Encoding};
 
 const ASCII: u8 = 0;
@@ -61,7 +62,7 @@ impl Engine<'_, '_> {
         parent: &str,
         at: Place,
     ) -> Result<Arc<[Hit]>> {
-        let bad = || Error::new(at.line, "Arguments incorrects pour FindStrings");
+        let bad = || Error::new(at.line, tr("Arguments incorrects pour FindStrings"));
         if !(3..=7).contains(&args.len()) {
             return Err(bad());
         }

@@ -1,4 +1,6 @@
 use super::*;
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{
     job::Job,
     transfer::{self, code::Language, format::Format},
@@ -48,8 +50,8 @@ fn infer(source: &Path) -> io::Result<&'static str> {
         "bits" => "binary",
         "utf8" => "utf8",
         _ => {
-            return Err(io::Error::other(format!(
-                "Format indéterminé pour {} · précisez --import FORMAT FICHIER",
+            return Err(io::Error::other(say!(
+                "Format indéterminé pour {} · précisez --import FORMAT FICHIER" => "Unable to determine the format of {} · specify --import FORMAT FILE",
                 source.display()
             )));
         }
@@ -68,9 +70,9 @@ impl Args {
             || name.len() > 1024
             || name.chars().any(char::is_control)
         {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "--drive exige un identifiant de support, sans --records",
-            ));
+            )));
         }
         self.requests.push_back(Request::Drive {
             drive: name.to_owned(),
@@ -86,7 +88,7 @@ impl Args {
         location: Location,
     ) -> io::Result<()> {
         if name.is_empty() {
-            return Err(io::Error::other("Fichier à importer attendu"));
+            return Err(io::Error::other(tr("Fichier à importer attendu")));
         }
         let source = std::env::current_dir()?.join(name);
         let kind = if kind == "auto" {
@@ -112,8 +114,8 @@ impl Args {
             "c" => Format::Code(Language::C),
             "java" => Format::Code(Language::Java),
             _ => {
-                return Err(io::Error::other(format!(
-                    "Format d’import inconnu « {kind} »"
+                return Err(io::Error::other(say!(
+                    "Format d’import inconnu « {kind} »" => "Unknown import format “{kind}”"
                 )));
             }
         };
@@ -127,15 +129,15 @@ impl Args {
 }
 
 pub(super) fn drive(name: String) -> Job<Imported> {
-    Job::named("Ouverture du support", move |progress| {
+    Job::named(tr("Ouverture du support"), move |progress| {
         let pair = crate::devices::read_named(&name, progress)?;
         Ok(Imported::Drive(Box::new(pair)))
     })
 }
 
 pub(super) fn start(source: PathBuf, format: Format) -> Job<Imported> {
-    Job::named("Import de texte", move |progress| {
-        let canceled = || io::Error::new(io::ErrorKind::Interrupted, "Import annulé");
+    Job::named(tr("Import de texte"), move |progress| {
+        let canceled = || io::Error::new(io::ErrorKind::Interrupted, tr("Import annulé"));
         if !progress(0, 2) {
             return Err(canceled());
         }

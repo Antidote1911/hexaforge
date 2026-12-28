@@ -67,7 +67,7 @@ struct Rules(BTreeMap<String, Rule>);
 impl Rules {
     fn validate(&self) -> io::Result<()> {
         if self.0.len() > MAX_RULES {
-            return Err(invalid("Trop de règles de lancement"));
+            return Err(invalid(tr("Trop de règles de lancement")));
         }
         let mut shortcuts = BTreeSet::new();
         let mut hooks = 0;
@@ -82,29 +82,29 @@ impl Rules {
                 || r.sha256.len() != 64
                 || !r.sha256.bytes().all(|b| b.is_ascii_hexdigit())
             {
-                return Err(invalid("Règle ou raccourci de lancement incorrect"));
+                return Err(invalid(tr("Règle ou raccourci de lancement incorrect")));
             }
             if !r.shortcut.is_empty() && !shortcuts.insert(&r.shortcut) {
-                return Err(invalid("Raccourci déjà attribué à une autre ressource"));
+                return Err(invalid(tr("Raccourci déjà attribué à une autre ressource")));
             }
             if r.opening != Opening::Never
                 && !r.masks.split([',', ';']).any(|s| !s.trim().is_empty())
             {
-                return Err(invalid(
+                return Err(invalid(tr(
                     "Indiquez les noms de fichiers concernés, par exemple *.bmp",
-                ));
+                )));
             }
             if (r.startup || r.shutdown) && item.kind != Kind::Script {
-                return Err(invalid(
+                return Err(invalid(tr(
                     "Seuls les scripts peuvent démarrer ou terminer avec l’application",
-                ));
+                )));
             }
             if r.schedules() {
                 hooks += 1;
             }
         }
         if hooks > MAX_HOOKS {
-            return Err(invalid("Limite de 16 règles automatiques actives"));
+            return Err(invalid(tr("Limite de 16 règles automatiques actives")));
         }
         Ok(())
     }
@@ -129,9 +129,9 @@ impl Rules {
         let mut next = self.clone();
         if let Some(rule) = change {
             if keys.assigned(&rule.shortcut) {
-                return Err(invalid(
+                return Err(invalid(tr(
                     "Raccourci déjà attribué à une commande de l’éditeur",
-                ));
+                )));
             }
             next.0.insert(name.into(), rule);
         } else {
@@ -148,13 +148,13 @@ fn checked(profile: &Path, item: &Key, sha: &str) -> io::Result<Vec<u8>> {
     item.check()?;
     let path = profile.join(item.relative());
     if !path.parent().unwrap().symlink_metadata()?.is_dir() {
-        return Err(invalid("Dossier d’installation incorrect"));
+        return Err(invalid(tr("Dossier d’installation incorrect")));
     }
     let bytes = read_file(&path, item.kind.limit())?;
     if digest(&bytes, Algorithm::Sha256)? != sha {
-        return Err(invalid(
+        return Err(invalid(tr(
             "Source modifiée · vérifiez le contenu puis enregistrez à nouveau la règle",
-        ));
+        )));
     }
     Ok(bytes)
 }
@@ -221,7 +221,7 @@ impl Install {
             .and_then(|s| s.to_str())
             .unwrap_or_default())?;
         let bytes = read_file(&path, key.kind.limit())?;
-        std::str::from_utf8(&bytes).map_err(|_| invalid("Source UTF-8 attendue"))?;
+        std::str::from_utf8(&bytes).map_err(|_| invalid(tr("Source UTF-8 attendue")))?;
         let release = Release {
             info: Info {
                 version: "locale".into(),

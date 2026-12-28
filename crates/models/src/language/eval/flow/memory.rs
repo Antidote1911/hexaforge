@@ -1,5 +1,7 @@
 //! Pattern operations read only the model's frozen range or computed sections.
 use super::*;
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 
 const MEM: &str = "builtin::std::mem::";
 const STR: &str = "builtin::std::string::";
@@ -29,7 +31,7 @@ pub(super) fn recognizes(name: &str) -> bool {
 }
 
 fn bad(line: usize) -> Error {
-    Error::data(line, "Lecture hors de la plage de la section")
+    Error::data(line, tr("Lecture hors de la plage de la section"))
 }
 
 fn integer(data: &[u8], big: bool) -> u128 {
@@ -73,8 +75,8 @@ impl Engine<'_, '_> {
         match self.pattern_value(expr, parent, at)? {
             EnvValue::Text(s) => Ok(s),
             EnvValue::Bytes(b) => String::from_utf8(b.to_vec())
-                .map_err(|_| Error::data(at.line, "Texte UTF-8 invalide")),
-            _ => Err(Error::new(at.line, "Texte attendu")),
+                .map_err(|_| Error::data(at.line, tr("Texte UTF-8 invalide"))),
+            _ => Err(Error::new(at.line, tr("Texte attendu"))),
         }
     }
 
@@ -93,10 +95,11 @@ impl Engine<'_, '_> {
                 let section = self.pattern_section(args.get(2), parent, at)?;
                 let place = self.address_in(section, address, at)?;
                 if size > LIMIT as u64 {
-                    return Err(Error::new(line, "Lecture de texte limitée à 64 Kio"));
+                    return Err(Error::new(line, tr("Lecture de texte limitée à 64 Kio")));
                 }
                 let bytes = self.bytes(place, size)?;
-                String::from_utf8(bytes).map_err(|_| Error::data(line, "Texte UTF-8 invalide"))?
+                String::from_utf8(bytes)
+                    .map_err(|_| Error::data(line, tr("Texte UTF-8 invalide")))?
             }
             (SUBSTR, [value, start, len]) => {
                 let s = self.pattern_value(value, parent, at)?;
@@ -109,18 +112,21 @@ impl Engine<'_, '_> {
                     return Ok(EnvValue::Bytes(slice.into()));
                 }
                 let EnvValue::Text(s) = s else {
-                    return Err(Error::new(line, "Chaîne attendue"));
+                    return Err(Error::new(line, tr("Chaîne attendue")));
                 };
                 s.get(off..end)
                     .ok_or_else(|| {
-                        Error::data(line, "Sous-chaîne hors limites ou caractère UTF-8 coupé")
+                        Error::data(
+                            line,
+                            tr("Sous-chaîne hors limites ou caractère UTF-8 coupé"),
+                        )
                     })?
                     .to_owned()
             }
             _ => {
                 return Err(Error::new(
                     line,
-                    format!("Arguments incorrects pour {name}"),
+                    say!("Arguments incorrects pour {name}" => "Invalid arguments for {name}"),
                 ));
             }
         };
@@ -153,7 +159,12 @@ impl Engine<'_, '_> {
             .strip_prefix(MEM)
             .or_else(|| name.strip_prefix(STR))
             .unwrap_or(name);
-        let invalid = || Error::new(line, format!("Arguments incorrects pour {name}"));
+        let invalid = || {
+            Error::new(
+                line,
+                say!("Arguments incorrects pour {name}" => "Invalid arguments for {name}"),
+            )
+        };
         let n = match (op, args) {
             ("size" | "base_address", _) if args.len() <= 1 => {
                 let id = self.pattern_section(args.first(), parent, at)?;
@@ -240,7 +251,7 @@ impl Engine<'_, '_> {
                 let index = self.calculate(index, parent, at)?;
                 let len = text.len() as i128;
                 if index.unsigned_abs() >= len as u128 {
-                    return Err(Error::data(line, "Indice de chaîne hors limites"));
+                    return Err(Error::data(line, tr("Indice de chaîne hors limites")));
                 }
                 let i = if index < 0 { len + index } else { index };
                 text[i as usize].into()
@@ -275,7 +286,7 @@ impl Engine<'_, '_> {
             return Ok(-1);
         }
         if needle.len() > LIMIT {
-            return Err(Error::new(at.line, "Motif limité à 64 Kio"));
+            return Err(Error::new(at.line, tr("Motif limité à 64 Kio")));
         }
         // Streaming KMP keeps overlapping matches, even across a block boundary.
         self.budget

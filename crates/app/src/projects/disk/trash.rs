@@ -1,4 +1,5 @@
 use super::*;
+use crate::interface::tr;
 use std::io::Write;
 
 #[derive(Clone, PartialEq, Eq)]
@@ -20,7 +21,7 @@ impl Root {
         }
         let m = fs::symlink_metadata(&bin)?;
         if !m.is_dir() || bin.canonicalize()? != bin {
-            return Err(io::Error::other("Corbeille inaccessible ou symbolique"));
+            return Err(io::Error::other(tr("Corbeille inaccessible ou symbolique")));
         }
         Ok(bin)
     }
@@ -61,7 +62,7 @@ impl Root {
         let mut slots = vec![];
         for (i, entry) in fs::read_dir(bin)?.enumerate() {
             if i >= MAX_ENTRIES {
-                return Err(io::Error::other("Trop d’entrées dans la corbeille"));
+                return Err(io::Error::other(tr("Trop d’entrées dans la corbeille")));
             }
             check(progress, 0, 1)?;
             let entry = entry?;
@@ -105,9 +106,9 @@ impl Root {
     pub(super) fn restore(&self, ticket: &Ticket) -> io::Result<()> {
         self.destination(&ticket.to)?;
         if self.last(&mut |_, _| true)?.as_ref() != Some(ticket) {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "La corbeille a changé · actualisez le dossier",
-            ));
+            )));
         }
         let slot = ticket.saved.path.parent().unwrap();
         move_new(&ticket.saved.path, &ticket.to)?;

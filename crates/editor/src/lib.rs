@@ -10,6 +10,8 @@ pub mod sort;
 pub mod symbols;
 pub mod text;
 use hexaforge_core::Document;
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 use std::{io, ops::Range};
 
 /// Caret positions may include EOF. The active end and anchor are byte indices,
@@ -79,7 +81,7 @@ impl Cursor {
         let start = self.selection(doc.len()).map_or(self.pos, |r| r.start);
         let after = start
             .checked_add(data.len())
-            .ok_or_else(|| io::Error::other("Adresse trop grande"))?;
+            .ok_or_else(|| io::Error::other(tr("Adresse trop grande")))?;
         let dest = self.selection(doc.len()).unwrap_or_else(|| {
             start..if self.insert {
                 start
@@ -104,22 +106,24 @@ impl Cursor {
         width: usize,
     ) -> io::Result<()> {
         if !matches!((radix, width), (2, 8) | (8, 3) | (10, 3)) {
-            return Err(io::Error::other("Format de cellule invalide"));
+            return Err(io::Error::other(tr("Format de cellule invalide")));
         }
         if !doc.capabilities().editable() {
-            return Err(io::Error::other("Document en lecture seule"));
+            return Err(io::Error::other(tr("Document en lecture seule")));
         }
         let mut digits = self.digits.clone();
         let mut bytes = Vec::new();
         for ch in text.chars().filter(|ch| !ch.is_whitespace()) {
             if !ch.is_digit(radix) {
-                return Err(io::Error::other(format!("Chiffre attendu en base {radix}")));
+                return Err(io::Error::other(
+                    say!("Chiffre attendu en base {radix}" => "Expected a base-{radix} digit"),
+                ));
             }
             digits.push(ch);
             if digits.len() == width {
                 bytes.push(
                     u8::from_str_radix(&digits, radix)
-                        .map_err(|_| io::Error::other("Valeur supérieure à un octet"))?,
+                        .map_err(|_| io::Error::other(tr("Valeur supérieure à un octet")))?,
                 );
                 digits.clear();
             }
@@ -133,14 +137,14 @@ impl Cursor {
             return self.write(doc, text.as_bytes().to_vec(), "Saisie de texte");
         }
         if !doc.capabilities().editable() {
-            return Err(io::Error::other("Document en lecture seule"));
+            return Err(io::Error::other(tr("Document en lecture seule")));
         }
         let mut bytes = Vec::new();
         let mut high = self.high;
         for c in text.chars().filter(|c| !c.is_whitespace()) {
             let digit = c
                 .to_digit(16)
-                .ok_or_else(|| io::Error::other("Chiffre hexadécimal attendu"))?
+                .ok_or_else(|| io::Error::other(tr("Chiffre hexadécimal attendu")))?
                 as u8;
             if let Some(h) = high.take() {
                 bytes.push(h << 4 | digit);
@@ -182,9 +186,9 @@ pub fn parse_bytes(input: &str) -> io::Result<Vec<u8>> {
         || !digits.len().is_multiple_of(2)
         || !digits.iter().all(u8::is_ascii_hexdigit)
     {
-        return Err(io::Error::other(
+        return Err(io::Error::other(tr(
             "Attendu des paires hexadécimales, par exemple DE AD BE EF",
-        ));
+        )));
     }
     Ok(digits
         .as_chunks::<2>()
@@ -219,7 +223,7 @@ pub fn number(input: &str) -> io::Result<u64> {
         (10, s.as_str())
     };
     u64::from_str_radix(digits, radix)
-        .map_err(|_| io::Error::other("Nombre attendu en base 2, 8, 10 ou 16"))
+        .map_err(|_| io::Error::other(tr("Nombre attendu en base 2, 8, 10 ou 16")))
 }
 
 /// Normalize offsets without ever converting an absolute address to a float.
@@ -236,7 +240,7 @@ pub fn address(input: &str, current: u64, len: u64) -> io::Result<u64> {
     };
     value
         .filter(|v| *v <= len)
-        .ok_or_else(|| io::Error::other("Adresse hors du document"))
+        .ok_or_else(|| io::Error::other(tr("Adresse hors du document")))
 }
 
 #[cfg(test)]

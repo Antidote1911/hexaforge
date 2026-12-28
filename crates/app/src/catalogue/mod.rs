@@ -14,6 +14,8 @@ mod tests;
 mod ui;
 mod watch;
 
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{config, job::Job};
 use hexaforge_core::{
     Snapshot,
@@ -59,7 +61,7 @@ impl Kind {
             Self::Script => "Scripts",
             Self::Library => "Bibliothèques",
             Self::Encoding => "Encodages",
-            Self::Node => "Nœuds",
+            Self::Node => tr("Nœuds"),
             Self::Theme => "Thèmes",
             Self::Constants => "Constantes",
             Self::Disassembler => "Désassembleurs",
@@ -116,7 +118,7 @@ impl Key {
         let name = &self.filename;
         let (stem, ext) = name
             .rsplit_once('.')
-            .ok_or_else(|| invalid("Extension absente"))?;
+            .ok_or_else(|| invalid(tr("Extension absente")))?;
         let prefix = stem
             .split('.')
             .next()
@@ -136,8 +138,8 @@ impl Key {
             })
             || !self.kind.accepts(&ext.to_ascii_lowercase())
         {
-            return Err(invalid(format!(
-                "Nom de ressource ou extension incorrecte · {name}"
+            return Err(invalid(say!(
+                "Nom de ressource ou extension incorrecte · {name}" => "Invalid resource name or extension · {name}"
             )));
         }
         Ok(())
@@ -196,8 +198,8 @@ struct Entry {
 fn read_file(path: &Path, max: u64) -> io::Result<Vec<u8>> {
     let meta = path.symlink_metadata()?;
     if !meta.is_file() || meta.len() > max {
-        return Err(invalid(format!(
-            "Fichier ordinaire requis, limité à {} Kio · {}",
+        return Err(invalid(say!(
+            "Fichier ordinaire requis, limité à {} Kio · {}" => "Expected a regular file, up to {} KiB · {}",
             max / 1024,
             path.display()
         )));
@@ -208,7 +210,7 @@ fn read_limited(input: impl Read, max: u64) -> io::Result<Vec<u8>> {
     let mut bytes = vec![];
     input.take(max + 1).read_to_end(&mut bytes)?;
     if bytes.is_empty() || bytes.len() as u64 > max {
-        return Err(invalid("Ressource vide ou trop volumineuse"));
+        return Err(invalid(tr("Ressource vide ou trop volumineuse")));
     }
     Ok(bytes)
 }
@@ -254,7 +256,7 @@ impl Contents {
             if !progress(i as u64, count) {
                 return Err(io::Error::new(
                     io::ErrorKind::Interrupted,
-                    "Lecture interrompue",
+                    tr("Lecture interrompue"),
                 ));
             }
             let local = Local::inspect(&roots, &entry);
@@ -355,9 +357,9 @@ impl Plan {
             let result = if opened.contains(&path)
                 || path.canonicalize().is_ok_and(|p| opened.contains(&p))
             {
-                Err(invalid(
+                Err(invalid(tr(
                     "Fichier ouvert dans l’éditeur, fermez l’onglet avant de continuer",
-                ))
+                )))
             } else {
                 store::apply(
                     &contents.roots,
@@ -455,7 +457,11 @@ impl Catalogue {
                         } else {
                             "échecs"
                         }),
-                        if summary.canceled { " · arrêté" } else { "" }
+                        if summary.canceled {
+                            tr(" · arrêté")
+                        } else {
+                            ""
+                        }
                     );
                     self.errors = summary.errors;
                     self.reload();

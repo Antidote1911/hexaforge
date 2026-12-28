@@ -1,4 +1,5 @@
 use super::*;
+use crate::interface::tr;
 use crate::transfer::format::Format;
 use hexaforge_search::{self as search, Encoding, Options, Substitutions};
 
@@ -31,9 +32,9 @@ impl Rule {
     }
     fn checked(self) -> io::Result<Self> {
         if self.before.is_empty() || self.before.len() > 1 << 20 || self.after.len() > 1 << 20 {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Motif vide ou remplacement supérieur à 1 Mio",
-            ));
+            )));
         }
         Ok(self)
     }
@@ -49,7 +50,7 @@ impl Rule {
         while let Some(c) = chars.next() {
             match c {
                 ':' if part == 0 => part = 1,
-                ':' => return Err(io::Error::other("Séparateur de remplacement en trop")),
+                ':' => return Err(io::Error::other(tr("Séparateur de remplacement en trop"))),
                 '\\' => match chars.next() {
                     Some('m') => rule.ignore_case = false,
                     Some('w') => rule.whole = true,
@@ -58,15 +59,19 @@ impl Rule {
                     Some('*') => rule.wildcard = true,
                     Some('\'') => fields[part].push('"'),
                     Some(c @ ('\\' | ':')) => fields[part].push(c),
-                    _ => return Err(io::Error::other("Échappement de remplacement non reconnu")),
+                    _ => {
+                        return Err(io::Error::other(tr(
+                            "Échappement de remplacement non reconnu",
+                        )));
+                    }
                 },
                 _ => fields[part].push(c),
             }
         }
         if part == 0 {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Remplacement attendu · -replace:AVANT:APRÈS",
-            ));
+            )));
         }
         let parse = |s: &str| match s.strip_suffix(",h") {
             Some(raw) => bytes(raw, true),
@@ -75,9 +80,9 @@ impl Rule {
         if fields[0].ends_with(",h") {
             rule.ignore_case = false;
             if rule.wildcard {
-                return Err(io::Error::other(
+                return Err(io::Error::other(tr(
                     "Utilisez des octets exacts en hexadécimal",
-                ));
+                )));
             }
         }
         rule.before = parse(&fields[0])?;
@@ -161,9 +166,13 @@ impl Batch {
             self.equal = None;
             self.docs[i]
                 .doc
-                .replace_snapshot(range, bytes, "Remplacement du lot")?;
+                .replace_snapshot(range, bytes, tr("Remplacement du lot"))?;
             count += u128::from(n);
         }
-        writeln!(out, "Remplacements · {count}")
+        writeln!(
+            out,
+            "{}",
+            hexaforge_core::say!("Remplacements · {count}" => "Replacements · {count}")
+        )
     }
 }

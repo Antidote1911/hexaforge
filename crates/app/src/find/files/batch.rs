@@ -1,4 +1,6 @@
 use super::scan::{Report, Row, Source};
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{
     App, Tab, opening::Opening, range_edit::Settings, tab::hex_string, theme::*, timeline::TabId,
 };
@@ -41,7 +43,7 @@ struct Outcome {
 pub(super) struct Log(Vec<Outcome>);
 
 fn stale() -> io::Error {
-    io::Error::other("Document modifié ou fermé. Relancez la recherche.")
+    io::Error::other(tr("Document modifié ou fermé. Relancez la recherche."))
 }
 fn check(progress: Progress<'_>, n: u64, total: u64) -> io::Result<()> {
     if progress(n, total) {
@@ -49,7 +51,7 @@ fn check(progress: Progress<'_>, n: u64, total: u64) -> io::Result<()> {
     } else {
         Err(io::Error::new(
             io::ErrorKind::Interrupted,
-            "Préparation annulée",
+            tr("Préparation annulée"),
         ))
     }
 }
@@ -63,14 +65,14 @@ pub(super) struct Options {
 impl Options {
     pub fn prepare(self, report: &Report, progress: Progress<'_>) -> io::Result<Preview> {
         if report.imported || report.total == 0 || u128::from(report.listed) != report.total {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Relancez la recherche avec une liste complète d’adresses",
-            ));
+            )));
         }
         if report.found > MAX_DOCUMENTS {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Plus de 128 fichiers avec résultats. Affinez le périmètre du lot.",
-            ));
+            )));
         }
         self.settings.validate()?;
         let spec = &report.spec;
@@ -105,7 +107,7 @@ impl Options {
         Ok(Preview {
             files,
             replacement: if value.is_empty() {
-                "Supprimer".into()
+                tr("Supprimer").into()
             } else {
                 sample(&value)
             },
@@ -122,20 +124,20 @@ impl Options {
         let mut closed = None;
         let data = if let Some(live) = &source.live {
             if !live.editable || source.mapped.is_some() {
-                return Err(io::Error::other("Onglet en lecture seule ou mappé"));
+                return Err(io::Error::other(tr("Onglet en lecture seule ou mappé")));
             }
             live.data.clone()
         } else {
             if source.mapped.is_some() {
-                return Err(io::Error::other(
+                return Err(io::Error::other(tr(
                     "Image mappée exclue du remplacement en lot",
-                ));
+                )));
             }
             source.check_disk()?;
             let path = source.path.as_deref().ok_or_else(stale)?;
             let doc = Document::open(path)?;
             if self.opening.locked_for(path)? || !doc.capabilities().editable() {
-                return Err(io::Error::other("Fichier en lecture seule"));
+                return Err(io::Error::other(tr("Fichier en lecture seule")));
             }
             let data = doc.snapshot().clone();
             closed = Some(doc);
@@ -204,7 +206,7 @@ impl Change {
             } else {
                 let opening = app.files.options().opening;
                 if opening.locked_for(path)? {
-                    return Err(io::Error::other("Fichier en lecture seule"));
+                    return Err(io::Error::other(tr("Fichier en lecture seule")));
                 }
                 created.insert(Tab {
                     doc: self.closed.ok_or_else(stale)?,
@@ -219,9 +221,9 @@ impl Change {
             || t.cursor.high.is_some()
             || !t.cursor.digits.is_empty()
         {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Onglet occupé, verrouillé ou modifié sur disque",
-            ));
+            )));
         }
         let revision = t.doc.revision();
         t.doc.replace_mapped(
@@ -256,23 +258,23 @@ impl Preview {
         let mut apply = false;
         let mut back = false;
         ui.horizontal_wrapped(|ui| {
-            ui.strong("Aperçu par fichier");
+            ui.strong(tr("Aperçu par fichier"));
             ui.label(mono(format!("→ {}", self.replacement), colors().value));
-            if ui.button("Tous").clicked() {
+            if ui.button(tr("Tous")).clicked() {
                 for f in &mut self.files {
                     f.checked = f.change.is_ok();
                 }
             }
-            if ui.button("Aucun").clicked() {
+            if ui.button(tr("Aucun")).clicked() {
                 for f in &mut self.files {
                     f.checked = false;
                 }
             }
         });
-        ui.label(
+        ui.label(tr(
             "Une opération annulable par onglet. Aucun fichier ne sera enregistré automatiquement.",
-        );
-        ui.label(small("Nombre de remplacements sans chevauchement, première adresse et octets avant modification."));
+        ));
+        ui.label(small(tr("Nombre de remplacements sans chevauchement, première adresse et octets avant modification.")));
         ScrollArea::vertical()
             .id_salt("batch-preview")
             .max_height(280.)
@@ -293,8 +295,8 @@ impl Preview {
                                 - i128::from(change.plan.before))
                                 * i128::from(change.plan.count());
                             ui.label(mono(
-                                format!(
-                                    "     {} remplacement{}   {delta:+} o    {}",
+                                say!(
+                                    "     {} remplacement{}   {delta:+} o    {}" => "     {} replacement{}   {delta:+} B    {}",
                                     change.plan.count(),
                                     if change.plan.count() > 1 { "s" } else { "" },
                                     change.sample
@@ -312,14 +314,14 @@ impl Preview {
             apply = ui
                 .add_enabled(
                     n > 0,
-                    Button::new(format!(
-                        "Appliquer dans {n} onglet{}",
+                    Button::new(say!(
+                        "Appliquer dans {n} onglet{}" => "Apply to {n} tab{}",
                         if n > 1 { "s" } else { "" }
                     ))
                     .fill(colors().selection),
                 )
                 .clicked();
-            back = ui.button("Retour aux résultats").clicked();
+            back = ui.button(tr("Retour aux résultats")).clicked();
         });
         (apply, back)
     }
@@ -330,12 +332,12 @@ impl Preview {
             .map(|item| {
                 let (status, checkpoint) = match item.change {
                     Err(e) => (e.to_string(), None),
-                    Ok(_) if !item.checked => ("Exclu".into(), None),
+                    Ok(_) if !item.checked => (tr("Exclu").into(), None),
                     Ok(c) => match c.apply(app) {
-                        Ok((0, _)) => ("Octets inchangés".into(), None),
+                        Ok((0, _)) => (tr("Octets inchangés").into(), None),
                         Ok((n, point)) => (
-                            format!(
-                                "{n} remplacement{} en mémoire",
+                            say!(
+                                "{n} remplacement{} en mémoire" => "{n} replacement{} in memory",
                                 if n > 1 { "s" } else { "" }
                             ),
                             point,
@@ -359,7 +361,7 @@ impl Log {
                 continue;
             };
             let Some(t) = tabs.iter_mut().find(|t| t.id == point.id) else {
-                outcome.status = "Onglet fermé, restauration indisponible".into();
+                outcome.status = tr("Onglet fermé, restauration indisponible").into();
                 continue;
             };
             if t.save.is_some()
@@ -367,7 +369,7 @@ impl Log {
                 || t.cursor.high.is_some()
                 || !t.cursor.digits.is_empty()
             {
-                outcome.status = "Onglet occupé ou verrouillé".into();
+                outcome.status = tr("Onglet occupé ou verrouillé").into();
                 continue;
             }
             if t.doc.revision() != point.revision
@@ -375,13 +377,13 @@ impl Log {
                 || !t.doc.snapshot().same_root(&point.after)
                 || t.doc.undo_edit().is_none_or(|edit| edit.label != LABEL)
             {
-                outcome.status = "La version active a changé. Restauration ignorée.".into();
+                outcome.status = tr("La version active a changé. Restauration ignorée.").into();
                 continue;
             }
             t.clear_columns();
             t.history(false);
             t.invalidate();
-            outcome.status = "Restauré en mémoire".into();
+            outcome.status = tr("Restauré en mémoire").into();
             outcome.checkpoint = None;
         }
     }
@@ -389,26 +391,28 @@ impl Log {
         let mut close = false;
         let pending = self.0.iter().filter(|r| r.checkpoint.is_some()).count();
         ui.horizontal_wrapped(|ui| {
-            ui.strong("Bilan du lot");
+            ui.strong(tr("Bilan du lot"));
             if ui
                 .add_enabled(
                     pending > 0,
-                    Button::new(format!("Restaurer le lot ({pending})")),
+                    Button::new(
+                        say!("Restaurer le lot ({pending})" => "Restore batch ({pending})"),
+                    ),
                 )
                 .clicked()
             {
                 self.restore(tabs);
             }
             close = ui
-                .button("Fermer le bilan")
-                .on_hover_text(
+                .button(tr("Fermer le bilan"))
+                .on_hover_text(tr(
                     "La restauration groupée sera fermée. Chaque onglet garde son historique.",
-                )
+                ))
                 .clicked();
         });
-        ui.label(small(
+        ui.label(small(tr(
             "Les fichiers sur disque restent inchangés jusqu’à l’enregistrement de chaque onglet.",
-        ));
+        )));
         ScrollArea::vertical()
             .id_salt("batch-report")
             .max_height(300.)

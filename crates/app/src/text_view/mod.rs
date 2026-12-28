@@ -11,6 +11,7 @@ pub(crate) use syntax::{Lexer, Syntax};
 mod ui;
 pub use edit::{COMMANDS, Command, TRANSFORMS};
 
+use crate::interface::tr;
 use crate::{Tab, job::Job};
 use eframe::egui::{Key, Modifiers};
 use hexaforge_core::Snapshot;
@@ -316,7 +317,7 @@ impl View {
                 return Ok(());
             }
             let source = source.clone();
-            self.job = Some(Job::named("Indexation du texte", move |progress| {
+            self.job = Some(Job::named(tr("Indexation du texte"), move |progress| {
                 Index::build(&source, layout, progress)
             }));
         }
@@ -335,15 +336,15 @@ impl View {
             return Ok(false);
         };
         if !idx.source.same_root(&target.source) {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Document modifié avant le saut à la ligne",
-            ));
+            )));
         }
         let start = idx.address(target.line, target.column)?;
         let end = start
             .checked_add(target.bytes)
             .filter(|&n| n <= idx.source.len())
-            .ok_or_else(|| io::Error::other("Sélection hors du document"))?;
+            .ok_or_else(|| io::Error::other(tr("Sélection hors du document")))?;
         self.selection = None;
         cursor.select(start..end);
         Ok(true)
@@ -391,7 +392,7 @@ impl View {
         self.sync(source)?;
         self.index
             .clone()
-            .ok_or_else(|| io::Error::other("Index du texte indisponible"))
+            .ok_or_else(|| io::Error::other(tr("Index du texte indisponible")))
     }
 }
 fn previous(idx: &Index, row: &Row, at: u64) -> io::Result<u64> {
@@ -453,7 +454,9 @@ impl Tab {
             self.cursor.insert = v.previous_insert && self.doc.capabilities().can_insert();
         } else {
             if self.doc.snapshot().has_gaps() {
-                return Err(io::Error::other("La vue texte exige une plage continue"));
+                return Err(io::Error::other(tr(
+                    "La vue texte exige une plage continue",
+                )));
             }
             if !v.initialized {
                 v.encoding =
@@ -471,7 +474,7 @@ impl Tab {
     }
     pub fn write_text(&mut self, text: &str, label: &'static str) -> io::Result<()> {
         if self.save.is_some() {
-            return Err(io::Error::other("Opération en cours"));
+            return Err(io::Error::other(tr("Opération en cours")));
         }
         if text.is_empty() {
             return Ok(());
@@ -499,7 +502,7 @@ impl Tab {
         let next = dest
             .start
             .checked_add(data.len() as u64)
-            .ok_or_else(|| io::Error::other("Taille hors limites"))?;
+            .ok_or_else(|| io::Error::other(tr("Taille hors limites")))?;
         self.doc.replace(dest, data, label)?;
         self.cursor.go(next, false, self.doc.len());
         self.text.selection = None;
@@ -515,7 +518,7 @@ impl Tab {
             .index
             .as_ref()
             .filter(|idx| idx.source.same_root(self.doc.snapshot()))
-            .ok_or_else(|| io::Error::other("Indexation en cours"))?;
+            .ok_or_else(|| io::Error::other(tr("Indexation en cours")))?;
         let row = idx.locate(self.cursor.pos)?;
         Ok(row.floor(self.cursor.pos)..row.next(self.cursor.pos))
     }

@@ -1,3 +1,4 @@
+use crate::interface::tr;
 use crate::{cli::pl, services::Settings};
 use hexaforge_models::language::{self, MAX_SOURCE};
 use serde::Deserialize;
@@ -35,15 +36,17 @@ struct Item {
 
 fn gist_code(bytes: &[u8]) -> io::Result<String> {
     let gist: Gist = serde_json::from_slice(bytes)
-        .map_err(|_| io::Error::other("Réponse Gist invalide ou incomplète"))?;
+        .map_err(|_| io::Error::other(tr("Réponse Gist invalide ou incomplète")))?;
     if !gist.public || gist.truncated || gist.files.len() != 1 {
-        return Err(io::Error::other(
+        return Err(io::Error::other(tr(
             "Gist public complet avec un seul fichier attendu",
-        ));
+        )));
     }
     let item = gist.files.into_values().next().unwrap();
     if item.truncated || item.content.len() > MAX_SOURCE {
-        return Err(io::Error::other("Modèle Gist tronqué ou supérieur à 1 Mio"));
+        return Err(io::Error::other(tr(
+            "Modèle Gist tronqué ou supérieur à 1 Mio",
+        )));
     }
     Ok(item.content)
 }
@@ -51,7 +54,9 @@ fn gist_code(bytes: &[u8]) -> io::Result<String> {
 impl Source {
     pub(crate) fn gist(id: &str) -> io::Result<Self> {
         if id.is_empty() || id.len() > 64 || !id.bytes().all(|b| b.is_ascii_hexdigit()) {
-            return Err(io::Error::other("Identifiant hexadécimal de Gist attendu"));
+            return Err(io::Error::other(tr(
+                "Identifiant hexadécimal de Gist attendu",
+            )));
         }
         Ok(Self::Gist(id.into()))
     }
@@ -70,7 +75,7 @@ impl Source {
             }
         };
         if code.trim().is_empty() {
-            return Err(io::Error::other("Modèle vide"));
+            return Err(io::Error::other(tr("Modèle vide")));
         }
         language::describe_pattern(&code).map_err(io::Error::other)?;
         Ok(Model {

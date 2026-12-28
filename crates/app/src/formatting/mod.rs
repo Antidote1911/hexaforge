@@ -4,6 +4,8 @@ mod style;
 mod tests;
 mod ui;
 
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{Tab, documents::Completion, job::Job};
 use hexaforge_core::Snapshot;
 use hexaforge_editor::text::{Decoder, Encoding};
@@ -28,7 +30,7 @@ fn check(progress: Progress<'_>, percent: u64) -> io::Result<()> {
     } else {
         Err(io::Error::new(
             io::ErrorKind::Interrupted,
-            "Formatage annulé",
+            tr("Formatage annulé"),
         ))
     }
 }
@@ -36,7 +38,9 @@ fn read_limited(reader: impl Read, limit: usize) -> io::Result<Vec<u8>> {
     let mut bytes = Vec::new();
     reader.take(limit as u64 + 1).read_to_end(&mut bytes)?;
     if bytes.len() > limit {
-        return Err(io::Error::other("Sortie de clang-format trop volumineuse"));
+        return Err(io::Error::other(tr(
+            "Sortie de clang-format trop volumineuse",
+        )));
     }
     Ok(bytes)
 }
@@ -50,8 +54,8 @@ fn clang(text: &str, filename: &str, style: Style, progress: Progress<'_>) -> io
         .stderr(Stdio::piped())
         .spawn()
         .map_err(|e| {
-            io::Error::other(format!(
-                "Impossible de lancer clang-format depuis le PATH · {e}"
+            io::Error::other(say!(
+                "Impossible de lancer clang-format depuis le PATH · {e}" => "Unable to run clang-format from PATH · {e}"
             ))
         })?;
     let mut input = child.stdin.take().unwrap();
@@ -65,7 +69,7 @@ fn clang(text: &str, filename: &str, style: Style, progress: Progress<'_>) -> io
         let status = loop {
             if let Err(e) = check(progress, 50).and_then(|_| {
                 if start.elapsed() > Duration::from_secs(8) {
-                    Err(io::Error::other("Délai de clang-format dépassé"))
+                    Err(io::Error::other(tr("Délai de clang-format dépassé")))
                 } else {
                     Ok(())
                 }
@@ -84,7 +88,7 @@ fn clang(text: &str, filename: &str, style: Style, progress: Progress<'_>) -> io
                 }
             }
         };
-        let interrupted = |_| io::Error::other("Communication avec clang-format interrompue");
+        let interrupted = |_| io::Error::other(tr("Communication avec clang-format interrompue"));
         let stderr = diagnostic.join().map_err(interrupted)??;
         if !status.success() {
             return Err(io::Error::other(format!(
@@ -113,9 +117,9 @@ impl Input {
             || t.doc.is_empty()
             || !t.doc.capabilities().overwrite
         {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Ouvrez une vue texte modifiable avec une plage continue",
-            ));
+            )));
         }
         let source = t.doc.snapshot();
         let encoding = t.text.encoding;
@@ -127,12 +131,12 @@ impl Input {
             && source.slice(0..bom.len() as u64)? == bom
         {
             if range.start > 0 && range.start < bom.len() as u64 {
-                return Err(io::Error::other("La sélection coupe le BOM"));
+                return Err(io::Error::other(tr("La sélection coupe le BOM")));
             }
             range.start = range.start.max(bom.len() as u64);
         }
         if range.is_empty() {
-            return Err(io::Error::other("Plage de texte vide"));
+            return Err(io::Error::other(tr("Plage de texte vide")));
         }
         let unit = match encoding {
             Encoding::Utf16Le | Encoding::Utf16Be => 2,
@@ -140,12 +144,12 @@ impl Input {
             _ => 1,
         };
         if !range.start.is_multiple_of(unit) || !range.end.is_multiple_of(unit) {
-            return Err(io::Error::other("La sélection coupe un caractère"));
+            return Err(io::Error::other(tr("La sélection coupe un caractère")));
         }
         if range.end - range.start > MAX_INPUT {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Formatage limité à 1 Mio. Sélectionnez une plage plus courte.",
-            ));
+            )));
         }
         Ok(Self {
             source: source.clone(),
@@ -161,18 +165,18 @@ impl Input {
         let mut text = String::new();
         while let Some(c) = reader.character()? {
             if c == '\0' {
-                return Err(io::Error::other("Le texte contient un caractère nul"));
+                return Err(io::Error::other(tr("Le texte contient un caractère nul")));
             }
             text.push(c);
         }
         if text.trim().is_empty() {
-            return Err(io::Error::other("Aucun texte à formater"));
+            return Err(io::Error::other(tr("Aucun texte à formater")));
         }
         let original = self.source.slice(self.range.clone())?;
         if self.encoding.bytes(&text)? != original {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Impossible de reproduire les octets d’origine dans cet encodage",
-            ));
+            )));
         }
         check(progress, 30)?;
         let eol = match text.find(['\r', '\n']).map(|p| &text[p..]) {
@@ -198,12 +202,12 @@ impl Input {
             formatted.truncate(formatted.trim_end_matches(['\r', '\n']).len());
         }
         if formatted.trim().is_empty() || formatted.len() > MAX_OUTPUT {
-            return Err(io::Error::other("Résultat vide ou supérieur à 8 Mio"));
+            return Err(io::Error::other(tr("Résultat vide ou supérieur à 8 Mio")));
         }
         check(progress, 85)?;
         let bytes = self.encoding.bytes(&formatted)?;
         if bytes.len() > MAX_OUTPUT {
-            return Err(io::Error::other("Résultat encodé supérieur à 8 Mio"));
+            return Err(io::Error::other(tr("Résultat encodé supérieur à 8 Mio")));
         }
         check(progress, 100)?;
         Ok(Prepared {
@@ -227,10 +231,10 @@ impl Prepared {
             || t.text.encoding != self.input.encoding
             || !self.input.source.same_root(t.doc.snapshot())
         {
-            return Err(io::Error::other("La source est occupée ou a changé"));
+            return Err(io::Error::other(tr("La source est occupée ou a changé")));
         }
         if !self.changed {
-            return Err(io::Error::other("Ce texte est déjà formaté"));
+            return Err(io::Error::other(tr("Ce texte est déjà formaté")));
         }
         t.doc.capabilities().check_edit(
             self.input.range.end - self.input.range.start,
@@ -243,7 +247,7 @@ impl Prepared {
         t.doc.replace(
             self.input.range.clone(),
             self.bytes.clone(),
-            "Formatage du texte",
+            tr("Formatage du texte"),
         )?;
         t.clear_columns();
         if self.input.selected {
@@ -258,12 +262,12 @@ impl Prepared {
 impl Profiles {
     pub fn repeat(&self, t: &mut Tab) -> io::Result<()> {
         let lang = self.last.ok_or_else(|| {
-            io::Error::other("Appliquez un premier formatage dans le menu Édition")
+            io::Error::other(tr("Appliquez un premier formatage dans le menu Édition"))
         })?;
         let style = self.get(lang);
         let input = Input::new(t, t.cursor.selection(t.doc.len()))?;
         t.save = Some(Job::blocking(
-            format!("Formatage · {}", lang.name()),
+            say!("Formatage · {}" => "Formatting · {}", lang.name()),
             move |progress| {
                 input
                     .prepare(lang, style, progress)

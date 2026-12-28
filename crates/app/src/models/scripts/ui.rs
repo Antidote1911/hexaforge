@@ -1,4 +1,5 @@
 use super::*;
+use crate::interface::tr;
 
 enum Command {
     New,
@@ -364,7 +365,7 @@ impl App {
                 t.doc.replace(
                     0..0,
                     include_bytes!("../../../../../examples/scripts/lecture.1sc").to_vec(),
-                    "Nouveau script",
+                    tr("Nouveau script"),
                 )?;
                 t.toggle_text()?;
                 t.text.model_syntax(Language::Template);
@@ -375,7 +376,7 @@ impl App {
                 let path = if model {
                     dialog.add_filter("Binary Template", &["bt"])
                 } else {
-                    dialog.add_filter("Script 010", &["1sc"])
+                    dialog.add_filter(tr("Script 010"), &["1sc"])
                 }
                 .pick_file();
                 if let Some(path) = path
@@ -390,8 +391,8 @@ impl App {
                 }
             }
             Command::Edit(id) => {
-                self.active =
-                    find(&self.tabs, Some(id)).ok_or_else(|| io::Error::other("Script fermé"))?;
+                self.active = find(&self.tabs, Some(id))
+                    .ok_or_else(|| io::Error::other(tr("Script fermé")))?;
                 let t = &mut self.tabs[self.active];
                 if !t.text.visible {
                     t.toggle_text()?;

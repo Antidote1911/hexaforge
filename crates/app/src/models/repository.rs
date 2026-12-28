@@ -1,4 +1,6 @@
 use super::*;
+use crate::interface::say;
+use crate::interface::tr;
 use std::{
     fs,
     io::Write,
@@ -25,7 +27,7 @@ fn collect(dir: &Path) -> io::Result<Vec<PathBuf>> {
         if entry.file_type()?.is_file() && Language::from_path(&path).is_some() {
             list.push(path);
             if list.len() > 4096 {
-                return Err(io::Error::other("Dépôt limité à 4 096 modèles"));
+                return Err(io::Error::other(tr("Dépôt limité à 4 096 modèles")));
             }
         }
     }
@@ -35,16 +37,16 @@ fn collect(dir: &Path) -> io::Result<Vec<PathBuf>> {
 fn install(dir: &Path, name: &str, tab: &Tab) -> io::Result<()> {
     let path = Path::new(name);
     if path.file_name() != Some(path.as_os_str()) || Language::from_path(path).is_none() {
-        return Err(io::Error::other(
+        return Err(io::Error::other(tr(
             "Nom de fichier attendu avec extension .bt, .hexpat ou .pat",
-        ));
+        )));
     }
     if tab.doc.len() > language::MAX_SOURCE as u64 || tab.doc.is_empty() {
-        return Err(io::Error::other("Modèle vide ou supérieur à 1 Mio"));
+        return Err(io::Error::other(tr("Modèle vide ou supérieur à 1 Mio")));
     }
     let bytes = tab.doc.snapshot().slice(0..tab.doc.len())?;
     std::str::from_utf8(&bytes)
-        .map_err(|_| io::Error::other("Le modèle doit être encodé en UTF-8"))?;
+        .map_err(|_| io::Error::other(tr("Le modèle doit être encodé en UTF-8")))?;
     fs::create_dir_all(dir)?;
     let mut file = tempfile::NamedTempFile::new_in(dir)?;
     file.write_all(&bytes)?;
@@ -99,21 +101,21 @@ impl Repository {
             },
             |ui| {
                 ui.horizontal(|ui| {
-                    if ui.button("Dossier…").clicked()
+                    if ui.button(tr("Dossier…")).clicked()
                         && let Some(path) = crate::locations::Repository.dialog().pick_folder()
                     {
                         self.folder = path;
                         self.refresh();
                     }
-                    if ui.button("Actualiser").clicked() {
+                    if ui.button(tr("Actualiser")).clicked() {
                         self.refresh();
                     }
                     ui.add(Label::new(small(self.folder.display().to_string())).truncate())
                         .on_hover_text(self.folder.display().to_string());
                 });
                 ui.separator();
-                ui.label(small(format!(
-                    "COPIER LE MODÈLE OUVERT   ·   {}",
+                ui.label(small(say!(
+                    "COPIER LE MODÈLE OUVERT   ·   {}" => "COPY THE OPEN TEMPLATE   ·   {}",
                     tab.title()
                 )));
                 ui.horizontal(|ui| {
@@ -125,31 +127,33 @@ impl Repository {
                     if ui
                         .add_enabled(
                             !self.folder.as_os_str().is_empty(),
-                            Button::new("Ajouter une copie"),
+                            Button::new(tr("Ajouter une copie")),
                         )
                         .clicked()
                     {
                         match install(&self.folder, self.name.trim(), tab) {
                             Ok(()) => {
                                 self.refresh();
-                                self.status = "Copie ajoutée au dépôt local".into();
+                                self.status = tr("Copie ajoutée au dépôt local").into();
                             }
                             Err(e) => self.status = e.to_string(),
                         }
                     }
                 });
-                ui.label(small(
+                ui.label(small(tr(
                     "Les fichiers existants sont conservés. Les inclusions restent séparées.",
-                ));
+                )));
                 if !self.status.is_empty() {
                     ui.label(&self.status);
                 }
                 ui.separator();
                 ui.horizontal(|ui| {
-                    ui.label(small(format!("{} MODÈLE(S)", self.entries.len())));
+                    ui.label(small(
+                        say!("{} MODÈLE(S)" => "TEMPLATES: {}", self.entries.len()),
+                    ));
                     ui.add(
                         TextEdit::singleline(&mut self.query)
-                            .hint_text("Filtrer par nom")
+                            .hint_text(tr("Filtrer par nom"))
                             .char_limit(80),
                     );
                 });
@@ -160,7 +164,7 @@ impl Repository {
                         if name.to_lowercase().contains(&query)
                             && ui
                                 .selectable_label(tab.doc.path() == Some(path), name.as_ref())
-                                .on_hover_text("Ouvrir sans exécuter")
+                                .on_hover_text(tr("Ouvrir sans exécuter"))
                                 .clicked()
                         {
                             selected = Some(path.clone());

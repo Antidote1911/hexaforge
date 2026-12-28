@@ -1,19 +1,21 @@
 use super::Options;
 use super::*;
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{Action, export::Format, theme::*, widgets};
 use eframe::egui::*;
 
 pub(super) fn description(kind: Kind) -> (&'static str, Color32) {
     match kind {
-        Kind::Changed => ("Modifié", colors().warning),
-        Kind::Added => ("Ajout", colors().value),
-        Kind::Removed => ("Suppression", crate::theme::readable(255, 136, 149)),
-        Kind::Equal => ("Identique", colors().muted),
+        Kind::Changed => (tr("Modifié"), colors().warning),
+        Kind::Added => (tr("Ajout"), colors().value),
+        Kind::Removed => (tr("Suppression"), crate::theme::readable(255, 136, 149)),
+        Kind::Equal => (tr("Identique"), colors().muted),
     }
 }
 pub(super) fn bounds(r: &Range<u64>) -> String {
     if r.is_empty() {
-        format!("0x{:X} (vide)", r.start)
+        say!("0x{:X} (vide)" => "0x{:X} (empty)", r.start)
     } else {
         format!("0x{:X}…0x{:X}", r.start, r.end - 1)
     }
@@ -26,7 +28,7 @@ fn source(ui: &mut Ui, tabs: &[Tab], s: &mut Side, k: usize, active: &mut usize)
     ui.horizontal_wrapped(|ui| {
         if ui
             .selectable_label(*active == idx, RichText::new(name).color(color).strong())
-            .on_hover_text("Afficher cet onglet")
+            .on_hover_text(tr("Afficher cet onglet"))
             .clicked()
         {
             *active = idx;
@@ -48,31 +50,31 @@ fn source(ui: &mut Ui, tabs: &[Tab], s: &mut Side, k: usize, active: &mut usize)
                 }
             });
         let t = &tabs[idx];
-        ui.selectable_value(&mut s.full, true, "Tout");
-        ui.selectable_value(&mut s.full, false, "Plage");
+        ui.selectable_value(&mut s.full, true, tr("Tout"));
+        ui.selectable_value(&mut s.full, false, tr("Plage"));
         let selection = t.cursor.selection(t.doc.len());
         if ui
-            .add_enabled(selection.is_some(), Button::new("Sélection"))
-            .on_hover_text("Reprendre la sélection actuelle")
+            .add_enabled(selection.is_some(), Button::new(tr("Sélection")))
+            .on_hover_text(tr("Reprendre la sélection actuelle"))
             .clicked()
         {
             s.full = false;
             s.set(selection.unwrap());
         }
         if s.full {
-            ui.label(small(format!("{} octets", t.doc.len())));
+            ui.label(small(say!("{} octets" => "{} bytes", t.doc.len())));
         }
     });
     if !s.full {
         ui.horizontal_wrapped(|ui| {
-            ui.label(small("Début"));
+            ui.label(small(tr("Début")));
             ui.add(
                 TextEdit::singleline(&mut s.at)
                     .font(TextStyle::Monospace)
                     .desired_width(151.),
             )
-            .on_hover_text("Décalage physique, à partir de zéro");
-            ui.label(small("Longueur"));
+            .on_hover_text(tr("Décalage physique, à partir de zéro"));
+            ui.label(small(tr("Longueur")));
             ui.add(
                 TextEdit::singleline(&mut s.len)
                     .font(TextStyle::Monospace)
@@ -83,36 +85,36 @@ fn source(ui: &mut Ui, tabs: &[Tab], s: &mut Side, k: usize, active: &mut usize)
 }
 fn settings(ui: &mut Ui, opts: &mut Options) {
     ui.set_min_width(245.);
-    ui.label(RichText::new("Réalignement").strong());
+    ui.label(RichText::new(tr("Réalignement")).strong());
     ui.add_enabled_ui(opts.myers, |ui| {
         ui.horizontal(|ui| {
-            ui.label("Fenêtre");
+            ui.label(tr("Fenêtre"));
             ui.add(
                 DragValue::new(&mut opts.window)
                     .range(64..=8192)
-                    .suffix(" octets"),
+                    .suffix(tr(" octets")),
             );
         });
         ui.horizontal(|ui| {
-            ui.label("Seuil rapide");
+            ui.label(tr("Seuil rapide"));
             ui.add(DragValue::new(&mut opts.quick_match).range(0..=opts.window))
-                .on_hover_text("Accepter un décalage après cette suite d’octets identiques. Zéro désactive ce raccourci.");
+                .on_hover_text(tr("Accepter un décalage après cette suite d’octets identiques. Zéro désactive ce raccourci."));
         });
         ui.horizontal(|ui| {
-            ui.label("Correspondance min.");
+            ui.label(tr("Correspondance min."));
             ui.add(DragValue::new(&mut opts.min_match).range(1..=opts.window));
         });
     });
     ui.separator();
     ui.horizontal(|ui| {
-        ui.label("Lignes max.");
+        ui.label(tr("Lignes max."));
         ui.add(
             DragValue::new(&mut opts.max_rows)
                 .range(1..=1_000_000)
                 .speed(250.),
         );
     });
-    if ui.button("Réinitialiser").clicked() {
+    if ui.button(tr("Réinitialiser")).clicked() {
         *opts = Options::default();
     }
 }
@@ -122,7 +124,7 @@ fn preview(t: &Tab, r: &Range<u64>, columns: usize) -> String {
     }
     let end = r.start.saturating_add(columns as u64).min(r.end);
     let Ok(data) = t.doc.snapshot().window(r.start..end) else {
-        return "Lecture impossible".into();
+        return tr("Lecture impossible").into();
     };
     let mut s = String::new();
     for b in data {
@@ -149,7 +151,7 @@ fn display_row(ui: &mut Ui, pair: [&Tab; 2], row: Option<&Row>, selected: bool) 
         },
     );
     let p = ui.painter_at(r);
-    let (name, color) = row.map_or(("Écart", colors().muted), |row| description(row.kind));
+    let (name, color) = row.map_or((tr("Écart"), colors().muted), |row| description(row.kind));
     if selected || response.hovered() || row.is_none() {
         p.rect_filled(
             r,
@@ -211,9 +213,9 @@ fn display_row(ui: &mut Ui, pair: [&Tab; 2], row: Option<&Row>, selected: bool) 
             }
         } else {
             for (offset, label, ink) in [
-                (0., ["A  ·  Début", "B  ·  Début"][k], tint),
-                (size_x, "Octets", colors().muted),
-                (data_x, "Aperçu hexadécimal", colors().muted),
+                (0., [tr("A  ·  Début"), tr("B  ·  Début")][k], tint),
+                (size_x, tr("Octets"), colors().muted),
+                (data_x, tr("Aperçu hexadécimal"), colors().muted),
             ] {
                 cell.text(
                     x + vec2(offset, 0.),
@@ -230,9 +232,9 @@ fn display_row(ui: &mut Ui, pair: [&Tab; 2], row: Option<&Row>, selected: bool) 
         let b = bounds(&row.b);
         response.context_menu(|ui| {
             for (name, text) in [
-                ("Copier les bornes A", a.clone()),
-                ("Copier les bornes B", b.clone()),
-                ("Copier les deux plages", format!("A  {a}\nB  {b}")),
+                (tr("Copier les bornes A"), a.clone()),
+                (tr("Copier les bornes B"), b.clone()),
+                (tr("Copier les deux plages"), format!("A  {a}\nB  {b}")),
             ] {
                 if ui.button(name).clicked() {
                     ui.ctx().copy_text(text);
@@ -240,8 +242,8 @@ fn display_row(ui: &mut Ui, pair: [&Tab; 2], row: Option<&Row>, selected: bool) 
                 }
             }
         });
-        response.clone().on_hover_text(format!(
-            "A   {a}\nB   {b}\nCliquez dans une colonne pour afficher son onglet."
+        response.clone().on_hover_text(say!(
+            "A   {a}\nB   {b}\nCliquez dans une colonne pour afficher son onglet." => "A   {a}\nB   {b}\nClick a column to show its tab."
         ));
     }
     if response.clicked() {
@@ -265,7 +267,7 @@ impl Comparison {
     ) {
         let Ok(pair) = self.indices(tabs) else {
             self.close();
-            *message = "Comparaison fermée avec sa source".into();
+            *message = tr("Comparaison fermée avec sa source").into();
             return;
         };
         if let Err(e) = self.refresh(tabs, pair) {
@@ -279,19 +281,26 @@ impl Comparison {
         let mut start = false;
         let mut close = false;
         ui.horizontal_wrapped(|ui| {
-            ui.label(RichText::new("Comparaison").color(colors().accent).strong());
+            ui.label(
+                RichText::new(tr("Comparaison"))
+                    .color(colors().accent)
+                    .strong(),
+            );
             ui.separator();
-            ui.selectable_value(&mut self.options.myers, false, "Par position");
+            ui.selectable_value(&mut self.options.myers, false, tr("Par position"));
             ui.selectable_value(&mut self.options.myers, true, "Myers");
-            ui.menu_button("Réglages", |ui| settings(ui, &mut self.options));
+            ui.menu_button(tr("Réglages"), |ui| settings(ui, &mut self.options));
             if ui
-                .toggle_value(&mut self.visual.open, "Graphe et vues")
+                .toggle_value(&mut self.visual.open, tr("Graphe et vues"))
                 .changed()
             {
                 self.visual.toggled();
             }
-            ui.checkbox(&mut self.options.ignore_case, "Ignorer la casse ASCII");
-            if ui.checkbox(&mut self.matches, "Correspondances").changed() {
+            ui.checkbox(&mut self.options.ignore_case, tr("Ignorer la casse ASCII"));
+            if ui
+                .checkbox(&mut self.matches, tr("Correspondances"))
+                .changed()
+            {
                 self.scroll = true;
                 if !self.matches && self.row().is_some_and(|r| r.kind == Kind::Equal) {
                     self.current = None;
@@ -299,14 +308,14 @@ impl Comparison {
             }
             start = ui
                 .add(
-                    Button::new(RichText::new("Comparer").color(colors().text))
+                    Button::new(RichText::new(tr("Comparer")).color(colors().text))
                         .fill(colors().selection),
                 )
                 .clicked();
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 close = ui
                     .button("×")
-                    .on_hover_text("Fermer la comparaison")
+                    .on_hover_text(tr("Fermer la comparaison"))
                     .clicked();
             });
         });
@@ -323,7 +332,7 @@ impl Comparison {
         });
         if *sides != before || self.options != opts {
             self.reset();
-            self.notice = "Paramètres modifiés. Cliquez sur Comparer.".into();
+            self.notice = tr("Paramètres modifiés. Cliquez sur Comparer.").into();
         }
         if start {
             if let Err(e) = self.start(tabs, true) {
@@ -332,7 +341,7 @@ impl Comparison {
             ui.ctx().request_repaint();
         }
         if let Some(job) = self.job.as_ref() {
-            ui.horizontal(|ui| widgets::progress(ui, "Comparaison", job));
+            ui.horizontal(|ui| widgets::progress(ui, tr("Comparaison"), job));
             return;
         }
         let Some(report) = self.report.clone() else {
@@ -346,7 +355,7 @@ impl Comparison {
         let mut merge = None;
         ui.horizontal_wrapped(|ui| {
             if n == 0 {
-                ui.colored_label(colors().value, "Aucune différence");
+                ui.colored_label(colors().value, tr("Aucune différence"));
             } else {
                 let rank = if self.row().is_some_and(|r| r.kind != Kind::Equal) {
                     format!("{} / ", self.rank() + 1)
@@ -354,29 +363,29 @@ impl Comparison {
                     String::new()
                 };
                 ui.label(mono(
-                    format!("{rank}{n} écart{}", if n > 1 { "s" } else { "" }),
+                    say!("{rank}{n} écart{}" => "{rank}{n} difference{}", if n > 1 { "s" } else { "" }),
                     colors().text,
                 ));
-                for (title, prev) in [("Précédent", true), ("Suivant", false)] {
+                for (title, prev) in [(tr("Précédent"), true), (tr("Suivant"), false)] {
                     if ui.button(title).clicked() {
                         let _ = self.navigate(tabs, prev);
                     }
                 }
                 ui.separator();
-                for (target, name) in [(1, "A vers B"), (0, "B vers A")] {
+                for (target, name) in [(1, tr("A vers B")), (0, tr("B vers A"))] {
                     let result = self.check_merge(tabs, pair, target);
                     let response = ui.add_enabled(result.is_ok(), Button::new(name));
                     if let Err(e) = result {
                         response.on_disabled_hover_text(e.to_string());
                     } else if response
-                        .on_hover_text("Fusionner l’écart sélectionné en une opération annulable")
+                        .on_hover_text(tr("Fusionner l’écart sélectionné en une opération annulable"))
                         .clicked()
                     {
                         merge = Some(target);
                     }
                 }
             }
-            ui.menu_button("Exporter", |ui| {
+            ui.menu_button(tr("Exporter"), |ui| {
                 for format in Format::ALL {
                     if ui.button(format.label()).clicked() {
                         *action = Some(Action::ExportDiff(format));
@@ -385,7 +394,7 @@ impl Comparison {
                 }
             });
             ui.label(small(
-                "Décalages physiques   ·   Clic droit pour copier les bornes",
+                tr("Décalages physiques   ·   Clic droit pour copier les bornes"),
             ));
         });
         if let Some(k) = merge {

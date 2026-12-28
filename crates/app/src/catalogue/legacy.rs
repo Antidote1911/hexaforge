@@ -1,11 +1,13 @@
 //! 010Repository.xml is a stream of siblings rather than a single XML root.
 use super::*;
+use crate::interface::say;
+use crate::interface::tr;
 
 pub(super) fn parse(text: &str, archive: Option<Arc<Path>>) -> io::Result<Vec<Entry>> {
     let text = text.trim_start_matches('\u{feff}').trim_start();
     let text = if let Some(decl) = text.strip_prefix("<?xml ") {
         decl.split_once("?>")
-            .ok_or_else(|| invalid("En-tête XML incomplet"))?
+            .ok_or_else(|| invalid(tr("En-tête XML incomplet")))?
             .1
     } else {
         text
@@ -27,7 +29,7 @@ pub(super) fn parse(text: &str, archive: Option<Arc<Path>>) -> io::Result<Vec<En
             continue;
         }
         if !matches!(tag, "template" | "script" | "delete") || history.len() >= MAX_VERSIONS {
-            return Err(invalid("Type ou nombre de versions XML incorrect"));
+            return Err(invalid(tr("Type ou nombre de versions XML incorrect")));
         }
         let mut fields = BTreeMap::new();
         for f in row.children().filter(|f| f.is_element()) {
@@ -36,15 +38,15 @@ pub(super) fn parse(text: &str, archive: Option<Arc<Path>>) -> io::Result<Vec<En
                     .insert(f.tag_name().name(), f.text().unwrap_or_default().trim())
                     .is_some()
             {
-                return Err(invalid("Élément XML en double ou imbriqué"));
+                return Err(invalid(tr("Élément XML en double ou imbriqué")));
             }
         }
         let id = fields
             .get("id")
             .and_then(|v| v.parse().ok())
-            .ok_or_else(|| invalid("Identifiant de version absent"))?;
+            .ok_or_else(|| invalid(tr("Identifiant de version absent")))?;
         if history.insert(id, (tag, fields)).is_some() {
-            return Err(invalid("Identifiant de version en double"));
+            return Err(invalid(tr("Identifiant de version en double")));
         }
     }
     let mut entries = BTreeMap::<String, Entry>::new();
@@ -52,7 +54,7 @@ pub(super) fn parse(text: &str, archive: Option<Arc<Path>>) -> io::Result<Vec<En
         let field = |key| fields.get(key).copied().unwrap_or_default().to_owned();
         let filename = field("filename");
         if filename.is_empty() {
-            return Err(invalid("Nom de fichier XML absent"));
+            return Err(invalid(tr("Nom de fichier XML absent")));
         }
         let name = filename.to_ascii_lowercase();
         let version = field("version");
@@ -81,8 +83,8 @@ pub(super) fn parse(text: &str, archive: Option<Arc<Path>>) -> io::Result<Vec<En
             || version.len() > 100
             || version.contains(['/', '\\', '\0'])
         {
-            return Err(invalid(format!(
-                "Version ou empreinte XML incorrecte · {}",
+            return Err(invalid(say!(
+                "Version ou empreinte XML incorrecte · {}" => "Invalid XML version or hash · {}",
                 key.filename
             )));
         }
@@ -115,7 +117,7 @@ pub(super) fn parse(text: &str, archive: Option<Arc<Path>>) -> io::Result<Vec<En
             releases: Vec::new(),
         });
         if entry.key != key {
-            return Err(invalid("Noms de fichiers XML ambigus"));
+            return Err(invalid(tr("Noms de fichiers XML ambigus")));
         }
         entry.releases.push(Release {
             info,
@@ -124,7 +126,7 @@ pub(super) fn parse(text: &str, archive: Option<Arc<Path>>) -> io::Result<Vec<En
         });
     }
     if entries.is_empty() || entries.len() > MAX_ITEMS {
-        return Err(invalid("Catalogue XML vide ou trop volumineux"));
+        return Err(invalid(tr("Catalogue XML vide ou trop volumineux")));
     }
     for entry in entries.values_mut() {
         entry.releases.reverse();

@@ -1,3 +1,4 @@
+use crate::interface::say;
 use crate::interface::tr;
 mod diagnostic;
 mod store;
@@ -43,42 +44,42 @@ impl Default for Options {
 impl Options {
     pub fn show(&mut self, ui: &mut Ui) {
         ui.horizontal(|ui| {
-            ui.checkbox(&mut self.enabled, "Protéger après");
+            ui.checkbox(&mut self.enabled, tr("Protéger après"));
             ui.add_enabled(
                 self.enabled,
                 DragValue::new(&mut self.delay).range(1..=600).suffix(" s"),
             );
-            ui.label("d’inactivité");
+            ui.label(tr("d’inactivité"));
         });
         ui.checkbox(
             &mut self.keep_on_close,
-            "Garder pour plus tard par défaut à la fermeture",
+            tr("Garder pour plus tard par défaut à la fermeture"),
         );
         ui.add_space(6.);
-        ui.label(small("Limites de stockage par catégorie"));
+        ui.label(small(tr("Limites de stockage par catégorie")));
         egui::Grid::new("recovery-limits")
             .spacing([14., 6.])
             .show(ui, |ui| {
                 for (name, limits) in [
-                    ("Automatiques", &mut self.auto),
-                    ("Conservés", &mut self.kept),
+                    (tr("Automatiques"), &mut self.auto),
+                    (tr("Conservés"), &mut self.kept),
                 ] {
                     ui.label(name);
                     ui.add(
                         DragValue::new(&mut limits.count)
                             .range(1..=10000)
-                            .suffix(" fichiers"),
+                            .suffix(tr(" fichiers")),
                     );
                     ui.add(
                         DragValue::new(&mut limits.mib)
                             .range(1..=1_048_576)
-                            .suffix(" Mio"),
+                            .suffix(tr(" Mio")),
                     );
                     ui.end_row();
                 }
             });
         ui.add_space(6.);
-        ui.label(small("Les journaux contiennent les modifications en clair. Aucune ancienne récupération n’est supprimée pour faire de la place."));
+        ui.label(small(tr("Les journaux contiennent les modifications en clair. Aucune ancienne récupération n’est supprimée pour faire de la place.")));
     }
 }
 
@@ -188,8 +189,8 @@ impl Tab {
         let state = &mut self.protection;
         if let Some(error) = state.error.as_ref() {
             if ui
-                .button(RichText::new("Échec du journal").color(colors().warning))
-                .on_hover_text(format!("{error}\nCliquer pour réessayer"))
+                .button(RichText::new(tr("Échec du journal")).color(colors().warning))
+                .on_hover_text(say!("{error}\nCliquer pour réessayer" => "{error}\nClick to retry"))
                 .clicked()
             {
                 state.error = None;
@@ -200,7 +201,7 @@ impl Tab {
             None => (
                 tr("Journal indisponible"),
                 colors().warning,
-                "Aucun dossier de récupération accessible",
+                tr("Aucun dossier de récupération accessible"),
             ),
             Some(o) if !o.enabled => (
                 tr("Journal désactivé"),
@@ -215,21 +216,21 @@ impl Tab {
             _ if state.protected == Some(key) => (
                 tr("Protégé"),
                 colors().value,
-                "Modifications inscrites dans le journal local",
+                tr("Modifications inscrites dans le journal local"),
             ),
             _ if state.writing.is_some() => (
-                "Journal en cours",
+                tr("Journal en cours"),
                 colors().accent,
-                "Écriture des modifications dans le journal local",
+                tr("Écriture des modifications dans le journal local"),
             ),
             _ => (
-                "Journal en attente",
+                tr("Journal en attente"),
                 colors().muted,
-                "Les modifications ne sont pas encore protégées",
+                tr("Les modifications ne sont pas encore protégées"),
             ),
         };
         ui.add(Button::new(RichText::new(name).color(color).size(12.)).frame(false))
-            .on_hover_text(format!("{hint}\nOuvrir les préférences de fichiers"))
+            .on_hover_text(say!("{hint}\nOuvrir les préférences de fichiers" => "{hint}\nOpen file preferences"))
             .clicked()
     }
 }
@@ -273,14 +274,17 @@ impl Manager {
     fn folder(&self) -> io::Result<&Path> {
         self.root
             .as_deref()
-            .ok_or_else(|| io::Error::other("Répertoire de récupération indisponible"))
+            .ok_or_else(|| io::Error::other(tr("Répertoire de récupération indisponible")))
     }
     pub fn list(&mut self, startup: bool) -> io::Result<()> {
         let entries = store::list(self.folder()?)?;
         let (incident, incident_error) = match diagnostic::Diagnostic::read(self.folder()?, startup)
         {
             Ok(report) => (report, None),
-            Err(err) => (None, Some(format!("Diagnostic illisible · {err}"))),
+            Err(err) => (
+                None,
+                Some(say!("Diagnostic illisible · {err}" => "Unreadable diagnostics · {err}")),
+            ),
         };
         if startup && entries.is_empty() && incident.is_none() {
             return Ok(());
@@ -331,8 +335,8 @@ impl App {
                 || self.tabs[i].save.is_some()
                 || self.tabs[i].doc.history_len() > 1)
         {
-            return Err(io::Error::other(format!(
-                "{} contient déjà des modifications ou un historique. Fermez d’abord cet onglet.",
+            return Err(io::Error::other(say!(
+                "{} contient déjà des modifications ou un historique. Fermez d’abord cet onglet." => "{} already contains changes or history. Close that tab first.",
                 info.title
             )));
         }
@@ -379,10 +383,10 @@ impl App {
         }
         if self.recovery.loading.is_none() {
             if let Some(path) = self.recovery.queue.pop() {
-                self.recovery.loading =
-                    Some(Job::named("Restauration du document", move |progress| {
-                        store::load(&path, progress)
-                    }));
+                self.recovery.loading = Some(Job::named(
+                    tr("Restauration du document"),
+                    move |progress| store::load(&path, progress),
+                ));
             } else if !self.recovery.errors.is_empty() {
                 self.message = std::mem::take(&mut self.recovery.errors).join("  ·  ");
             }

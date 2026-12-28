@@ -1,4 +1,6 @@
 use super::*;
+use crate::interface::say;
+use crate::interface::tr;
 use hexaforge_core::records::{Export as Plan, ExportOptions, ImportOptions, Variant};
 use std::path::Path;
 
@@ -19,16 +21,16 @@ impl Settings {
             })
     }
     pub fn show(&mut self, ui: &mut Ui) {
-        ui.label(RichText::new("Intel HEX et Motorola S-Record").strong());
+        ui.label(RichText::new(tr("Intel HEX et Motorola S-Record")).strong());
         ui.checkbox(
             &mut self.automatic,
-            "Importer automatiquement selon l’extension",
+            tr("Importer automatiquement selon l’extension"),
         );
-        ui.label(small(
+        ui.label(small(tr(
             "Extensions .hex, .ihex, .ihx, .srec, .s19, .s28, .s37 et .mot",
-        ));
+        )));
         ui.separator();
-        ui.label("Unité des adresses à l’import");
+        ui.label(tr("Unité des adresses à l’import"));
         for (name, words) in [
             ("Intel HEX", &mut self.import.intel_words),
             ("Motorola", &mut self.import.motorola_words),
@@ -38,26 +40,26 @@ impl Settings {
                 units(ui, words);
             });
         }
-        ui.label(small("En mode mots, chaque adresse du fichier est multipliée par deux. Les longueurs restent exprimées en octets."));
+        ui.label(small(tr("En mode mots, chaque adresse du fichier est multipliée par deux. Les longueurs restent exprimées en octets.")));
         ui.separator();
         ui.checkbox(
             &mut self.import.rebase,
-            "Utiliser la première adresse comme base de l’onglet",
+            tr("Utiliser la première adresse comme base de l’onglet"),
         );
-        ui.label(small("Retire l’espace vide avant le premier enregistrement. L’adresse affichée de chaque octet est conservée."));
+        ui.label(small(tr("Retire l’espace vide avant le premier enregistrement. L’adresse affichée de chaque octet est conservée.")));
         gaps(ui, &mut self.import.fill);
-        ui.label(small("Les adresses sans données restent absentes si le remplissage est désactivé. Les préférences s’appliquent aux prochains imports."));
+        ui.label(small(tr("Les adresses sans données restent absentes si le remplissage est désactivé. Les préférences s’appliquent aux prochains imports.")));
     }
 }
 fn units(ui: &mut Ui, words: &mut bool) {
-    ui.selectable_value(words, false, "Octets");
-    ui.selectable_value(words, true, "Mots de 16 bits");
+    ui.selectable_value(words, false, tr("Octets"));
+    ui.selectable_value(words, true, tr("Mots de 16 bits"));
 }
 fn gaps(ui: &mut Ui, fill: &mut Option<u8>) {
     ui.horizontal(|ui| {
         let mut enabled = fill.is_some();
         if ui
-            .checkbox(&mut enabled, "Remplir les trous avec")
+            .checkbox(&mut enabled, tr("Remplir les trous avec"))
             .changed()
         {
             *fill = enabled.then_some(0xff);
@@ -124,7 +126,7 @@ impl Form {
         )
     }
     pub fn show(&mut self, ui: &mut Ui, t: &Tab) -> bool {
-        ui.heading("Exporter une image mémoire");
+        ui.heading(tr("Exporter une image mémoire"));
         ui.horizontal(|ui| {
             ComboBox::from_id_salt("records-format")
                 .width(275.)
@@ -136,9 +138,9 @@ impl Form {
                 });
             ui.separator();
             let old = self.selected;
-            ui.selectable_value(&mut self.selected, false, "Document");
+            ui.selectable_value(&mut self.selected, false, tr("Document"));
             ui.add_enabled_ui(self.selection.is_some(), |ui| {
-                ui.selectable_value(&mut self.selected, true, "Sélection");
+                ui.selectable_value(&mut self.selected, true, tr("Sélection"));
             });
             if self.selected != old {
                 self.reset_address(t);
@@ -146,31 +148,31 @@ impl Form {
         });
         ui.separator();
         ui.horizontal(|ui| {
-            ui.label("Première adresse en octets");
+            ui.label(tr("Première adresse en octets"));
             ui.add(
                 TextEdit::singleline(&mut self.first)
                     .font(TextStyle::Monospace)
                     .desired_width(140.)
                     .char_limit(32),
             );
-            if ui.button("Adresse affichée").clicked() {
+            if ui.button(tr("Adresse affichée")).clicked() {
                 self.reset_address(t);
             }
         });
         ui.horizontal(|ui| {
-            ui.label("Adressage");
+            ui.label(tr("Adressage"));
             units(ui, &mut self.settings.words);
             ui.separator();
             ui.add(
                 DragValue::new(&mut self.settings.width)
                     .range(1..=self.settings.variant.max_width())
-                    .suffix(" o / ligne"),
+                    .suffix(tr(" o / ligne")),
             );
             ui.checkbox(&mut self.settings.crlf, "CRLF");
         });
         gaps(ui, &mut self.settings.fill);
         if self.settings.words {
-            ui.label(small("Les adresses écrites valent la moitié des adresses en octets. Largeur et adresse de départ paires requises."));
+            ui.label(small(tr("Les adresses écrites valent la moitié des adresses en octets. Largeur et adresse de départ paires requises.")));
         }
         ui.separator();
         if self
@@ -205,7 +207,7 @@ impl Form {
                 ui.horizontal(|ui| {
                     ui.strong("Aperçu");
                     ui.label(mono(format!("{size} o"), colors().value));
-                    ui.label(small(format!("{n} région(s) source")));
+                    ui.label(small(say!("{n} région(s) source" => "Source regions: {n}")));
                 });
                 Frame::new()
                     .fill(colors().background)
@@ -226,11 +228,14 @@ impl Form {
         }
         ui.separator();
         ui.horizontal(|ui| {
-            if ui.button("Annuler").clicked() {
+            if ui.button(tr("Annuler")).clicked() {
                 ui.close();
             }
-            ui.add_enabled(enabled, Button::new("Exporter…").fill(colors().selection))
-                .clicked()
+            ui.add_enabled(
+                enabled,
+                Button::new(tr("Exporter…")).fill(colors().selection),
+            )
+            .clicked()
         })
         .inner
     }

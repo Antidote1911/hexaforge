@@ -1,6 +1,7 @@
 //! Simultaneous search for exact and masked byte signatures.
 use aho_corasick::{AhoCorasick, AhoCorasickKind};
 use hexaforge_core::Snapshot;
+use hexaforge_core::language::tr;
 use std::{io, ops::Range};
 
 const CHUNK: usize = 256 * 1024;
@@ -26,7 +27,9 @@ struct Anchors {
 impl Anchors {
     fn new(patterns: &[(&[u8], &[u8])]) -> io::Result<Self> {
         if patterns.is_empty() || patterns.len() > MAX_PATTERNS {
-            return Err(io::Error::other("Entre 1 et 4 096 motifs sont nécessaires"));
+            return Err(io::Error::other(tr(
+                "Entre 1 et 4 096 motifs sont nécessaires",
+            )));
         }
         let mut anchors = Vec::new();
         let mut origins = Vec::new();
@@ -40,9 +43,9 @@ impl Anchors {
                     .zip(values)
                     .any(|(&m, &v)| !matches!(m, 0 | 15 | 240 | 255) || v & !m != 0)
             {
-                return Err(io::Error::other(
+                return Err(io::Error::other(tr(
                     "Valeurs ou masques de signature invalides",
-                ));
+                )));
             }
             longest = longest.max(values.len());
             // Use one longest exact substring as an anchor. Verify the whole pattern at each candidate.
@@ -60,9 +63,9 @@ impl Anchors {
                 anchors.push(values[best].to_vec());
             } else {
                 let Some(i) = masks.iter().position(|&m| m != 0) else {
-                    return Err(io::Error::other(
+                    return Err(io::Error::other(tr(
                         "Un motif doit contenir au moins un chiffre connu",
-                    ));
+                    )));
                 };
                 for b in 0..=u8::MAX {
                     if b & masks[i] == values[i] {
@@ -98,7 +101,7 @@ pub fn search(
         } else {
             Err(io::Error::new(
                 io::ErrorKind::Interrupted,
-                "Recherche interrompue",
+                tr("Recherche interrompue"),
             ))
         }
     };

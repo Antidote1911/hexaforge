@@ -62,10 +62,10 @@ impl Program {
             });
         ui.horizontal_wrapped(|ui| {
             for (code, label) in [
-                ("%f", "Fichier"),
-                ("%c", "Curseur"),
-                ("%s", "Début"),
-                ("%z", "Longueur"),
+                ("%f", tr("Fichier")),
+                ("%c", tr("Curseur")),
+                ("%s", tr("Début")),
+                ("%z", tr("Longueur")),
                 ("%%", "%"),
             ] {
                 if ui.small_button(format!("{code}  {}", tr(label))).clicked() {

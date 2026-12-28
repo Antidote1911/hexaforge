@@ -1,6 +1,8 @@
 //! A decoder only commits its output after the stream has ended and every
 //! budget check has passed. A failed operation cannot expose a partial section.
 use super::*;
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 use std::io::Read;
 
 const CHUNK: usize = 16384;
@@ -17,7 +19,7 @@ impl Buffer<'_, '_> {
     fn overflow(&self) -> Error {
         Error::new(
             self.line,
-            format!("Décompression limitée à {} octets", self.limit),
+            say!("Décompression limitée à {} octets" => "Decompression limited to {} bytes", self.limit),
         )
     }
     fn reserve(&mut self, n: usize) -> Result<()> {
@@ -36,7 +38,7 @@ impl Buffer<'_, '_> {
             let n = reader.read(&mut block[..capacity]).map_err(|e| {
                 Error::data(
                     self.line,
-                    format!("Flux compressé invalide ou tronqué · {e}"),
+                    say!("Flux compressé invalide ou tronqué · {e}" => "Invalid or truncated compressed stream · {e}"),
                 )
             })?;
             if n == 0 {
@@ -59,7 +61,7 @@ impl Buffer<'_, '_> {
             _ => {
                 return Err(Error::new(
                     self.line,
-                    "Fenêtre zlib attendue · 0, 9 à 15, −15 à −9, 25 à 31 ou 41 à 47",
+                    tr("Fenêtre zlib attendue · 0, 9 à 15, −15 à −9, 25 à 31 ou 41 à 47"),
                 ));
             }
         };
@@ -71,7 +73,12 @@ impl Buffer<'_, '_> {
             let capacity = CHUNK.min(self.limit - self.data.len() + 1);
             let status = codec
                 .decompress(&input[start..], &mut buf[..capacity], FlushDecompress::None)
-                .map_err(|e| Error::data(self.line, format!("Flux zlib invalide · {e}")))?;
+                .map_err(|e| {
+                    Error::data(
+                        self.line,
+                        say!("Flux zlib invalide · {e}" => "Invalid zlib stream · {e}"),
+                    )
+                })?;
             let n = (codec.total_out() - prev) as usize;
             self.reserve(n)?;
             self.data.extend_from_slice(&buf[..n]);
@@ -79,14 +86,14 @@ impl Buffer<'_, '_> {
                 return Ok(codec.total_in() as usize);
             }
             if n == 0 && start == codec.total_in() as usize {
-                return Err(Error::data(self.line, "Flux zlib tronqué"));
+                return Err(Error::data(self.line, tr("Flux zlib tronqué")));
             }
         }
     }
 
     fn lzf(&mut self, mut src: &[u8]) -> Result<()> {
         let line = self.line;
-        let bad = || Error::data(line, "Flux LZF invalide ou tronqué");
+        let bad = || Error::data(line, tr("Flux LZF invalide ou tronqué"));
         let mut next = 0;
         while let Some((&code, rest)) = src.split_first() {
             if self.data.len() >= next {
@@ -139,10 +146,13 @@ impl Buffer<'_, '_> {
                     size = (size * 2).min(max)
                 }
                 Err(DecompressError::OutputTooSmall { .. }) if max < self.limit => {
-                    return Err(Error::new(self.line, "Budget mémoire du modèle dépassé"));
+                    return Err(Error::new(
+                        self.line,
+                        tr("Budget mémoire du modèle dépassé"),
+                    ));
                 }
                 Err(DecompressError::OutputTooSmall { .. }) => return Err(self.overflow()),
-                Err(_) => return Err(Error::data(self.line, "Bloc LZ4 invalide")),
+                Err(_) => return Err(Error::data(self.line, tr("Bloc LZ4 invalide"))),
             }
         }
     }
@@ -150,7 +160,7 @@ impl Buffer<'_, '_> {
     fn decode(&mut self, codec: &str, input: &[u8], option: i128) -> Result<usize> {
         let line = self.line;
         if input.is_empty() {
-            return Err(Error::data(line, "Bloc compressé vide"));
+            return Err(Error::data(line, tr("Bloc compressé vide")));
         }
         let consumed = match codec {
             "zlib" => self.inflate(input, option)?,
@@ -194,7 +204,12 @@ impl Buffer<'_, '_> {
                 self.read(explode::ExplodeReader::new(&mut rest))?;
                 input.len() - rest.len()
             }
-            _ => return Err(Error::new(line, format!("Décompresseur inconnu · {codec}"))),
+            _ => {
+                return Err(Error::new(
+                    line,
+                    say!("Décompresseur inconnu · {codec}" => "Unknown decompressor · {codec}"),
+                ));
+            }
         };
         self.budget.check(self.line, consumed as u64)?;
         Ok(consumed)
@@ -218,7 +233,7 @@ impl Engine<'_, '_> {
         if args.len() != arity && args.len() != arity + 1 {
             return Err(Error::new(
                 line,
-                format!("{codec}_decompress attend {arity} arguments et une limite facultative"),
+                say!("{codec}_decompress attend {arity} arguments et une limite facultative" => "{codec}_decompress expects {arity} arguments and an optional limit"),
             ));
         }
         let (source, range) = self.span(&args[0], parent, at)?;
@@ -236,7 +251,7 @@ impl Engine<'_, '_> {
         if limit > LIMIT {
             return Err(Error::new(
                 line,
-                "Décompression limitée à 8 Mio par opération",
+                tr("Décompression limitée à 8 Mio par opération"),
             ));
         }
         self.memory.writable(dest, line)?;

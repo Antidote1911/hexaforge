@@ -4,6 +4,7 @@ mod tests;
 
 use super::tree::worker;
 use super::{Ending, Index, Job, Row, Syntax, Tab};
+use crate::interface::tr;
 use crate::theme::colors;
 use eframe::egui::{Color32, Context};
 use scan::{Block, Role, Scan, Token};
@@ -58,7 +59,7 @@ impl Code {
             self.skips.clear();
             self.scan = None;
             if idx.source.len() > MAX_BYTES {
-                self.error = "Analyse du code limitée à 1 Mio".into();
+                self.error = tr("Analyse du code limitée à 1 Mio").into();
             } else if idx.source.len() <= 32768 {
                 self.receive(Scan::build(idx, syntax, &mut |_, _| true));
             } else {
@@ -261,9 +262,9 @@ impl Tab {
     }
     pub fn code_action(&mut self, cmd: Command) -> io::Result<()> {
         if !self.code_tools() {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Choisissez un modèle ou activez une grammaire Tree-sitter",
-            ));
+            )));
         }
         let idx = self.text.ready(&self.doc)?;
         let len = self.doc.len();
@@ -277,7 +278,7 @@ impl Tab {
                 .is_some_and(|(old, _)| Arc::ptr_eq(old, &idx))
         {
             return Err(io::Error::other(if code.error.is_empty() {
-                "Analyse du code en cours".into()
+                tr("Analyse du code en cours").into()
             } else {
                 code.error.clone()
             }));
@@ -288,7 +289,7 @@ impl Tab {
             Command::Match => {
                 dest = Some(
                     code.highlight(at)
-                        .ok_or_else(|| io::Error::other("Aucune paire à cette position"))?[1],
+                        .ok_or_else(|| io::Error::other(tr("Aucune paire à cette position")))?[1],
                 )
             }
             Command::Definition => {
@@ -298,14 +299,14 @@ impl Tab {
                 dest = Some(
                     token
                         .and_then(|t| t.target)
-                        .ok_or_else(|| io::Error::other("Déclaration locale introuvable"))?
+                        .ok_or_else(|| io::Error::other(tr("Déclaration locale introuvable")))?
                         as u64,
                 );
             }
             Command::Toggle => {
                 let open = code
                     .toggle(row, false)
-                    .ok_or_else(|| io::Error::other("Aucun bloc à cette ligne"))?;
+                    .ok_or_else(|| io::Error::other(tr("Aucun bloc à cette ligne")))?;
                 if code.physical(code.visual(row)) != row {
                     dest = Some(open);
                 }
@@ -472,7 +473,7 @@ impl Code {
         let mut tokens = Vec::new();
         while i < r.colors.len() {
             if tokens.len() > 600_000 {
-                return Err(io::Error::other("Trop de segments de coloration"));
+                return Err(io::Error::other(tr("Trop de segments de coloration")));
             }
             let start = i as u32;
             while matches.peek().is_some_and(|(k, _)| *k < start) {

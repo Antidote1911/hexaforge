@@ -1,4 +1,5 @@
 use super::{State, compat};
+use crate::language::tr;
 use hmac::{KeyInit, SimpleHmacReset};
 use siphasher::{sip, sip128};
 use std::io;
@@ -26,9 +27,9 @@ macro_rules! mac {
     ($digest:ty,$params:ident) => {{
         let key = $params
             .hmac
-            .ok_or_else(|| io::Error::other("Indiquez une clé HMAC"))?;
+            .ok_or_else(|| io::Error::other(tr("Indiquez une clé HMAC")))?;
         let mac = SimpleHmacReset::<$digest>::new_from_slice(key)
-            .map_err(|_| io::Error::other("Clé HMAC invalide"))?;
+            .map_err(|_| io::Error::other(tr("Clé HMAC invalide")))?;
         State::Hash(Box::new(mac))
     }};
 }

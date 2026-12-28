@@ -1,5 +1,6 @@
 use super::super::syntax::Class;
 use super::*;
+use crate::interface::tr;
 use std::collections::HashMap;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -50,14 +51,14 @@ impl Scan {
         progress: &mut dyn FnMut(u64, u64) -> bool,
     ) -> io::Result<Self> {
         if idx.source.len() > MAX_BYTES {
-            return Err(io::Error::other("Modèle trop volumineux"));
+            return Err(io::Error::other(tr("Modèle trop volumineux")));
         }
         let mut input = Vec::with_capacity(idx.source.len() as usize);
         idx.visit(0, idx.rows, |row| {
             if row.index % 128 == 0 && !progress(row.index, idx.rows * 2) {
                 return Err(io::Error::new(
                     io::ErrorKind::Interrupted,
-                    "Analyse annulée",
+                    tr("Analyse annulée"),
                 ));
             }
             let n = row.index as u32;
@@ -89,7 +90,7 @@ impl Scan {
                 if !progress(input.len() as u64 + i as u64, input.len() as u64 * 2) {
                     return Err(io::Error::new(
                         io::ErrorKind::Interrupted,
-                        "Analyse annulée",
+                        tr("Analyse annulée"),
                     ));
                 }
                 check = i + 8192;
@@ -104,7 +105,7 @@ impl Scan {
                 continue;
             }
             if scan.tokens.len() >= 131072 {
-                return Err(io::Error::other("Limite de 131 072 éléments de code"));
+                return Err(io::Error::other(tr("Limite de 131 072 éléments de code")));
             }
             let next = input.get(i).map(|u| u.ch);
             let mut role = Role::Ordinary;
@@ -186,7 +187,9 @@ impl Scan {
                         i += 1;
                     }
                     if i - begin > 512 {
-                        return Err(io::Error::other("Identifiant de plus de 512 caractères"));
+                        return Err(io::Error::other(tr(
+                            "Identifiant de plus de 512 caractères",
+                        )));
                     }
                     let word: String = input[begin..i].iter().map(|u| u.ch).collect();
                     let class = syntax.classify(&word);

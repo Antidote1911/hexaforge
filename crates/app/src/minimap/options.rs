@@ -11,8 +11,8 @@ macro_rules! choices {
             pub fn label(self)->&'static str { tr(match self { $(Self::$kind => $label),+ }) }
             pub(super) fn picker(&mut self,ui:&mut Ui,title:&str) {
                 ui.horizontal_wrapped(|ui|{
-                    ui.label(small(title));
-                    $(ui.selectable_value(self,Self::$kind,Self::$kind.label());)+
+                    ui.label(small(tr(title)));
+                    $(ui.selectable_value(self,Self::$kind,tr(Self::$kind.label()));)+
                 });
             }
         }

@@ -1,5 +1,7 @@
 use super::*;
 use crate::language::Page;
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 
 #[derive(Clone)]
 pub(super) struct Pending {
@@ -92,7 +94,7 @@ impl Engine<'_, '_> {
         if !matches!(self.program.types.get(ty), Some(Definition::Group { .. })) {
             return Err(Error::new(
                 at.line,
-                "size attend une structure ou une union",
+                tr("size attend une structure ou une union"),
             ));
         }
         let scope = if self.implicit(value).is_some() {
@@ -102,7 +104,10 @@ impl Engine<'_, '_> {
         };
         let size = self.attr_offset(value, scope, at)?;
         if size == 0 {
-            return Err(Error::new(at.line, "La taille différée doit être positive"));
+            return Err(Error::new(
+                at.line,
+                tr("La taille différée doit être positive"),
+            ));
         }
         Ok(Some(size))
     }
@@ -132,7 +137,7 @@ impl Engine<'_, '_> {
         if style.optimize == Some(true) {
             return Err(Error::new(
                 line,
-                "Taille variable, utilisez optimize=false ou déclarez size",
+                tr("Taille variable, utilisez optimize=false ou déclarez size"),
             ));
         }
         Ok(None)
@@ -162,8 +167,8 @@ impl Engine<'_, '_> {
         if f.range.end != at.upper {
             return Err(Error::new(
                 at.line,
-                format!(
-                    "{} · taille de {size} octets annoncée, {} lus",
+                say!(
+                    "{} · taille de {size} octets annoncée, {} lus" => "{} · declared size of {size} bytes, {} read",
                     f.path,
                     f.range.end - at.pos
                 ),
@@ -184,11 +189,11 @@ impl Engine<'_, '_> {
         let total = count.unwrap_or(1);
         let width = total
             .checked_mul(stride)
-            .ok_or_else(|| Error::new(at.line, "Taille du tableau hors limites"))?;
+            .ok_or_else(|| Error::new(at.line, tr("Taille du tableau hors limites")))?;
         let end = self.checked(at, width)?;
         let loaded = self.windows.get(&f.path).cloned().unwrap_or(0..0);
         if loaded.end > total || loaded.start > loaded.end {
-            return Err(Error::new(at.line, "Page du modèle hors limites"));
+            return Err(Error::new(at.line, tr("Page du modèle hors limites")));
         }
         self.budget.charge(at.line, 256 + f.path.len() + ty.len())?;
         let pending = Pending {
@@ -211,15 +216,15 @@ impl Engine<'_, '_> {
                 f.children.push(child);
             }
             f.value = if loaded.is_empty() {
-                format!("{total} éléments · sur demande")
+                say!("{total} éléments · sur demande" => "{total} elements · on demand")
             } else {
-                format!("{}–{} sur {total}", loaded.start, loaded.end - 1)
+                say!("{}–{} sur {total}" => "{}–{} of {total}", loaded.start, loaded.end - 1)
             };
         } else if loaded.is_empty() {
-            f.value = format!("{stride} o · sur demande");
+            f.value = say!("{stride} o · sur demande" => "{stride} B · on demand");
         } else {
             self.sized(f, ty, at, stride)?;
-            f.value = format!("{stride} o · chargé");
+            f.value = say!("{stride} o · chargé" => "{stride} B · loaded");
         }
         f.range.end = end;
         f.page = Some(Box::new(Page {
@@ -269,7 +274,7 @@ impl Engine<'_, '_> {
                 };
                 let index = index
                     .parse::<u64>()
-                    .map_err(|_| Error::new(line, "Indice de tableau invalide"))?;
+                    .map_err(|_| Error::new(line, tr("Indice de tableau invalide")))?;
                 if index >= n {
                     return Ok(None);
                 }

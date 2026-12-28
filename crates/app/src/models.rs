@@ -11,6 +11,8 @@ pub use debugger::Tool;
 pub use origin::Origin;
 mod pattern;
 mod permission;
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{App, Tab, job::Job, theme::*, timeline::TabId, widgets};
 use eframe::egui::*;
 use hexaforge_core::Snapshot;
@@ -136,7 +138,7 @@ impl Runner {
         self.select_target(target);
         self.select_source(source);
         self.log(
-            "Modèle ouvert · vérifiez la source puis appliquez le modèle",
+            tr("Modèle ouvert · vérifiez la source puis appliquez le modèle"),
             false,
         );
     }
@@ -200,27 +202,31 @@ impl Runner {
     }
     fn capture(&self, tabs: &[Tab]) -> io::Result<Input> {
         let target = find(tabs, self.target)
-            .ok_or_else(|| io::Error::other("Choisissez le document à analyser"))?;
+            .ok_or_else(|| io::Error::other(tr("Choisissez le document à analyser")))?;
         let t = &tabs[target];
         let source = match find(tabs, self.source) {
             Some(i) => {
                 if i == target {
-                    return Err(io::Error::other("Choisissez deux onglets distincts"));
+                    return Err(io::Error::other(tr("Choisissez deux onglets distincts")));
                 }
                 let s = &tabs[i];
                 if s.doc.len() > language::MAX_SOURCE as u64 {
-                    return Err(io::Error::other("Source du modèle limitée à 1 Mio"));
+                    return Err(io::Error::other(tr("Source du modèle limitée à 1 Mio")));
                 }
                 if s.external || s.loading {
-                    return Err(io::Error::other("Vérifiez le modèle avant de l’appliquer"));
+                    return Err(io::Error::other(tr(
+                        "Vérifiez le modèle avant de l’appliquer",
+                    )));
                 }
                 Some((s.id, s.doc.snapshot().clone()))
             }
             None if self.place && self.source.is_none() => None,
-            _ => return Err(io::Error::other("Ouvrez ou créez un modèle")),
+            _ => return Err(io::Error::other(tr("Ouvrez ou créez un modèle"))),
         };
         if t.external || t.loading {
-            return Err(io::Error::other("Vérifiez le document avant de l’analyser"));
+            return Err(io::Error::other(tr(
+                "Vérifiez le document avant de l’analyser",
+            )));
         }
         let range = if self.place {
             self.offset..t.doc.len()
@@ -276,7 +282,10 @@ impl Runner {
         self.line = None;
         let t = tabs.iter_mut().find(|t| t.id == input.target).unwrap();
         t.structure.clear_model();
-        self.log(format!("Évaluation sur « {} »", t.title()), false);
+        self.log(
+            say!("Évaluation sur « {} »" => "Evaluation on “{}”", t.title()),
+            false,
+        );
         self.permission = None;
         self.write = None;
         self.include_roots.clear();
@@ -311,7 +320,10 @@ impl Runner {
                 && let Some(t) = tabs.iter_mut().find(|t| t.id == last.target)
             {
                 t.structure.clear_model();
-                self.log("Données ou paramètres modifiés · résultats périmés", false);
+                self.log(
+                    tr("Données ou paramètres modifiés · résultats périmés"),
+                    false,
+                );
             }
             self.job = None;
             self.permission = None;
@@ -359,7 +371,7 @@ impl Runner {
                     if self.follow && self.visible {
                         self.request_read(tabs, read);
                     } else {
-                        self.log("Inclusion externe · mode automatique arrêté. Appliquez manuellement pour vérifier la demande.",true);
+                        self.log(tr("Inclusion externe · mode automatique arrêté. Appliquez manuellement pour vérifier la demande."),true);
                     }
                 }
                 Ok(Step::Evaluate(Ok(report))) => {
@@ -370,32 +382,35 @@ impl Runner {
                             self.log(output.text.clone(), false);
                         }
                         for warning in report.variables.warnings.iter().chain(&output.warnings) {
-                            self.log(format!("Avertissement · {warning}"), true);
+                            self.log(
+                                say!("Avertissement · {warning}" => "Warning · {warning}"),
+                                true,
+                            );
                         }
                         let external = report.variables.externals.len();
                         if external > 0 {
                             let label = if external == 1 {
-                                "prototype externe"
+                                tr("prototype externe")
                             } else {
-                                "prototypes externes"
+                                tr("prototypes externes")
                             };
                             self.log(
-                                format!("{external} {label} · aucun chargement dynamique"),
+                                say!("{external} {label} · aucun chargement dynamique" => "{external} {label} · no dynamic loading"),
                                 false,
                             );
                         }
                         let n = count_fields(&report.root) - 1;
                         let fields = match (n, report.has_pages()) {
-                            (1, true) => "champ initial",
-                            (1, false) => "champ",
-                            (_, true) => "champs initiaux",
-                            (_, false) => "champs",
+                            (1, true) => tr("champ initial"),
+                            (1, false) => tr("champ"),
+                            (_, true) => tr("champs initiaux"),
+                            (_, false) => tr("champs"),
                         };
                         let notices = match report.variables.warnings.len() + output.warnings.len()
                         {
                             0 => String::new(),
-                            1 => " · 1 avertissement".into(),
-                            n => format!(" · {n} avertissements"),
+                            1 => tr(" · 1 avertissement").into(),
+                            n => say!(" · {n} avertissements" => " · {n} warnings"),
                         };
                         self.log(
                             format!(
@@ -422,12 +437,15 @@ impl Runner {
                             self.log(output.text.clone(), false);
                         }
                         for warning in &output.warnings {
-                            self.log(format!("Avertissement · {warning}"), true);
+                            self.log(
+                                say!("Avertissement · {warning}" => "Warning · {warning}"),
+                                true,
+                            );
                         }
                     }
                     self.line = Some(e.included.as_ref().map_or(e.line, |(_, line)| *line));
                     let message = if e.included.is_some() {
-                        format!("{} · inclusion à la ligne {} du modèle", e.message, e.line)
+                        say!("{} · inclusion à la ligne {} du modèle" => "{} · included at line {} of the template", e.message, e.line)
                     } else {
                         e.to_string()
                     };
@@ -468,8 +486,8 @@ impl Runner {
         let src = find(tabs, self.source);
         let target = find(tabs, self.target);
         ui.horizontal_wrapped(|ui| {
-            ui.label(RichText::new("Modèles").color(colors().accent).strong());
-            ui.menu_button("Nouveau", |ui| {
+            ui.label(RichText::new(tr("Modèles")).color(colors().accent).strong());
+            ui.menu_button(tr("Nouveau"), |ui| {
                 for lang in [Language::Pattern, Language::Template] {
                     if ui.button(lang.name()).clicked() {
                         command = Some(Command::New(lang));
@@ -477,12 +495,12 @@ impl Runner {
                     }
                 }
             });
-            if ui.button("Ouvrir…").clicked() {
+            if ui.button(tr("Ouvrir…")).clicked() {
                 command = Some(Command::Open);
             }
             self.source_menu(ui, tabs, files, library, target.map(|i| &tabs[i]));
             if ui
-                .add_enabled(src.is_some(), Button::new("Éditer"))
+                .add_enabled(src.is_some(), Button::new(tr("Éditer")))
                 .clicked()
             {
                 command = Some(Command::Edit);
@@ -496,10 +514,10 @@ impl Runner {
                     }
                 });
             ui.separator();
-            ui.label(small("CIBLE"));
+            ui.label(small(tr("CIBLE")));
             ComboBox::from_id_salt("model-target")
                 .width(166.)
-                .selected_text(target.map_or_else(|| "Choisir…".into(), |i| tabs[i].title()))
+                .selected_text(target.map_or_else(|| tr("Choisir…").into(), |i| tabs[i].title()))
                 .show_ui(ui, |ui| {
                     for (i, t) in tabs.iter().enumerate() {
                         if self.source != Some(t.id)
@@ -510,7 +528,7 @@ impl Runner {
                     }
                 });
             if ui
-                .add_enabled(target.is_some(), Button::new("Voir"))
+                .add_enabled(target.is_some(), Button::new(tr("Voir")))
                 .clicked()
             {
                 command = Some(Command::Target);
@@ -518,7 +536,7 @@ impl Runner {
             if ui
                 .add_enabled(
                     target.is_some() && (src.is_some() || self.place),
-                    Button::new("Appliquer").fill(colors().selection),
+                    Button::new(tr("Appliquer")).fill(colors().selection),
                 )
                 .on_hover_text(shortcut)
                 .clicked()
@@ -526,9 +544,9 @@ impl Runner {
                 command = Some(Command::Run);
             }
             if ui
-                .add_enabled(!self.manual_only, Checkbox::new(&mut self.auto, "Auto"))
-                .on_disabled_hover_text("Exécution automatique désactivée en mode de secours")
-                .on_hover_text("Relancer après modification des données ou du modèle")
+                .add_enabled(!self.manual_only, Checkbox::new(&mut self.auto, tr("Auto")))
+                .on_disabled_hover_text(tr("Exécution automatique désactivée en mode de secours"))
+                .on_hover_text(tr("Relancer après modification des données ou du modèle"))
                 .changed()
                 && self.auto
                 && self.job.is_none()
@@ -537,8 +555,8 @@ impl Runner {
             }
             if self.language == Language::Template
                 && ui
-                    .button("Fonctions…")
-                    .on_hover_text("F1 sur une fonction dans le modèle")
+                    .button(tr("Fonctions…"))
+                    .on_hover_text(tr("F1 sur une fonction dans le modèle"))
                     .clicked()
             {
                 self.help = Some(functions::Browser::new(src.map(|i| &tabs[i]), false));
@@ -546,18 +564,18 @@ impl Runner {
             if self.language == Language::Pattern
                 && let Some(i) = src
                 && ui
-                    .button("Entrées…")
-                    .on_hover_text("Paramètres déclarés avec in")
+                    .button(tr("Entrées…"))
+                    .on_hover_text(tr("Paramètres déclarés avec in"))
                     .clicked()
             {
                 self.environment = Some(pattern::Draft::new(&tabs[i], true));
             }
-            ui.menu_button("Réglages", |ui| {
-                if ui.button("Exécution des modèles…").clicked() {
+            ui.menu_button(tr("Réglages"), |ui| {
+                if ui.button(tr("Exécution des modèles…")).clicked() {
                     command = Some(Command::Options);
                     ui.close();
                 }
-                if ui.button("Dossiers d’inclusion…").clicked() {
+                if ui.button(tr("Dossiers d’inclusion…")).clicked() {
                     command = Some(Command::Folders);
                     ui.close();
                 }
@@ -571,14 +589,14 @@ impl Runner {
                     command = Some(Command::Permissions);
                     ui.close();
                 }
-                if ui.button("Fenêtre de sortie").clicked() {
+                if ui.button(tr("Fenêtre de sortie")).clicked() {
                     self.output_open = true;
                     ui.close();
                 }
             });
             if ui
                 .button("×")
-                .on_hover_text("Masquer les modèles")
+                .on_hover_text(tr("Masquer les modèles"))
                 .clicked()
             {
                 self.visible = false;
@@ -598,17 +616,17 @@ impl Runner {
                 if ui
                     .add_enabled(
                         r.is_some(),
-                        Button::selectable(!self.place && self.scope.is_some(), "Sélection"),
+                        Button::selectable(!self.place && self.scope.is_some(), tr("Sélection")),
                     )
-                    .on_hover_text("Mémoriser la plage actuelle de la cible")
+                    .on_hover_text(tr("Mémoriser la plage actuelle de la cible"))
                     .clicked()
                 {
                     self.scope = r;
                     self.place = false;
                 }
                 if ui
-                    .selectable_label(self.place, "Placer au curseur")
-                    .on_hover_text("Reprendre la position actuelle dans la cible")
+                    .selectable_label(self.place, tr("Placer au curseur"))
+                    .on_hover_text(tr("Reprendre la position actuelle dans la cible"))
                     .clicked()
                 {
                     self.offset = t.cursor.pos;
@@ -633,7 +651,10 @@ impl Runner {
                             .char_limit(128)
                             .hint_text("Type"),
                     );
-                    ui.checkbox(&mut self.array, "Tableau");
+                    ui.checkbox(
+                        &mut self.array,
+                        crate::interface::say!("Tableau" => "Array"),
+                    );
                     if self.array {
                         ui.add(DragValue::new(&mut self.count).range(1..=20000));
                     }
@@ -647,18 +668,21 @@ impl Runner {
             }
             ui.separator();
             if let Some(line) = self.source.and_then(|id| self.debug_location(id)) {
-                ui.colored_label(colors().warning, format!("En pause · ligne {line}"));
+                ui.colored_label(
+                    colors().warning,
+                    say!("En pause · ligne {line}" => "Paused · line {line}"),
+                );
             } else if let Some(job) = &self.job {
-                widgets::progress(ui, "Évaluation", job);
+                widgets::progress(ui, tr("Évaluation"), job);
             } else {
                 ui.menu_button("Console", |ui| {
                     ui.set_width(440.);
                     ui.horizontal(|ui| {
-                        if ui.button("Fenêtre de sortie").clicked() {
+                        if ui.button(tr("Fenêtre de sortie")).clicked() {
                             self.output_open = true;
                             ui.close();
                         }
-                        if ui.button("Effacer").clicked() {
+                        if ui.button(tr("Effacer")).clicked() {
                             self.console.clear();
                         }
                     });
@@ -677,14 +701,14 @@ impl Runner {
                 });
                 if let Some(i) = src
                     && ui
-                        .button("Environnement…")
-                        .on_hover_text("Variables de cet onglet de modèle")
+                        .button(tr("Environnement…"))
+                        .on_hover_text(tr("Variables de cet onglet de modèle"))
                         .clicked()
                 {
                     self.environment = Some(pattern::Draft::new(&tabs[i], false));
                 }
                 if let Some(line) = self.line
-                    && ui.button(format!("Ligne {line}")).clicked()
+                    && ui.button(say!("Ligne {line}" => "Line {line}")).clicked()
                 {
                     command = Some(Command::Line);
                 }
@@ -702,9 +726,9 @@ impl Runner {
                     )
                     .on_hover_text(msg);
                 } else {
-                    ui.label(small(
+                    ui.label(small(tr(
                         "Ouvrez un fichier .bt, .hexpat ou .pat, ou placez directement un type.",
-                    ));
+                    )));
                 }
             }
         });
@@ -720,9 +744,9 @@ impl App {
         self.new_tab();
         let t = &mut self.tabs[self.active];
         t.language = Some(language);
-        t.alias = format!("Modele-{}.{}", t.untitled, language.extension());
+        t.alias = crate::interface::say!("Modele-{}.{}" => "Template-{}.{}", t.untitled, language.extension());
         t.doc
-            .replace(0..0, code.as_bytes().to_vec(), "Nouveau modèle")?;
+            .replace(0..0, code.as_bytes().to_vec(), tr("Nouveau modèle"))?;
         if !t.text.visible {
             t.toggle_text()?;
         }
@@ -775,7 +799,7 @@ impl App {
             Command::Open => {
                 let Some(path) = crate::locations::Model
                     .dialog()
-                    .add_filter("Modèles binaires", &["hexpat", "pat", "bt"])
+                    .add_filter(tr("Modèles binaires"), &["hexpat", "pat", "bt"])
                     .pick_file()
                 else {
                     return Ok(());
@@ -807,7 +831,7 @@ impl App {
                         let index = t.text.ready(&t.doc)?;
                         let line = index.line((n as u64).min(index.lines))?;
                         t.cursor.select(line.start..line.content_end);
-                        t.reason = Some("Diagnostic du modèle");
+                        t.reason = Some(tr("Diagnostic du modèle"));
                     }
                 }
             }

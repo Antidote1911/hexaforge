@@ -1,4 +1,6 @@
 use crate::converters::symbols::{self, name as symbol};
+use crate::interface::say;
+use crate::interface::tr;
 use crate::table::{Column, Data, Format, Table, Value};
 use crate::{Tab, job::Job, theme::*, widgets::progress};
 use eframe::egui::*;
@@ -30,14 +32,14 @@ impl Strings {
             self.run = None;
             self.scope = None;
             self.within = false;
-            self.message = "Le contenu a changé. Relancez l’extraction.".into();
+            self.message = tr("Le contenu a changé. Relancez l’extraction.").into();
         }
     }
     pub(crate) fn start(&mut self, doc: &hexaforge_core::Document) -> io::Result<()> {
         let range = if self.within {
             self.scope
                 .clone()
-                .ok_or_else(|| io::Error::other("Sélectionnez une plage à examiner"))?
+                .ok_or_else(|| io::Error::other(tr("Sélectionnez une plage à examiner")))?
         } else {
             0..doc.len()
         };
@@ -51,7 +53,7 @@ impl Strings {
             options: options.clone(),
             range: range.clone(),
         });
-        self.job = Some(Job::named("Extraction de chaînes", move |progress| {
+        self.job = Some(Job::named(tr("Extraction de chaînes"), move |progress| {
             options.scan(&data, range, progress)
         }));
         Ok(())
@@ -73,21 +75,21 @@ impl Strings {
             .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
             .show(|ui| {
                 ui.set_width(232.);
-                ui.strong("Caractères admis");
+                ui.strong(tr("Caractères admis"));
                 let c = &mut self.options.classes;
-                ui.checkbox(&mut c.letters, "Lettres et accents");
-                ui.checkbox(&mut c.digits, "Chiffres et nombres");
-                ui.checkbox(&mut c.punctuation, "Ponctuation");
-                ui.checkbox(&mut c.symbols, "Symboles");
-                ui.checkbox(&mut c.spaces, "Espaces");
-                ui.checkbox(&mut c.tabs, "Tabulations");
-                ui.checkbox(&mut c.newlines, "Retours à la ligne");
+                ui.checkbox(&mut c.letters, tr("Lettres et accents"));
+                ui.checkbox(&mut c.digits, tr("Chiffres et nombres"));
+                ui.checkbox(&mut c.punctuation, tr("Ponctuation"));
+                ui.checkbox(&mut c.symbols, tr("Symboles"));
+                ui.checkbox(&mut c.spaces, tr("Espaces"));
+                ui.checkbox(&mut c.tabs, tr("Tabulations"));
+                ui.checkbox(&mut c.newlines, tr("Retours à la ligne"));
                 ui.separator();
                 ui.horizontal(|ui| {
-                    ui.label("Lignes conservées");
+                    ui.label(tr("Lignes conservées"));
                     ui.add(DragValue::new(&mut self.options.limit).range(1..=MAX_ROWS));
                 });
-                if ui.button("Réinitialiser les classes").clicked() {
+                if ui.button(tr("Réinitialiser les classes")).clicked() {
                     *c = Default::default();
                 }
             });
@@ -130,17 +132,17 @@ pub fn show(ui: &mut Ui, t: &mut Tab, visible: &mut bool, message: &mut String) 
     let selection = t.cursor.selection(len);
     let mut launch = false;
     ui.horizontal_wrapped(|ui| {
-        ui.strong("Chaînes");
+        ui.strong(tr("Chaînes"));
         crate::encodings::select(ui, "strings-encoding", 126., &mut state.options.encoding);
         ui.label("Minimum");
         ui.add(DragValue::new(&mut state.options.min).range(1..=1_000_000))
-            .on_hover_text("Nombre de caractères Unicode");
-        ui.checkbox(&mut state.options.nul, "Fin NUL")
-            .on_hover_text("Exiger un zéro après la chaîne, sans le sélectionner");
+            .on_hover_text(tr("Nombre de caractères Unicode"));
+        ui.checkbox(&mut state.options.nul, tr("Fin NUL"))
+            .on_hover_text(tr("Exiger un zéro après la chaîne, sans le sélectionner"));
         state.menu(ui);
         let scope = ui.add_enabled(
             selection.is_some() || state.within,
-            Checkbox::new(&mut state.within, "Sélection"),
+            Checkbox::new(&mut state.within, tr("Sélection")),
         );
         if scope.changed() {
             state.scope = selection.clone().filter(|_| state.within);
@@ -152,8 +154,8 @@ pub fn show(ui: &mut Ui, t: &mut Tab, visible: &mut bool, message: &mut String) 
                 t.base.display(range.end - 1)
             ));
             if ui
-                .add_enabled(selection.is_some(), Button::new("Actualiser"))
-                .on_hover_text("Fixer la recherche sur la sélection actuelle")
+                .add_enabled(selection.is_some(), Button::new(tr("Actualiser")))
+                .on_hover_text(tr("Fixer la recherche sur la sélection actuelle"))
                 .clicked()
             {
                 state.scope = selection;
@@ -168,7 +170,7 @@ pub fn show(ui: &mut Ui, t: &mut Tab, visible: &mut bool, message: &mut String) 
                 .clicked();
         }
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            if ui.button("×").on_hover_text("Fermer").clicked() {
+            if ui.button("×").on_hover_text(tr("Fermer")).clicked() {
                 *visible = false;
                 state.job = None;
             }
@@ -179,14 +181,14 @@ pub fn show(ui: &mut Ui, t: &mut Tab, visible: &mut bool, message: &mut String) 
             .add(
                 TextEdit::singleline(&mut state.options.pattern)
                     .font(TextStyle::Monospace)
-                    .hint_text("Expression régulière complète")
+                    .hint_text(tr("Expression régulière complète"))
                     .desired_width(270.),
             )
-            .on_hover_text("Le filtre s’applique à la chaîne entière. Exemple  .*journal.*");
+            .on_hover_text(tr("Le filtre s’applique à la chaîne entière. Exemple  .*journal.*"));
         if r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)) {
             launch = true;
         }
-        ui.checkbox(&mut state.options.ignore_case, "Ignorer la casse");
+        ui.checkbox(&mut state.options.ignore_case, tr("Ignorer la casse"));
         if let Some(job) = state.job.as_ref() {
             progress(ui, "Extraction", job);
         }
@@ -195,22 +197,22 @@ pub fn show(ui: &mut Ui, t: &mut Tab, visible: &mut bool, message: &mut String) 
             if list.total > list.entries.len() as u64 {
                 ui.colored_label(
                     colors().warning,
-                    format!("{} affichées sur {}", list.entries.len(), list.total),
+                    say!("{} affichées sur {}" => "{} of {} shown", list.entries.len(), list.total),
                 );
             } else {
                 ui.colored_label(
                     colors().value,
                     if list.total == 1 {
-                        "1 résultat".to_owned()
+                        tr("1 résultat").to_owned()
                     } else {
-                        format!("{} résultats", list.total)
+                        say!("{} résultats" => "{} results", list.total)
                     },
                 );
             }
             if list.excluded > 0 {
                 ui.colored_label(
                     colors().warning,
-                    format!("{} au-delà de 1 Mio ignorées par le filtre", list.excluded),
+                    say!("{} au-delà de 1 Mio ignorées par le filtre" => "{} over 1 MiB ignored by the filter", list.excluded),
                 );
             }
             if let Some(run) = &state.run {
@@ -220,7 +222,7 @@ pub fn show(ui: &mut Ui, t: &mut Tab, visible: &mut bool, message: &mut String) 
                     Some(0..len)
                 };
                 if state.options != run.options || current.as_ref() != Some(&run.range) {
-                    ui.colored_label(colors().warning, "Relancer pour actualiser");
+                    ui.colored_label(colors().warning, tr("Relancer pour actualiser"));
                 }
             }
         }
@@ -234,21 +236,26 @@ pub fn show(ui: &mut Ui, t: &mut Tab, visible: &mut bool, message: &mut String) 
     }
     let (Some(run), Some(list)) = (&state.run, &state.list) else {
         if state.job.is_none() {
-            ui.label(small("Choisissez un encodage, puis lancez l’extraction."));
+            ui.label(small(tr(
+                "Choisissez un encodage, puis lancez l’extraction.",
+            )));
         }
         return;
     };
     if list.entries.is_empty() {
-        ui.label(small("Aucune chaîne ne correspond à ces critères."));
+        ui.label(small(tr("Aucune chaîne ne correspond à ces critères.")));
         return;
     }
     ui.separator();
     let mut copy = None;
     let selected = state.table.selected();
     ui.horizontal_wrapped(|ui| {
-        ui.label(small(run.options.encoding.name()));
+        ui.label(small(tr(run.options.encoding.name())));
         if ui
-            .add_enabled(selected.is_some(), Button::new("Copier la chaîne entière"))
+            .add_enabled(
+                selected.is_some(),
+                Button::new(tr("Copier la chaîne entière")),
+            )
             .clicked()
         {
             copy = selected.map(|i| (i, false));
@@ -258,17 +265,20 @@ pub fn show(ui: &mut Ui, t: &mut Tab, visible: &mut bool, message: &mut String) 
             row.chars <= symbols::MAX_INPUT as u64 && symbols::candidate(&row.preview)
         });
         if ui
-            .add_enabled(symbol.is_some(), Button::new("Copier le symbole décodé"))
-            .on_hover_text("Nom Rust, C++ Itanium, MSVC ou D")
+            .add_enabled(
+                symbol.is_some(),
+                Button::new(tr("Copier le symbole décodé")),
+            )
+            .on_hover_text(tr("Nom Rust, C++ Itanium, MSVC ou D"))
             .clicked()
         {
             copy = symbol.map(|i| (i, true));
         }
     });
     let results = Extracted { list, base: t.base };
-    if let Some(i) = state.table.show(ui, &results, "Résultats") {
+    if let Some(i) = state.table.show(ui, &results, tr("Résultats")) {
         t.cursor.select(list.entries[i].range.clone());
-        t.reason = Some("Chaîne extraite");
+        t.reason = Some(tr("Chaîne extraite"));
     }
     if let Some((i, decode)) = copy {
         let value = list.entries[i]
@@ -276,7 +286,7 @@ pub fn show(ui: &mut Ui, t: &mut Tab, visible: &mut bool, message: &mut String) 
             .and_then(|text| {
                 if decode {
                     symbol(&text).ok_or_else(|| {
-                        io::Error::other("Aucun symbole Rust, C++ Itanium, MSVC ou D reconnu")
+                        io::Error::other(tr("Aucun symbole Rust, C++ Itanium, MSVC ou D reconnu"))
                     })
                 } else {
                     Ok(text)
@@ -286,9 +296,9 @@ pub fn show(ui: &mut Ui, t: &mut Tab, visible: &mut bool, message: &mut String) 
             Ok(text) => {
                 ui.ctx().copy_text(text);
                 *message = if decode {
-                    "Nom décodé copié"
+                    tr("Nom décodé copié")
                 } else {
-                    "Chaîne copiée"
+                    tr("Chaîne copiée")
                 }
                 .into();
             }

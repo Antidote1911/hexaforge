@@ -1,13 +1,25 @@
 use super::*;
 mod about;
 mod support;
-use crate::interface::tr;
+use crate::interface::{Language, tr};
 use egui_commonmark::{CommonMarkCache, CommonMarkViewer};
 
-const MANUAL: &str = include_str!("../../../../README.technical.md");
-const TUTORIALS: &str = include_str!("../../../../docs/tutoriels.md");
-const MODELS: &str = include_str!("../../../../docs/modeles.md");
-const RELEASES: &str = include_str!("../../../../docs/versions.md");
+const MANUAL: [&str; 2] = [
+    include_str!("../../../../README.technical.md"),
+    include_str!("../../../../docs/en/manual.md"),
+];
+const TUTORIALS: [&str; 2] = [
+    include_str!("../../../../docs/tutoriels.md"),
+    include_str!("../../../../docs/en/tutorials.md"),
+];
+const MODELS: [&str; 2] = [
+    include_str!("../../../../docs/modeles.md"),
+    include_str!("../../../../docs/en/templates.md"),
+];
+const RELEASES: [&str; 2] = [
+    include_str!("../../../../docs/versions.md"),
+    include_str!("../../../../docs/en/versions.md"),
+];
 
 pub const PAGES: [Page; 8] = [
     Page::Manual,
@@ -32,15 +44,17 @@ pub(super) struct Guide {
     filter: String,
     chapters: Vec<Chapter>,
     index: usize,
+    language: Language,
     cache: CommonMarkCache,
 }
 impl Guide {
     pub fn select(&mut self, page: Page) {
+        self.language = Language::current();
         let document = match page {
-            Page::Manual => MANUAL,
-            Page::Tutorials => TUTORIALS,
-            Page::Models => MODELS,
-            Page::Releases => RELEASES,
+            Page::Manual => MANUAL[self.language as usize],
+            Page::Tutorials => TUTORIALS[self.language as usize],
+            Page::Models => MODELS[self.language as usize],
+            Page::Releases => RELEASES[self.language as usize],
             _ => "",
         };
         self.filter.clear();
@@ -59,6 +73,11 @@ impl Guide {
             .collect();
     }
     fn read(&mut self, ui: &mut Ui, page: Page, height: f32) {
+        if self.language != Language::current() {
+            let index = self.index;
+            self.select(page);
+            self.index = index;
+        }
         let width = (ui.available_width() * 0.31).clamp(152., 275.);
         ui.horizontal_top(|ui| {
             if self.chapters.len() > 1 {
@@ -70,7 +89,7 @@ impl Guide {
                         ui.add(
                             TextEdit::singleline(&mut self.filter)
                                 .desired_width(width)
-                                .hint_text("Filtrer les chapitres…"),
+                                .hint_text(tr("Filtrer les chapitres…")),
                         );
                         let filter = self.filter.to_lowercase();
                         let matches: Vec<_> = self
@@ -85,7 +104,7 @@ impl Guide {
                             self.index = *i;
                         }
                         if matches.is_empty() {
-                            ui.label(small("Aucun chapitre trouvé"));
+                            ui.label(small(tr("Aucun chapitre trouvé")));
                         }
                         ScrollArea::vertical()
                             .id_salt(("toc", page.label()))

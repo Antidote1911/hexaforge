@@ -4,6 +4,8 @@
 mod tests;
 mod ui;
 use super::*;
+use crate::interface::say;
+use crate::interface::tr;
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 
 const INDEX: &str = "hexaforge.hflist";
@@ -35,12 +37,14 @@ impl Attached {
     fn bytes(&self, kind: Kind) -> io::Result<Vec<u8>> {
         let bytes = STANDARD
             .decode(&self.base64)
-            .map_err(|_| invalid("Pièce jointe Base64 illisible"))?;
+            .map_err(|_| invalid(tr("Pièce jointe Base64 illisible")))?;
         if bytes.is_empty()
             || bytes.len() as u64 > kind.limit()
             || digest(&bytes, Algorithm::Sha256)? != self.sha256
         {
-            return Err(invalid("Pièce jointe vide, trop volumineuse ou altérée"));
+            return Err(invalid(tr(
+                "Pièce jointe vide, trop volumineuse ou altérée",
+            )));
         }
         Ok(bytes)
     }
@@ -48,11 +52,13 @@ impl Attached {
 impl Collection {
     fn decode(bytes: &[u8]) -> io::Result<Self> {
         if bytes.len() as u64 > MAX_LIST {
-            return Err(invalid("Liste supérieure à 32 Mio"));
+            return Err(invalid(tr("Liste supérieure à 32 Mio")));
         }
         let list: Self = serde_json::from_slice(bytes)?;
         if list.format != 1 || list.records.is_empty() || list.records.len() > MAX_ITEMS {
-            return Err(invalid("Version ou nombre d’entrées de la liste incorrect"));
+            return Err(invalid(tr(
+                "Version ou nombre d’entrées de la liste incorrect",
+            )));
         }
         let mut names = BTreeSet::new();
         let mut total = 0;
@@ -64,14 +70,14 @@ impl Collection {
                 || r.info.version.len() > 100
                 || r.info.permissions.len() > 32
             {
-                return Err(invalid(
+                return Err(invalid(tr(
                     "Modèle ou script de version distincte attendu dans la liste",
-                ));
+                )));
             }
             if let Some(file) = &r.file {
                 total += file.bytes(r.key.kind)?.len() as u64;
                 if total > MAX_PAYLOAD {
-                    return Err(invalid("Pièces jointes supérieures à 20 Mio"));
+                    return Err(invalid(tr("Pièces jointes supérieures à 20 Mio")));
                 }
             }
         }
@@ -81,7 +87,7 @@ impl Collection {
     fn encode(&self) -> io::Result<Vec<u8>> {
         let data = serde_json::to_vec_pretty(self)?;
         if data.len() as u64 > MAX_LIST {
-            return Err(invalid("Liste supérieure à 32 Mio"));
+            return Err(invalid(tr("Liste supérieure à 32 Mio")));
         }
         Ok(data)
     }
@@ -98,7 +104,7 @@ impl Collection {
             if !progress(i as u64, ids.len() as u64) {
                 return Err(io::Error::new(
                     io::ErrorKind::Interrupted,
-                    "Export interrompu",
+                    tr("Export interrompu"),
                 ));
             }
             let row = &data.rows[id];
@@ -130,7 +136,7 @@ impl Collection {
                 };
                 total += bytes.len() as u64;
                 if total > MAX_PAYLOAD {
-                    return Err(invalid("Pièces jointes supérieures à 20 Mio"));
+                    return Err(invalid(tr("Pièces jointes supérieures à 20 Mio")));
                 }
                 Some(Attached {
                     sha256: digest(&bytes, Algorithm::Sha256)?,
@@ -146,7 +152,7 @@ impl Collection {
             });
         }
         if records.is_empty() {
-            return Err(invalid("Aucun modèle ou script dans le filtre actif"));
+            return Err(invalid(tr("Aucun modèle ou script dans le filtre actif")));
         }
         Ok(Self { format: 1, records })
     }
@@ -216,10 +222,10 @@ impl Preview {
             .extension()
             .is_some_and(|s| s.eq_ignore_ascii_case("hflist"))
         {
-            return Err(invalid("Extension .hflist attendue"));
+            return Err(invalid(tr("Extension .hflist attendue")));
         }
         if path.symlink_metadata().is_ok() {
-            return Err(invalid("Choisissez un nouveau fichier de liste"));
+            return Err(invalid(tr("Choisissez un nouveau fichier de liste")));
         }
         let root = path
             .parent()
@@ -236,9 +242,9 @@ impl Preview {
                     r.key.filename,
                     r.info.version,
                     if attach {
-                        "fichier joint"
+                        tr("fichier joint")
                     } else {
-                        "fiche seule"
+                        tr("fiche seule")
                     }
                 )
             })
@@ -264,13 +270,13 @@ impl Preview {
     ) -> io::Result<Self> {
         let root = folder.canonicalize()?;
         if !root.is_dir() {
-            return Err(invalid("Dossier de destination attendu"));
+            return Err(invalid(tr("Dossier de destination attendu")));
         }
         let index = root.join(INDEX);
         if path.canonicalize()? == index {
-            return Err(invalid(
+            return Err(invalid(tr(
                 "Choisissez une liste distincte du registre de destination",
-            ));
+            )));
         }
         let source = Collection::decode(&read_file(path, MAX_LIST)?)?;
         let old = existing(&index, MAX_LIST)?;
@@ -278,9 +284,9 @@ impl Preview {
         if let Some(bytes) = &old {
             for r in Collection::decode(bytes)?.records {
                 if r.file.is_some() {
-                    return Err(invalid(
+                    return Err(invalid(tr(
                         "Le registre de destination contient des pièces jointes",
-                    ));
+                    )));
                 }
                 registry.insert(r.key.filename.to_ascii_lowercase(), r);
             }
@@ -298,41 +304,43 @@ impl Preview {
             if !progress(i as u64, count as u64) {
                 return Err(io::Error::new(
                     io::ErrorKind::Interrupted,
-                    "Import interrompu",
+                    tr("Import interrompu"),
                 ));
             }
             let name = r.key.filename.clone();
             let slug = name.to_ascii_lowercase();
             let duplicate = registry.get(&slug);
             if duplicate.is_some_and(|prev| prev.key != r.key) {
-                return Err(invalid(format!("Différence de casse ambiguë · {name}")));
+                return Err(invalid(
+                    say!("Différence de casse ambiguë · {name}" => "Names differ only by case · {name}"),
+                ));
             }
             let mut description = match duplicate {
-                None => "nouvelle fiche",
-                Some(_) if policy.replace_records => "fiche remplacée",
-                Some(_) => "fiche conservée",
+                None => tr("nouvelle fiche"),
+                Some(_) if policy.replace_records => tr("fiche remplacée"),
+                Some(_) => tr("fiche conservée"),
             }
             .to_string();
             if let Some(file) = r.file.take() {
                 if policy.discard_files {
-                    description.push_str(" · fichier ignoré");
+                    description.push_str(tr(" · fichier ignoré"));
                 } else {
                     let dest = preview.root.join(&name);
                     let old = existing(&dest, r.key.kind.limit())?;
                     let bytes = file.bytes(r.key.kind)?;
                     if old.as_deref() == Some(&bytes) {
-                        description.push_str(" · fichier identique");
+                        description.push_str(tr(" · fichier identique"));
                     } else if old.is_some() && !policy.replace_files {
-                        description.push_str(" · fichier conservé");
+                        description.push_str(tr(" · fichier conservé"));
                     } else {
                         description.push_str(if old.is_some() {
-                            " · fichier remplacé"
+                            tr(" · fichier remplacé")
                         } else {
-                            " · nouveau fichier"
+                            tr(" · nouveau fichier")
                         });
                         old_bytes += old.as_ref().map_or(0, Vec::len) as u64;
                         if old_bytes > MAX_PAYLOAD {
-                            return Err(invalid("Sauvegardes supérieures à 20 Mio"));
+                            return Err(invalid(tr("Sauvegardes supérieures à 20 Mio")));
                         }
                         preview.writes.push(Write {
                             path: dest,
@@ -349,7 +357,7 @@ impl Preview {
             }
         }
         if registry.len() > MAX_ITEMS {
-            return Err(invalid("Plus de 4 096 fiches après import"));
+            return Err(invalid(tr("Plus de 4 096 fiches après import")));
         }
         if changed {
             let new = Collection {
@@ -368,11 +376,13 @@ impl Preview {
 
     fn apply(self, open: &BTreeSet<PathBuf>) -> io::Result<String> {
         if self.root.canonicalize()? != self.root {
-            return Err(invalid("Dossier de destination modifié"));
+            return Err(invalid(tr("Dossier de destination modifié")));
         }
         for op in &self.writes {
             if open.contains(&op.path) {
-                return Err(invalid(format!("Fichier ouvert · {}", op.path.display())));
+                return Err(invalid(
+                    say!("Fichier ouvert · {}" => "File is open · {}", op.path.display()),
+                ));
             }
             op.verify()?;
         }
@@ -397,23 +407,23 @@ impl Preview {
                     }
                 }
                 if let Some(path) = backup {
-                    errors.push(format!("Sauvegarde · {}", path.display()));
+                    errors.push(say!("Sauvegarde · {}" => "Backup · {}", path.display()));
                 }
                 return Err(invalid(errors.join("\n")));
             }
         }
         let mut result = if self.importing {
-            format!(
-                "{} · {} écriture(s) · {}",
+            say!(
+                "{} · {} écriture(s) · {}" => "{} · files written: {} · {}",
                 INDEX,
                 self.writes.len(),
                 self.root.display()
             )
         } else {
-            format!("Liste exportée · {}", self.writes[0].path.display())
+            say!("Liste exportée · {}" => "List exported · {}", self.writes[0].path.display())
         };
         if let Some(dir) = backup {
-            result.push_str(&format!(" · Sauvegarde dans {}", dir.display()));
+            result.push_str(&say!(" · Sauvegarde dans {}" => " · Backup in {}", dir.display()));
         }
         Ok(result)
     }
@@ -421,8 +431,8 @@ impl Preview {
 impl Write {
     fn verify(&self) -> io::Result<()> {
         if existing(&self.path, MAX_LIST)? != self.old {
-            return Err(invalid(format!(
-                "Fichier modifié depuis l’aperçu · {}",
+            return Err(invalid(say!(
+                "Fichier modifié depuis l’aperçu · {}" => "File changed since the preview · {}",
                 self.path.display()
             )));
         }
@@ -440,8 +450,8 @@ impl Write {
     fn undo(&self) -> io::Result<()> {
         use std::io::Write;
         if read_file(&self.path, MAX_LIST)? != self.new {
-            return Err(invalid(format!(
-                "Fichier modifié depuis l’import · {}",
+            return Err(invalid(say!(
+                "Fichier modifié depuis l’import · {}" => "File changed since the import · {}",
                 self.path.display()
             )));
         }

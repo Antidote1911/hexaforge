@@ -2,6 +2,8 @@ pub mod instruction;
 pub mod time;
 
 use half::f16;
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 use std::io;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -110,11 +112,11 @@ impl Kind {
     }
 
     pub fn encode(self, value: &str, width: usize, big: bool) -> io::Result<Vec<u8>> {
-        let invalid = || io::Error::other("Valeur invalide ou hors limites pour ce type");
+        let invalid = || io::Error::other(tr("Valeur invalide ou hors limites pour ce type"));
         if self == Text {
             return (value.len() == width)
                 .then(|| value.as_bytes().to_vec())
-                .ok_or_else(|| io::Error::other(format!("Le texte doit occuper {width} octets")));
+                .ok_or_else(|| io::Error::other(say!("Le texte doit occuper {width} octets" => "The text must occupy {width} bytes")));
         }
         if !(1..=8).contains(&width) || self.width(&[0; 8][..width]) != width {
             return Err(invalid());

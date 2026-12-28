@@ -1,4 +1,6 @@
 use super::{Index, worker};
+use crate::interface::say;
+use crate::interface::tr;
 use hexaforge_editor::text::Decoder;
 use std::{
     io::{self, Read, Write},
@@ -13,7 +15,7 @@ pub const LIMIT: u64 = 1 << 20;
 type Progress<'a> = &'a mut dyn FnMut(u64, u64) -> bool;
 /// Not a failure: the activity list tells them apart.
 pub(super) fn cancelled() -> io::Error {
-    io::Error::new(io::ErrorKind::Interrupted, "Analyse annulée")
+    io::Error::new(io::ErrorKind::Interrupted, tr("Analyse annulée"))
 }
 
 pub(super) fn parse(
@@ -30,6 +32,10 @@ pub(super) fn parse(
         .args([worker::FLAG])
         .arg(dir.unwrap_or(Path::new("")))
         .arg(key)
+        .env(
+            crate::cli::LANGUAGE,
+            crate::interface::Language::current().code(),
+        )
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()?;
@@ -45,8 +51,8 @@ pub(super) fn parse(
         loop {
             if let Some(status) = child.try_wait()? {
                 if !status.success() {
-                    return Err(io::Error::other(format!(
-                        "Échec de la grammaire {key} ({status})"
+                    return Err(io::Error::other(say!(
+                        "Échec de la grammaire {key} ({status})" => "Grammar {key} failed ({status})"
                     )));
                 }
                 break;
@@ -55,13 +61,15 @@ pub(super) fn parse(
                 return Err(cancelled());
             }
             if started.elapsed().as_secs() >= 8 {
-                return Err(io::Error::other("Délai d’analyse de huit secondes dépassé"));
+                return Err(io::Error::other(tr(
+                    "Délai d’analyse de huit secondes dépassé",
+                )));
             }
             thread::sleep(Duration::from_millis(15));
         }
         let bytes = output
             .join()
-            .map_err(|_| io::Error::other("Lecture de l’arbre interrompue"))??;
+            .map_err(|_| io::Error::other(tr("Lecture de l’arbre interrompue")))??;
         Ok(serde_json::from_slice(&bytes)?)
     })();
     if result.is_err() {
@@ -77,7 +85,7 @@ pub(super) fn analyze(
     progress: Progress<'_>,
 ) -> io::Result<Report> {
     if idx.source.len() > LIMIT {
-        return Err(io::Error::other("Arbre limité à 1 Mio"));
+        return Err(io::Error::other(tr("Arbre limité à 1 Mio")));
     }
     let mut reader = Decoder::new(
         &idx.source,
@@ -95,7 +103,7 @@ pub(super) fn analyze(
             next += 65536;
         }
         if text.len() + c.len_utf8() > worker::MAX_INPUT {
-            return Err(io::Error::other("Texte décodé supérieur à 2 Mio"));
+            return Err(io::Error::other(tr("Texte décodé supérieur à 2 Mio")));
         }
         text.push(c);
         offsets.resize(text.len() + 1, reader.position() as u32);
@@ -107,7 +115,7 @@ pub(super) fn analyze(
     translate(report, &offsets, idx.source.len() as usize)
 }
 fn translate(mut report: Report, map: &[u32], size: usize) -> io::Result<Report> {
-    let invalid = || io::Error::other("Coordonnées de l’arbre invalides");
+    let invalid = || io::Error::other(tr("Coordonnées de l’arbre invalides"));
     if map.len() != report.colors.len() + 1 {
         return Err(invalid());
     }

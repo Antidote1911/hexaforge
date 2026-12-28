@@ -1,5 +1,7 @@
 use super::{Key, MAX_KEY, MAX_ROWS, Progress, Range, Rows, Snapshot, check, io};
 use crate::inspector::Kind;
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum KeyType {
@@ -22,7 +24,7 @@ impl Binary {
         let width = match self.key {
             KeyType::Numeric(Kind::Uint(n) | Kind::Int(n)) if matches!(n, 1 | 2 | 4 | 8) => n,
             KeyType::Numeric(Kind::Float(n)) if matches!(n, 2 | 4 | 8) => n,
-            KeyType::Numeric(_) => return Err(io::Error::other("Type numérique invalide")),
+            KeyType::Numeric(_) => return Err(io::Error::other(tr("Type numérique invalide"))),
             KeyType::String {
                 wide,
                 terminated,
@@ -37,9 +39,9 @@ impl Binary {
             }
         };
         if width == 0 || width > MAX_KEY || self.size.saturating_sub(self.offset) < width as u64 {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "La clé doit tenir dans l’enregistrement et mesurer de 1 octet à 4 Mio",
-            ));
+            )));
         }
         Ok(width)
     }
@@ -76,8 +78,8 @@ impl Binary {
                     loop {
                         let old = data.len();
                         if old == limit {
-                            return Err(io::Error::other(format!(
-                                "Clé sans zéro terminal dans l’enregistrement à 0x{at:X} ou supérieure à 4 Mio"
+                            return Err(io::Error::other(say!(
+                                "Clé sans zéro terminal dans l’enregistrement à 0x{at:X} ou supérieure à 4 Mio" => "Key without a null terminator in the record at 0x{at:X} or larger than 4 MiB"
                             )));
                         }
                         data.resize((old + 4096).min(limit), 0);
@@ -112,16 +114,16 @@ impl Binary {
         let width = self.width()?;
         let size = scope.end - scope.start;
         if !size.is_multiple_of(self.size) {
-            return Err(io::Error::other(format!(
-                "La plage finit par un enregistrement incomplet de {} octet(s)",
+            return Err(io::Error::other(say!(
+                "La plage finit par un enregistrement incomplet de {} octet(s)" => "The range ends with an incomplete record ({} B)",
                 size % self.size
             )));
         }
         let count = size / self.size;
         if count > MAX_ROWS as u64 {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Limite de 500 000 enregistrements par tri",
-            ));
+            )));
         }
         let mut rows = Rows::default();
         for i in 0..count {

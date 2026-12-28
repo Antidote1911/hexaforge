@@ -1,5 +1,7 @@
 pub(super) mod preview;
 use super::*;
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{App, addressing::Base};
 use hexaforge_models::language::Sections;
 use std::collections::BTreeMap;
@@ -97,14 +99,14 @@ impl Viewer {
         let mut choice = None;
         ui.label(small("DOCUMENT"));
         if ui
-            .selectable_label(self.target == Target::Main, "Section principale")
+            .selectable_label(self.target == Target::Main, tr("Section principale"))
             .clicked()
         {
             choice = Some(Target::Main);
         }
         if !sections.computed.is_empty() {
             ui.add_space(8.);
-            ui.label(small("SECTIONS CALCULÉES"));
+            ui.label(small(tr("SECTIONS CALCULÉES")));
             for (&id, section) in &sections.computed {
                 let target = Target::Computed(id);
                 if ui
@@ -118,8 +120,8 @@ impl Viewer {
         }
         if !sections.files.is_empty() {
             ui.add_space(8.);
-            ui.label(small(format!(
-                "FICHIERS VIRTUELS  ·  {}",
+            ui.label(small(say!(
+                "FICHIERS VIRTUELS  ·  {}" => "VIRTUAL FILES  ·  {}",
                 sections.files.len()
             )));
             if let Some(target) = self.tree.tree(ui, &self.target) {
@@ -136,7 +138,7 @@ impl Viewer {
     fn data<'a>(&self, doc: &'a Document, report: &'a Report, base: Base) -> Option<Data<'a>> {
         let sections = &report.variables.sections;
         let mut data = Data {
-            title: "Section principale".into(),
+            title: tr("Section principale").into(),
             source: doc,
             bytes: None,
             range: report.root.range.clone(),
@@ -207,7 +209,7 @@ impl App {
         crate::secondary::tool(
             ctx,
             Id::unique("model-sections"),
-            "Sections et fichiers virtuels",
+            tr("Sections et fichiers virtuels"),
             &mut open,
             enabled,
             |window| {
@@ -223,14 +225,14 @@ impl App {
         t.structure.sections.open = open;
         match action {
             Some(Action::Main(range)) => {
-                if let Err(e) = self.open_range(range, "Section principale".into()) {
+                if let Err(e) = self.open_range(range, tr("Section principale").into()) {
                     self.message = e.to_string();
                 }
             }
             Some(Action::Locate(range)) => {
                 t.clear_columns();
                 t.cursor.select(range);
-                t.reason = Some("Origine du fichier virtuel");
+                t.reason = Some(tr("Origine du fichier virtuel"));
                 t.structure.sections.open = false;
             }
             Some(Action::Open(name, data)) => self.open_extracted(name, data),

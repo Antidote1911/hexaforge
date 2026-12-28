@@ -260,7 +260,7 @@ fn details(f: &Field, base: crate::addressing::Base) -> String {
         );
     }
     if f.read_only {
-        s.push_str("\nLecture seule");
+        s.push_str(tr("\nLecture seule"));
     }
     if !f.comment.is_empty() {
         s.push('\n');

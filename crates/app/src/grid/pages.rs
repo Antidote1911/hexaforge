@@ -1,3 +1,4 @@
+use crate::interface::tr;
 use crate::{addressing::Base, theme::*};
 use eframe::egui::*;
 use hexaforge_editor::{Cursor, number};
@@ -39,7 +40,7 @@ impl Pages {
     fn resize(&mut self, cursor: &mut Cursor) -> io::Result<()> {
         let size = number(&self.size_text)?;
         if size == 0 {
-            return Err(io::Error::other("Taille de page nulle"));
+            return Err(io::Error::other(tr("Taille de page nulle")));
         }
         self.size = size;
         cursor.reveal = true;
@@ -48,7 +49,7 @@ impl Pages {
     }
     fn goto(&mut self, n: u64, cursor: &mut Cursor, len: u64) -> io::Result<()> {
         if n == 0 || n > self.count(len) {
-            return Err(io::Error::other("Numéro de page hors du document"));
+            return Err(io::Error::other(tr("Numéro de page hors du document")));
         }
         cursor.go((n - 1) * self.size, false, len);
         self.current = n;
@@ -71,17 +72,17 @@ impl Pages {
         }
         let mut target = None;
         ui.horizontal_wrapped(|ui| {
-            ui.strong("Page");
+            ui.strong(tr("Page"));
             if ui
                 .add_enabled(page > 1, Button::new("|<"))
-                .on_hover_text("Première page")
+                .on_hover_text(tr("Première page"))
                 .clicked()
             {
                 target = Some(1);
             }
             if ui
                 .add_enabled(page > 1, Button::new("<"))
-                .on_hover_text("Page précédente")
+                .on_hover_text(tr("Page précédente"))
                 .clicked()
             {
                 target = Some(page - 1);
@@ -91,7 +92,7 @@ impl Pages {
                     .desired_width(68.)
                     .font(TextStyle::Monospace),
             );
-            if ui.button("Aller").clicked()
+            if ui.button(tr("Aller")).clicked()
                 || (input.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)))
             {
                 match number(&self.page_text) {
@@ -102,27 +103,27 @@ impl Pages {
             ui.label(small(format!("/ {count}")));
             if ui
                 .add_enabled(page < count, Button::new(">"))
-                .on_hover_text("Page suivante")
+                .on_hover_text(tr("Page suivante"))
                 .clicked()
             {
                 target = Some(page.saturating_add(1));
             }
             if ui
                 .add_enabled(page < count, Button::new(">|"))
-                .on_hover_text("Dernière page")
+                .on_hover_text(tr("Dernière page"))
                 .clicked()
             {
                 target = Some(count);
             }
             ui.separator();
-            ui.label("Taille");
+            ui.label(tr("Taille"));
             let input = ui.add(
                 TextEdit::singleline(&mut self.size_text)
                     .desired_width(96.)
                     .font(TextStyle::Monospace),
             );
-            ui.label(small("octets"));
-            let apply = ui.button("Appliquer").clicked()
+            ui.label(small(tr("octets")));
+            let apply = ui.button(tr("Appliquer")).clicked()
                 || (input.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter)));
             if apply && let Err(e) = self.resize(cursor) {
                 *message = e.to_string();
@@ -147,7 +148,7 @@ impl Pages {
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if ui
                     .button("×")
-                    .on_hover_text("Revenir à la grille continue")
+                    .on_hover_text(tr("Revenir à la grille continue"))
                     .clicked()
                 {
                     self.enabled = false;

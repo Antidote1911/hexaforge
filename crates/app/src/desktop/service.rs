@@ -1,4 +1,5 @@
 use super::{Entry, Message};
+use crate::interface::tr;
 use eframe::egui::Context;
 use std::{
     collections::HashMap,
@@ -84,7 +85,7 @@ impl Menu {
     }
 }
 fn invalid() -> fdo::Error {
-    fdo::Error::InvalidArgs("Élément de menu inconnu".into())
+    fdo::Error::InvalidArgs(tr("Élément de menu inconnu").into())
 }
 #[zbus::interface(name = "com.canonical.dbusmenu")]
 impl Menu {

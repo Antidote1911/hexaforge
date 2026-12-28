@@ -1,3 +1,5 @@
+use crate::interface::say;
+use crate::interface::tr;
 use hexaforge_core::Document;
 use serde::Deserialize;
 use std::{
@@ -52,10 +54,10 @@ pub(super) enum ReadAccess {
 impl ReadAccess {
     pub(super) fn label(self) -> &'static str {
         match self {
-            Self::Unknown => "À vérifier à l’ouverture",
-            Self::Allowed => "Lecture autorisée",
-            Self::Denied => "Lecture refusée",
-            Self::Unavailable => "Support indisponible",
+            Self::Unknown => tr("À vérifier à l’ouverture"),
+            Self::Allowed => tr("Lecture autorisée"),
+            Self::Denied => tr("Lecture refusée"),
+            Self::Unavailable => tr("Support indisponible"),
         }
     }
     pub(super) fn blocked(self) -> bool {
@@ -68,7 +70,9 @@ struct List {
 }
 
 fn invalid() -> io::Error {
-    io::Error::other("Le support a changé ou sa géométrie est invalide. Actualisez la liste.")
+    io::Error::other(tr(
+        "Le support a changé ou sa géométrie est invalide. Actualisez la liste.",
+    ))
 }
 
 fn parse(data: &[u8]) -> io::Result<Vec<Device>> {
@@ -92,7 +96,7 @@ fn parse(data: &[u8]) -> io::Result<Vec<Device>> {
             continue;
         }
         if devices.len() >= 4096 {
-            return Err(io::Error::other("Trop de périphériques"));
+            return Err(io::Error::other(tr("Trop de périphériques")));
         }
         devices.push(d);
     }
@@ -107,11 +111,13 @@ fn run(mut command: Command, progress: &mut dyn FnMut(u64, u64) -> bool) -> io::
         .stderr(Stdio::null())
         .spawn()?;
     let stream = child.stdout.take().unwrap();
+    let language = crate::interface::Language::current();
     let reader = thread::spawn(move || {
+        let _scope = language.enter();
         let mut bytes = Vec::new();
         stream.take(LIMIT + 1).read_to_end(&mut bytes)?;
         if bytes.len() as u64 > LIMIT {
-            return Err(io::Error::other("Liste des disques supérieure à 4 Mio"));
+            return Err(io::Error::other(tr("Liste des disques supérieure à 4 Mio")));
         }
         Ok(bytes)
     });
@@ -122,19 +128,19 @@ fn run(mut command: Command, progress: &mut dyn FnMut(u64, u64) -> bool) -> io::
             let _ = child.wait();
             return Err(io::Error::new(
                 io::ErrorKind::Interrupted,
-                "Inventaire annulé ou délai dépassé",
+                tr("Inventaire annulé ou délai dépassé"),
             ));
         }
         match child.try_wait() {
             Ok(Some(status)) => {
                 let bytes = reader
                     .join()
-                    .map_err(|_| io::Error::other("Lecture de la liste interrompue"))??;
+                    .map_err(|_| io::Error::other(tr("Lecture de la liste interrompue")))??;
                 return if status.success() {
                     Ok(bytes)
                 } else {
-                    Err(io::Error::other(format!(
-                        "Inventaire des disques impossible · {status}"
+                    Err(io::Error::other(say!(
+                        "Inventaire des disques impossible · {status}" => "Unable to list disks · {status}"
                     )))
                 };
             }
@@ -206,7 +212,7 @@ mod platform {
         if !path.starts_with("/dev") || d.access != ReadAccess::Allowed {
             return Err(io::Error::new(
                 io::ErrorKind::PermissionDenied,
-                "Lecture non autorisée sur ce support",
+                tr("Lecture non autorisée sur ce support"),
             ));
         }
         validate(d, &path.metadata()?)?;
@@ -258,9 +264,9 @@ mod platform {
 mod platform {
     use super::*;
     pub(super) fn list(_progress: &mut dyn FnMut(u64, u64) -> bool) -> io::Result<Vec<Device>> {
-        Err(io::Error::other(
+        Err(io::Error::other(tr(
             "Inventaire disponible sous Linux et Windows",
-        ))
+        )))
     }
     pub(super) fn open(_: &Device) -> io::Result<Document> {
         Err(invalid())

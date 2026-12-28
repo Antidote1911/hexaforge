@@ -1,5 +1,6 @@
 //! Values explicitly supplied to a pattern. There is no process environment fallback.
 use super::{Error, Result};
+use hexaforge_core::language::tr;
 use std::collections::BTreeMap;
 
 pub type Environment = BTreeMap<String, EnvValue>;
@@ -51,12 +52,12 @@ impl EnvValue {
     }
     pub fn validate(&self, name: &str) -> std::result::Result<(), &'static str> {
         if name.trim().is_empty() || name.len() > 64 || name.chars().any(char::is_control) {
-            return Err("Nom de variable attendu sur 1 à 64 octets");
+            return Err(tr("Nom de variable attendu sur 1 à 64 octets"));
         }
         match self {
-            Self::Float(value) if !value.is_finite() => Err("Nombre réel fini attendu"),
-            Self::Text(value) if value.len() > 1024 => Err("Texte limité à 1 024 octets"),
-            Self::Bytes(_) => Err("Données binaires internes au modèle"),
+            Self::Float(value) if !value.is_finite() => Err(tr("Nombre réel fini attendu")),
+            Self::Text(value) if value.len() > 1024 => Err(tr("Texte limité à 1 024 octets")),
+            Self::Bytes(_) => Err(tr("Données binaires internes au modèle")),
             _ => Ok(()),
         }
     }
@@ -66,7 +67,7 @@ impl EnvValue {
 
 pub(super) fn validate(environment: &Environment) -> Result<()> {
     if environment.len() > EnvValue::MAX_ENTRIES {
-        return Err(Error::new(1, "Environnement limité à 64 variables"));
+        return Err(Error::new(1, tr("Environnement limité à 64 variables")));
     }
     for (name, value) in environment {
         value.validate(name).map_err(|msg| Error::new(1, msg))?;

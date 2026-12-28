@@ -1,3 +1,4 @@
+use crate::interface::tr;
 use crate::{Severity, text_view::tree};
 use std::{
     ffi::OsStr,
@@ -11,9 +12,9 @@ pub(super) fn level(arg: &OsStr) -> io::Result<Severity> {
         Some("info") => Ok(Severity::Info),
         Some("warning" | "warn") => Ok(Severity::Warning),
         Some("error") => Ok(Severity::Error),
-        _ => Err(io::Error::other(
+        _ => Err(io::Error::other(tr(
             "--log-level attend debug, info, warning ou error",
-        )),
+        ))),
     }
 }
 
@@ -31,25 +32,45 @@ pub(super) fn version(out: &mut dyn Write) -> io::Result<()> {
         "release"
     };
     writeln!(out, "HexaForge {} · {mode}", env!("CARGO_PKG_VERSION"))?;
-    writeln!(out, "Cible · {ARCH} / {OS} · {} bits", usize::BITS)?;
-    writeln!(out, "Dernière révision documentée · {last}")?;
+    writeln!(
+        out,
+        "{}",
+        hexaforge_core::say!("Cible · {ARCH} / {OS} · {} bits" => "Target · {ARCH} / {OS} · {} bits", usize::BITS)
+    )?;
+    writeln!(
+        out,
+        "{}",
+        hexaforge_core::say!("Dernière révision documentée · {last}" => "Latest documented revision · {last}")
+    )?;
     #[cfg(target_os = "linux")]
-    writeln!(out, "Bureau · Wayland / X11 · CUPS facultatif")?;
+    writeln!(
+        out,
+        "{}",
+        hexaforge_core::say!("Bureau · Wayland / X11 · CUPS facultatif" => "Desktop · Wayland / X11 · CUPS optional")
+    )?;
     #[cfg(target_os = "windows")]
-    writeln!(out, "Bureau · Win32")?;
+    writeln!(
+        out,
+        "{}",
+        hexaforge_core::say!("Bureau · Win32" => "Desktop · Win32")
+    )?;
     writeln!(
         out,
         "Tree-sitter · ABI {}–{}",
         tree_sitter::MIN_COMPATIBLE_LANGUAGE_VERSION,
         tree_sitter::LANGUAGE_VERSION
     )?;
-    writeln!(out, "Tests d’interface · --ui-test")
+    writeln!(
+        out,
+        "{}",
+        hexaforge_core::say!("Tests d’interface · --ui-test" => "Interface tests · --ui-test")
+    )
 }
 
 fn folder(arg: &OsStr) -> io::Result<PathBuf> {
     let dir = Path::new(arg).canonicalize()?;
     if !dir.is_dir() {
-        return Err(io::Error::other("Dossier de grammaires attendu"));
+        return Err(io::Error::other(tr("Dossier de grammaires attendu")));
     }
     Ok(dir)
 }
@@ -65,7 +86,11 @@ pub(super) fn validate(arg: &OsStr, key: &str, out: &mut dyn Write) -> io::Resul
     let report = tree::validate_grammar(&dir, key)?;
     writeln!(out, "Tree-sitter · {key} · ABI {} · OK", report.abi)?;
     for warning in report.warnings {
-        writeln!(out, "Avis · {warning}")?;
+        writeln!(
+            out,
+            "{}",
+            hexaforge_core::say!("Avis · {warning}" => "Notice · {warning}")
+        )?;
     }
     Ok(())
 }

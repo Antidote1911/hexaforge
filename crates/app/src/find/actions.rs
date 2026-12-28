@@ -1,3 +1,5 @@
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{Tab, documents::Completion, job::Job, query::Settings, tab::Search, theme::*};
 use eframe::egui::*;
 use hexaforge_core::{Document, Snapshot};
@@ -130,11 +132,11 @@ pub fn menu(
 ) -> Option<Command> {
     let mut command = None;
     ui.menu_button("Actions", |ui| {
-        if ui.button("Créer une règle de surlignage").clicked() {
+        if ui.button(tr("Créer une règle de surlignage")).clicked() {
             command = Some(Command::Color);
         }
-        if ui.button("Créer un signet par résultat")
-            .on_hover_text("Un signet pour chaque occurrence de la liste, même non cochée")
+        if ui.button(tr("Créer un signet par résultat"))
+            .on_hover_text(tr("Un signet pour chaque occurrence de la liste, même non cochée"))
             .clicked()
         {
             command = Some(Command::Mark);
@@ -142,20 +144,20 @@ pub fn menu(
         ui.separator();
         let enabled = can_delete && !limited && encoding.is_some();
         let button = ui.add_enabled_ui(enabled, |ui| {
-            ui.menu_button("Supprimer des lignes…", |ui| {
+            ui.menu_button(tr("Supprimer des lignes…"), |ui| {
                 ui.set_max_width(320.);
-                let scope = if scoped { "Sélection d’origine" } else { "Document entier" };
+                let scope = if scoped { tr("Sélection d’origine") } else { tr("Document entier") };
                 ui.label(small(format!("{} · {scope}", encoding.unwrap_or_default().name())));
-                ui.label("Une ligne inclut son séparateur. Toutes les occurrences sont prises en compte, même non cochées.");
-                if ui.button("Supprimer les lignes avec résultat").clicked() {
+                ui.label(tr("Une ligne inclut son séparateur. Toutes les occurrences sont prises en compte, même non cochées."));
+                if ui.button(tr("Supprimer les lignes avec résultat")).clicked() {
                     command = Some(Command::Filter(true));
                 }
-                if ui.button("Supprimer les lignes sans résultat").clicked() {
+                if ui.button(tr("Supprimer les lignes sans résultat")).clicked() {
                     command = Some(Command::Filter(false));
                 }
             });
         });
-        button.response.on_disabled_hover_text("Nécessite une liste complète et un texte redimensionnable en ASCII, Latin-1 ou Unicode");
+        button.response.on_disabled_hover_text(tr("Nécessite une liste complète et un texte redimensionnable en ASCII, Latin-1 ou Unicode"));
         if command.is_some() {
             ui.close();
         }
@@ -171,11 +173,11 @@ impl Command {
         match self {
             Self::Mark => {
                 t.bookmark_results(count, |i| results.hits.range(i))?;
-                Ok(format!("{count} signet(s) ajouté(s)"))
+                Ok(say!("{count} signet(s) ajouté(s)" => "Bookmarks added: {count}"))
             }
             Self::Color => {
                 t.rules.add(results, t.doc.revision())?;
-                Ok("Règle de surlignage ajoutée".into())
+                Ok(tr("Règle de surlignage ajoutée").into())
             }
             Self::Filter(delete_matching) => {
                 if !t.doc.capabilities().can_delete()
@@ -183,16 +185,16 @@ impl Command {
                     || results.hits.limited()
                     || count == 0
                 {
-                    return Err(io::Error::other(
+                    return Err(io::Error::other(tr(
                         "Filtrage impossible avec cette liste ou ce document",
-                    ));
+                    )));
                 }
                 let encoding = results
                     .encoding(t.text.encoding)
-                    .ok_or_else(|| io::Error::other("Encodage de ligne indisponible"))?;
+                    .ok_or_else(|| io::Error::other(tr("Encodage de ligne indisponible")))?;
                 let scope = results.scope.unwrap_or(0..t.doc.len());
                 let original = t.doc.snapshot().clone();
-                t.save = Some(Job::blocking("Filtrage des lignes", move |progress| {
+                t.save = Some(Job::blocking(tr("Filtrage des lignes"), move |progress| {
                     Filtered::prepare(
                         original,
                         scope,
@@ -279,7 +281,7 @@ impl Rules {
             if let Some(message) = &r.error {
                 Some(format!("{} — {message}", r.name))
             } else if r.hits.as_ref().is_some_and(Hits::limited) {
-                Some(format!("{} — liste partielle", r.name))
+                Some(say!("{} — liste partielle" => "{} — partial list", r.name))
             } else {
                 None
             }
@@ -288,7 +290,7 @@ impl Rules {
     fn add(&mut self, results: Results, revision: u64) -> io::Result<()> {
         self.invalidate(revision);
         if self.rules.len() >= 16 {
-            return Err(io::Error::other("Limite de 16 règles par document"));
+            return Err(io::Error::other(tr("Limite de 16 règles par document")));
         }
         let text = match &results.pattern {
             Pattern::Fixed { text, .. } => text,
@@ -353,9 +355,10 @@ impl Rules {
             let pattern = rule.pattern.clone();
             let scope = rule.scope.clone();
             let source = doc.snapshot().clone();
-            rule.job = Some(Job::named("Surlignage des résultats", move |progress| {
-                pattern.scan(source, scope, progress)
-            }));
+            rule.job = Some(Job::named(
+                tr("Surlignage des résultats"),
+                move |progress| pattern.scan(source, scope, progress),
+            ));
         }
     }
     pub fn highlight(&self, range: Range<u64>) -> Option<Color32> {
@@ -389,11 +392,13 @@ impl Rules {
                     .default_pos(ctx.content_rect().center() - vec2(255., 116.))
             },
             |ui| {
-                ui.label(small(
+                ui.label(small(tr(
                     "Ces règles sont réévaluées après chaque modification du document.",
-                ));
+                )));
                 if self.rules.is_empty() {
-                    ui.label("Ajoutez une règle depuis le menu Actions des résultats.");
+                    ui.label(tr(
+                        "Ajoutez une règle depuis le menu Actions des résultats.",
+                    ));
                 }
                 ScrollArea::vertical().max_height(340.).show(ui, |ui| {
                     for (i, r) in self.rules.iter_mut().enumerate() {
@@ -402,7 +407,7 @@ impl Rules {
                             ui.horizontal_wrapped(|ui| {
                                 if ui
                                     .checkbox(&mut r.enabled, "")
-                                    .on_hover_text("Activer la règle")
+                                    .on_hover_text(tr("Activer la règle"))
                                     .changed()
                                 {
                                     r.job = None;
@@ -416,21 +421,21 @@ impl Rules {
                                 );
                                 if let Some(h) = &r.hits {
                                     ui.label(mono(
-                                        format!("{} résultat(s)", h.len()),
+                                        say!("{} résultat(s)" => "Results: {}", h.len()),
                                         colors().accent,
                                     ));
                                     if h.limited() {
-                                        ui.colored_label(colors().warning, "Liste limitée");
+                                        ui.colored_label(colors().warning, tr("Liste limitée"));
                                     }
                                 } else if r.enabled && r.error.is_none() {
                                     ui.spinner();
                                 }
-                                if ui.small_button("Retirer").clicked() {
+                                if ui.small_button(tr("Retirer")).clicked() {
                                     remove = Some(i);
                                 }
                             });
                             let label = match &r.scope {
-                                None => "Document entier".to_owned(),
+                                None => tr("Document entier").to_owned(),
                                 Some(s) => format!(
                                     "0x{:X} → 0x{:X}",
                                     base.display(s.start),
@@ -438,7 +443,7 @@ impl Rules {
                                 ),
                             };
                             let (kind, pattern) = match &r.pattern {
-                                Pattern::Fixed { text, .. } => ("Recherche", text),
+                                Pattern::Fixed { text, .. } => (tr("Recherche"), text),
                                 Pattern::Expression(req) => ("Expression", &req.pattern),
                             };
                             ui.add(

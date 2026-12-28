@@ -1,4 +1,5 @@
 use super::*;
+use hexaforge_core::language::tr;
 
 fn identifier(s: &str) -> bool {
     !s.is_empty()
@@ -18,20 +19,22 @@ pub(super) fn module(line: &str) -> Result<Option<(PathBuf, String)>, &'static s
     }
     let rest = rest.trim_start();
     if rest.starts_with('*') {
-        return Err("L’import d’un modèle entier comme type n’est pas pris en charge");
+        return Err(tr(
+            "L’import d’un modèle entier comme type n’est pas pris en charge",
+        ));
     }
     let (path, tail) = if let Some(quoted) = rest.strip_prefix('"') {
         let (file, tail) = quoted
             .split_once('"')
-            .ok_or("Chemin de module non terminé")?;
+            .ok_or(tr("Chemin de module non terminé"))?;
         (normalized(file)?, tail)
     } else {
         let end = rest
             .find(|c: char| c == ';' || c.is_whitespace())
-            .ok_or("Point-virgule attendu après import")?;
+            .ok_or(tr("Point-virgule attendu après import"))?;
         let (module, tail) = rest.split_at(end);
         if !module.split('.').all(identifier) {
-            return Err("Nom de module invalide");
+            return Err(tr("Nom de module invalide"));
         }
         (
             normalized(&format!("{}.pat", module.replace('.', "/")))?,
@@ -40,9 +43,9 @@ pub(super) fn module(line: &str) -> Result<Option<(PathBuf, String)>, &'static s
     };
     let (alias, comment) = tail
         .split_once(';')
-        .ok_or("Point-virgule attendu après import")?;
+        .ok_or(tr("Point-virgule attendu après import"))?;
     if !comment.trim().is_empty() && !comment.trim_start().starts_with("//") {
-        return Err("Placez une seule instruction import par ligne");
+        return Err(tr("Placez une seule instruction import par ligne"));
     }
     let alias = alias.trim();
     let namespace = if alias.is_empty() {
@@ -51,10 +54,10 @@ pub(super) fn module(line: &str) -> Result<Option<(PathBuf, String)>, &'static s
         let name = alias
             .strip_prefix("as")
             .filter(|s| s.starts_with(char::is_whitespace))
-            .ok_or("Alias attendu après as")?
+            .ok_or(tr("Alias attendu après as"))?
             .trim();
         if name.len() > 512 || !name.split("::").all(identifier) {
-            return Err("Alias de module invalide");
+            return Err(tr("Alias de module invalide"));
         }
         name
     };

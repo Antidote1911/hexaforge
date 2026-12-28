@@ -1,3 +1,4 @@
+use crate::interface::say;
 use crate::interface::tr;
 mod dashboard;
 mod guide;
@@ -132,47 +133,47 @@ impl Home {
         Ok(())
     }
     fn options(&mut self, ui: &mut Ui) {
-        ui.heading("Au lancement sans fichier");
+        ui.heading(tr("Au lancement sans fichier"));
         ui.add_space(12.);
         let initial = self.settings;
         for (start, label) in [
-            (Start::Welcome, "Afficher l’accueil"),
+            (Start::Welcome, tr("Afficher l’accueil")),
             (
                 Start::Resume,
-                "Rouvrir les fichiers et le projet de la dernière session",
+                tr("Rouvrir les fichiers et le projet de la dernière session"),
             ),
-            (Start::New, "Créer un document vide"),
+            (Start::New, tr("Créer un document vide")),
             (
                 Start::Empty,
-                "Afficher uniquement la barre de menus et les outils",
+                tr("Afficher uniquement la barre de menus et les outils"),
             ),
         ] {
             ui.radio_value(&mut self.settings.start, start, label);
         }
         if self.settings.start == Start::Resume {
-            ui.label(small("À la fermeture, les chemins et les états de vue sont écrits en clair dans previous-session.json. Les onglets sans chemin ne sont pas inclus. Changer de mode supprime cette liste."));
+            ui.label(small(tr("À la fermeture, les chemins et les états de vue sont écrits en clair dans previous-session.json. Les onglets sans chemin ne sont pas inclus. Changer de mode supprime cette liste.")));
         }
         ui.add_space(14.);
         ui.separator();
         ui.add_space(9.);
         ui.checkbox(
             &mut self.settings.on_close,
-            "Revenir à l’accueil après la fermeture du dernier onglet",
+            tr("Revenir à l’accueil après la fermeture du dernier onglet"),
         );
         ui.checkbox(
             &mut self.settings.splash,
-            "Afficher brièvement le logo au démarrage",
+            tr("Afficher brièvement le logo au démarrage"),
         );
         ui.checkbox(
             &mut self.settings.news,
-            "Afficher les nouveautés de la version sur l’accueil",
+            tr("Afficher les nouveautés de la version sur l’accueil"),
         );
         ui.add_space(8.);
-        ui.label(small("Les nouveautés et le manuel sont intégrés à l’application. Aucune connexion réseau n’est nécessaire."));
+        ui.label(small(tr("Les nouveautés et le manuel sont intégrés à l’application. Aucune connexion réseau n’est nécessaire.")));
         if initial != self.settings {
             match self.save() {
                 Ok(()) => self.error.clear(),
-                Err(e) => self.error = format!("Préférences — {e}"),
+                Err(e) => self.error = say!("Préférences — {e}" => "Preferences — {e}"),
             }
         }
         if !self.error.is_empty() {

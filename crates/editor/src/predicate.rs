@@ -1,4 +1,6 @@
 //! Expressions entières compilées pour les règles de couleur de la grille.
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 use std::io;
 
 const MAX_NODES: usize = 128;
@@ -17,7 +19,7 @@ enum Node {
 impl Predicate {
     pub fn compile(text: &str) -> io::Result<Self> {
         if text.len() > 1024 {
-            return Err(io::Error::other("Expression limitée à 1 024 octets"));
+            return Err(io::Error::other(tr("Expression limitée à 1 024 octets")));
         }
         let mut p = Parser {
             rest: text,
@@ -25,7 +27,9 @@ impl Predicate {
         };
         let root = p.expression(1, 0)?;
         if !p.rest.trim().is_empty() {
-            return Err(io::Error::other("Opérateur inattendu dans la condition"));
+            return Err(io::Error::other(tr(
+                "Opérateur inattendu dans la condition",
+            )));
         }
         Ok(Self {
             nodes: p.nodes,
@@ -115,14 +119,14 @@ struct Parser<'a> {
 impl Parser<'_> {
     fn push(&mut self, node: Node) -> io::Result<usize> {
         if self.nodes.len() >= MAX_NODES {
-            return Err(io::Error::other("Condition trop complexe"));
+            return Err(io::Error::other(tr("Condition trop complexe")));
         }
         self.nodes.push(node);
         Ok(self.nodes.len() - 1)
     }
     fn expression(&mut self, min: u8, depth: usize) -> io::Result<usize> {
         if depth >= 32 {
-            return Err(io::Error::other("Condition trop imbriquée"));
+            return Err(io::Error::other(tr("Condition trop imbriquée")));
         }
         self.rest = self.rest.trim_start();
         let mut left = if let Some(inner) = self.rest.strip_prefix('(') {
@@ -132,7 +136,7 @@ impl Parser<'_> {
                 .rest
                 .trim_start()
                 .strip_prefix(')')
-                .ok_or_else(|| io::Error::other("Parenthèse fermante attendue"))?;
+                .ok_or_else(|| io::Error::other(tr("Parenthèse fermante attendue")))?;
             l
         } else if let Some(op) = ["!", "~", "-", "+"]
             .into_iter()
@@ -152,12 +156,10 @@ impl Parser<'_> {
             let node = match word {
                 "value" => Node::Value,
                 "offset" => Node::Offset,
-                "" => return Err(io::Error::other("Nombre, value ou offset attendu")),
-                _ => Node::Literal(
-                    crate::number(word)
-                        .map_err(|_| io::Error::other(format!("Valeur inconnue « {word} »")))?
-                        as i128,
-                ),
+                "" => return Err(io::Error::other(tr("Nombre, value ou offset attendu"))),
+                _ => Node::Literal(crate::number(word).map_err(|_| {
+                    io::Error::other(say!("Valeur inconnue « {word} »" => "Unknown value “{word}”"))
+                })? as i128),
             };
             self.push(node)?
         };

@@ -6,6 +6,7 @@ mod tests;
 mod ui;
 use super::*;
 use crate::config;
+use crate::interface::tr;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
@@ -34,7 +35,7 @@ impl Settings {
         }
         match path.symlink_metadata() {
             Ok(meta) if !meta.is_file() || meta.len() > 4096 => {
-                Err(invalid("Configuration des extensions incorrecte"))
+                Err(invalid(tr("Configuration des extensions incorrecte")))
             }
             Ok(_) => config::load(path),
             Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(Self::default()),

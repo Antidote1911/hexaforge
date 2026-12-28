@@ -1,14 +1,16 @@
 use super::*;
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 
 impl Engine<'_, '_> {
     fn pointer_base(&mut self, name: &str, raw: i128, parent: &str, at: Place) -> Result<i128> {
         let function = self.program.functions.get(name).ok_or_else(|| {
-            Error::new(at.line, format!("Fonction pointer_base inconnue · {name}"))
+            Error::new(at.line, say!("Fonction pointer_base inconnue · {name}" => "Unknown pointer_base function · {name}"))
         })?;
         if function.args.len() != 1 || function.args[0].variadic {
             return Err(Error::new(
                 at.line,
-                "pointer_base attend une fonction à un argument",
+                tr("pointer_base attend une fonction à un argument"),
             ));
         }
         let number = Value::Number(raw.unsigned_abs() as u64);
@@ -21,7 +23,7 @@ impl Engine<'_, '_> {
             Exit::Return(Some(base)) => Ok(base),
             _ => Err(Error::new(
                 at.line,
-                "Base du pointeur non renvoyée par la fonction",
+                tr("Base du pointeur non renvoyée par la fonction"),
             )),
         }
     }
@@ -40,7 +42,7 @@ impl Engine<'_, '_> {
         else {
             return Err(Error::new(
                 at.line,
-                "Adresse entière attendue sur 8 à 64 bits",
+                tr("Adresse entière attendue sur 8 à 64 bits"),
             ));
         };
         let address = Place {
@@ -69,7 +71,7 @@ impl Engine<'_, '_> {
             .ok_or_else(|| {
                 Error::data(
                     at.line,
-                    format!("Cible du pointeur « {name} » hors de la plage"),
+                    say!("Cible du pointeur « {name} » hors de la plage" => "Target of pointer “{name}” out of range"),
                 )
             })?;
         let target = Place {

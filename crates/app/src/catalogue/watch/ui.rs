@@ -38,7 +38,7 @@ impl Monitor {
                         .hint_text(tr("Fichier local ou URL HTTPS · .hfpkg, .hflist, .xml")));
                     if ui.button(tr("Parcourir…")).clicked()
                         && let Some(path) = locations::CatalogueFile.dialog()
-                            .add_filter("Catalogue", &["hfpkg", "xml", "hflist"]).pick_file() {
+                            .add_filter(tr("Catalogue"), &["hfpkg", "xml", "hflist"]).pick_file() {
                         self.input = path.to_string_lossy().into_owned();
                     }
                 });

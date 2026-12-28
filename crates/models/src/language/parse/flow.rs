@@ -1,4 +1,5 @@
 use super::*;
+use hexaforge_core::language::tr;
 mod choices;
 
 pub(in crate::language) struct Parameter {
@@ -133,7 +134,7 @@ impl<'a> Parser<'a> {
     }
     pub(super) fn expression(&mut self, min: u8, depth: usize, start: usize) -> Result<Value> {
         if depth > 32 || self.i.saturating_sub(start) > 112 {
-            return Err(self.error("Expression trop complexe"));
+            return Err(self.error(tr("Expression trop complexe")));
         }
         let mut left = match self.peek() {
             op @ ("!" | "~" | "+" | "-") => {
@@ -167,7 +168,9 @@ impl<'a> Parser<'a> {
                 let raw = self.peek();
                 let units = crate::language::string::Units::literal(raw, wide, self.token().line)?;
                 if raw.starts_with('\'') && units.data.len() != 1 {
-                    return Err(self.error("Une constante caractère doit contenir une seule unité"));
+                    return Err(
+                        self.error(tr("Une constante caractère doit contenir une seule unité"))
+                    );
                 }
                 self.i += 1;
                 if raw.starts_with('\'') {
@@ -188,7 +191,7 @@ impl<'a> Parser<'a> {
                             Some('r') => '\r',
                             Some('t') => '\t',
                             Some('0') => '\0',
-                            _ => return Err(self.error("Échappement de chaîne inconnu")),
+                            _ => return Err(self.error(tr("Échappement de chaîne inconnu"))),
                         }
                     } else {
                         c
@@ -213,7 +216,7 @@ impl<'a> Parser<'a> {
                 if !self.eat(")") {
                     loop {
                         if args.len() == 16 {
-                            return Err(self.error("Limite de 16 arguments"));
+                            return Err(self.error(tr("Limite de 16 arguments")));
                         }
                         let arg = if self.language == Language::Pattern
                             && call == "sizeof"
@@ -253,7 +256,7 @@ impl<'a> Parser<'a> {
             let mut suffix = String::new();
             while self.eat(".") {
                 if suffix.len() > 1024 {
-                    return Err(self.error("Chemin de champ trop long"));
+                    return Err(self.error(tr("Chemin de champ trop long")));
                 }
                 suffix.push('.');
                 suffix.push_str(&self.identifier()?);
@@ -271,7 +274,7 @@ impl<'a> Parser<'a> {
                 let mut suffix = String::new();
                 while self.eat(".") {
                     if suffix.len() > 1024 {
-                        return Err(self.error("Chemin de champ trop long"));
+                        return Err(self.error(tr("Chemin de champ trop long")));
                     }
                     suffix.push('.');
                     suffix.push_str(&self.identifier()?);
@@ -289,7 +292,7 @@ impl<'a> Parser<'a> {
             }
             ops += 1;
             if ops > 24 {
-                return Err(self.error("Trop d’opérateurs successifs"));
+                return Err(self.error(tr("Trop d’opérateurs successifs")));
             }
             self.i += 1;
             let right = self.expression(priority + 1, depth + 1, start)?;
@@ -368,7 +371,7 @@ impl<'a> Parser<'a> {
         if !self.eat(")") {
             loop {
                 if args.len() >= 16 {
-                    return Err(self.error("Limite de 16 paramètres"));
+                    return Err(self.error(tr("Limite de 16 paramètres")));
                 }
                 if self.language == Language::Template && matches!(self.peek(), "struct" | "union")
                 {
@@ -382,12 +385,13 @@ impl<'a> Parser<'a> {
                 let parameter_line = self.token().line;
                 let variadic = self.language == Language::Pattern && self.eat("...");
                 if variadic && ty != "auto" {
-                    return Err(self.error("Paramètre variadique de type auto attendu"));
+                    return Err(self.error(tr("Paramètre variadique de type auto attendu")));
                 }
                 let reference = self.language == Language::Template && self.eat("&");
                 if self.peek() == "*" {
-                    return Err(self
-                        .error("Pointeurs C indisponibles · utilisez un paramètre par référence"));
+                    return Err(self.error(tr(
+                        "Pointeurs C indisponibles · utilisez un paramètre par référence",
+                    )));
                 }
                 let key = if self.language == Language::Pattern
                     && !variadic
@@ -398,21 +402,21 @@ impl<'a> Parser<'a> {
                     self.identifier()?
                 };
                 if !names.insert(key.clone()) {
-                    return Err(self.error("Paramètre en double"));
+                    return Err(self.error(tr("Paramètre en double")));
                 }
                 // Array bounds in native prototypes are descriptive only.
                 // There is no implicit pointer conversion in interpreted code.
                 let array = external && self.eat("[");
                 let key = if array {
                     if reference {
-                        return Err(self.error("Tableau déjà transmis par référence"));
+                        return Err(self.error(tr("Tableau déjà transmis par référence")));
                     }
                     if self.eat("]") {
                         format!("{key}[]")
                     } else {
                         let n = self.number()?;
                         if n == 0 {
-                            return Err(self.error("Taille de tableau externe nulle"));
+                            return Err(self.error(tr("Taille de tableau externe nulle")));
                         }
                         self.expect("]")?;
                         format!("{key}[{n}]")
@@ -422,14 +426,14 @@ impl<'a> Parser<'a> {
                 };
                 let default = if self.language == Language::Template && self.eat("=") {
                     if reference || array {
-                        return Err(self.error("Une référence exige un argument explicite"));
+                        return Err(self.error(tr("Une référence exige un argument explicite")));
                     }
                     optional = true;
                     Some(self.value()?)
                 } else if optional {
-                    return Err(
-                        self.error("Valeur par défaut manquante après un paramètre facultatif")
-                    );
+                    return Err(self.error(tr(
+                        "Valeur par défaut manquante après un paramètre facultatif",
+                    )));
                 } else {
                     None
                 };
@@ -445,7 +449,7 @@ impl<'a> Parser<'a> {
                     break;
                 }
                 if variadic {
-                    return Err(self.error("Le paramètre variadique doit être le dernier"));
+                    return Err(self.error(tr("Le paramètre variadique doit être le dernier")));
                 }
                 self.expect(",")?;
             }
@@ -462,7 +466,7 @@ impl<'a> Parser<'a> {
                 && let Statement::Read(d) = &s
                 && !names.insert(d.name.clone())
             {
-                return Err(Error::new(d.line, "Nom de champ en double"));
+                return Err(Error::new(d.line, tr("Nom de champ en double")));
             }
             body.push(s);
             body.append(&mut self.trailing);
@@ -506,7 +510,7 @@ impl<'a> Parser<'a> {
             let local = |parser: &mut Self| -> Result<Control> {
                 if parser.language == Language::Template && parser.peek() == "*" {
                     return Err(
-                        parser.error("Pointeurs C indisponibles dans les variables locales")
+                        parser.error(tr("Pointeurs C indisponibles dans les variables locales"))
                     );
                 }
                 let name = parser.identifier()?;
@@ -520,7 +524,7 @@ impl<'a> Parser<'a> {
                 let init = if parser.eat("=") {
                     Some(parser.value()?)
                 } else if fixed {
-                    return Err(parser.error("Initialisation de constante attendue"));
+                    return Err(parser.error(tr("Initialisation de constante attendue")));
                 } else {
                     None
                 };
@@ -561,7 +565,7 @@ impl<'a> Parser<'a> {
                     self.peek(),
                     "=" | "+=" | "-=" | "*=" | "/=" | "%=" | "&=" | "|=" | "^=" | "++" | "--"
                 ) {
-                    return Err(self.error("Affectation attendue"));
+                    return Err(self.error(tr("Affectation attendue")));
                 }
                 let op = self.peek();
                 self.i += 1;
@@ -577,7 +581,7 @@ impl<'a> Parser<'a> {
                 Value::Indexed(..) if self.language == Language::Template => {
                     return Ok(Control::IndexedAssign(Box::new(target), op.to_owned(), rhs));
                 }
-                _ => return Err(self.error("Variable attendue pour l’affectation")),
+                _ => return Err(self.error(tr("Variable attendue pour l’affectation"))),
             };
             let value = if op == "=" {
                 rhs
@@ -600,13 +604,13 @@ impl<'a> Parser<'a> {
         let line = self.token().line;
         let (name, def) = self.definition()?;
         if self.inline.insert(name.clone(), (line, def)).is_some() {
-            return Err(Error::new(line, "Type déjà défini"));
+            return Err(Error::new(line, tr("Type déjà défini")));
         }
         Ok(name)
     }
     pub(super) fn statement(&mut self, scope: Scope, depth: usize) -> Result<Statement> {
         if depth > 20 {
-            return Err(self.error("Imbrication excessive des blocs"));
+            return Err(self.error(tr("Imbrication excessive des blocs")));
         }
         let line = self.token().line;
         let pat = self.language == Language::Pattern;
@@ -740,7 +744,7 @@ impl<'a> Parser<'a> {
                 && matches!(self.ahead(2), "in" | "out") =>
             {
                 if scope != Scope::Top || depth != 0 {
-                    return Err(self.error("Les paramètres in et out doivent être globaux"));
+                    return Err(self.error(tr("Les paramètres in et out doivent être globaux")));
                 }
                 let ty = self.type_name()?;
                 let name = self.identifier()?;

@@ -5,6 +5,8 @@ mod mask;
 use super::*;
 use crate::language::string::Units;
 use chrono::{DateTime, Datelike, NaiveDate, NaiveDateTime, NaiveTime, Timelike};
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 use hexaforge_editor::inspector::time as inspector;
 use mask::Mask;
 
@@ -86,10 +88,10 @@ impl Engine<'_, '_> {
         let text = match args {
             [] => default_mask(kind).to_owned(),
             [expr] => self.string_value(expr, parent, at)?.string(),
-            _ => return Err(Error::new(at.line, "Un seul format de date attendu")),
+            _ => return Err(Error::new(at.line, tr("Un seul format de date attendu"))),
         };
         if text.len() > 1024 {
-            return Err(Error::new(at.line, "Format de date trop long"));
+            return Err(Error::new(at.line, tr("Format de date trop long")));
         }
         self.budget.charge(at.line, 32 * text.len())?;
         Ok(text)
@@ -120,13 +122,18 @@ impl Engine<'_, '_> {
         } else {
             return Err(Error::new(
                 at.line,
-                format!("Arguments incorrects pour {name}"),
+                say!("Arguments incorrects pour {name}" => "Invalid arguments for {name}"),
             ));
         };
-        let dt = dt.ok_or_else(|| Error::data(at.line, format!("Date invalide pour {name}")))?;
+        let dt = dt.ok_or_else(|| {
+            Error::data(
+                at.line,
+                say!("Date invalide pour {name}" => "Invalid date for {name}"),
+            )
+        })?;
         let mask = self.calendar_mask(kind, rest, parent, at)?;
         let mask =
-            Mask::new(&mask).ok_or_else(|| Error::new(at.line, "Format de date incomplet"))?;
+            Mask::new(&mask).ok_or_else(|| Error::new(at.line, tr("Format de date incomplet")))?;
         Ok(Units::from_str(&mask.format(dt), false))
     }
 
@@ -140,7 +147,7 @@ impl Engine<'_, '_> {
         let [source, dest, rest @ ..] = args else {
             return Err(Error::new(
                 at.line,
-                format!("Arguments incorrects pour {name}"),
+                say!("Arguments incorrects pour {name}" => "Invalid arguments for {name}"),
             ));
         };
         let kind = encoding(name);

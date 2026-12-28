@@ -1,65 +1,14 @@
-mod english;
 mod header;
 
 pub(crate) use header::{Header, menu_for};
-use serde::{Deserialize, Serialize};
-use std::cell::Cell;
-
-#[derive(Default, Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub(crate) enum Language {
-    #[default]
-    Fr,
-    En,
-}
-
-// As with the palette, the current language is local to the GUI thread.
-// Keep commands, file names, stored shortcut bindings and document data unchanged.
-thread_local! { static CURRENT: Cell<Language> = const { Cell::new(Language::Fr) }; }
-
-pub(crate) struct Scope(Language);
-
-impl Language {
-    pub(crate) fn current() -> Self {
-        CURRENT.get()
-    }
-
-    pub fn enter(self) -> Scope {
-        Scope(CURRENT.replace(self))
-    }
-
-    fn translate(self, source: &str) -> &str {
-        match self {
-            Self::Fr => source,
-            Self::En => english::translate(source),
-        }
-    }
-}
-
-impl Drop for Scope {
-    fn drop(&mut self) {
-        CURRENT.set(self.0);
-    }
-}
-
-pub(crate) fn tr(source: &str) -> &str {
-    CURRENT.get().translate(source)
-}
-
-/// Like `format!`, with the French and English texts checked at compile time.
-macro_rules! say {
-    ($fr:literal => $en:literal $(, $($arg:tt)*)?) => {
-        match $crate::interface::Language::current() {
-            $crate::interface::Language::Fr => format!($fr $(, $($arg)*)?),
-            $crate::interface::Language::En => format!($en $(, $($arg)*)?),
-        }
-    };
-}
-pub(crate) use say;
+pub(crate) use hexaforge_core::{
+    language::{Language, tr},
+    say,
+};
 
 // These verbs also occur on Cancel and Reset buttons, or on the Slice graph node.
 pub(crate) fn command(label: &str) -> &str {
-    match (CURRENT.get(), label) {
+    match (Language::current(), label) {
         (Language::En, "Annuler") => "Undo",
         (Language::En, "Rétablir") => "Redo",
         (Language::En, "Extraire") => "Extract",
@@ -68,7 +17,7 @@ pub(crate) fn command(label: &str) -> &str {
 }
 
 pub(crate) fn shortcut(combo: &str) -> String {
-    if CURRENT.get() == Language::Fr || combo.is_empty() {
+    if Language::current() == Language::Fr || combo.is_empty() {
         return combo.to_owned();
     }
     combo

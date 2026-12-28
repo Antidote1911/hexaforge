@@ -1,4 +1,5 @@
 use super::*;
+use crate::interface::tr;
 use crate::tab::hex_string;
 
 const MAX_BYTES: usize = 256;
@@ -21,13 +22,13 @@ impl Default for Bytes {
 
 fn swap(text: &str, width: usize) -> Result<String, &'static str> {
     let mut bytes =
-        hexaforge_editor::parse_bytes(text).map_err(|_| "Octets hexadécimaux attendus.")?;
+        hexaforge_editor::parse_bytes(text).map_err(|_| tr("Octets hexadécimaux attendus."))?;
     if bytes.is_empty() || bytes.len() > MAX_BYTES {
-        return Err("Indiquez de 1 à 256 octets.");
+        return Err(tr("Indiquez de 1 à 256 octets."));
     }
     let width = if width == 0 { bytes.len() } else { width };
     if !bytes.len().is_multiple_of(width) {
-        return Err("Le dernier groupe est incomplet.");
+        return Err(tr("Le dernier groupe est incomplet."));
     }
     for block in bytes.chunks_exact_mut(width) {
         block.reverse();
@@ -39,13 +40,13 @@ impl Bytes {
     fn load(&mut self, tab: &Tab) -> Result<(), &'static str> {
         let n = match tab.cursor.selection(tab.doc.len()) {
             Some(range) if range.end - range.start > MAX_BYTES as u64 => {
-                return Err("Sélection supérieure à 256 octets.");
+                return Err(tr("Sélection supérieure à 256 octets."));
             }
             Some(range) => (range.end - range.start) as usize,
-            None if self.width == 0 => return Err("Sélectionnez des octets dans le document."),
+            None if self.width == 0 => return Err(tr("Sélectionnez des octets dans le document.")),
             None => self.width,
         };
-        let bytes = sample(tab, n).ok_or("Lecture incomplète à cette position.")?;
+        let bytes = sample(tab, n).ok_or(tr("Lecture incomplète à cette position."))?;
         self.input = hex_string(&bytes);
         Ok(())
     }
@@ -62,9 +63,9 @@ impl Bytes {
         ui.horizontal(|ui| {
             ui.label(small(tr("HEXADÉCIMAL")));
             let label = if tab.cursor.selection(tab.doc.len()).is_some() {
-                "Depuis la sélection"
+                tr("Depuis la sélection")
             } else {
-                "Depuis le curseur"
+                tr("Depuis le curseur")
             };
             if ui.small_button(tr(label)).clicked() {
                 self.load_error = self.load(tab).err();

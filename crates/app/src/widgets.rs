@@ -1,4 +1,5 @@
 use super::*;
+use crate::interface::say;
 use crate::interface::tr;
 mod status;
 use Action::*;
@@ -46,9 +47,9 @@ fn source_menu(ui: &mut Ui, a: &mut Option<Action>, keys: &shortcuts::Keys, t: &
         t.doc.can_follow() && t.save.is_none(),
     );
     if t.doc.path().is_some() && !t.doc.can_follow() {
-        ui.label(small(
+        ui.label(small(tr(
             "Le suivi exige un fichier sans historique d’édition.",
-        ));
+        )));
     }
     item(ui, a, CopyPath, "Copier le chemin", keys, named);
     for (op, label) in [
@@ -177,7 +178,7 @@ impl App {
                                         ui,
                                         &mut action,
                                         ExportPatch(f),
-                                        format!("Exporter un correctif {}…", f.name()),
+                                        say!("Exporter un correctif {}…" => "Export {} patch…", f.name()),
                                         keys,
                                         t.save.is_none() && caps.save_as && t.doc.dirty(),
                                     );
@@ -231,7 +232,7 @@ impl App {
                                 ui,
                                 &mut action,
                                 ExportImage,
-                                "Intel HEX ou Motorola S-Record…",
+                                tr("Intel HEX ou Motorola S-Record…"),
                                 keys,
                                 t.save.is_none() && !t.doc.is_empty(),
                             );
@@ -337,7 +338,7 @@ impl App {
                             format!(
                                 "{}  {}",
                                 interface::command("Annuler"),
-                                undo.map_or("", |e| e.label)
+                                undo.map_or("", |e| tr(e.label))
                             ),
                             keys,
                             undo.is_some() && writable,
@@ -349,7 +350,7 @@ impl App {
                             format!(
                                 "{}  {}",
                                 interface::command("Rétablir"),
-                                redo.map_or("", |e| e.label)
+                                redo.map_or("", |e| tr(e.label))
                             ),
                             keys,
                             redo.is_some() && writable,
@@ -484,8 +485,8 @@ impl App {
                             ),
                             |ui| {
                                 if !t.text.visible {
-                                    ui.label(small(format!(
-                                        "Disponible en vue texte   {}",
+                                    ui.label(small(say!(
+                                        "Disponible en vue texte   {}" => "Available in text view   {}",
                                         keys.label(TextView)
                                     )));
                                 }
@@ -752,7 +753,7 @@ impl App {
                         ui.separator();
                         let title = self.profiles.label(t).map_or_else(
                             || "Éditer en tant que…".into(),
-                            |name| format!("Éditer en tant que · {name}…"),
+                            |name| say!("Éditer en tant que · {name}…" => "Edit as · {name}…"),
                         );
                         item(ui, &mut action, ProfileSettings, title, keys, true);
                         item(
@@ -1111,20 +1112,20 @@ impl App {
                         ui.colored_label(colors().accent, map.format.label());
                         ui.separator();
                         ui.label(mono(format!("{} o", map.byte_count), colors().text));
-                        ui.label(small("mappés"));
+                        ui.label(small(tr("mappés")));
                         ui.separator();
                         let n = map.regions.len();
                         let idx = map.regions.partition_point(|r| r.end <= t.cursor.pos);
                         let current = map.regions.get(idx).filter(|r| r.contains(&t.cursor.pos));
                         let name = if let Some(r) = current {
-                            format!(
-                                "Région {} / {n}     0x{:08X} – 0x{:08X}",
+                            say!(
+                                "Région {} / {n}     0x{:08X} – 0x{:08X}" => "Region {} / {n}     0x{:08X} – 0x{:08X}",
                                 idx + 1,
                                 t.base.display(r.start),
                                 t.base.display(r.end - 1)
                             )
                         } else {
-                            format!("Hors région  ·  {n} régions")
+                            say!("Hors région  ·  {n} régions" => "Outside regions  ·  {n} regions")
                         };
                         let mut jump = None;
                         ComboBox::from_id_salt("region")
@@ -1161,10 +1162,10 @@ impl App {
                                 );
                             });
                         for (a, tip, target) in [
-                            (Prev, "Région précédente", idx.checked_sub(1)),
+                            (Prev, tr("Région précédente"), idx.checked_sub(1)),
                             (
                                 Next,
-                                "Région suivante",
+                                tr("Région suivante"),
                                 Some(idx + usize::from(current.is_some())).filter(|&i| i < n),
                             ),
                         ] {
@@ -1179,7 +1180,7 @@ impl App {
                             t.cursor.go(map.regions[i].start, false, t.doc.len());
                             t.reason = Some("Région");
                         }
-                        ui.label(small("--  adresse non mappée"));
+                        ui.label(small(tr("--  adresse non mappée")));
                     });
                 });
         }
@@ -1188,16 +1189,16 @@ impl App {
                 .frame(strip(colors().surface))
                 .show(ui, |ui| {
                     ui.horizontal_wrapped(|ui| {
-                        ui.colored_label(colors().value, "Suivi en direct");
+                        ui.colored_label(colors().value, tr("Suivi en direct"));
                         ui.separator();
                         if let Some(message) = &t.follow_error {
                             ui.colored_label(
                                 colors().warning,
-                                format!("Dernière version connue · {message}"),
+                                say!("Dernière version connue · {message}" => "Last known version · {message}"),
                             );
                         } else {
-                            ui.label(small("Lecture seule · vérification chaque seconde"));
-                            ui.label(mono(format!("{} octets", t.doc.len()), colors().text));
+                            ui.label(small(tr("Lecture seule · vérification chaque seconde")));
+                            ui.label(mono(say!("{} octets" => "{} bytes", t.doc.len()), colors().text));
                         }
                         if ui.button(tr("Arrêter le suivi")).clicked() {
                             action = Some(FollowFile);
@@ -1208,9 +1209,9 @@ impl App {
         if t.external && !t.doc.following() && !t.ignored && t.save.is_none() {
             Panel::top("changed").frame(strip(colors().surface)).show(ui,|ui|{
                 ui.horizontal_wrapped(|ui|{
-                    ui.colored_label(colors().warning,"Le fichier sur disque a changé. Les données affichées peuvent être périmées.");
+                    ui.colored_label(colors().warning,tr("Le fichier sur disque a changé. Les données affichées peuvent être périmées."));
                     if ui.button(tr("Recharger…")).clicked(){action=Some(Reload);}
-                    if ui.button("Ignorer").clicked(){t.ignored=true;}
+                    if ui.button(tr("Ignorer")).clicked(){t.ignored=true;}
                 });
             });
         }
@@ -1242,7 +1243,7 @@ impl App {
                             progress(
                                 ui,
                                 if t.loading {
-                                    "Chargement en mémoire"
+                                    tr("Chargement en mémoire")
                                 } else {
                                     "Écriture"
                                 },
@@ -1492,7 +1493,7 @@ impl App {
         }
         if let Some(command) = project_command {
             if let Err(e) = self.project_command(command) {
-                self.message = format!("Projet — {e}");
+                self.message = say!("Projet — {e}" => "Project — {e}");
             }
             ctx.request_repaint();
         }
@@ -1539,10 +1540,10 @@ impl App {
 pub(super) fn progress<T: Send + 'static>(ui: &mut Ui, title: &str, j: &Job<T>) {
     if let Some(label) = &j.finishing_label {
         ui.spinner();
-        ui.label(label);
+        ui.label(tr(label));
         return;
     }
-    ui.label(title);
+    ui.label(tr(title));
     ui.add(
         ProgressBar::new(j.percent() as f32 / 100.)
             .desired_width(150.)
@@ -1586,25 +1587,25 @@ fn results(
         if total < search.hits.total() {
             ui.colored_label(
                 colors().warning,
-                format!("{} sur {} · export limité", total, search.hits.total()),
+                say!("{} sur {} · export limité" => "{} of {} · limited export", total, search.hits.total()),
             );
         }
-        ui.label(small(format!(
-            "{} {} par résultat",
+        ui.label(small(say!(
+            "{} {} par résultat" => "{} {} per result",
             search.width,
-            if search.width == 1 { "octet" } else { "octets" }
+            if search.width == 1 { tr("octet") } else { tr("octets") }
         )));
         if pages > 1 {
             ui.separator();
             let mut page = search.page + 1;
             if ui
                 .add_enabled(page > 1, Button::new("‹"))
-                .on_hover_text("Page précédente")
+                .on_hover_text(tr("Page précédente"))
                 .clicked()
             {
                 page -= 1;
             }
-            ui.label(small("Page"));
+            ui.label(small(tr("Page")));
             ui.add(
                 DragValue::new(&mut page)
                     .range(1..=pages)
@@ -1613,14 +1614,14 @@ fn results(
             ui.label(small(format!("/ {pages}")));
             if ui
                 .add_enabled(page < pages, Button::new("›"))
-                .on_hover_text("Page suivante")
+                .on_hover_text(tr("Page suivante"))
                 .clicked()
             {
                 page += 1;
             }
             if page != search.page + 1 {
                 search.jump(&mut t.cursor, (page - 1) * PAGE);
-                t.reason = Some("Page de résultats");
+                t.reason = Some(tr("Page de résultats"));
             }
         }
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -1684,7 +1685,7 @@ fn results(
                         width = columns as usize * 3 - 1
                     )
                 })
-                .unwrap_or_else(|_| "Lecture impossible".into());
+                .unwrap_or_else(|_| tr("Lecture impossible").into());
             let entry = format!(
                 "{:>row_digits$}   0x{:0digits$X}    {preview}",
                 i + 1,
@@ -1724,7 +1725,7 @@ fn results(
             );
             if response.clicked() {
                 search.jump(&mut t.cursor, i);
-                t.reason = Some("Résultat");
+                t.reason = Some(tr("Résultat"));
                 search.scroll = false;
             }
         }
@@ -1741,16 +1742,18 @@ fn history(ui: &mut Ui, tab: &mut Tab) -> bool {
     let count = tab.doc.history_len();
     let mut target = None;
     ui.horizontal(|ui| {
-        ui.strong("Historique");
-        ui.label(small(format!("Étape {current} sur {}", count - 1)));
+        ui.strong(tr("Historique"));
+        ui.label(small(
+            say!("Étape {current} sur {}" => "Step {current} of {}", count - 1),
+        ));
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             close = ui
                 .button("×")
-                .on_hover_text("Fermer l’historique")
+                .on_hover_text(tr("Fermer l’historique"))
                 .clicked();
-            ui.label(small(
+            ui.label(small(tr(
                 "Clic pour localiser  ·  Double-clic pour revenir à une étape",
-            ));
+            )));
         });
     });
     let row = ui.spacing().interact_size.y;
@@ -1767,26 +1770,26 @@ fn history(ui: &mut Ui, tab: &mut Tab) -> bool {
         for i in range {
             let step = tab.doc.history_step(i).unwrap();
             let status = if step.saved {
-                "Enregistré"
+                tr("Enregistré")
             } else if i > current {
-                "Annulé"
+                tr("Annulé")
             } else {
                 ""
             };
             let (name, addr, details) = if let Some(edit) = step.edit {
                 (
-                    edit.label,
+                    tr(edit.label),
                     format!("0x{:08X}", tab.base.display(edit.offset)),
-                    format!(
-                        "{} octets retirés, {} octets ajoutés",
+                    say!(
+                        "{} octets retirés, {} octets ajoutés" => "{} bytes removed, {} bytes added",
                         edit.removed, edit.added
                     ),
                 )
             } else {
                 (
-                    "État initial",
+                    tr("État initial"),
                     String::new(),
-                    "Avant la première modification".to_owned(),
+                    tr("Avant la première modification").to_owned(),
                 )
             };
             let text = format!("{i:>4}    {addr:12}  {name:<27} {status}");

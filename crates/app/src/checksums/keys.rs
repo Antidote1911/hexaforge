@@ -1,4 +1,5 @@
 use super::*;
+use crate::interface::tr;
 use hexaforge_core::checksum::{Extra, Parameters};
 use zeroize::Zeroizing;
 
@@ -42,7 +43,7 @@ fn password(ui: &mut Ui, input: &mut String, hint: &str) -> bool {
 fn bytes(text: &str) -> io::Result<Zeroizing<Vec<u8>>> {
     hexaforge_editor::parse_bytes(text)
         .map(Zeroizing::new)
-        .map_err(|_| io::Error::other("La clé doit contenir des paires hexadécimales."))
+        .map_err(|_| io::Error::other(tr("La clé doit contenir des paires hexadécimales.")))
 }
 
 impl Keys {
@@ -53,15 +54,15 @@ impl Keys {
             let array = decoded
                 .as_slice()
                 .try_into()
-                .map_err(|_| io::Error::other("SipHash attend une clé de 16 octets."))?;
+                .map_err(|_| io::Error::other(tr("SipHash attend une clé de 16 octets.")))?;
             sip = Some(Zeroizing::new(array));
         }
         let mut hmac = None;
         if profile.uses(Extra::hmac) {
             if self.hmac.is_empty() {
-                return Err(io::Error::other(
+                return Err(io::Error::other(tr(
                     "Indiquez la clé HMAC ou décochez les calculs HMAC.",
-                ));
+                )));
             }
             hmac = Some(if self.hex {
                 bytes(&self.hmac)?
@@ -80,26 +81,26 @@ impl Keys {
         let mut changed = false;
         if profile.uses(Extra::seeded) {
             ui.horizontal_wrapped(|ui| {
-                ui.label("Graine");
+                ui.label(tr("Graine"));
                 field(ui, &mut profile.seed, 145.);
-                ui.label(small(
+                ui.label(small(tr(
                     "Murmur, Jenkins3 et xxHash · bits de poids faible selon la variante",
-                ));
+                )));
             });
         }
         if profile.uses(Extra::sip) {
             ui.horizontal_wrapped(|ui| {
-                ui.label("Clé SipHash");
-                changed |= password(ui, &mut self.sip, "16 octets hexadécimaux");
-                ui.label(small("Vide pour la clé de test 00 01 … 0F"));
+                ui.label(tr("Clé SipHash"));
+                changed |= password(ui, &mut self.sip, tr("16 octets hexadécimaux"));
+                ui.label(small(tr("Vide pour la clé de test 00 01 … 0F")));
             });
         } else {
             self.sip = Default::default();
         }
         if profile.uses(Extra::hmac) {
             ui.horizontal_wrapped(|ui| {
-                ui.label("Clé HMAC");
-                changed |= password(ui, &mut self.hmac, "Clé requise");
+                ui.label(tr("Clé HMAC"));
+                changed |= password(ui, &mut self.hmac, tr("Clé requise"));
                 changed |= ui.selectable_value(&mut self.hex, false, "UTF-8").changed();
                 changed |= ui.selectable_value(&mut self.hex, true, "Hex").changed();
             });
@@ -108,17 +109,17 @@ impl Keys {
         }
         if profile.uses(Extra::sip) || profile.uses(Extra::hmac) {
             ui.horizontal_wrapped(|ui| {
-                ui.label(small(
+                ui.label(small(tr(
                     "Les clés restent en mémoire jusqu’à la fermeture de cette fenêtre.",
-                ));
-                if ui.small_button("Effacer les clés").clicked() {
+                )));
+                if ui.small_button(tr("Effacer les clés")).clicked() {
                     *self = Self::default();
                     changed = true;
                 }
             });
         }
         if profile.uses(Extra::buffered) {
-            ui.label(small("Les méthodes marquées ¹ gardent l’entrée en mémoire et acceptent jusqu’à 16 Mio après exclusions."));
+            ui.label(small(tr("Les méthodes marquées ¹ gardent l’entrée en mémoire et acceptent jusqu’à 16 Mio après exclusions.")));
         }
         changed
     }

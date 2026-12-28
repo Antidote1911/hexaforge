@@ -1,4 +1,5 @@
 use super::*;
+use hexaforge_core::language::tr;
 use unicode_width::UnicodeWidthChar;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -31,7 +32,7 @@ impl Rewrite {
         progress: &mut dyn FnMut(u64, u64) -> bool,
     ) -> io::Result<u64> {
         if !(1..=64).contains(&self.tab) {
-            return Err(io::Error::other("Taille de tabulation invalide"));
+            return Err(io::Error::other(tr("Taille de tabulation invalide")));
         }
         let mut rd = Decoder::new(source, self.range.clone(), self.encoding)?;
         let mut w = Writer {
@@ -62,7 +63,7 @@ impl Rewrite {
                 if !progress(at - self.range.start, len) {
                     return Err(io::Error::new(
                         io::ErrorKind::Interrupted,
-                        "Transformation annulée",
+                        tr("Transformation annulée"),
                     ));
                 }
                 check = at.saturating_add(PAGE as u64);
@@ -125,7 +126,7 @@ impl Rewrite {
                     if !progress(at - self.range.start, len) {
                         return Err(io::Error::new(
                             io::ErrorKind::Interrupted,
-                            "Transformation annulée",
+                            tr("Transformation annulée"),
                         ));
                     }
                     let end = at.min(begin.saturating_add(PAGE as u64));

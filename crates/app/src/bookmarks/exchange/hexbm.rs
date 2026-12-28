@@ -1,4 +1,5 @@
 use super::*;
+use crate::interface::say;
 use std::collections::HashSet;
 
 #[derive(Deserialize)]
@@ -58,8 +59,9 @@ pub(super) fn read(data: &[u8], len: u64) -> io::Result<Vec<Mark>> {
         .enumerate()
         .map(|(i, e)| {
             let start = e.region.address.wrapping_sub(e.base_address);
-            let span = span(start, e.region.size, len)
-                .map_err(|err| io::Error::other(format!("Signet {} — {err}", i + 1)))?;
+            let span = span(start, e.region.size, len).map_err(|err| {
+                io::Error::other(say!("Signet {} — {err}" => "Bookmark {} — {err}", i + 1))
+            })?;
             let [r, g, b, a] = e.color.to_le_bytes();
             let extra = e.hexaforge.unwrap_or_default();
             Ok(Mark {

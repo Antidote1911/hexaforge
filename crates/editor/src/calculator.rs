@@ -1,4 +1,6 @@
 //! Checked integer expressions for offsets, byte counts and base conversions.
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 use std::io;
 mod formula;
 pub use formula::{Formula, Number};
@@ -13,7 +15,7 @@ pub struct Variables {
 }
 pub fn evaluate(input: &str, variables: Variables) -> io::Result<i128> {
     if input.len() > 4096 {
-        return Err(io::Error::other("Expression trop longue"));
+        return Err(io::Error::other(tr("Expression trop longue")));
     }
     let mut parser = Parser {
         rest: input,
@@ -21,7 +23,7 @@ pub fn evaluate(input: &str, variables: Variables) -> io::Result<i128> {
     };
     let answer = parser.expr(1, 0)?;
     if !parser.rest.trim().is_empty() {
-        return Err(io::Error::other("Opérateur attendu"));
+        return Err(io::Error::other(tr("Opérateur attendu")));
     }
     Ok(answer)
 }
@@ -30,8 +32,8 @@ pub fn bits(value: i128, width: u32) -> io::Result<u64> {
         || value < -(1i128 << (width - 1))
         || value >= (1i128 << width)
     {
-        return Err(io::Error::other(format!(
-            "La valeur ne tient pas sur {width} bits"
+        return Err(io::Error::other(say!(
+            "La valeur ne tient pas sur {width} bits" => "The value does not fit in {width} bits"
         )));
     }
     Ok((value & ((1i128 << width) - 1)) as u64)
@@ -46,14 +48,14 @@ pub fn representations(value: i128, width: u32) -> io::Result<[String; 4]> {
     ])
 }
 fn overflow() -> io::Error {
-    io::Error::other("Dépassement numérique")
+    io::Error::other(tr("Dépassement numérique"))
 }
 fn integer(op: &str, a: i128, b: i128) -> io::Result<i128> {
     match op {
         "+" => a.checked_add(b),
         "-" => a.checked_sub(b),
         "*" => a.checked_mul(b),
-        "/" | "%" if b == 0 => return Err(io::Error::other("Division par zéro")),
+        "/" | "%" if b == 0 => return Err(io::Error::other(tr("Division par zéro"))),
         "/" => a.checked_div(b),
         "%" => a.checked_rem(b),
         "&" => Some(a & b),
@@ -63,7 +65,7 @@ fn integer(op: &str, a: i128, b: i128) -> io::Result<i128> {
             let shift = u32::try_from(b)
                 .ok()
                 .filter(|v| *v < 128)
-                .ok_or_else(|| io::Error::other("Décalage attendu entre 0 et 127"))?;
+                .ok_or_else(|| io::Error::other(tr("Décalage attendu entre 0 et 127")))?;
             if op == "<<" {
                 a.checked_shl(shift).filter(|v| *v >> shift == a)
             } else {
@@ -101,12 +103,12 @@ impl<'a> Parser<'a> {
     }
     fn expr(&mut self, min: u8, depth: usize) -> io::Result<i128> {
         if depth >= 64 {
-            return Err(io::Error::other("Expression trop imbriquée"));
+            return Err(io::Error::other(tr("Expression trop imbriquée")));
         }
         let mut a = if self.take("(") {
             let v = self.expr(1, depth + 1)?;
             if !self.take(")") {
-                return Err(io::Error::other("Parenthèse fermante attendue"));
+                return Err(io::Error::other(tr("Parenthèse fermante attendue")));
             }
             v
         } else if self.take("-") {
@@ -155,15 +157,15 @@ impl<'a> Parser<'a> {
             "ans" => {
                 return vars
                     .previous
-                    .ok_or_else(|| io::Error::other("Aucun résultat précédent"));
+                    .ok_or_else(|| io::Error::other(tr("Aucun résultat précédent")));
             }
-            "" => return Err(io::Error::other("Nombre ou variable attendu")),
+            "" => return Err(io::Error::other(tr("Nombre ou variable attendu"))),
             _ => {}
         }
         let mut v = crate::number(&token).map(i128::from).or_else(|_| {
             token
                 .parse::<i128>()
-                .map_err(|_| io::Error::other(format!("Nombre ou variable inconnu « {token} »")))
+                .map_err(|_| io::Error::other(say!("Nombre ou variable inconnu « {token} »" => "Unknown number or variable “{token}”")))
         })?;
         let mut scale = 1;
         if self.take(".") || self.take(",") {
@@ -173,7 +175,7 @@ impl<'a> Parser<'a> {
                 || decimal.len() > 15
                 || !decimal.bytes().all(|c| c.is_ascii_digit())
             {
-                return Err(io::Error::other("Fraction décimale invalide"));
+                return Err(io::Error::other(tr("Fraction décimale invalide")));
             }
             scale = 10i128.pow(decimal.len() as u32);
             v = v
@@ -192,13 +194,13 @@ impl<'a> Parser<'a> {
             "mo" | "mb" => 1_000_000,
             "go" | "gb" => 1_000_000_000,
             "to" | "tb" => 1_000_000_000_000,
-            _ => return Err(io::Error::other("Unité de taille inconnue")),
+            _ => return Err(io::Error::other(tr("Unité de taille inconnue"))),
         };
         v = v.checked_mul(factor).ok_or_else(overflow)?;
         if v % scale != 0 {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "La valeur doit représenter un nombre entier d’octets",
-            ));
+            )));
         }
         Ok(v / scale)
     }

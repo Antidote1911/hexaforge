@@ -13,9 +13,9 @@ mod platform {
         Ok(vec![])
     }
     pub fn open(_: &Config) -> io::Result<File> {
-        Err(io::Error::other(
+        Err(io::Error::other(tr(
             "Seule la boucle locale est disponible sur cette plateforme",
-        ))
+        )))
     }
 }
 #[cfg(test)]

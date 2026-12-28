@@ -68,7 +68,7 @@ fn locate(
         if !progress(pos - first, goal - first + 1) {
             return Err(io::Error::new(
                 io::ErrorKind::Interrupted,
-                "Décodage interrompu",
+                tr("Décodage interrompu"),
             ));
         }
         let page = reader.page(pos)?;

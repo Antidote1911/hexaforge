@@ -7,6 +7,7 @@ mod target;
 mod tests;
 
 use hexaforge_core::Snapshot;
+use hexaforge_core::language::tr;
 use std::{
     io::{self, Write},
     ops::Range,
@@ -83,12 +84,12 @@ impl Plan {
     }
     pub fn reader(&self, source: &Snapshot) -> io::Result<Reader> {
         if self.range.is_empty() || self.range.end > source.len() || self.image > self.range.start {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "L’image doit commencer au plus tard au début de la plage à décoder",
-            ));
+            )));
         }
         if self.address(self.range.end - 1).is_none() {
-            return Err(io::Error::other("Adresse de chargement hors limites"));
+            return Err(io::Error::other(tr("Adresse de chargement hors limites")));
         }
         source.check_sources()?;
         Ok(Reader {
@@ -111,7 +112,7 @@ pub struct Reader {
 impl Reader {
     pub fn page(&mut self, start: u64) -> io::Result<Page> {
         if !self.plan.range.contains(&start) {
-            return Err(io::Error::other("Position hors de la plage à décoder"));
+            return Err(io::Error::other(tr("Position hors de la plage à décoder")));
         }
         let end = self.plan.range.end.min(start.saturating_add(PAGE_BYTES));
         // An instruction may span the page boundary. Keep lookahead inside the
@@ -218,7 +219,7 @@ impl Reader {
         )?;
         while pos < range.end {
             if !progress(pos - range.start, range.end - range.start) {
-                return Err(io::Error::other("Export annulé"));
+                return Err(io::Error::other(tr("Export annulé")));
             }
             let page = self.page(pos)?;
             for row in &page.rows {

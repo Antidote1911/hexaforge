@@ -1,4 +1,5 @@
 use super::*;
+use crate::interface::tr;
 use crate::timeline::TabId;
 use chrono::{DateTime, FixedOffset, Local, Utc};
 use hexaforge_editor::text::Encoding;
@@ -72,9 +73,9 @@ pub(crate) fn available(tab: &Tab) -> bool {
 impl Tools {
     pub(crate) fn insertion(&self, tab: &Tab) -> io::Result<Form> {
         if !available(tab) {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Choisissez une vue texte modifiable en mode linéaire.",
-            ));
+            )));
         }
         Ok(Form {
             options: self.insertion.clone(),
@@ -96,7 +97,7 @@ fn format_time(time: DateTime<FixedOffset>, pattern: &str) -> io::Result<String>
     let mut value = String::new();
     if pattern.is_empty() || time.format(pattern).write_to(&mut value).is_err() || value.is_empty()
     {
-        return Err(io::Error::other("Format de date ou d’heure invalide."));
+        return Err(io::Error::other(tr("Format de date ou d’heure invalide.")));
     }
     Ok(value)
 }
@@ -112,16 +113,20 @@ impl Form {
 
     fn preview(&self, tab: &Tab) -> io::Result<String> {
         if !available(tab) || self.target != Target::new(tab) {
-            return Err(io::Error::other("Le document ou sa sélection a changé."));
+            return Err(io::Error::other(tr(
+                "Le document ou sa sélection a changé.",
+            )));
         }
         let value = if self.options.color {
             if !self.picker.valid() {
-                return Err(io::Error::other("Corrigez la couleur avant l’insertion."));
+                return Err(io::Error::other(tr(
+                    "Corrigez la couleur avant l’insertion.",
+                )));
             }
             self.picker.outputs()[self.options.color_format]
                 .1
                 .clone()
-                .ok_or_else(|| io::Error::other("Aucun nom exact"))?
+                .ok_or_else(|| io::Error::other(tr("Aucun nom exact")))?
         } else {
             format_time(self.instant(), &self.options.pattern)?
         };

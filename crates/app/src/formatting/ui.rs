@@ -2,6 +2,8 @@ use super::{
     Input, Language, Prepared, Profiles, Style,
     style::{Braces, Indent},
 };
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{Tab, config, job::Job, theme::*, widgets};
 use eframe::egui::*;
 use std::{
@@ -59,7 +61,7 @@ impl Form {
     pub fn apply(&self, t: &mut Tab) -> io::Result<()> {
         self.preview
             .as_ref()
-            .ok_or_else(|| io::Error::other("Aperçu indisponible"))?
+            .ok_or_else(|| io::Error::other(tr("Aperçu indisponible")))?
             .apply(t)
     }
     fn update(&mut self, ui: &mut Ui, t: &Tab) {
@@ -85,7 +87,7 @@ impl Form {
             match Input::new(t, selection) {
                 Ok(input) => {
                     self.job = Some(Job::named(
-                        format!("Aperçu · {}", lang.name()),
+                        say!("Aperçu · {}" => "Preview · {}", lang.name()),
                         move |progress| input.prepare(lang, style, progress),
                     ))
                 }
@@ -126,18 +128,18 @@ impl Form {
             ComboBox::from_id_salt("indent")
                 .width(146.)
                 .selected_text(match style.indent {
-                    Indent::Spaces => "Espaces",
-                    Indent::Tabs => "Tabulations",
-                    Indent::ForceTabs => "Tabulations forcées",
+                    Indent::Spaces => tr("Espaces"),
+                    Indent::Tabs => tr("Tabulations"),
+                    Indent::ForceTabs => tr("Tabulations forcées"),
                 })
                 .show_ui(ui, |ui| {
-                    ui.selectable_value(&mut style.indent, Indent::Spaces, "Espaces");
-                    ui.selectable_value(&mut style.indent, Indent::Tabs, "Tabulations");
+                    ui.selectable_value(&mut style.indent, Indent::Spaces, tr("Espaces"));
+                    ui.selectable_value(&mut style.indent, Indent::Tabs, tr("Tabulations"));
                     if code {
                         ui.selectable_value(
                             &mut style.indent,
                             Indent::ForceTabs,
-                            "Tabulations forcées",
+                            tr("Tabulations forcées"),
                         );
                     }
                 });
@@ -148,7 +150,7 @@ impl Form {
             );
             ui.separator();
             if code {
-                ui.label("Accolades");
+                ui.label(tr("Accolades"));
                 ComboBox::from_id_salt("braces")
                     .selected_text(style.braces.key())
                     .show_ui(ui, |ui| {
@@ -156,46 +158,48 @@ impl Form {
                             ui.selectable_value(&mut style.braces, b, b.key());
                         }
                     });
-                ui.label("Largeur");
+                ui.label(tr("Largeur"));
                 ui.add(
                     DragValue::new(&mut style.columns)
                         .range(0..=500)
                         .suffix(" col."),
                 )
-                .on_hover_text("Zéro pour désactiver la limite");
+                .on_hover_text(tr("Zéro pour désactiver la limite"));
             } else {
                 ui.checkbox(
                     &mut style.compact,
                     if lang == Language::Json {
-                        "JSON compact"
+                        tr("JSON compact")
                     } else {
-                        "Resserrer les balises de bloc"
+                        tr("Resserrer les balises de bloc")
                     },
                 );
             }
         });
         if code {
             ui.horizontal_wrapped(|ui| {
-                ui.checkbox(&mut style.cases, "Indenter les case");
-                ui.checkbox(&mut style.pad, "Espace après if, for, while");
-                ui.checkbox(&mut style.short, "Fonctions courtes sur une ligne");
+                ui.checkbox(&mut style.cases, tr("Indenter les case"));
+                ui.checkbox(&mut style.pad, tr("Espace après if, for, while"));
+                ui.checkbox(&mut style.short, tr("Fonctions courtes sur une ligne"));
             });
         } else {
             ui.label(small(match lang {
-                Language::Json=>"Les nombres, les chaînes et l’ordre des clés restent inchangés.",
-                Language::Html=>"Balises appariées requises. Le texte en ligne, les scripts et les blocs préformatés sont préservés.",
-                _=>"Seuls les espaces entre éléments sont modifiés. Le contenu mixte et xml:space sont préservés.",
+                Language::Json=>tr("Les nombres, les chaînes et l’ordre des clés restent inchangés."),
+                Language::Html=>tr("Balises appariées requises. Le texte en ligne, les scripts et les blocs préformatés sont préservés."),
+                _=>tr("Seuls les espaces entre éléments sont modifiés. Le contenu mixte et xml:space sont préservés."),
             }));
         }
         self.profiles.set(lang, style);
         ui.horizontal_wrapped(|ui| {
             if ui
-                .button("Importer…")
-                .on_hover_text("Profils JSON ou options Artistic Style pour le langage courant")
+                .button(tr("Importer…"))
+                .on_hover_text(tr(
+                    "Profils JSON ou options Artistic Style pour le langage courant",
+                ))
                 .clicked()
                 && let Some(path) = crate::locations::StyleIn
                     .dialog()
-                    .set_title("Importer des profils de formatage")
+                    .set_title(tr("Importer des profils de formatage"))
                     .pick_file()
             {
                 self.notice = self
@@ -204,8 +208,8 @@ impl Form {
                     .unwrap_or_else(|e| e.to_string());
             }
             if ui
-                .button("Exporter…")
-                .on_hover_text("Tous les profils de formatage")
+                .button(tr("Exporter…"))
+                .on_hover_text(tr("Tous les profils de formatage"))
                 .clicked()
                 && let Some(path) = crate::locations::StyleOut
                     .dialog()
@@ -213,12 +217,12 @@ impl Form {
                     .save_file()
             {
                 self.notice = match config::save(&path, &self.profiles) {
-                    Ok(()) => "Profils exportés".to_owned(),
+                    Ok(()) => tr("Profils exportés").to_owned(),
                     Err(e) => e.to_string(),
                 };
             }
             if ui
-                .button(format!("Réinitialiser {}", lang.name()))
+                .button(say!("Réinitialiser {}" => "Reset {}", lang.name()))
                 .clicked()
             {
                 self.profiles.set(lang, Style::initial(lang));
@@ -243,14 +247,14 @@ impl Form {
         };
         ui.set_width(width);
         ui.horizontal_wrapped(|ui| {
-            ui.heading("Formater le texte");
+            ui.heading(tr("Formater le texte"));
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                ui.label(small(t.text.encoding.name()));
+                ui.label(small(tr(t.text.encoding.name())));
                 ui.separator();
                 ui.add_enabled_ui(self.selection.is_some(), |ui| {
-                    ui.selectable_value(&mut self.selected, true, "Sélection");
+                    ui.selectable_value(&mut self.selected, true, tr("Sélection"));
                 });
-                ui.selectable_value(&mut self.selected, false, "Document");
+                ui.selectable_value(&mut self.selected, false, tr("Document"));
             });
         });
         ui.separator();
@@ -271,14 +275,14 @@ impl Form {
         let mut valid = false;
         ui.horizontal_wrapped(|ui| {
             ui.label(small(if self.truncated {
-                "APERÇU PARTIEL"
+                tr("APERÇU PARTIEL")
             } else {
-                "APERÇU"
+                tr("APERÇU")
             }));
             if let Some(p) = &self.preview {
                 ui.label(mono(
-                    format!(
-                        "{} → {} octets",
+                    say!(
+                        "{} → {} octets" => "{} → {} bytes",
                         p.input.range.end - p.input.range.start,
                         p.bytes.len()
                     ),
@@ -308,11 +312,11 @@ impl Form {
                         Label::new(RichText::new(&self.error).color(colors().warning)).truncate(),
                     )
                     .on_hover_text(&self.error);
-                    if ui.button("Relancer l’aperçu").clicked() {
+                    if ui.button(tr("Relancer l’aperçu")).clicked() {
                         self.last = None;
                     }
                 } else if let Some(job) = &self.job {
-                    ui.horizontal(|ui| widgets::progress(ui, "Formatage", job));
+                    ui.horizontal(|ui| widgets::progress(ui, tr("Formatage"), job));
                 } else if self.preview.is_some() {
                     let row_height = ui.text_style_height(&TextStyle::Monospace);
                     ui.spacing_mut().interact_size.y = row_height;

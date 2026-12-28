@@ -5,6 +5,8 @@ mod trash;
 mod ui;
 
 use super::{Document, Session, is_project};
+use crate::interface::say;
+use crate::interface::tr;
 use hexaforge_core::move_new;
 use std::{
     fs, io,
@@ -33,7 +35,7 @@ pub(super) fn checked_name(name: &str) -> io::Result<()> {
         || is_trash(path)
         || is_project(path)
     {
-        return Err(io::Error::other("Nom invalide ou réservé au projet"));
+        return Err(io::Error::other(tr("Nom invalide ou réservé au projet")));
     }
     Ok(())
 }
@@ -53,8 +55,8 @@ impl Item {
         use std::os::unix::fs::MetadataExt;
         let m = fs::symlink_metadata(path)?;
         if !m.is_file() && !m.is_dir() {
-            return Err(io::Error::other(format!(
-                "Lien ou fichier spécial refusé · {}",
+            return Err(io::Error::other(say!(
+                "Lien ou fichier spécial refusé · {}" => "Link or special file refused · {}",
                 path.display()
             )));
         }
@@ -71,8 +73,8 @@ impl Item {
         if Self::read(&self.path).is_ok_and(|other| other == *self) {
             Ok(())
         } else {
-            Err(io::Error::other(format!(
-                "Entrée modifiée ou absente · {}",
+            Err(io::Error::other(say!(
+                "Entrée modifiée ou absente · {}" => "Entry modified or missing · {}",
                 self.path.display()
             )))
         }
@@ -103,7 +105,7 @@ fn check(progress: Progress<'_>, done: u64, total: u64) -> io::Result<()> {
     } else {
         Err(io::Error::new(
             io::ErrorKind::Interrupted,
-            "Opération annulée",
+            tr("Opération annulée"),
         ))
     }
 }
@@ -112,21 +114,21 @@ impl Root {
         let manifest = s.path.canonicalize()?;
         let path = manifest
             .parent()
-            .ok_or_else(|| io::Error::other("Projet sans dossier"))?
+            .ok_or_else(|| io::Error::other(tr("Projet sans dossier")))?
             .to_owned();
         Ok(Self { path, manifest })
     }
     fn relative<'a>(&self, path: &'a Path) -> io::Result<&'a Path> {
         let rel = path
             .strip_prefix(&self.path)
-            .map_err(|_| io::Error::other("Chemin hors du projet"))?;
+            .map_err(|_| io::Error::other(tr("Chemin hors du projet")))?;
         for component in rel.components() {
             let Component::Normal(name) = component else {
-                return Err(io::Error::other("Chemin invalide"));
+                return Err(io::Error::other(tr("Chemin invalide")));
             };
             checked_name(
                 name.to_str()
-                    .ok_or_else(|| io::Error::other("Nom non UTF-8"))?,
+                    .ok_or_else(|| io::Error::other(tr("Nom non UTF-8")))?,
             )?;
         }
         Ok(rel)
@@ -134,13 +136,13 @@ impl Root {
     fn directory(&self, dir: &Path) -> io::Result<()> {
         self.relative(dir)?;
         if dir.canonicalize()? != dir || !dir.is_dir() {
-            return Err(io::Error::other("Dossier déplacé ou lien symbolique"));
+            return Err(io::Error::other(tr("Dossier déplacé ou lien symbolique")));
         }
         Ok(())
     }
     fn validate(&self, path: &Path) -> io::Result<()> {
         if self.relative(path)?.as_os_str().is_empty() {
-            return Err(io::Error::other("La racine est protégée"));
+            return Err(io::Error::other(tr("La racine est protégée")));
         }
         self.directory(path.parent().unwrap())
     }
@@ -149,7 +151,7 @@ impl Root {
         match fs::symlink_metadata(path) {
             Ok(_) => Err(io::Error::new(
                 io::ErrorKind::AlreadyExists,
-                "Nom déjà utilisé · choisissez un autre nom",
+                tr("Nom déjà utilisé · choisissez un autre nom"),
             )),
             Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
             Err(e) => Err(e),
@@ -160,7 +162,7 @@ impl Root {
         let mut listing = Listing::default();
         for (i, entry) in fs::read_dir(dir)?.enumerate() {
             if i >= MAX_ENTRIES {
-                return Err(io::Error::other("Dossier de plus de 100 000 entrées"));
+                return Err(io::Error::other(tr("Dossier de plus de 100 000 entrées")));
             }
             check(progress, i as u64, MAX_ENTRIES as u64)?;
             let path = entry?.path();
@@ -199,9 +201,9 @@ impl Root {
                 item.check()?;
                 self.destination(&to)?;
                 if to.starts_with(&item.path) {
-                    return Err(io::Error::other(
+                    return Err(io::Error::other(tr(
                         "Le dossier cible se trouve dans la source",
-                    ));
+                    )));
                 }
                 if moving {
                     move_new(&item.path, &to)?;
@@ -234,7 +236,7 @@ impl Root {
                 self.directory(&items[i].path)?;
                 for child in fs::read_dir(&items[i].path)? {
                     if items.len() >= MAX_ENTRIES {
-                        return Err(io::Error::other("Copie limitée à 100 000 entrées"));
+                        return Err(io::Error::other(tr("Copie limitée à 100 000 entrées")));
                     }
                     check(progress, 0, 1)?;
                     let path = child?.path();
@@ -244,7 +246,7 @@ impl Root {
             } else {
                 total = total
                     .checked_add(items[i].size)
-                    .ok_or_else(|| io::Error::other("Taille cumulée trop grande"))?;
+                    .ok_or_else(|| io::Error::other(tr("Taille cumulée trop grande")))?;
             }
             i += 1;
         }
@@ -306,7 +308,7 @@ impl Import {
         let root = Root::new(session)?;
         let source = Item::read(path)?;
         if source.dir || is_project(path) {
-            return Err(io::Error::other("Fichier de données attendu"));
+            return Err(io::Error::other(tr("Fichier de données attendu")));
         }
         let to = root.path.join(name);
         root.destination(&to)?;

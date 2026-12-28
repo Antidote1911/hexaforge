@@ -1,3 +1,5 @@
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{Tab, theme::*};
 use eframe::egui::*;
 use hexaforge_core::Document;
@@ -42,10 +44,13 @@ impl Insertions {
             return;
         }
         ui.ctx().request_repaint_after(duration);
-        ui.colored_label(colors().warning, format!("Insertion +{count} o"))
-            .on_hover_text(
-                "La taille du document a augmenté. Les adresses suivantes ont été décalées.",
-            );
+        ui.colored_label(
+            colors().warning,
+            say!("Insertion +{count} o" => "Insertion +{count} B"),
+        )
+        .on_hover_text(tr(
+            "La taille du document a augmenté. Les adresses suivantes ont été décalées.",
+        ));
     }
 }
 
@@ -65,9 +70,9 @@ impl Tab {
             {
                 return Ok(());
             }
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Suppression désactivée en écrasement. Passez en insertion avec Inser.",
-            ));
+            )));
         }
         Ok(())
     }

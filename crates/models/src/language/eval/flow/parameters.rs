@@ -1,4 +1,6 @@
 use super::*;
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 
 pub(in super::super) enum Arguments {
     Template(Vec<Argument>),
@@ -34,19 +36,19 @@ impl Engine<'_, '_> {
         let Value::Name(name) = expr else {
             return Err(Error::new(
                 at.line,
-                "Une référence exige une variable locale",
+                tr("Une référence exige une variable locale"),
             ));
         };
         let (scope, key) = self.target(name).ok_or_else(|| {
             Error::new(
                 at.line,
-                format!("Référence à une variable locale attendue · {name}"),
+                say!("Référence à une variable locale attendue · {name}" => "Expected a reference to a local variable · {name}"),
             )
         })?;
         if self.locals[scope].numbers[&key].fixed || scope < self.protected_scopes {
             return Err(Error::new(
                 at.line,
-                format!("Référence à une variable protégée · {name}"),
+                say!("Référence à une variable protégée · {name}" => "Reference to a protected variable · {name}"),
             ));
         }
         Ok((scope, key))
@@ -64,7 +66,7 @@ impl Engine<'_, '_> {
         {
             return Err(Error::new(
                 at.line,
-                format!("Type de référence incompatible · {ty}"),
+                say!("Type de référence incompatible · {ty}" => "Incompatible reference type · {ty}"),
             ));
         }
         Ok((scope, key))
@@ -96,11 +98,11 @@ impl Engine<'_, '_> {
             let variadic = params.last().is_some_and(|p| p.variadic);
             let required = params.len() - usize::from(variadic);
             if values.len() < required || (!variadic && values.len() > required) {
-                let minimum = if variadic { "au moins " } else { "" };
+                let minimum = if variadic { tr("au moins ") } else { "" };
                 return Err(Error::new(
                     at.line,
-                    format!(
-                        "Nombre d’arguments incorrect · {minimum}{required} attendus, {} reçus",
+                    say!(
+                        "Nombre d’arguments incorrect · {minimum}{required} attendus, {} reçus" => "Wrong number of arguments · {minimum}{required} expected, {} received",
                         values.len()
                     ),
                 ));
@@ -111,8 +113,8 @@ impl Engine<'_, '_> {
         if args.len() < required || args.len() > params.len() {
             return Err(Error::new(
                 at.line,
-                format!(
-                    "Nombre d’arguments incorrect · {required} à {} attendus, {} reçus",
+                say!(
+                    "Nombre d’arguments incorrect · {required} à {} attendus, {} reçus" => "Wrong number of arguments · {required} to {} expected, {} received",
                     params.len(),
                     args.len()
                 ),
@@ -127,7 +129,7 @@ impl Engine<'_, '_> {
                 if p.reference {
                     return Err(Error::new(
                         at.line,
-                        "Référence de chaîne non modifiable dans ce profil",
+                        tr("Référence de chaîne non modifiable dans ce profil"),
                     ));
                 }
                 let text = self
@@ -150,9 +152,12 @@ impl Engine<'_, '_> {
                 let record = self
                     .objects
                     .get(&key)
-                    .ok_or_else(|| Error::new(at.line, "Structure déjà déclarée attendue"))?;
+                    .ok_or_else(|| Error::new(at.line, tr("Structure déjà déclarée attendue")))?;
                 if self.resolve(&record.ty, at.line)? != self.resolve(&p.ty, at.line)? {
-                    return Err(Error::new(at.line, "Référence de structure incompatible"));
+                    return Err(Error::new(
+                        at.line,
+                        tr("Référence de structure incompatible"),
+                    ));
                 }
                 result.push(Argument {
                     record: Some(key),
@@ -179,8 +184,8 @@ impl Engine<'_, '_> {
                 if param != arg && (kind(param).is_none() || kind(param) != kind(arg)) {
                     return Err(Error::new(
                         at.line,
-                        format!(
-                            "Type de référence incompatible · {} attendu, {} reçu",
+                        say!(
+                            "Type de référence incompatible · {} attendu, {} reçu" => "Incompatible reference type · {} expected, {} received",
                             p.ty, var.ty
                         ),
                     ));
@@ -247,7 +252,7 @@ impl Engine<'_, '_> {
                     _ => {
                         return Err(Error::new(
                             p.line,
-                            format!("Type d’argument incompatible · {}", p.name),
+                            say!("Type d’argument incompatible · {}" => "Incompatible argument type · {}", p.name),
                         ));
                     }
                 }
@@ -342,7 +347,7 @@ impl Engine<'_, '_> {
         depth: usize,
     ) -> Result<()> {
         if depth > self.budget.limits.depth.min(24) || name.len() > 1024 {
-            return Err(Error::new(at.line, "Structure locale trop profonde"));
+            return Err(Error::new(at.line, tr("Structure locale trop profonde")));
         }
         self.tick(at)?;
         let ty = self.resolve(ty, at.line)?.to_owned();
@@ -357,14 +362,14 @@ impl Engine<'_, '_> {
         if !parameters.is_empty() {
             return Err(Error::new(
                 at.line,
-                "Structure locale sans paramètres attendue",
+                tr("Structure locale sans paramètres attendue"),
             ));
         }
         let scope = self.locals.last_mut().unwrap();
         if scope.ty(name).is_some() {
             return Err(Error::new(
                 at.line,
-                format!("Variable « {name} » déjà définie"),
+                say!("Variable « {name} » déjà définie" => "Variable “{name}” already defined"),
             ));
         }
         self.budget.charge(at.line, 96 + ty.len() + name.len())?;
@@ -390,7 +395,9 @@ impl Engine<'_, '_> {
                 _ => {
                     return Err(Error::new(
                         at.line,
-                        "Membres entiers ou structures simples attendus dans une structure locale",
+                        tr(
+                            "Membres entiers ou structures simples attendus dans une structure locale",
+                        ),
                     ));
                 }
             };

@@ -1,6 +1,8 @@
 pub use editor::show;
 mod editor;
 
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{
     find::actions::{Pattern, Rules},
     query::{Mode, Settings},
@@ -27,11 +29,11 @@ impl Format {
     fn label(self) -> &'static str {
         match self {
             Self::Condition => "Expression",
-            Self::Bytes => "Octets",
-            Self::Word => "Mot 16 bits",
-            Self::Range => "Intervalle",
-            Self::Text => "Texte UTF-8",
-            Self::Regex => "Regex octets",
+            Self::Bytes => tr("Octets"),
+            Self::Word => tr("Mot 16 bits"),
+            Self::Range => tr("Intervalle"),
+            Self::Text => tr("Texte UTF-8"),
+            Self::Regex => tr("Regex octets"),
         }
     }
     fn example(self) -> &'static str {
@@ -66,7 +68,9 @@ impl Clause {
     fn compile(&self, name: &str, scans: &mut Rules) -> io::Result<Test> {
         let text = &self.text;
         if text.is_empty() || text.len() > 1024 {
-            return Err(io::Error::other("Saisissez un motif de 1 à 1 024 octets"));
+            return Err(io::Error::other(tr(
+                "Saisissez un motif de 1 à 1 024 octets",
+            )));
         }
         let pattern = match self.format {
             Format::Condition => return Ok(Test::Condition(Predicate::compile(text)?)),
@@ -107,9 +111,9 @@ impl Clause {
         };
         let slot = scans.register(pattern, name);
         if slot >= MAX_SCANS {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Maximum de 16 motifs nécessitant une recherche",
-            ));
+            )));
         }
         Ok(Test::Search(slot))
     }
@@ -145,15 +149,15 @@ impl Set {
         if self.0.len() > MAX_RULES
             || self.0.iter().map(|r| r.clauses.len()).sum::<usize>() > MAX_CLAUSES
         {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Limite de 24 règles et 48 conditions au total",
-            ));
+            )));
         }
         for r in &self.0 {
             if r.name.trim().is_empty() || r.name.len() > 512 || r.clauses.is_empty() {
-                return Err(io::Error::other(
+                return Err(io::Error::other(tr(
                     "Chaque règle doit avoir un nom et au moins un motif",
-                ));
+                )));
             }
             let mut disabled = Rules::default();
             for (i, c) in r.clauses.iter().enumerate() {
@@ -162,9 +166,11 @@ impl Set {
                 } else {
                     &mut disabled
                 };
-                let test = c
-                    .compile(&r.name, target)
-                    .map_err(|e| io::Error::other(format!("{} · motif {} — {e}", r.name, i + 1)))?;
+                let test = c.compile(&r.name, target).map_err(|e| {
+                    io::Error::other(
+                        say!("{} · motif {} — {e}" => "{} · pattern {} — {e}", r.name, i + 1),
+                    )
+                })?;
                 if r.enabled {
                     program.values |= matches!(test, Test::Condition(_));
                     let [red, green, blue] = c.color;

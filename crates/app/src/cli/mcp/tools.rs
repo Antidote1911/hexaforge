@@ -1,3 +1,4 @@
+use crate::interface::tr;
 use serde_json::{Map, Value, json};
 
 #[derive(Clone, Copy)]
@@ -37,17 +38,21 @@ impl Tool {
     fn description(self) -> &'static str {
         match self {
             Self::Open => {
-                "Sélectionner un fichier partagé par son chemin exact fourni au lancement."
+                tr("Sélectionner un fichier partagé par son chemin exact fourni au lancement.")
             }
-            Self::List => "Lister les sources ouvertes en lecture seule et leur droit d’exécution.",
-            Self::Select => "Choisir la source active par son identifiant.",
+            Self::List => {
+                tr("Lister les sources ouvertes en lecture seule et leur droit d’exécution.")
+            }
+            Self::Select => tr("Choisir la source active par son identifiant."),
             Self::Read => {
-                "Lire au maximum 65 536 octets à une adresse physique. Résultat en Base64."
+                tr("Lire au maximum 65 536 octets à une adresse physique. Résultat en Base64.")
             }
-            Self::Run => "Interpréter un modèle Pattern autonome sur la source active autorisée.",
-            Self::Console => "Lire la console de la dernière évaluation de cette source.",
+            Self::Run => {
+                tr("Interpréter un modèle Pattern autonome sur la source active autorisée.")
+            }
+            Self::Console => tr("Lire la console de la dernière évaluation de cette source."),
             Self::Patterns => {
-                "Consulter les champs de la dernière évaluation réussie de cette source."
+                tr("Consulter les champs de la dernière évaluation réussie de cette source.")
             }
         }
     }

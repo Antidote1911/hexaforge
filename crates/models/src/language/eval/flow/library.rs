@@ -1,10 +1,15 @@
 mod expressions;
 use super::*;
 use crate::language::string::Units;
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 use unicode_general_category::get_general_category;
 
 fn bad_arguments(name: &str, at: Place) -> Error {
-    Error::new(at.line, format!("Arguments incorrects pour {name}"))
+    Error::new(
+        at.line,
+        say!("Arguments incorrects pour {name}" => "Invalid arguments for {name}"),
+    )
 }
 
 fn letter(unit: u16, wide: bool, upper: bool) -> u16 {
@@ -208,7 +213,7 @@ impl Engine<'_, '_> {
             if a.wide != wide || b.wide != wide || n > a.data.len() || n > b.data.len() {
                 return Err(Error::new(
                     at.line,
-                    "Comparaison hors des limites du tampon",
+                    tr("Comparaison hors des limites du tampon"),
                 ));
             }
             return Ok(a.data[..n].cmp(&b.data[..n]) as i128);
@@ -262,7 +267,7 @@ impl Engine<'_, '_> {
                     Some(n) => self.value(n, parent, at)?,
                 };
                 if minimum > 8 {
-                    return Err(Error::new(at.line, "Huit groupes binaires au maximum"));
+                    return Err(Error::new(at.line, tr("Huit groupes binaires au maximum")));
                 }
                 let spaces = match args.get(2) {
                     None => true,

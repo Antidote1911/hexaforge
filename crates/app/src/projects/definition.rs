@@ -1,5 +1,7 @@
 //! Edit the project structure without reading a linked workspace or writing the original XML.
 use super::{App, Job, Manifest, Section, Session, exchange, storage};
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{theme::*, widgets};
 use eframe::egui::*;
 use std::{
@@ -27,9 +29,9 @@ impl Checked {
         let mut old = HashMap::new();
         for (i, m) in previous.members.iter().enumerate() {
             if old.insert(&m.path, i).is_some() {
-                return Err(io::Error::other(
+                return Err(io::Error::other(tr(
                     "Plusieurs vues du même chemin ne peuvent pas être distinguées en XML",
-                ));
+                )));
             }
         }
         let mut indices = vec![None; previous.members.len()];
@@ -40,7 +42,7 @@ impl Checked {
             if !progress(i as u64, count.max(1)) {
                 return Err(io::Error::new(
                     io::ErrorKind::Interrupted,
-                    "Vérification annulée",
+                    tr("Vérification annulée"),
                 ));
             }
             if let Some(&j) = old.get(&m.path) {
@@ -52,7 +54,7 @@ impl Checked {
                 added += 1;
             }
             if !m.path.is_file() {
-                m.issue = Some("Source introuvable".into());
+                m.issue = Some(tr("Source introuvable").into());
                 missing += 1;
             }
         }
@@ -91,7 +93,7 @@ impl Editor {
         let root = s
             .path
             .parent()
-            .ok_or_else(|| io::Error::other("Dossier parent absent"))?;
+            .ok_or_else(|| io::Error::other(tr("Dossier parent absent")))?;
         let imported = s
             .path
             .extension()
@@ -99,13 +101,13 @@ impl Editor {
             && s.pending.is_none();
         let initial = if imported {
             std::str::from_utf8(&s.version)
-                .map_err(|_| io::Error::other("XML non UTF-8"))?
+                .map_err(|_| io::Error::other(tr("XML non UTF-8")))?
                 .to_owned()
         } else {
             exchange::project_xml(&s.data, root, s.data.workspace)?
         };
         if initial.len() as u64 > storage::MAX_JSON {
-            return Err(io::Error::other("Définition supérieure à 16 Mio"));
+            return Err(io::Error::other(tr("Définition supérieure à 16 Mio")));
         }
         Ok(Self {
             path: s.path.clone(),
@@ -132,24 +134,25 @@ impl Editor {
         let previous = data.clone();
         let text = self.text.clone();
         let root = self.path.parent().unwrap().to_owned();
-        self.checking = Some(Job::named("Définition XML du projet", move |progress| {
-            Checked::parse(&root, &text, &previous, progress)
-        }));
+        self.checking = Some(Job::named(
+            tr("Définition XML du projet"),
+            move |progress| Checked::parse(&root, &text, &previous, progress),
+        ));
     }
 
     fn write_copy(&self, path: &Path) -> io::Result<()> {
         let checked = self
             .checked
             .as_ref()
-            .ok_or_else(|| io::Error::other("Vérifiez la définition avant la copie"))?;
+            .ok_or_else(|| io::Error::other(tr("Vérifiez la définition avant la copie")))?;
         if checked.data.members.iter().any(|m| m.mapped.is_some()) {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Convertissez les images importées en binaires pour 010 Editor.",
-            ));
+            )));
         }
         let root = path
             .parent()
-            .ok_or_else(|| io::Error::other("Dossier parent absent"))?;
+            .ok_or_else(|| io::Error::other(tr("Dossier parent absent")))?;
         exchange::stage(root, self.text.clone())?
             .persist_noclobber(path)
             .map_err(|e| e.error)?;
@@ -160,7 +163,7 @@ impl Editor {
         if let Some(mut path) = crate::locations::Xml
             .dialog()
             .set_directory(self.path.parent().unwrap())
-            .add_filter("Projet 010 Editor", &["1pj"])
+            .add_filter(tr("Projet 010 Editor"), &["1pj"])
             .set_file_name("Copie.1pj")
             .save_file()
         {
@@ -174,10 +177,10 @@ impl Editor {
             match self.write_copy(&path) {
                 Ok(()) => {
                     self.initial.clone_from(&self.text);
-                    self.note = format!("Copie enregistrée · {}", path.display());
+                    self.note = say!("Copie enregistrée · {}" => "Copy saved · {}", path.display());
                 }
                 Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {
-                    self.error = "Choisissez un nom de fichier libre.".into()
+                    self.error = tr("Choisissez un nom de fichier libre.").into()
                 }
                 Err(e) => self.error = e.to_string(),
             }
@@ -185,11 +188,16 @@ impl Editor {
     }
 
     fn form(&mut self, ui: &mut Ui, current: &Manifest) -> (bool, bool) {
-        ui.heading("Définition XML du projet");
+        ui.heading(tr("Définition XML du projet"));
         let parent = self.path.parent().unwrap().display().to_string();
-        ui.add(Label::new(small(format!("Dossier de référence   {parent}"))).truncate())
-            .on_hover_text(parent);
-        ui.label(small("Les chemins relatifs partent du dossier du projet. Le fichier .1wk associé n’est pas chargé."));
+        ui.add(
+            Label::new(small(
+                say!("Dossier de référence   {parent}" => "Reference folder   {parent}"),
+            ))
+            .truncate(),
+        )
+        .on_hover_text(parent);
+        ui.label(small(tr("Les chemins relatifs partent du dossier du projet. Le fichier .1wk associé n’est pas chargé.")));
         ui.separator();
         let height = (ui.ctx().content_rect().height() - 365.).clamp(95., 475.);
         ScrollArea::both()
@@ -206,7 +214,7 @@ impl Editor {
                 }
             });
         if let Some(job) = &self.checking {
-            ui.horizontal(|ui| widgets::progress(ui, "Vérification", job));
+            ui.horizontal(|ui| widgets::progress(ui, tr("Vérification"), job));
             ui.ctx().request_repaint_after(Duration::from_millis(40));
         }
         if let Some(checked) = &self.checked {
@@ -215,9 +223,9 @@ impl Editor {
             } else {
                 colors().value
             };
-            ui.colored_label(color, format!("Sources   {}    ·    Ajouts   {}    ·    Retraits   {}    ·    Introuvables   {}",
+            ui.colored_label(color, say!("Sources   {}    ·    Ajouts   {}    ·    Retraits   {}    ·    Introuvables   {}" => "Sources   {}    ·    Added   {}    ·    Removed   {}    ·    Not found   {}",
                 checked.data.members.len(), checked.added, checked.removed, checked.missing));
-            ui.label(small("Appliquer modifie l’organisation et les options du projet. Les onglets et les fichiers restent en place."));
+            ui.label(small(tr("Appliquer modifie l’organisation et les options du projet. Les onglets et les fichiers restent en place.")));
         }
         if !self.error.is_empty() {
             ui.colored_label(colors().warning, &self.error);
@@ -229,26 +237,26 @@ impl Editor {
         let mut apply = false;
         let mut close = false;
         ui.horizontal_wrapped(|ui| {
-            if ui.add_enabled(self.checking.is_none(), Button::new("Vérifier")).clicked() {
+            if ui.add_enabled(self.checking.is_none(), Button::new(tr("Vérifier"))).clicked() {
                 self.verify(current);
             }
             let valid = self.checked.is_some();
-            apply = ui.add_enabled(valid, Button::new("Appliquer au projet")).clicked();
-            if ui.add_enabled(valid, Button::new("Enregistrer une copie .1pj…")).on_hover_text(
-                "Copie exacte du texte, sans espace lié. Dans un autre dossier, adaptez les chemins relatifs."
+            apply = ui.add_enabled(valid, Button::new(tr("Appliquer au projet"))).clicked();
+            if ui.add_enabled(valid, Button::new(tr("Enregistrer une copie .1pj…"))).on_hover_text(
+                tr("Copie exacte du texte, sans espace lié. Dans un autre dossier, adaptez les chemins relatifs.")
             ).clicked() {
                 self.copy();
             }
-            close = ui.button("Fermer").clicked();
+            close = ui.button(tr("Fermer")).clicked();
         });
         if self.discard {
             ui.horizontal_wrapped(|ui| {
-                ui.colored_label(colors().warning, "Modifications XML non appliquées.");
-                if ui.button("Abandonner").clicked() {
+                ui.colored_label(colors().warning, tr("Modifications XML non appliquées."));
+                if ui.button(tr("Abandonner")).clicked() {
                     close = true;
                     self.initial.clone_from(&self.text);
                 }
-                if ui.button("Continuer l’édition").clicked() {
+                if ui.button(tr("Continuer l’édition")).clicked() {
                     self.discard = false;
                 }
             });
@@ -277,7 +285,7 @@ impl App {
         let modal = crate::secondary::modal(
             ctx,
             Id::unique("project-definition"),
-            "Définition XML du projet",
+            tr("Définition XML du projet"),
             |ui| {
                 ui.set_width((ctx.content_rect().width() - 72.).clamp(280., 820.));
                 edit.form(ui, &s.data)
@@ -288,7 +296,7 @@ impl App {
             s.data = checked.data;
             s.changed();
             self.projects.explorer.select(Section::Project);
-            self.message = "Définition XML appliquée · originaux conservés".into();
+            self.message = tr("Définition XML appliquée · originaux conservés").into();
             return;
         }
         if close || modal.should_close() {

@@ -2,6 +2,7 @@ use super::{
     Files, Options,
     exchange::{Archive, Group, Selection, Values},
 };
+use crate::interface::say;
 use crate::interface::tr;
 use crate::{App, config, locations, theme::*};
 use eframe::egui::*;
@@ -83,20 +84,20 @@ impl Manager {
             Some(Pending::Import(path, archive)) => {
                 ui.add(Label::new(mono(path.display().to_string(), colors().accent)).truncate())
                     .on_hover_text(path.display().to_string());
-                ui.label("Choisissez les groupes du fichier à appliquer. Les options locales des groupes cochés seront remplacées.");
+                ui.label(tr("Choisissez les groupes du fichier à appliquer. Les options locales des groupes cochés seront remplacées."));
                 archive.groups.keys().copied().collect()
             }
             Some(Pending::Reset) => {
                 ui.colored_label(
                     colors().warning,
-                    "Rétablir les valeurs par défaut des groupes cochés ?",
+                    tr("Rétablir les valeurs par défaut des groupes cochés ?"),
                 );
                 self.selected.clone()
             }
             None => {
-                ui.label(
+                ui.label(tr(
                     "Échangez les préférences appliquées ou rétablissez leurs valeurs par défaut.",
-                );
+                ));
                 Group::ALL.iter().copied().collect()
             }
         };
@@ -108,8 +109,8 @@ impl Manager {
                 if ui.small_button(tr("Tout décocher")).clicked() {
                     self.selected.clear();
                 }
-                ui.label(small(format!(
-                    "{} / {} groupes",
+                ui.label(small(say!(
+                    "{} / {} groupes" => "{} / {} groups",
                     self.selected.len(),
                     available.len()
                 )));
@@ -137,8 +138,8 @@ impl Manager {
             }
         });
         ui.separator();
-        ui.label(small("Le JSON peut contenir des chemins locaux et une adresse de proxy. Les historiques, documents, signets, favoris de fichiers et journaux de récupération restent locaux."));
-        ui.label(small("Les profils de fichier s’appliquent aux prochaines ouvertures. Importez uniquement un fichier de confiance."));
+        ui.label(small(tr("Le JSON peut contenir des chemins locaux et une adresse de proxy. Les historiques, documents, signets, favoris de fichiers et journaux de récupération restent locaux.")));
+        ui.label(small(tr("Les profils de fichier s’appliquent aux prochaines ouvertures. Importez uniquement un fichier de confiance.")));
         if self.pending.is_none() {
             self.full_reset(ui);
         }
@@ -225,9 +226,9 @@ impl Manager {
                     self.error.clear();
                 }
                 let button = if reset {
-                    "Confirmer la réinitialisation"
+                    tr("Confirmer la réinitialisation")
                 } else {
-                    "Appliquer l’import"
+                    tr("Appliquer l’import")
                 };
                 if ui
                     .add_enabled(any, Button::new(button).fill(colors().selection))
@@ -279,9 +280,9 @@ impl Manager {
                 ui.add_enabled_ui(clean, |ui| {
                     let tab =
                         ui.selectable_value(&mut self.page, 2, tr("Transfert et réinitialisation"));
-                    tab.on_disabled_hover_text(
+                    tab.on_disabled_hover_text(tr(
                         "Appliquez ou annulez les changements avant le transfert.",
-                    );
+                    ));
                 });
             });
         });
@@ -318,7 +319,7 @@ impl Manager {
             Request::Import => {
                 if let Some(path) = locations::PreferencesIn
                     .dialog()
-                    .add_filter("Préférences HexaForge", &["json"])
+                    .add_filter(tr("Préférences HexaForge"), &["json"])
                     .pick_file()
                 {
                     let archive = Archive::open(&path)?;
@@ -330,15 +331,15 @@ impl Manager {
             Request::Export => {
                 if let Some(path) = locations::PreferencesOut
                     .dialog()
-                    .add_filter("Préférences HexaForge", &["json"])
+                    .add_filter(tr("Préférences HexaForge"), &["json"])
                     .set_file_name("preferences-hexaforge.json")
                     .save_file()
                 {
                     app.spaces.flush()?;
                     let archive = Archive::from_local(&root, &self.selected)?;
                     archive.export(&path)?;
-                    self.notice = format!(
-                        "{} groupe(s) exporté(s) — {}",
+                    self.notice = say!(
+                        "{} groupe(s) exporté(s) — {}" => "Groups exported: {} — {}",
                         archive.groups.len(),
                         path.display()
                     );
@@ -363,10 +364,10 @@ impl Manager {
         app.message = if archive.groups.contains_key(&Group::Directories)
             && let Err(e) = locations::forget_unused()
         {
-            format!("Réglages appliqués · anciens dossiers non effacés — {e}")
+            say!("Réglages appliqués · anciens dossiers non effacés — {e}" => "Settings applied · old folders not deleted — {e}")
         } else {
-            format!(
-                "Préférences appliquées · {} groupe(s)",
+            say!(
+                "Préférences appliquées · {} groupe(s)" => "Preferences applied · groups: {}",
                 archive.groups.len()
             )
         };

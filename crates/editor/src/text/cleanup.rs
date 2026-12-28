@@ -4,6 +4,7 @@ use crate::{
     changes::Changes,
     lines::{Index, Layout},
 };
+use hexaforge_core::language::tr;
 use hexaforge_core::{Document, PositionMap, Snapshot};
 use std::{io, sync::Arc};
 
@@ -38,9 +39,9 @@ impl Cleanup {
         }
         let len = doc.len();
         if len > limit {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Nettoyage du code limité à la taille maximale des modèles. Désactivez-le pour enregistrer ce fichier.",
-            ));
+            )));
         }
         let source = doc.snapshot();
         let mut reader = Decoder::new(source, 0..len, encoding)?;
@@ -106,7 +107,7 @@ impl Cleanup {
         doc.replace_mapped(
             0..len,
             Snapshot::bytes(data),
-            "Nettoyage du modèle",
+            tr("Nettoyage du modèle"),
             Some(map.clone()),
         )?;
         let anchor = cursor

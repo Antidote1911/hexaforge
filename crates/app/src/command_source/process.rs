@@ -1,5 +1,7 @@
 //! A single invocation. Read and write concurrently so a provider never has
 //! to wait for a full output pipe while we are still sending it input.
+use crate::interface::say;
+use crate::interface::tr;
 use crate::programs::command::{executable, resolve, words};
 use std::{
     io::{self, Read, Write},
@@ -37,7 +39,7 @@ impl Call {
                 .replace("{size}", "")
                 .contains(['{', '}'])
         }) {
-            return Err(io::Error::other("Paramètre de commande inconnu"));
+            return Err(io::Error::other(tr("Paramètre de commande inconnu")));
         }
         Ok(Self {
             path,
@@ -56,9 +58,9 @@ impl Call {
 
     pub fn check(&self) -> io::Result<()> {
         if !executable(&self.path) || self.path.canonicalize()? != self.resolved {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "L’exécutable a changé. Vérifiez à nouveau la commande.",
-            ));
+            )));
         }
         Ok(())
     }
@@ -72,7 +74,7 @@ impl Call {
         active: &mut dyn FnMut() -> bool,
     ) -> io::Result<Vec<u8>> {
         self.check()?;
-        let cancel = || io::Error::new(io::ErrorKind::Interrupted, "Commande annulée");
+        let cancel = || io::Error::new(io::ErrorKind::Interrupted, tr("Commande annulée"));
         if !active() {
             return Err(cancel());
         }
@@ -89,11 +91,13 @@ impl Call {
             let mut stdin = child.stdin.take().unwrap();
             let stdout = child.stdout.take().unwrap();
             let deadline = Instant::now() + TIMEOUT;
+            let language = crate::interface::Language::current();
             let reader = thread::Builder::new().spawn(move || {
+                let _scope = language.enter();
                 let mut out = vec![];
                 stdout.take(limit as u64 + 1).read_to_end(&mut out)?;
                 if out.len() > limit {
-                    return Err(io::Error::other("Réponse plus longue que prévu"));
+                    return Err(io::Error::other(tr("Réponse plus longue que prévu")));
                 }
                 Ok(out)
             })?;
@@ -107,7 +111,7 @@ impl Call {
                 if Instant::now() >= deadline {
                     return Err(io::Error::new(
                         io::ErrorKind::TimedOut,
-                        "Commande sans réponse après 12 s",
+                        tr("Commande sans réponse après 12 s"),
                     ));
                 }
                 if reading.as_ref().is_some_and(|t| t.is_finished()) {
@@ -116,19 +120,21 @@ impl Call {
                             .take()
                             .unwrap()
                             .join()
-                            .map_err(|_| io::Error::other("Lecture interrompue"))??,
+                            .map_err(|_| io::Error::other(tr("Lecture interrompue")))??,
                     );
                 }
                 if let Some(status) = child.try_wait()? {
                     if !status.success() {
-                        return Err(io::Error::other(format!("Échec de la commande ({status})")));
+                        return Err(io::Error::other(
+                            say!("Échec de la commande ({status})" => "Command failed ({status})"),
+                        ));
                     }
                     if writer.is_finished()
                         && let Some(data) = response
                     {
                         writer
                             .join()
-                            .map_err(|_| io::Error::other("Écriture interrompue"))??;
+                            .map_err(|_| io::Error::other(tr("Écriture interrompue")))??;
                         return Ok(data);
                     }
                 }

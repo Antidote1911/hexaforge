@@ -208,7 +208,7 @@ impl App {
         p.text(
             r.center(),
             Align2::CENTER_CENTER,
-            "Déposez un fichier ou un projet ici",
+            tr("Déposez un fichier ou un projet ici"),
             FontId::proportional(ui_size()),
             if hover {
                 colors().accent

@@ -1,6 +1,8 @@
 mod dialog;
 mod ui;
 use crate::config;
+use crate::interface::say;
+use crate::interface::tr;
 pub(crate) use dialog::{Kind, Kind::*};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -49,9 +51,9 @@ impl Settings {
     pub fn validate(&self) -> io::Result<()> {
         for list in [&self.includes, &self.resources] {
             if list.len() > MAX_ROOTS || list.iter().collect::<BTreeSet<_>>().len() != list.len() {
-                return Err(io::Error::other(
+                return Err(io::Error::other(tr(
                     "Limite de 16 dossiers distincts par liste",
-                ));
+                )));
             }
         }
         let dirs = self.dialogs.values().filter_map(|r| r.folder.as_ref());
@@ -63,16 +65,16 @@ impl Settings {
             .chain(dirs)
         {
             if !dir.is_absolute() || !dir.is_dir() {
-                return Err(io::Error::other(format!(
-                    "Dossier inaccessible — {}",
+                return Err(io::Error::other(say!(
+                    "Dossier inaccessible — {}" => "Folder not accessible — {}",
                     dir.display()
                 )));
             }
         }
         for (&kind, rule) in &self.dialogs {
             if (rule.start == Start::Fixed) != rule.folder.is_some() {
-                return Err(io::Error::other(format!(
-                    "{} — choisissez un dossier",
+                return Err(io::Error::other(say!(
+                    "{} — choisissez un dossier" => "{} — choose a folder",
                     kind.label()
                 )));
             }

@@ -1,6 +1,8 @@
 mod arguments;
 pub(crate) mod command;
 mod ui;
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{Tab, config, job::Job};
 use eframe::egui::Context;
 use serde::{Deserialize, Serialize};
@@ -28,12 +30,14 @@ impl Program {
             || self.name.chars().count() > 80
             || self.name.contains(['\n', '\r', '\0'])
         {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Nom de programme requis, 80 caractères au maximum",
-            ));
+            )));
         }
         if !self.executable.is_absolute() {
-            return Err(io::Error::other("Choisissez le chemin absolu du programme"));
+            return Err(io::Error::other(tr(
+                "Choisissez le chemin absolu du programme",
+            )));
         }
         #[cfg(windows)]
         if !self
@@ -41,20 +45,24 @@ impl Program {
             .extension()
             .is_some_and(|ext| ext.eq_ignore_ascii_case("exe"))
         {
-            return Err(io::Error::other("Choisissez un exécutable Windows .exe"));
+            return Err(io::Error::other(tr(
+                "Choisissez un exécutable Windows .exe",
+            )));
         }
         if let Some(dir) = &self.directory
             && !dir.is_absolute()
         {
-            return Err(io::Error::other("Le dossier de travail doit être absolu"));
+            return Err(io::Error::other(tr(
+                "Le dossier de travail doit être absolu",
+            )));
         }
         if self.arguments.len() > (32 << 10)
             || self.arguments.lines().count() > 256
             || self.arguments.contains('\0')
         {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Arguments invalides ou supérieurs à 256 lignes ou 32 Kio",
-            ));
+            )));
         }
         Ok(())
     }
@@ -67,7 +75,7 @@ pub(crate) struct Profiles(Vec<Program>);
 impl Profiles {
     pub fn validate(&self) -> io::Result<()> {
         if self.0.len() > MAX_PROGRAMS {
-            return Err(io::Error::other("Limite de 64 programmes"));
+            return Err(io::Error::other(tr("Limite de 64 programmes")));
         }
         let mut names = std::collections::BTreeSet::new();
         let tab = Tab::default();
@@ -76,8 +84,8 @@ impl Profiles {
                 .and_then(|_| p.expand(&tab))
                 .map_err(|e| io::Error::other(format!("{} — {e}", p.name)))?;
             if !names.insert(p.name.trim().to_lowercase()) {
-                return Err(io::Error::other(format!(
-                    "Nom de programme en double — {}",
+                return Err(io::Error::other(say!(
+                    "Nom de programme en double — {}" => "Duplicate program name — {}",
                     p.name
                 )));
             }
@@ -129,7 +137,7 @@ impl Programs {
 
     fn spawn(&mut self, mut command: std::process::Command, name: String) -> io::Result<()> {
         if self.jobs.len() >= 64 {
-            return Err(io::Error::other("Limite de 64 programmes en cours"));
+            return Err(io::Error::other(tr("Limite de 64 programmes en cours")));
         }
         let mut child = command
             .spawn()
@@ -164,7 +172,7 @@ impl Programs {
 
     pub(crate) fn browse(&mut self, address: url::Url) -> io::Result<String> {
         if self.jobs.len() >= 64 {
-            return Err(io::Error::other("Limite de 64 programmes en cours"));
+            return Err(io::Error::other(tr("Limite de 64 programmes en cours")));
         }
         let browser = crate::interface::tr("Navigateur").to_owned();
         let notice = browser.clone();
@@ -172,7 +180,7 @@ impl Programs {
             if crate::documents::open_with_system(address.as_str().as_ref())? {
                 Ok(browser)
             } else {
-                Err(io::Error::other("Impossible d’ouvrir le navigateur"))
+                Err(io::Error::other(tr("Impossible d’ouvrir le navigateur")))
             }
         }));
         Ok(notice)

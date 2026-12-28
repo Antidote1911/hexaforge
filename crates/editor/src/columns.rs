@@ -4,6 +4,8 @@ use crate::{
     lines::Index,
     text::{Decoder, Encoding},
 };
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 use hexaforge_core::{Document, Snapshot};
 use std::{fmt::Write, io, ops::Range, sync::Arc};
 
@@ -37,7 +39,9 @@ pub struct Block {
     pub encoding: Option<Encoding>,
 }
 fn large() -> io::Error {
-    io::Error::other("Rectangle trop grand (16 384 lignes ou 16 Mio par opération)")
+    io::Error::other(tr(
+        "Rectangle trop grand (16 384 lignes ou 16 Mio par opération)",
+    ))
 }
 impl Block {
     fn new(anchor: Point, tip: Point, encoding: Option<Encoding>) -> io::Result<Self> {
@@ -57,7 +61,7 @@ impl Block {
     pub fn grid(page: Range<u64>, cols: u64, anchor: Point, tip: Point) -> io::Result<Self> {
         let mut block = Self::new(anchor, tip, None)?;
         if cols == 0 || anchor.col.max(tip.col) >= cols || page.is_empty() {
-            return Err(io::Error::other("Rectangle hors de la grille"));
+            return Err(io::Error::other(tr("Rectangle hors de la grille")));
         }
         let left = anchor.col.min(tip.col);
         for row in anchor.row.min(tip.row)..=anchor.row.max(tip.row) {
@@ -66,7 +70,7 @@ impl Block {
                 .and_then(|v| page.start.checked_add(v))
                 .and_then(|v| v.checked_add(left))
                 .filter(|&v| v < page.end)
-                .ok_or_else(|| io::Error::other("Rectangle hors de la page"))?;
+                .ok_or_else(|| io::Error::other(tr("Rectangle hors de la page")))?;
             block.parts.push(Part {
                 range: at..at.saturating_add(block.width).min(page.end),
                 padding: 0,
@@ -81,7 +85,7 @@ impl Block {
         let last = anchor.row.max(tip.row);
         let first = anchor.row.min(tip.row);
         if last >= idx.rows || right > idx.layout.columns {
-            return Err(io::Error::other("Rectangle hors du texte"));
+            return Err(io::Error::other(tr("Rectangle hors du texte")));
         }
         let mut examined = 0;
         idx.visit(first, last - first + 1, |row| {
@@ -194,8 +198,8 @@ impl Block {
             lines.pop();
         }
         if lines.len() != 1 && lines.len() != self.rows() {
-            return Err(io::Error::other(format!(
-                "Attendu une ligne commune ou {} lignes",
+            return Err(io::Error::other(say!(
+                "Attendu une ligne commune ou {} lignes" => "Expected one shared line or {} lines",
                 self.rows()
             )));
         }
@@ -203,16 +207,16 @@ impl Block {
             .into_iter()
             .map(encode)
             .collect::<io::Result<Vec<_>>>()?;
-        self.replace(doc, &bytes, false, "Collage en colonnes")
+        self.replace(doc, &bytes, false, tr("Collage en colonnes"))
     }
     pub fn remove(&self, doc: &mut Document) -> io::Result<()> {
         if self.size() != 0 {
-            self.replace(doc, &[Vec::new()], false, "Suppression en colonnes")?;
+            self.replace(doc, &[Vec::new()], false, tr("Suppression en colonnes"))?;
         }
         Ok(())
     }
     pub fn type_bytes(&self, doc: &mut Document, bytes: Vec<u8>) -> io::Result<Self> {
-        self.replace(doc, &[bytes], true, "Saisie en colonnes")
+        self.replace(doc, &[bytes], true, tr("Saisie en colonnes"))
     }
     fn replace(
         &self,
@@ -232,9 +236,9 @@ impl Block {
             let mut range = part.range.clone();
             if typing && self.encoding.is_none() {
                 if range.end - range.start < bytes.len() as u64 {
-                    return Err(io::Error::other(
+                    return Err(io::Error::other(tr(
                         "Saisie plus large que les colonnes restantes",
-                    ));
+                    )));
                 }
                 range.end = range.start + bytes.len() as u64;
             }
@@ -259,7 +263,7 @@ impl Block {
             }
             data.extend_from_slice(bytes);
             if previous > range.start || range.end > doc.len() {
-                return Err(io::Error::other("Position de colonne invalide"));
+                return Err(io::Error::other(tr("Position de colonne invalide")));
             }
             out = out.concat(&doc.snapshot().subrange(previous..range.start)?)?;
             let start = first.checked_add(out.len()).ok_or_else(large)?;

@@ -1,4 +1,5 @@
 use super::*;
+use crate::interface::tr;
 use crate::job::Job;
 use hexaforge_core::{Access, Document};
 use hexaforge_editor::text::{Encoding, expressions::Request};
@@ -19,21 +20,21 @@ fn preview(
     progress: &mut dyn FnMut(u64, u64) -> bool,
 ) -> io::Result<Preview> {
     if input.len() > MAX_INPUT {
-        return Err(io::Error::other("Texte supérieur à 16 Kio."));
+        return Err(io::Error::other(tr("Texte supérieur à 16 Kio.")));
     }
     let mut doc = Document::from_bytes(input.into_bytes(), Access::Resizable);
     let plan = request.scan(doc.snapshot().clone(), 0..doc.len(), progress)?;
     if plan.limited {
-        return Err(io::Error::other(
+        return Err(io::Error::other(tr(
             "Plus de 512 correspondances. Réduisez le texte.",
-        ));
+        )));
     }
     let count = plan.hits.len();
     if count > 0 {
         plan.prepare(None, progress)?.apply(&mut doc)?;
     }
     if doc.len() > MAX_OUTPUT {
-        return Err(io::Error::other("Résultat supérieur à 64 Kio."));
+        return Err(io::Error::other(tr("Résultat supérieur à 64 Kio.")));
     }
     let text = String::from_utf8(doc.snapshot().slice(0..doc.len())?).map_err(io::Error::other)?;
     Ok(Preview { text, count })
@@ -81,9 +82,10 @@ impl Tester {
             .cursor
             .selection(tab.doc.len())
             .filter(|r| r.end - r.start <= MAX_INPUT as u64)
-            .ok_or_else(|| io::Error::other("Sélectionnez entre 1 octet et 16 Kio."))?;
+            .ok_or_else(|| io::Error::other(tr("Sélectionnez entre 1 octet et 16 Kio.")))?;
         let bytes = tab.doc.snapshot().slice(range)?;
-        String::from_utf8(bytes).map_err(|_| io::Error::other("La sélection doit être en UTF-8."))
+        String::from_utf8(bytes)
+            .map_err(|_| io::Error::other(tr("La sélection doit être en UTF-8.")))
     }
 
     pub(super) fn edit(&mut self, ui: &mut Ui, tab: &Tab) {

@@ -2,6 +2,8 @@ mod files;
 pub use files::{FileAction, FileRequest};
 mod attributes;
 use super::*;
+use crate::interface::say;
+use crate::interface::tr;
 use chrono::{DateTime, Utc};
 use hexaforge_core::Saved;
 use std::{ops::Range, path::Path, time::SystemTime};
@@ -38,7 +40,7 @@ pub struct Batch {
 impl App {
     pub fn begin_batch(&mut self, command: Action) -> io::Result<()> {
         if self.tabs.iter().any(|t| t.save.is_some()) {
-            return Err(io::Error::other("Un enregistrement est déjà en cours"));
+            return Err(io::Error::other(tr("Un enregistrement est déjà en cours")));
         }
         let mut remaining: Vec<_> = (0..self.tabs.len())
             .filter(|&i| match command {
@@ -94,12 +96,12 @@ impl App {
         let range = if selection {
             t.cursor
                 .selection(t.doc.len())
-                .ok_or_else(|| io::Error::other("Sélectionnez des octets à enregistrer"))?
+                .ok_or_else(|| io::Error::other(tr("Sélectionnez des octets à enregistrer")))?
         } else {
             0..t.doc.len()
         };
         if t.save.is_some() || !t.doc.capabilities().save_as {
-            return Err(io::Error::other("Export indisponible"));
+            return Err(io::Error::other(tr("Export indisponible")));
         }
         let name = if selection {
             format!("selection-{:X}.bin", range.start)
@@ -126,15 +128,15 @@ impl App {
         if let Ok(p) = path.canonicalize()
             && self.tabs.iter().any(|t| t.source_path() == Some(&p))
         {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Choisissez un fichier qui n’est pas déjà ouvert",
-            ));
+            )));
         }
         let t = &mut self.tabs[self.active];
         let plan = t.doc.export_plan(&path, range)?;
         let backup = self.files.options().backup();
         let preserve = self.files.options().preserve_time;
-        t.save = Some(Job::blocking("Export d’une plage", move |progress| {
+        t.save = Some(Job::blocking(tr("Export d’une plage"), move |progress| {
             let backup = plan.run(backup.as_ref(), preserve, progress)?;
             Ok(Completion::Exported { path, backup })
         }));
@@ -144,7 +146,7 @@ impl App {
 
 fn date(time: io::Result<SystemTime>) -> String {
     let Some(time) = time.ok() else {
-        return "Indisponible".into();
+        return tr("Indisponible").into();
     };
     let secs = match time.duration_since(SystemTime::UNIX_EPOCH) {
         Ok(d) => i64::try_from(d.as_secs()).ok(),
@@ -154,7 +156,7 @@ fn date(time: io::Result<SystemTime>) -> String {
     };
     secs.and_then(|s| DateTime::<Utc>::from_timestamp(s, 0))
         .map_or_else(
-            || "Indisponible".into(),
+            || tr("Indisponible").into(),
             |d| d.format("%d/%m/%Y   %H:%M:%S UTC").to_string(),
         )
 }
@@ -169,31 +171,31 @@ impl Properties {
         let mut rows = Vec::new();
         use hexaforge_core::SourceKind;
         let kind = match t.doc.source_kind() {
-            _ if t.provider.is_some() => "Copie locale d’une source par commandes",
-            _ if t.process_map.is_some() => "Capture de processus",
-            SourceKind::Live if t.device.is_some() => "Périphérique en lecture seule",
-            SourceKind::Live => "Fichier suivi en direct",
-            SourceKind::Persistent => "Fichier persistant",
-            SourceKind::Discontinuous => "Espace discontinu",
-            SourceKind::Temporary if t.mapping.is_some() => "Image importée",
-            SourceKind::Temporary => "Document temporaire",
+            _ if t.provider.is_some() => tr("Copie locale d’une source par commandes"),
+            _ if t.process_map.is_some() => tr("Capture de processus"),
+            SourceKind::Live if t.device.is_some() => tr("Périphérique en lecture seule"),
+            SourceKind::Live => tr("Fichier suivi en direct"),
+            SourceKind::Persistent => tr("Fichier persistant"),
+            SourceKind::Discontinuous => tr("Espace discontinu"),
+            SourceKind::Temporary if t.mapping.is_some() => tr("Image importée"),
+            SourceKind::Temporary => tr("Document temporaire"),
         };
-        rows.push(("Type de source", kind.into()));
+        rows.push((tr("Type de source"), kind.into()));
         let path = t.source_path().map(Path::to_owned);
         let caps = t.doc.capabilities();
-        let size = |n: u64| format!("{n} octets   ·   0x{n:X}");
+        let size = |n: u64| say!("{n} octets   ·   0x{n:X}" => "{n} bytes   ·   0x{n:X}");
         if let Some(map) = &t.process_map {
             rows.push(("Source", map.description()));
-            rows.push(("Régions", map.count().to_string()));
-            rows.push(("Données", size(map.readable())));
-            rows.push(("Taille du document", size(t.doc.len())));
+            rows.push((tr("Régions"), map.count().to_string()));
+            rows.push((tr("Données"), size(map.readable())));
+            rows.push((tr("Taille du document"), size(t.doc.len())));
         } else if let Some(m) = &t.mapping {
             rows.push(("Format", m.format.label().to_owned()));
-            rows.push(("Régions", m.regions.len().to_string()));
-            rows.push(("Données", size(m.byte_count)));
+            rows.push((tr("Régions"), m.regions.len().to_string()));
+            rows.push((tr("Données"), size(m.byte_count)));
             if let (Some(first), Some(last)) = (m.regions.first(), m.regions.last()) {
                 rows.push((
-                    "Adresses",
+                    tr("Adresses"),
                     format!("0x{:X} → 0x{:X}", first.start, last.end - 1),
                 ));
             }
@@ -201,57 +203,57 @@ impl Properties {
             rows.push((
                 "Source",
                 if t.device.is_some() {
-                    "Lecture directe par secteurs"
+                    tr("Lecture directe par secteurs")
                 } else if path.is_some() {
                     if t.loading {
-                        "Chargement en mémoire"
+                        tr("Chargement en mémoire")
                     } else if t.doc.direct() {
-                        "Fichier en accès direct"
+                        tr("Fichier en accès direct")
                     } else {
-                        "Fichier chargé en mémoire"
+                        tr("Fichier chargé en mémoire")
                     }
                 } else {
-                    "En mémoire"
+                    tr("En mémoire")
                 }
                 .into(),
             ));
-            rows.push(("Taille du document", size(t.doc.len())));
+            rows.push((tr("Taille du document"), size(t.doc.len())));
         }
         rows.push((
-            "Accès",
+            tr("Accès"),
             if !caps.editable() {
-                "Lecture seule"
+                tr("Lecture seule")
             } else if caps.resize {
-                "Lecture et écriture"
+                tr("Lecture et écriture")
             } else {
-                "Taille fixe"
+                tr("Taille fixe")
             }
             .into(),
         ));
         if t.provider.is_some() && caps.save {
             rows.push((
-                "Envoi à la source",
-                "Sur confirmation, sans annulation externe".into(),
+                tr("Envoi à la source"),
+                tr("Sur confirmation, sans annulation externe").into(),
             ));
         }
         rows.push((
-            "Modifications",
+            tr("Modifications"),
             if t.doc.dirty() {
-                "Non enregistrées"
+                tr("Non enregistrées")
             } else {
-                "Aucune"
+                tr("Aucune")
             }
             .into(),
         ));
         if let Some(p) = &path {
             match p.metadata() {
                 Ok(meta) => {
-                    rows.push(("Taille sur disque", size(meta.len())));
-                    rows.push(("Création", date(meta.created())));
-                    rows.push(("Modification", date(meta.modified())));
-                    rows.push(("Dernier accès", date(meta.accessed())));
+                    rows.push((tr("Taille sur disque"), size(meta.len())));
+                    rows.push((tr("Création"), date(meta.created())));
+                    rows.push((tr("Modification"), date(meta.modified())));
+                    rows.push((tr("Dernier accès"), date(meta.accessed())));
                 }
-                Err(e) => rows.push(("Sur disque", e.to_string())),
+                Err(e) => rows.push((tr("Sur disque"), e.to_string())),
             }
         }
         t.detection.properties(&mut rows);
@@ -263,11 +265,11 @@ impl Properties {
     }
     pub fn show(&mut self, ui: &mut Ui) {
         ui.set_width((ui.ctx().content_rect().width() - 60.).clamp(360., 575.));
-        ui.heading("Propriétés du document");
+        ui.heading(tr("Propriétés du document"));
         ui.add_space(6.);
         if let Some(p) = &self.path {
             ui.horizontal(|ui| {
-                if ui.small_button("Copier le chemin").clicked() {
+                if ui.small_button(tr("Copier le chemin")).clicked() {
                     ui.ctx().copy_text(p.display().to_string());
                 }
             });
@@ -313,10 +315,10 @@ impl Properties {
 fn system_path(tab: &Tab, folder: bool) -> io::Result<PathBuf> {
     let file = tab
         .source_path()
-        .ok_or_else(|| io::Error::other("Cet onglet n’a pas de fichier associé"))?;
+        .ok_or_else(|| io::Error::other(tr("Cet onglet n’a pas de fichier associé")))?;
     let path = if folder {
         file.parent()
-            .ok_or_else(|| io::Error::other("Aucun dossier parent"))?
+            .ok_or_else(|| io::Error::other(tr("Aucun dossier parent")))?
     } else {
         file
     };
@@ -346,8 +348,8 @@ pub fn launch(tab: &Tab, folder: bool) -> io::Result<Job<()>> {
         if open_with_system(path.as_os_str())? {
             Ok(())
         } else {
-            Err(io::Error::other(format!(
-                "Impossible d’ouvrir {} avec le système",
+            Err(io::Error::other(say!(
+                "Impossible d’ouvrir {} avec le système" => "Unable to open {} with the system",
                 path.display()
             )))
         }

@@ -1,6 +1,8 @@
 mod custom;
 mod menus;
 use crate::interface::command as translated;
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{
     Action::{self, *},
     grid::LayoutOptions,
@@ -1043,7 +1045,7 @@ impl Toolbar {
         let path = self
             .path
             .as_ref()
-            .ok_or_else(|| io::Error::other("Dossier de configuration introuvable"))?;
+            .ok_or_else(|| io::Error::other(tr("Dossier de configuration introuvable")))?;
         crate::config::save(path, &self.settings)
     }
     pub fn editing(&self) -> bool {
@@ -1066,13 +1068,13 @@ impl Toolbar {
             let label = if single {
                 String::from("Barre d’outils")
             } else {
-                format!("Barre · {}", bar.name)
+                say!("Barre · {}" => "Toolbar · {}", bar.name)
             };
             changed |= ui.checkbox(&mut bar.visible, label).changed();
         }
         if changed {
             if let Err(e) = self.persist() {
-                *message = format!("Barres non enregistrées — {e}");
+                *message = say!("Barres non enregistrées — {e}" => "Toolbars not saved — {e}");
             }
             ui.close();
         }
@@ -1136,7 +1138,7 @@ impl Toolbar {
                                 let more = Icon::More.button(
                                     ui,
                                     "",
-                                    "Autres commandes",
+                                    tr("Autres commandes"),
                                     size,
                                     true,
                                     false,
@@ -1182,8 +1184,8 @@ impl Toolbar {
                                 _ => false,
                             };
                             let tip = if spec.icon == Icon::Grid {
-                                format!(
-                                    "Grille  ·  {} octets par ligne  ·  Groupes de {}",
+                                say!(
+                                    "Grille  ·  {} octets par ligne  ·  Groupes de {}" => "Grid  ·  {} bytes per row  ·  Groups of {}",
                                     col_name(layout.columns),
                                     layout.group
                                 )
@@ -1210,7 +1212,7 @@ impl Toolbar {
                                 .button(
                                     ui,
                                     "",
-                                    &format!("Personnaliser · {}", prefs.name),
+                                    &say!("Personnaliser · {}" => "Customize · {}", prefs.name),
                                     size,
                                     true,
                                     false,
@@ -1292,8 +1294,8 @@ fn command_list(ui: &mut Ui, prefs: &mut Preferences, keys: &crate::shortcuts::K
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         ui.add_space(5.);
                         for (a, tip, can, to) in [
-                            (Next, "Descendre", i + 1 < count, i + 1),
-                            (Prev, "Monter", i > 0, i.saturating_sub(1)),
+                            (Next, tr("Descendre"), i + 1 < count, i + 1),
+                            (Prev, tr("Monter"), i > 0, i.saturating_sub(1)),
                         ] {
                             if Icon::Command(a)
                                 .button(ui, "", tip, 14., can, false)

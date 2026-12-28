@@ -1,11 +1,13 @@
 use super::flow::Passed;
 use super::*;
 use crate::language::EnvValue;
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 
 const OUTPUT: usize = 64 * 1024;
 
 fn render(template: &str, values: &[EnvValue], line: usize) -> Result<String> {
-    let bad_format = || Error::new(line, "Format attendu · {}, {:x}, {:X}, {{ ou }}");
+    let bad_format = || Error::new(line, tr("Format attendu · {}, {:x}, {:X}, {{ ou }}"));
     let mut result = String::new();
     let mut rest = template;
     let mut values = values.iter();
@@ -22,7 +24,7 @@ fn render(template: &str, values: &[EnvValue], line: usize) -> Result<String> {
                 .ok_or_else(bad_format)?;
             let value = values
                 .next()
-                .ok_or_else(|| Error::new(line, "Argument manquant dans le format"))?;
+                .ok_or_else(|| Error::new(line, tr("Argument manquant dans le format")))?;
             match (field, value) {
                 ("", v) => result.push_str(&v.to_string()),
                 (fmt, EnvValue::Float(n)) if fmt.starts_with(":.") && fmt.ends_with('f') => {
@@ -42,12 +44,12 @@ fn render(template: &str, values: &[EnvValue], line: usize) -> Result<String> {
             rest = tail;
         }
         if result.len() > OUTPUT {
-            return Err(Error::new(line, "Format limité à 64 Kio"));
+            return Err(Error::new(line, tr("Format limité à 64 Kio")));
         }
     }
     result.push_str(rest);
     if result.len() > OUTPUT {
-        return Err(Error::new(line, "Format limité à 64 Kio"));
+        return Err(Error::new(line, tr("Format limité à 64 Kio")));
     }
     Ok(result)
 }
@@ -55,7 +57,7 @@ fn render(template: &str, values: &[EnvValue], line: usize) -> Result<String> {
 impl Engine<'_, '_> {
     fn pattern_warning(&mut self, message: String, line: usize) -> Result<()> {
         if self.output.warnings.len() >= 40 {
-            return Err(Error::new(line, "Plus de 40 avertissements du modèle"));
+            return Err(Error::new(line, tr("Plus de 40 avertissements du modèle")));
         }
         self.budget.charge(line, message.len() + 32)?;
         self.output.warnings.push(message);
@@ -64,12 +66,15 @@ impl Engine<'_, '_> {
 
     pub(super) fn env(&mut self, args: &[Value], line: usize) -> Result<EnvValue> {
         let [Value::Text(name)] = args else {
-            return Err(Error::new(line, "env attend un nom entre guillemets"));
+            return Err(Error::new(line, tr("env attend un nom entre guillemets")));
         };
         if let Some(value) = self.request.environment.get(name) {
             return Ok(value.clone());
         }
-        self.pattern_warning(format!("Variable de modèle absente · {name}"), line)?;
+        self.pattern_warning(
+            say!("Variable de modèle absente · {name}" => "Template variable not found · {name}"),
+            line,
+        )?;
         Ok(EnvValue::Text(String::new()))
     }
 
@@ -77,7 +82,7 @@ impl Engine<'_, '_> {
         let ([Value::Text(key)] | [Value::Text(key), Value::Text(_)]) = args else {
             return Err(Error::new(
                 line,
-                "get_information attend une catégorie et un argument texte facultatif",
+                tr("get_information attend une catégorie et un argument texte facultatif"),
             ));
         };
         let editor = &self.request.editor;
@@ -172,7 +177,7 @@ impl Engine<'_, '_> {
             }
             Value::Text(value) => {
                 if value.len() > OUTPUT {
-                    return Err(Error::new(at.line, "Texte limité à 64 Kio"));
+                    return Err(Error::new(at.line, tr("Texte limité à 64 Kio")));
                 }
                 Ok(EnvValue::Text(value.clone()))
             }
@@ -211,7 +216,7 @@ impl Engine<'_, '_> {
                 if items.len() + first > 16 {
                     return Err(Error::new(
                         at.line,
-                        "Limite de 16 arguments après expansion",
+                        tr("Limite de 16 arguments après expansion"),
                     ));
                 }
                 result.extend_from_slice(items);
@@ -219,7 +224,7 @@ impl Engine<'_, '_> {
                 if first >= 16 {
                     return Err(Error::new(
                         at.line,
-                        "Limite de 16 arguments après expansion",
+                        tr("Limite de 16 arguments après expansion"),
                     ));
                 }
                 result.push(self.pattern_value(arg, parent, at)?);
@@ -240,7 +245,7 @@ impl Engine<'_, '_> {
     ) -> Result<String> {
         let values = self.pattern_values(args, parent, at)?;
         let Some((template, values)) = values.split_first() else {
-            return Err(Error::new(at.line, "Format attendu"));
+            return Err(Error::new(at.line, tr("Format attendu")));
         };
         let text = render(&template.to_string(), values, at.line)?;
         self.budget.charge(at.line, text.len() + 32)?;
@@ -261,7 +266,7 @@ impl Engine<'_, '_> {
             ("builtin::std::print", _) => {
                 let text = self.pattern_format(args, parent, at)?;
                 if self.output.text.len() + text.len() + 1 > OUTPUT {
-                    return Err(Error::new(at.line, "Sortie du modèle limitée à 64 Kio"));
+                    return Err(Error::new(at.line, tr("Sortie du modèle limitée à 64 Kio")));
                 }
                 self.output.text.push_str(&text);
                 self.output.text.push('\n');
@@ -269,7 +274,7 @@ impl Engine<'_, '_> {
             ("builtin::std::warning" | "builtin::std::error", _) => {
                 let args = self.pattern_values(args, parent, at)?;
                 let [message] = args.as_slice() else {
-                    return Err(Error::new(at.line, "Un seul message attendu"));
+                    return Err(Error::new(at.line, tr("Un seul message attendu")));
                 };
                 if name == "builtin::std::error" {
                     return Err(Error::data(at.line, message.to_string()));
@@ -279,7 +284,7 @@ impl Engine<'_, '_> {
             _ => {
                 return Err(Error::new(
                     at.line,
-                    format!("Fonction ou arguments non pris en charge « {name} »"),
+                    say!("Fonction ou arguments non pris en charge « {name} »" => "Unsupported function or arguments “{name}”"),
                 ));
             }
         }

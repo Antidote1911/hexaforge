@@ -2,6 +2,8 @@ mod editor;
 #[cfg(test)]
 mod tests;
 
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{
     App, Tab, config,
     grid::LayoutOptions,
@@ -189,7 +191,7 @@ impl Default for Settings {
         };
         let binary = Profile {
             id: 2,
-            name: "Binaire · 16 octets".into(),
+            name: tr("Binaire · 16 octets").into(),
             rules: Rules {
                 layout: Some(grid),
                 ..Default::default()
@@ -216,11 +218,11 @@ impl Settings {
         let mut rules = Rules::default();
         while let Some(i) = current {
             if !seen.insert(i) {
-                return Err(io::Error::other("Héritage circulaire entre profils"));
+                return Err(io::Error::other(tr("Héritage circulaire entre profils")));
             }
             let p = self
                 .get(i)
-                .ok_or_else(|| io::Error::other("Profil parent absent"))?;
+                .ok_or_else(|| io::Error::other(tr("Profil parent absent")))?;
             rules.inherit(&p.rules);
             current = p.parent;
         }
@@ -228,7 +230,7 @@ impl Settings {
     }
     pub(crate) fn normalize(&mut self) -> io::Result<()> {
         if self.profiles.len() > 64 {
-            return Err(io::Error::other("Limite de 64 profils"));
+            return Err(io::Error::other(tr("Limite de 64 profils")));
         }
         let mut names = HashSet::new();
         let mut ids = HashSet::new();
@@ -240,9 +242,9 @@ impl Settings {
                 || !names.insert(p.name.to_lowercase())
                 || !ids.insert(p.id)
             {
-                return Err(io::Error::other(
+                return Err(io::Error::other(tr(
                     "Chaque profil doit avoir un nom distinct et un masque valide",
-                ));
+                )));
             }
             if let Some(colors) = &p.rules.colors {
                 colors.validate()?;
@@ -267,9 +269,9 @@ impl Settings {
             self.new = Choice::Automatic;
         }
         if self.colors.len() > 256 {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Limite de 256 jeux de couleurs par fichier",
-            ));
+            )));
         }
         for (_, colors) in &self.colors {
             colors.validate()?;
@@ -517,12 +519,14 @@ impl Profiles {
         set: Option<crate::color_rules::Set>,
     ) -> io::Result<()> {
         if self.draft.is_some() {
-            return Err(io::Error::other("Fermez d’abord les profils de documents"));
+            return Err(io::Error::other(tr(
+                "Fermez d’abord les profils de documents",
+            )));
         }
         let key = Recent {
             path: tab
                 .source_path()
-                .ok_or_else(|| io::Error::other("Document sans chemin"))?
+                .ok_or_else(|| io::Error::other(tr("Document sans chemin")))?
                 .to_owned(),
             mapped: tab.mapping.is_some(),
         };
@@ -535,7 +539,7 @@ impl Profiles {
         let path = self
             .path
             .as_ref()
-            .ok_or_else(|| io::Error::other("Préférences indisponibles"))?;
+            .ok_or_else(|| io::Error::other(tr("Préférences indisponibles")))?;
         config::save(path, &next)?;
         self.data = next;
         Ok(())
@@ -597,7 +601,7 @@ impl App {
             }
         }
         if let Err(e) = self.profiles.save() {
-            self.message = format!("État du document — {e}");
+            self.message = say!("État du document — {e}" => "Document state — {e}");
         }
     }
     fn open_link(&mut self, kind: Link, path: PathBuf, target: TabId) -> io::Result<()> {
@@ -624,7 +628,7 @@ impl App {
     pub fn begin_profile(&mut self, ctx: &Context) -> (TabId, Option<LayoutOptions>) {
         let t = &self.tabs[self.active];
         if let Err(e) = self.appearance.document(ctx, &t.profile.look) {
-            self.message = format!("Profil — {e}");
+            self.message = say!("Profil — {e}" => "Profile — {e}");
         }
         let base = t
             .profile
@@ -664,7 +668,7 @@ impl App {
             if self.store_layout
                 && let Err(e) = self.layout.save()
             {
-                self.message = format!("Grille non enregistrée — {e}");
+                self.message = say!("Grille non enregistrée — {e}" => "Grid not saved — {e}");
             }
             ctx.request_repaint();
         }

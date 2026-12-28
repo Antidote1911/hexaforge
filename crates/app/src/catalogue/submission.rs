@@ -1,6 +1,7 @@
 //! A submission is one explicitly selected local file plus a reviewed manifest.
 //! The editor, profile, sibling files and network are never consulted.
 use super::*;
+use crate::interface::tr;
 use std::io::{Cursor, Write};
 use zip::{ZipWriter, write::SimpleFileOptions};
 #[cfg(test)]
@@ -82,7 +83,7 @@ impl Draft {
         let filename = path
             .file_name()
             .and_then(|s| s.to_str())
-            .ok_or_else(|| invalid("Nom de fichier illisible"))?
+            .ok_or_else(|| invalid(tr("Nom de fichier illisible")))?
             .to_owned();
         let ext = path
             .extension()
@@ -92,7 +93,7 @@ impl Draft {
         let kind = inventory::KINDS
             .into_iter()
             .find(|k| k.accepts(&ext))
-            .ok_or_else(|| invalid("Extension inconnue pour le catalogue"))?;
+            .ok_or_else(|| invalid(tr("Extension inconnue pour le catalogue")))?;
         let data = read_file(path, kind.limit())?;
         let mut info = Info {
             date: chrono::Local::now().format("%Y-%m-%d").to_string(),
@@ -115,7 +116,7 @@ impl Draft {
     fn validate(&self) -> io::Result<Info> {
         self.key.check()?;
         if self.data.len() as u64 > self.key.kind.limit() {
-            return Err(invalid("Ressource trop grande pour cette famille"));
+            return Err(invalid(tr("Ressource trop grande pour cette famille")));
         }
         let mut info = self.info.clone();
         for field in [
@@ -128,23 +129,23 @@ impl Draft {
         ] {
             *field = field.trim().into();
             if field.is_empty() {
-                return Err(invalid(
+                return Err(invalid(tr(
                     "Remplissez les champs obligatoires marqués d’un astérisque",
-                ));
+                )));
             }
         }
         if info.version.len() > 100 {
-            return Err(invalid("Version limitée à 100 octets"));
+            return Err(invalid(tr("Version limitée à 100 octets")));
         }
         if chrono::NaiveDate::parse_from_str(&info.date, "%Y-%m-%d").is_err()
             || info.date.len() != 10
         {
-            return Err(invalid("Date incorrecte, utilisez AAAA-MM-JJ"));
+            return Err(invalid(tr("Date incorrecte, utilisez AAAA-MM-JJ")));
         }
         if !crate::identify::valid_catalogue_criteria(&info.masks, &info.signature) {
-            return Err(invalid(
+            return Err(invalid(tr(
                 "Masque ou signature incorrecte, vérifiez chaque motif",
-            ));
+            )));
         }
         info.permissions = self
             .permissions
@@ -154,7 +155,7 @@ impl Draft {
             .map(str::to_owned)
             .collect();
         if info.permissions.len() > 32 {
-            return Err(invalid("32 autorisations au maximum"));
+            return Err(invalid(tr("32 autorisations au maximum")));
         }
         Ok(info)
     }
@@ -185,13 +186,13 @@ impl Draft {
 impl Package {
     fn export(bytes: &[u8], path: PathBuf, approved: bool) -> io::Result<PathBuf> {
         if !approved {
-            return Err(invalid("Vérifiez le contenu du paquet avant l’export"));
+            return Err(invalid(tr("Vérifiez le contenu du paquet avant l’export")));
         }
         if !path
             .extension()
             .is_some_and(|ext| ext.eq_ignore_ascii_case("hfpkg"))
         {
-            return Err(invalid("Choisissez un nouveau fichier .hfpkg"));
+            return Err(invalid(tr("Choisissez un nouveau fichier .hfpkg")));
         }
         store::create_file(&path, bytes)?;
         Ok(path)

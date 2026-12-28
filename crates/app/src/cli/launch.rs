@@ -1,4 +1,5 @@
 use super::{App, Language, Tab};
+use crate::interface::tr;
 use hexaforge_models::language::{Language as Model, MAX_SOURCE};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -12,7 +13,7 @@ pub(super) fn language(arg: &OsStr) -> io::Result<Language> {
     match code.as_str() {
         "fr" | "fr-fr" => Ok(Language::Fr),
         "en" | "en-us" | "en-gb" => Ok(Language::En),
-        _ => Err(io::Error::other("Langue attendue — fr ou en")),
+        _ => Err(io::Error::other(tr("Langue attendue — fr ou en"))),
     }
 }
 
@@ -26,7 +27,7 @@ pub(super) fn scaling(arg: &OsStr) -> io::Result<f32> {
         .ok()
         .map(|n| n / divisor)
         .filter(|n| (0.75..=2.).contains(n))
-        .ok_or_else(|| io::Error::other("Échelle attendue de 0.75 à 2 ou de 75% à 200%"))
+        .ok_or_else(|| io::Error::other(tr("Échelle attendue de 0.75 à 2 ou de 75% à 200%")))
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -48,11 +49,11 @@ impl Pattern {
         }
         let code = value
             .into_string()
-            .map_err(|_| io::Error::other("Modèle UTF-8 attendu"))?;
+            .map_err(|_| io::Error::other(tr("Modèle UTF-8 attendu")))?;
         if code.trim().is_empty() || code.len() > MAX_SOURCE {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Texte du modèle vide ou supérieur à 1 Mio",
-            ));
+            )));
         }
         Ok(Self::Text(code))
     }
@@ -62,9 +63,9 @@ impl Pattern {
             .metadata()
             .map_err(|e| io::Error::new(e.kind(), format!("{} — {e}", path.display())))?;
         if !metadata.is_file() || metadata.len() > MAX_SOURCE as u64 {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Un fichier de modèle de 1 Mio maximum est attendu",
-            ));
+            )));
         }
         Ok(())
     }
@@ -94,11 +95,11 @@ impl App {
                 let mut tab = Tab {
                     untitled: self.serial,
                     language: Some(Model::Pattern),
-                    alias: format!("Modele-{}.hexpat", self.serial),
+                    alias: crate::interface::say!("Modele-{}.hexpat" => "Template-{}.hexpat", self.serial),
                     ..Default::default()
                 };
                 tab.doc
-                    .replace(0..0, code.into_bytes(), "Modèle du terminal")?;
+                    .replace(0..0, code.into_bytes(), tr("Modèle du terminal"))?;
                 self.add_tab(tab);
             }
         }

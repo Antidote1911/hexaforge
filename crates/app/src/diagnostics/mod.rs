@@ -150,7 +150,7 @@ impl Journal {
             Outcome::Permission => (Severity::Warning, tr("Autorisation requise")),
             Outcome::Failed(message) => (Severity::Error, message.as_str()),
         };
-        self.push(level, "Tâches", &format!("{label} · {summary}"));
+        self.push(level, tr("Tâches"), &format!("{label} · {summary}"));
     }
 
     // Banner text can remain on screen across many frames. Remember the last

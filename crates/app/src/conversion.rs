@@ -1,3 +1,5 @@
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{Tab, documents::Completion, job::Job, range_edit, tab::hex_string, theme::*};
 use eframe::egui::*;
 use hexaforge_core::{Snapshot, scratch::Cache};
@@ -66,7 +68,9 @@ impl Form {
     fn update(&mut self) -> io::Result<()> {
         self.values.replace = if self.replace {
             let Some(c) = self.replacement.chars().next() else {
-                return Err(io::Error::other("Saisissez un caractère de remplacement"));
+                return Err(io::Error::other(tr(
+                    "Saisissez un caractère de remplacement",
+                )));
             };
             Some(c)
         } else {
@@ -80,7 +84,7 @@ impl Form {
             self.stats = None;
             let source = self.snapshot.clone();
             let values = self.values;
-            self.job = Some(Job::named("Aperçu du transcodage", move |progress| {
+            self.job = Some(Job::named(tr("Aperçu du transcodage"), move |progress| {
                 values.run(&source, r, &mut io::sink(), progress)
             }));
         }
@@ -94,20 +98,20 @@ impl Form {
     }
     fn check(&self, t: &Tab) -> io::Result<&Stats> {
         if t.save.is_some() || !self.snapshot.same_root(t.doc.snapshot()) {
-            return Err(io::Error::other("La source a changé"));
+            return Err(io::Error::other(tr("La source a changé")));
         }
         let r = self.scope();
         let info = self
             .stats
             .as_ref()
             .filter(|_| self.last.as_ref() == Some(&(self.values, r.clone())))
-            .ok_or_else(|| io::Error::other("Aperçu indisponible"))?;
+            .ok_or_else(|| io::Error::other(tr("Aperçu indisponible")))?;
         t.doc
             .capabilities()
             .check_edit(r.end - r.start, info.bytes)?;
         (t.doc.len() - (r.end - r.start))
             .checked_add(info.bytes)
-            .ok_or_else(|| io::Error::other("Taille finale hors limites"))?;
+            .ok_or_else(|| io::Error::other(tr("Taille finale hors limites")))?;
         Ok(info)
     }
     pub fn apply(&self, t: &mut Tab) -> io::Result<()> {
@@ -118,7 +122,7 @@ impl Form {
         let budget = self.budget.clone();
         budget.validate()?;
         let source = self.snapshot.clone();
-        t.save = Some(Job::blocking("Conversion du texte", move |progress| {
+        t.save = Some(Job::blocking(tr("Conversion du texte"), move |progress| {
             let block = cache.generate(n, budget.limit(), budget.directory.as_deref(), |out| {
                 values.run(&source, r.clone(), out, progress)?;
                 Ok(())
@@ -134,18 +138,18 @@ impl Form {
     }
     pub fn show(&mut self, ui: &mut Ui, t: &Tab) -> bool {
         ui.set_width((ui.ctx().content_rect().width() - 72.).clamp(470., 730.));
-        ui.heading("Convertir le texte");
+        ui.heading(tr("Convertir le texte"));
         let was_selected = self.selected;
         ui.horizontal_wrapped(|ui| {
-            ui.label(small("Appliquer à"));
+            ui.label(small(tr("Appliquer à")));
             ui.add_enabled_ui(self.selection.is_some(), |ui| {
-                ui.selectable_value(&mut self.selected, true, "Sélection");
+                ui.selectable_value(&mut self.selected, true, tr("Sélection"));
             });
-            ui.selectable_value(&mut self.selected, false, "Document entier");
+            ui.selectable_value(&mut self.selected, false, tr("Document entier"));
             let r = self.scope();
             ui.label(mono(
-                format!(
-                    "0x{:08X}   ·   {} octets",
+                say!(
+                    "0x{:08X}   ·   {} octets" => "0x{:08X}   ·   {} bytes",
                     t.base.display(r.start),
                     r.end - r.start
                 ),
@@ -167,16 +171,16 @@ impl Form {
             ui.label(mono("→", colors().muted));
             chooser(ui, "Destination", &mut v.to);
             ui.label(small(detected.map_or_else(
-                || "Aucun BOM détecté".into(),
-                |e| format!("BOM {} détecté", e.name()),
+                || tr("Aucun BOM détecté").into(),
+                |e| say!("BOM {} détecté" => "{} BOM detected", tr(e.name())),
             )));
         });
         ui.horizontal_wrapped(|ui| {
             ui.label(small("BOM"));
             for (policy, label) in [
-                (Bom::Keep, "Conserver"),
-                (Bom::Add, "Ajouter"),
-                (Bom::Remove, "Retirer"),
+                (Bom::Keep, tr("Conserver")),
+                (Bom::Add, tr("Ajouter")),
+                (Bom::Remove, tr("Retirer")),
             ] {
                 ui.add_enabled_ui(policy != Bom::Add || !v.to.bom().is_empty(), |ui| {
                     ui.selectable_value(&mut v.bom, policy, label);
@@ -184,9 +188,9 @@ impl Form {
             }
         });
         ui.horizontal_wrapped(|ui| {
-            ui.label(small("Fins de ligne"));
+            ui.label(small(tr("Fins de ligne")));
             for (policy, label) in [
-                (Ending::Keep, "Conserver"),
+                (Ending::Keep, tr("Conserver")),
                 (Ending::Lf, "LF"),
                 (Ending::CrLf, "CRLF"),
                 (Ending::Cr, "CR"),
@@ -197,9 +201,9 @@ impl Form {
         });
         if v.to.bom().is_empty() {
             ui.horizontal_wrapped(|ui| {
-                ui.label(small("Caractères non représentables"));
-                ui.selectable_value(&mut self.replace, false, "Refuser");
-                ui.selectable_value(&mut self.replace, true, "Remplacer par");
+                ui.label(small(tr("Caractères non représentables")));
+                ui.selectable_value(&mut self.replace, false, tr("Refuser"));
+                ui.selectable_value(&mut self.replace, true, tr("Remplacer par"));
                 ui.add_enabled(
                     self.replace,
                     TextEdit::singleline(&mut self.replacement)
@@ -223,7 +227,7 @@ impl Form {
                     return;
                 }
                 if let Some(job) = self.job.as_ref() {
-                    ui.label("Vérification de la plage…");
+                    ui.label(tr("Vérification de la plage…"));
                     ui.add(ProgressBar::new(job.percent() as f32 / 100.).show_percentage());
                     ui.ctx().request_repaint_after(Duration::from_millis(32));
                     return;
@@ -254,13 +258,13 @@ impl Form {
                     if stats.replacements > 0 {
                         ui.colored_label(
                             colors().warning,
-                            format!("{} remplacement(s)", stats.replacements),
+                            say!("{} remplacement(s)" => "Replacements: {}", stats.replacements),
                         );
                     }
                 });
                 for (label, text, color) in [
-                    ("Avant", &stats.before, colors().muted),
-                    ("Après", &stats.after, colors().value),
+                    (tr("Avant"), &stats.before, colors().muted),
+                    (tr("Après"), &stats.after, colors().value),
                 ] {
                     ui.label(small(label));
                     Frame::new()
@@ -274,9 +278,9 @@ impl Form {
                         });
                 }
                 ui.label(small(if stats.output_bom {
-                    "Début du résultat avec BOM"
+                    tr("Début du résultat avec BOM")
                 } else {
-                    "Début du résultat sans BOM"
+                    tr("Début du résultat sans BOM")
                 }));
                 for row in stats.sample.chunks(16) {
                     ui.label(mono(hex_string(row), colors().text));

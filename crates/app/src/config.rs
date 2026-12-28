@@ -1,5 +1,6 @@
 pub mod portable;
 pub(crate) mod reset;
+use crate::interface::tr;
 use serde::{Serialize, de::DeserializeOwned};
 use std::{
     fs,
@@ -16,7 +17,7 @@ pub(crate) fn temporary_profile() -> io::Result<tempfile::TempDir> {
         .tempdir()?;
     TEMPORARY
         .set(dir.path().to_owned())
-        .map_err(|_| io::Error::other("Profil temporaire déjà actif"))?;
+        .map_err(|_| io::Error::other(tr("Profil temporaire déjà actif")))?;
     Ok(dir)
 }
 
@@ -28,7 +29,7 @@ pub fn path(name: &str) -> io::Result<PathBuf> {
         return Ok(data.join("config").join(name));
     }
     Ok(dirs::config_dir()
-        .ok_or_else(|| io::Error::other("Dossier de configuration introuvable"))?
+        .ok_or_else(|| io::Error::other(tr("Dossier de configuration introuvable")))?
         .join("hexaforge")
         .join(name))
 }
@@ -51,7 +52,7 @@ pub(crate) fn write_atomic(
 ) -> io::Result<()> {
     let dir = path
         .parent()
-        .ok_or_else(|| io::Error::other("Dossier de configuration introuvable"))?;
+        .ok_or_else(|| io::Error::other(tr("Dossier de configuration introuvable")))?;
     fs::create_dir_all(dir)?;
     let mut tmp = tempfile::NamedTempFile::new_in(dir)?;
     write(tmp.as_file_mut())?;

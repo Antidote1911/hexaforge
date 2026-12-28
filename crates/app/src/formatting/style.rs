@@ -1,3 +1,5 @@
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{config, text_view::Syntax};
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, io, path::Path};
@@ -164,9 +166,9 @@ impl Style {
     }
     pub fn validate(self) -> io::Result<()> {
         if !(1..=16).contains(&self.width) || self.columns > 500 {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Indentation attendue de 1 à 16, largeur de 0 à 500",
-            ));
+            )));
         }
         Ok(())
     }
@@ -225,27 +227,29 @@ impl Profiles {
             .take(65537)
             .read_to_string(&mut content)?;
         if content.len() > 65536 {
-            return Err(io::Error::other("Profil supérieur à 64 Kio"));
+            return Err(io::Error::other(tr("Profil supérieur à 64 Kio")));
         }
         let text = content.trim_start_matches('\u{feff}').trim_start();
         if text.starts_with('{') {
             let other: Self = serde_json::from_str(text)?;
             other.validate()?;
             self.options = other.options;
-            return Ok("Profils de formatage chargés".into());
+            return Ok(tr("Profils de formatage chargés").into());
         }
         if lang.filename().is_none() {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Sélectionnez un langage de code pour importer un profil Artistic Style",
-            ));
+            )));
         }
         let (style, skipped) = astyle(text, lang)?;
         self.set(lang, style);
         if skipped.is_empty() {
-            Ok(format!("Profil Artistic Style chargé pour {}", lang.name()))
+            Ok(
+                say!("Profil Artistic Style chargé pour {}" => "Artistic Style profile loaded for {}", lang.name()),
+            )
         } else {
-            Ok(format!(
-                "Options Artistic Style ignorées · {}",
+            Ok(say!(
+                "Options Artistic Style ignorées · {}" => "Artistic Style options ignored · {}",
                 skipped.join(", ")
             ))
         }
@@ -267,7 +271,11 @@ fn astyle(text: &str, lang: Language) -> io::Result<(Style, Vec<String>)> {
         .filter(|s| !s.is_empty())
     {
         let opt = raw.strip_prefix("--").unwrap_or(raw);
-        let invalid = || io::Error::other(format!("Option Artistic Style invalide · {raw}"));
+        let invalid = || {
+            io::Error::other(
+                say!("Option Artistic Style invalide · {raw}" => "Invalid Artistic Style option · {raw}"),
+            )
+        };
         let (key, value) = opt.split_once('=').unwrap_or((opt, ""));
         let brace = match (key, value) {
             ("style", "allman" | "bsd" | "break") | ("-A1", "") => Some(Braces::Allman),
@@ -323,7 +331,9 @@ fn astyle(text: &str, lang: Language) -> io::Result<(Style, Vec<String>)> {
         recognized += 1;
     }
     if recognized == 0 {
-        return Err(io::Error::other("Aucune option Artistic Style reconnue"));
+        return Err(io::Error::other(tr(
+            "Aucune option Artistic Style reconnue",
+        )));
     }
     style.validate()?;
     Ok((style, skipped))

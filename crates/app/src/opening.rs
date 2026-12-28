@@ -1,3 +1,4 @@
+use crate::interface::say;
 use crate::{App, views};
 use crate::{Tab, documents::Completion, job::Job, theme::*};
 use crate::{interface::tr, text_view::Syntax};
@@ -77,9 +78,9 @@ impl Opening {
             match self.shortcut {
                 Shortcut::ReadOnly => return Ok(true),
                 Shortcut::Reject => {
-                    return Err(io::Error::other(
+                    return Err(io::Error::other(tr(
                         "Les raccourcis .lnk sont désactivés dans les préférences d’ouverture",
-                    ));
+                    )));
                 }
                 Shortcut::Binary => {}
             }
@@ -87,28 +88,32 @@ impl Opening {
         Ok(!self.writable)
     }
     pub fn show(&mut self, ui: &mut Ui) {
-        ui.strong("Lecture des fichiers locaux");
-        ui.radio_value(&mut self.mode, Mode::Direct, "Accès direct par pages");
-        ui.label(small(
+        ui.strong(tr("Lecture des fichiers locaux"));
+        ui.radio_value(&mut self.mode, Mode::Direct, tr("Accès direct par pages"));
+        ui.label(small(tr(
             "Seules les pages consultées sont lues. Choix conseillé pour les grands fichiers.",
-        ));
+        )));
         ui.horizontal_wrapped(|ui| {
-            ui.radio_value(&mut self.mode, Mode::Auto, "Charger en mémoire jusqu’à");
+            ui.radio_value(&mut self.mode, Mode::Auto, tr("Charger en mémoire jusqu’à"));
             ui.add_enabled(
                 self.mode == Mode::Auto,
                 DragValue::new(&mut self.mib)
                     .range(1..=1_048_576)
-                    .suffix(" Mio"),
+                    .suffix(tr(" Mio")),
             );
         });
-        ui.radio_value(&mut self.mode, Mode::Memory, "Toujours charger en mémoire");
-        ui.label(small("La lecture en arrière-plan consomme la taille du fichier en RAM. Une annulation conserve l’accès direct."));
+        ui.radio_value(
+            &mut self.mode,
+            Mode::Memory,
+            tr("Toujours charger en mémoire"),
+        );
+        ui.label(small(tr("La lecture en arrière-plan consomme la taille du fichier en RAM. Une annulation conserve l’accès direct.")));
         ui.separator();
         ui.checkbox(
             &mut self.writable,
-            "Autoriser les modifications à l’ouverture",
+            tr("Autoriser les modifications à l’ouverture"),
         );
-        ui.label(small("Les fichiers protégés par le système restent en lecture seule. La commande Lecture seule agit ensuite sur l’onglet actif."));
+        ui.label(small(tr("Les fichiers protégés par le système restent en lecture seule. La commande Lecture seule agit ensuite sur l’onglet actif.")));
         ui.separator();
         ui.checkbox(
             &mut self.text,
@@ -118,36 +123,44 @@ impl Opening {
             "Le contenu décide, pas l’extension. Au-delà de 64 Mio, le fichier s’ouvre en hexadécimal.",
         )));
         ui.separator();
-        ui.strong("Si le fichier est déjà ouvert");
+        ui.strong(tr("Si le fichier est déjà ouvert"));
         ui.horizontal_wrapped(|ui| {
-            ui.radio_value(&mut self.duplicate, Duplicate::Activate, "Activer l’onglet");
-            ui.radio_value(&mut self.duplicate, Duplicate::View, "Dupliquer la vue");
-            ui.radio_value(&mut self.duplicate, Duplicate::Reject, "Refuser");
+            ui.radio_value(
+                &mut self.duplicate,
+                Duplicate::Activate,
+                tr("Activer l’onglet"),
+            );
+            ui.radio_value(&mut self.duplicate, Duplicate::View, tr("Dupliquer la vue"));
+            ui.radio_value(&mut self.duplicate, Duplicate::Reject, tr("Refuser"));
         });
         ui.checkbox(
             &mut self.draft_missing,
-            "Si le fichier est absent, créer un brouillon portant son nom",
+            tr("Si le fichier est absent, créer un brouillon portant son nom"),
         );
-        ui.label(small(
+        ui.label(small(tr(
             "Le dossier doit exister. Le premier enregistrement demande de confirmer le chemin.",
-        ));
+        )));
         ui.separator();
-        ui.strong("Raccourcis Windows (.lnk)");
+        ui.strong(tr("Raccourcis Windows (.lnk)"));
         ui.horizontal_wrapped(|ui| {
-            ui.radio_value(&mut self.shortcut, Shortcut::Binary, "Ouvrir les octets");
-            ui.radio_value(&mut self.shortcut, Shortcut::ReadOnly, "Lecture seule");
-            ui.radio_value(&mut self.shortcut, Shortcut::Reject, "Refuser");
+            ui.radio_value(
+                &mut self.shortcut,
+                Shortcut::Binary,
+                tr("Ouvrir les octets"),
+            );
+            ui.radio_value(&mut self.shortcut, Shortcut::ReadOnly, tr("Lecture seule"));
+            ui.radio_value(&mut self.shortcut, Shortcut::Reject, tr("Refuser"));
         });
-        ui.label(small(
+        ui.label(small(tr(
             "Le raccourci est traité comme un fichier. Sa cible n’est jamais lancée.",
-        ));
+        )));
         ui.separator();
         ui.checkbox(
             &mut self.repeat_changes,
-            "Après « Ignorer », avertir à chaque nouvelle modification sur disque",
+            tr("Après « Ignorer », avertir à chaque nouvelle modification sur disque"),
         );
         ui.add_space(6.);
-        ui.label(small("Ces réglages s’appliquent aux prochaines ouvertures. Les écritures sur disque nécessitent toujours un enregistrement."));
+        ui.label(small(tr("Ces réglages s’appliquent aux prochaines ouvertures. Les écritures sur disque nécessitent toujours un enregistrement.")));
     }
 }
 impl App {
@@ -157,7 +170,7 @@ impl App {
                 let name = path.file_name().unwrap_or_default().to_string_lossy();
                 self.journal.push(
                     crate::Severity::Info,
-                    "Fichier",
+                    tr("Fichier"),
                     &format!("{} · {name}", crate::interface::tr("Ouvrir")),
                 );
                 true
@@ -200,7 +213,7 @@ impl App {
             t.doc.path() == Some(&resolved) || t.suggested_path.as_ref() == Some(&resolved)
         }) {
             if opening.duplicate == Duplicate::Reject {
-                return Err(io::Error::other("Ce fichier est déjà ouvert"));
+                return Err(io::Error::other(tr("Ce fichier est déjà ouvert")));
             }
             self.active = index;
             self.home.hide();
@@ -236,7 +249,7 @@ impl App {
             self.message = e.to_string();
         }
         if missing {
-            self.message = format!("Fichier absent · Brouillon en mémoire — {}", path.display());
+            self.message = say!("Fichier absent · Brouillon en mémoire — {}" => "File not found · Draft in memory — {}", path.display());
         } else if let Err(e) = tab.prepare_open() {
             self.message = e.to_string();
         }
@@ -304,7 +317,7 @@ impl Tab {
     }
     pub fn toggle_follow(&mut self) -> io::Result<()> {
         if self.save.is_some() {
-            return Err(io::Error::other("Opération en cours"));
+            return Err(io::Error::other(tr("Opération en cours")));
         }
         let revision = self.doc.revision();
         self.doc.follow(!self.doc.following())?;
@@ -324,9 +337,9 @@ impl Tab {
                 Ok(false) => {}
                 Err(e) => {
                     self.follow_error = Some(match e.kind() {
-                        io::ErrorKind::NotFound => "Le fichier est introuvable".into(),
+                        io::ErrorKind::NotFound => tr("Le fichier est introuvable").into(),
                         io::ErrorKind::PermissionDenied => {
-                            "La lecture du fichier est interdite".into()
+                            tr("La lecture du fichier est interdite").into()
                         }
                         _ => e.to_string(),
                     })
@@ -344,7 +357,7 @@ impl Tab {
     pub fn prepare_open(&mut self) -> io::Result<()> {
         if self.opening.in_memory(self.doc.len()) {
             let plan = self.doc.preload()?;
-            self.save = Some(Job::named("Chargement en mémoire", move |progress| {
+            self.save = Some(Job::named(tr("Chargement en mémoire"), move |progress| {
                 plan.run(progress).map(Completion::Loaded)
             }));
             self.loading = true;

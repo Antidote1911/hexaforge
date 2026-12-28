@@ -1,3 +1,5 @@
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{
     App, Dialog, Tab, documents::Completion, job::Job, tab::hex_string, theme::*, timeline::TabId,
 };
@@ -23,13 +25,13 @@ impl App {
         let picker = if raw {
             crate::locations::Modified
                 .dialog()
-                .set_title("Choisir un fichier modifié de même taille")
+                .set_title(tr("Choisir un fichier modifié de même taille"))
         } else {
             crate::locations::Patch
                 .dialog()
-                .set_title("Ouvrir un correctif binaire")
-                .add_filter("Correctifs IPS ou IPS32", &["ips", "ips32"])
-                .add_filter("Tous les fichiers", &["*"])
+                .set_title(tr("Ouvrir un correctif binaire"))
+                .add_filter(tr("Correctifs IPS ou IPS32"), &["ips", "ips32"])
+                .add_filter(tr("Tous les fichiers"), &["*"])
         };
         if let Some(path) = picker.pick_file() {
             self.prepare_patch(path, raw)?;
@@ -39,20 +41,20 @@ impl App {
     fn prepare_patch(&mut self, path: PathBuf, raw: bool) -> io::Result<()> {
         let t = &self.tabs[self.active];
         if t.save.is_some() || !t.doc.capabilities().editable() {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Document indisponible pour la modification",
-            ));
+            )));
         }
         let source = t.doc.snapshot().clone();
         let cache = self.cache.clone();
         let settings = self.files.options().cache.clone();
         settings.validate()?;
         let file = path.clone();
-        let job = Job::named("Lecture d’un correctif", move |progress| {
+        let job = Job::named(tr("Lecture d’un correctif"), move |progress| {
             if raw && std::fs::metadata(&path)?.len() != source.len() {
-                return Err(io::Error::other(
+                return Err(io::Error::other(tr(
                     "Le fichier modifié doit avoir la même taille que le document actif",
-                ));
+                )));
             }
             let scale = |n: u64, total: u64| ((n as u128 * 5000) / total.max(1) as u128) as u64;
             let block = cache.stage(
@@ -97,28 +99,30 @@ impl App {
     fn write_patch(&mut self, path: PathBuf, fmt: Format) -> io::Result<()> {
         let t = &self.tabs[self.active];
         if t.save.is_some() || !t.doc.capabilities().save_as {
-            return Err(io::Error::other("Export indisponible sur cette source"));
+            return Err(io::Error::other(tr("Export indisponible sur cette source")));
         }
         if let Ok(p) = path.canonicalize()
             && self.tabs.iter().any(|t| t.source_path() == Some(&p))
         {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Choisissez une destination qui n’est pas déjà ouverte",
-            ));
+            )));
         }
         let output = Output::new(&path)?;
         let source = t.doc.saved().clone();
         let target = t.doc.snapshot().clone();
         let backup = self.files.options().backup();
         let preserve = self.files.options().preserve_time;
-        self.tabs[self.active].save =
-            Some(Job::blocking("Export d’un correctif", move |progress| {
+        self.tabs[self.active].save = Some(Job::blocking(
+            tr("Export d’un correctif"),
+            move |progress| {
                 let backup =
                     output.write(backup.as_ref(), preserve, progress, |out, progress| {
                         patch::encode(fmt, &source, &target, out, progress)
                     })?;
                 Ok(Completion::Exported { path, backup })
-            }));
+            },
+        ));
         Ok(())
     }
 }
@@ -129,7 +133,7 @@ fn preview(s: &Snapshot, r: &Range<u64>) -> String {
     }
     let stop = end.min(r.start.saturating_add(8));
     let Ok(data) = s.slice(r.start..stop) else {
-        return "Lecture impossible".into();
+        return tr("Lecture impossible").into();
     };
     let mut text = hex_string(&data);
     if end > stop {
@@ -143,10 +147,10 @@ impl Form {
         ui.heading(if self.raw {
             "Importer les différences"
         } else {
-            "Appliquer un correctif"
+            tr("Appliquer un correctif")
         });
         ui.horizontal_wrapped(|ui| {
-            ui.label(small("Source"));
+            ui.label(small(tr("Source")));
             ui.label(self.file.file_name().unwrap_or_default().to_string_lossy())
                 .on_hover_text(self.file.display().to_string());
             ui.separator();
@@ -160,7 +164,7 @@ impl Form {
             }
         }
         if let Some(job) = self.job.as_ref() {
-            ui.label("Préparation de l’aperçu…");
+            ui.label(tr("Préparation de l’aperçu…"));
             ui.add(ProgressBar::new(job.percent() as f32 / 100.).show_percentage());
             ui.ctx().request_repaint_after(Duration::from_millis(32));
             return false;
@@ -182,14 +186,14 @@ impl Form {
                 ui.set_min_width(ui.available_width());
                 ui.horizontal_wrapped(|ui| {
                     ui.label(
-                        RichText::new(plan.format().map_or("Binaire", Format::name))
+                        RichText::new(plan.format().map_or(tr("Binaire"), Format::name))
                             .color(colors().value)
                             .strong(),
                     );
                     ui.separator();
-                    ui.label(format!("{count} plage{}", if count > 1 { "s" } else { "" }));
+                    ui.label(say!("{count} plage{}" => "{count} range{}", if count > 1 { "s" } else { "" }));
                     if plan.format().is_some() {
-                        ui.label(small(format!("{} enreg.", plan.records())));
+                        ui.label(small(say!("{} enreg." => "{} rec.", plan.records())));
                     }
                     ui.separator();
                     ui.label(mono(format!("{before} o  →  {after} o"), colors().text));
@@ -204,7 +208,7 @@ impl Form {
                 });
             });
         if count == 0 {
-            ui.label("Aucune plage à appliquer.");
+            ui.label(tr("Aucune plage à appliquer."));
             return false;
         }
         ui.add_space(5.);
@@ -214,10 +218,10 @@ impl Form {
             let header = |ui: &mut Ui| {
                 ui.horizontal(|ui| {
                     for (n, title) in [
-                        (165., "Début"),
-                        (115., "Longueur"),
-                        (238., "Avant"),
-                        (225., "Après"),
+                        (165., tr("Début")),
+                        (115., tr("Longueur")),
+                        (238., tr("Avant")),
+                        (225., tr("Après")),
                     ] {
                         ui.add_sized([n, 21.], Label::new(small(title)).halign(Align::Min));
                     }
@@ -252,26 +256,28 @@ impl Form {
             return false;
         }
         if !self.raw {
-            ui.colored_label(colors().warning,"Le format ne vérifie pas l’identité du fichier d’origine. Vérifiez la destination.");
+            ui.colored_label(colors().warning,tr("Le format ne vérifie pas l’identité du fichier d’origine. Vérifiez la destination."));
         }
-        ui.label(small(
+        ui.label(small(tr(
             "La modification se fait dans l’onglet. Une seule annulation restaure tous les octets.",
-        ));
+        )));
         true
     }
     pub fn apply(&self, t: &mut Tab) -> io::Result<()> {
         if t.id != self.target || t.save.is_some() {
-            return Err(io::Error::other("Le document cible n’est plus disponible"));
+            return Err(io::Error::other(tr(
+                "Le document cible n’est plus disponible",
+            )));
         }
         let plan = self
             .plan
             .as_ref()
-            .ok_or_else(|| io::Error::other("Aperçu indisponible"))?;
+            .ok_or_else(|| io::Error::other(tr("Aperçu indisponible")))?;
         plan.apply(&mut t.doc)?;
         if let Some(r) = plan.ranges().first() {
             let end = r.end.min(t.doc.len());
             t.cursor.select(r.start.min(end)..end);
-            t.reason = Some("Correctif");
+            t.reason = Some(tr("Correctif"));
             t.invalidate();
         }
         Ok(())

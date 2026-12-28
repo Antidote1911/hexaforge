@@ -1,14 +1,16 @@
 use super::*;
+use hexaforge_core::language::tr;
+use hexaforge_core::say;
 
 impl<'a> Reader<'a, '_> {
     fn bson_len(&mut self) -> Result<usize> {
-        usize::try_from(self.int(4, true)?).map_err(|_| self.bad("Longueur BSON négative"))
+        usize::try_from(self.int(4, true)?).map_err(|_| self.bad(tr("Longueur BSON négative")))
     }
     fn cstring(&mut self) -> Result<&'a str> {
         let len = self.data[self.pos..]
             .iter()
             .position(|&b| b == 0)
-            .ok_or_else(|| self.bad("Nom BSON non terminé"))?;
+            .ok_or_else(|| self.bad(tr("Nom BSON non terminé")))?;
         let text = self.text(len as u64)?;
         self.pos += 1;
         Ok(text)
@@ -17,10 +19,10 @@ impl<'a> Reader<'a, '_> {
         let n = self
             .bson_len()?
             .checked_sub(1)
-            .ok_or_else(|| self.bad("Longueur BSON nulle"))?;
+            .ok_or_else(|| self.bad(tr("Longueur BSON nulle")))?;
         let text = self.text(n as u64)?;
         if !self.eat(0) {
-            return Err(self.bad("Chaîne BSON non terminée"));
+            return Err(self.bad(tr("Chaîne BSON non terminée")));
         }
         Ok(text)
     }
@@ -32,7 +34,7 @@ impl<'a> Reader<'a, '_> {
                 let start = self.pos;
                 let len = self.bson_len()?;
                 if len < 5 || len > self.data.len() - start {
-                    return Err(self.bad("Taille de document BSON incorrecte"));
+                    return Err(self.bad(tr("Taille de document BSON incorrecte")));
                 }
                 let outer = self.data;
                 self.data = &outer[..start + len];
@@ -44,7 +46,7 @@ impl<'a> Reader<'a, '_> {
                     let name = self.cstring()?;
                     let key = if tag == 4 {
                         if name != f.children.len().to_string() {
-                            return Err(self.bad("Indice BSON incorrect"));
+                            return Err(self.bad(tr("Indice BSON incorrect")));
                         }
                         None
                     } else {
@@ -53,7 +55,7 @@ impl<'a> Reader<'a, '_> {
                     self.child(f, depth, key, Wire::Bson(child))?;
                 }
                 if self.pos != self.data.len() {
-                    return Err(self.bad("Fin de document BSON prématurée"));
+                    return Err(self.bad(tr("Fin de document BSON prématurée")));
                 }
                 self.data = outer;
                 container(f, tag == 3);
@@ -64,12 +66,13 @@ impl<'a> Reader<'a, '_> {
                 if subtype == 2 {
                     let inner = self.bson_len()?;
                     if len.checked_sub(4) != Some(inner) {
-                        return Err(self.bad("Longueurs de bloc BSON incohérentes"));
+                        return Err(self.bad(tr("Longueurs de bloc BSON incohérentes")));
                     }
                     len = inner;
                 }
                 binary(f, self.take(len as u64)?);
-                f.comment = format!("Sous-type BSON · 0x{subtype:02X}");
+                f.comment =
+                    say!("Sous-type BSON · 0x{subtype:02X}" => "BSON subtype · 0x{subtype:02X}");
             }
             6 => set(f, "undefined", "undefined"),
             7 | 19 => {
@@ -78,7 +81,7 @@ impl<'a> Reader<'a, '_> {
             }
             8 => match self.byte()? {
                 b @ 0..=1 => boolean(f, b == 1),
-                _ => return Err(self.bad("Booléen BSON invalide")),
+                _ => return Err(self.bad(tr("Booléen BSON invalide"))),
             },
             9 | 18 => {
                 integer(f, self.int(8, true)?);
@@ -102,12 +105,12 @@ impl<'a> Reader<'a, '_> {
                 let start = self.pos;
                 let len = self.bson_len()?;
                 if len > self.data.len() - start {
-                    return Err(self.bad("Bloc de code BSON tronqué"));
+                    return Err(self.bad(tr("Bloc de code BSON tronqué")));
                 }
                 self.child(f, depth, Some("code".into()), Wire::Bson(13))?;
                 self.child(f, depth, Some("scope".into()), Wire::Bson(3))?;
                 if self.pos != start + len {
-                    return Err(self.bad("Longueur de code BSON incorrecte"));
+                    return Err(self.bad(tr("Longueur de code BSON incorrecte")));
                 }
                 container(f, true);
             }
@@ -115,7 +118,7 @@ impl<'a> Reader<'a, '_> {
             17 => integer(f, self.uint(8, true)?.into()),
             127 => set(f, "MaxKey", "MaxKey"),
             255 => set(f, "MinKey", "MinKey"),
-            _ => return Err(self.bad("Type BSON inconnu")),
+            _ => return Err(self.bad(tr("Type BSON inconnu"))),
         }
         Ok(())
     }

@@ -1,3 +1,5 @@
+use crate::interface::say;
+use crate::interface::tr;
 use crate::{Tab, tab::hex_string, theme::*};
 use eframe::egui::*;
 use hexaforge_editor::number;
@@ -31,7 +33,9 @@ impl Endpoint {
         let end = start
             .checked_add(n)
             .filter(|&p| p <= t.doc.len())
-            .ok_or_else(|| io::Error::other(format!("Plage hors de « {} »", t.title())))?;
+            .ok_or_else(|| {
+                io::Error::other(say!("Plage hors de « {} »" => "Range outside “{}”", t.title()))
+            })?;
         Ok(start..end)
     }
     fn show(&mut self, ui: &mut Ui, tabs: &[Tab], source: bool) {
@@ -54,25 +58,25 @@ impl Endpoint {
                     *self = Self::new(tabs, self.tab, source);
                 }
                 let t = &tabs[self.tab];
-                ui.label("Début");
+                ui.label(tr("Début"));
                 ui.add(
                     TextEdit::singleline(&mut self.start)
                         .font(TextStyle::Monospace)
                         .desired_width(108.),
                 );
-                ui.label("Longueur");
+                ui.label(tr("Longueur"));
                 ui.add(
                     TextEdit::singleline(&mut self.size)
                         .font(TextStyle::Monospace)
                         .desired_width(74.),
                 );
-                if ui.button("Tout").clicked() {
+                if ui.button(tr("Tout")).clicked() {
                     self.start = "@0".into();
                     self.size = t.doc.len().to_string();
                 }
                 if ui
-                    .button("Reprendre")
-                    .on_hover_text("Reprendre la sélection ou la plage initiale")
+                    .button(tr("Reprendre"))
+                    .on_hover_text(tr("Reprendre la sélection ou la plage initiale"))
                     .clicked()
                 {
                     *self = Self::new(tabs, self.tab, source);
@@ -81,14 +85,14 @@ impl Endpoint {
             let t = &tabs[self.tab];
             let line = self.range(tabs).and_then(|r| {
                 if r.is_empty() {
-                    return Ok("Point d’insertion".into());
+                    return Ok(tr("Point d’insertion").into());
                 }
                 let bytes = t
                     .doc
                     .snapshot()
                     .preview(r.start, (r.end - r.start).min(16))?;
-                Ok(format!(
-                    "{}    ·    {} octets",
+                Ok(say!(
+                    "{}    ·    {} octets" => "{}    ·    {} bytes",
                     hex_string(&bytes),
                     r.end - r.start
                 ))
@@ -126,9 +130,9 @@ struct Plan {
 impl Between {
     pub fn new(tabs: &[Tab], active: usize) -> io::Result<Self> {
         if tabs.len() < 2 {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "Ouvrez deux documents pour transférer une plage",
-            ));
+            )));
         }
         let other = if active == 0 { 1 } else { active - 1 };
         let dest = Endpoint::new(tabs, active, false);
@@ -142,17 +146,19 @@ impl Between {
     }
     fn plan(&self, tabs: &[Tab]) -> io::Result<Plan> {
         if self.source.tab == self.dest.tab {
-            return Err(io::Error::other("Choisissez deux onglets différents"));
+            return Err(io::Error::other(tr("Choisissez deux onglets différents")));
         }
         let source = self.source.range(tabs)?;
         let target = self.dest.range(tabs)?;
         if source.is_empty() {
-            return Err(io::Error::other("La plage source est vide"));
+            return Err(io::Error::other(tr("La plage source est vide")));
         }
         let n = source.end - source.start;
         let t = &tabs[self.dest.tab];
         if t.save.is_some() {
-            return Err(io::Error::other("Écriture en cours dans la destination"));
+            return Err(io::Error::other(tr(
+                "Écriture en cours dans la destination",
+            )));
         }
         let target = match self.mode {
             Before => target.start..target.start,
@@ -165,7 +171,7 @@ impl Between {
                         .checked_add(n)
                         .filter(|&end| end <= t.doc.len())
                         .ok_or_else(|| {
-                            io::Error::other("L’écrasement dépasserait la fin du document")
+                            io::Error::other(tr("L’écrasement dépasserait la fin du document"))
                         })?
             }
         };
@@ -173,7 +179,7 @@ impl Between {
         t.doc.capabilities().check_edit(removed, n)?;
         let size = (t.doc.len() - removed)
             .checked_add(n)
-            .ok_or_else(|| io::Error::other("Taille finale hors limites"))?;
+            .ok_or_else(|| io::Error::other(tr("Taille finale hors limites")))?;
         Ok(Plan {
             source,
             target,
@@ -187,18 +193,18 @@ impl Between {
         let pos = plan.target.start;
         let len = block.len();
         t.doc
-            .replace_snapshot(plan.target, block, "Coller depuis un onglet")?;
+            .replace_snapshot(plan.target, block, tr("Coller depuis un onglet"))?;
         t.cursor.select(pos..pos + len);
         t.invalidate();
         Ok(self.dest.tab)
     }
     pub fn show(&mut self, ui: &mut Ui, tabs: &[Tab]) -> bool {
-        ui.heading("Transférer une plage");
+        ui.heading(tr("Transférer une plage"));
         ui.add_space(6.);
         ui.horizontal(|ui| {
-            ui.label(RichText::new("Source").color(colors().value).strong());
+            ui.label(RichText::new(tr("Source")).color(colors().value).strong());
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if ui.button("Permuter les rôles").clicked() {
+                if ui.button(tr("Permuter les rôles")).clicked() {
                     std::mem::swap(&mut self.source, &mut self.dest);
                 }
             });
@@ -210,10 +216,10 @@ impl Between {
         ui.add_space(4.);
         ui.horizontal_wrapped(|ui| {
             for (mode, label) in [
-                (Before, "Insérer avant"),
-                (After, "Insérer après"),
-                (Replace, "Remplacer la plage"),
-                (Overwrite, "Écraser au début"),
+                (Before, tr("Insérer avant")),
+                (After, tr("Insérer après")),
+                (Replace, tr("Remplacer la plage")),
+                (Overwrite, tr("Écraser au début")),
             ] {
                 ui.selectable_value(&mut self.mode, mode, label);
             }
@@ -223,8 +229,8 @@ impl Between {
             Ok(p) => {
                 let t = &tabs[self.dest.tab];
                 ui.label(mono(
-                    format!(
-                        "Début 0x{:08X}    ·    Taille finale {} octets",
+                    say!(
+                        "Début 0x{:08X}    ·    Taille finale {} octets" => "Start 0x{:08X}    ·    Final size {} bytes",
                         t.base.display(p.target.start),
                         p.size
                     ),
@@ -235,18 +241,18 @@ impl Between {
                 ui.colored_label(colors().warning, e.to_string());
             }
         }
-        ui.label(small("La source reste intacte. Une seule annulation dans l’onglet de destination restitue la plage d’origine tant que son historique est disponible."));
+        ui.label(small(tr("La source reste intacte. Une seule annulation dans l’onglet de destination restitue la plage d’origine tant que son historique est disponible.")));
         if !self.error.is_empty() {
             ui.colored_label(colors().warning, &self.error);
         }
         ui.separator();
         ui.horizontal(|ui| {
-            if ui.button("Annuler").clicked() {
+            if ui.button(tr("Annuler")).clicked() {
                 ui.close();
             }
             ui.add_enabled(
                 plan.is_ok(),
-                Button::new("Transférer").fill(colors().selection),
+                Button::new(tr("Transférer")).fill(colors().selection),
             )
             .clicked()
         })

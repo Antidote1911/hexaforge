@@ -1,4 +1,6 @@
 use super::*;
+use crate::interface::say;
+use crate::interface::tr;
 use boreal::{
     Compiler, MetadataValue,
     compiler::CompilerParams,
@@ -21,7 +23,7 @@ fn label(path: &Path) -> String {
 
 fn rule_source(path: &Path, remaining: &mut u64) -> io::Result<String> {
     if !fs::metadata(path)?.is_file() {
-        return Err(io::Error::other("Fichier de règles ordinaire attendu"));
+        return Err(io::Error::other(tr("Fichier de règles ordinaire attendu")));
     }
     let mut text = String::new();
     fs::File::open(path)?
@@ -29,7 +31,7 @@ fn rule_source(path: &Path, remaining: &mut u64) -> io::Result<String> {
         .read_to_string(&mut text)?;
     *remaining = remaining
         .checked_sub(text.len() as u64)
-        .ok_or_else(|| io::Error::other("Les règles YARA dépassent 512 Kio au total"))?;
+        .ok_or_else(|| io::Error::other(tr("Les règles YARA dépassent 512 Kio au total")))?;
     Ok(text)
 }
 
@@ -57,7 +59,9 @@ fn compile(paths: &[PathBuf]) -> io::Result<boreal::Scanner> {
     let mut scanner = compiler.finalize();
     let count = scanner.rules().count();
     if !(1..=MAX_RULES).contains(&count) {
-        return Err(io::Error::other("Choisissez entre 1 et 512 règles YARA"));
+        return Err(io::Error::other(tr(
+            "Choisissez entre 1 et 512 règles YARA",
+        )));
     }
     scanner.set_scan_params(
         ScanParams::default()
@@ -115,8 +119,8 @@ fn yara(paths: &[PathBuf], data: &[u8], start: u64) -> io::Result<Vec<Rule>> {
             ScanEvent::RuleMatch(m) => m,
             ScanEvent::StringReachedMatchLimit(id) => {
                 let variable = id.string_name.trim_start_matches('$');
-                failure = Some(format!(
-                    "{} · ${variable} atteint la limite de {MAX_PER_STRING} occurrences. Réduisez la sélection.",
+                failure = Some(say!(
+                    "{} · ${variable} atteint la limite de {MAX_PER_STRING} occurrences. Réduisez la sélection." => "{} · ${variable} reached the limit of {MAX_PER_STRING} matches. Reduce the selection.",
                     id.rule_name
                 ));
                 return ScanCallbackResult::Abort;
@@ -135,7 +139,7 @@ fn yara(paths: &[PathBuf], data: &[u8], start: u64) -> io::Result<Vec<Rule>> {
                 if hit.length == 0 { continue; }
                 count += 1;
                 if count > MAX_RANGES {
-                    failure = Some("Plus de 32 768 plages YARA. Réduisez la sélection.".into());
+                    failure = Some(tr("Plus de 32 768 plages YARA. Réduisez la sélection.").into());
                     return ScanCallbackResult::Abort;
                 }
                 let begin = start + hit.offset as u64;
@@ -151,7 +155,9 @@ fn yara(paths: &[PathBuf], data: &[u8], start: u64) -> io::Result<Vec<Rule>> {
     if let Some(reason) = failure {
         return Err(io::Error::other(reason));
     }
-    scan.map_err(|e| io::Error::other(format!("Analyse YARA interrompue — {e}")))?;
+    scan.map_err(|e| {
+        io::Error::other(say!("Analyse YARA interrompue — {e}" => "YARA scan interrupted — {e}"))
+    })?;
     rules.sort_by_key(|r| !r.matched);
     Ok(rules)
 }
@@ -159,19 +165,23 @@ fn yara(paths: &[PathBuf], data: &[u8], start: u64) -> io::Result<Vec<Rule>> {
 fn database(path: &Path, data: &[u8]) -> io::Result<String> {
     // file interprets its -m argument as a list, even when passed as one argument.
     if std::env::split_paths(path).count() != 1 {
-        return Err(io::Error::other(
+        return Err(io::Error::other(tr(
             "Le chemin de la base contient un séparateur de liste",
-        ));
+        )));
     }
     let meta = fs::metadata(path)?;
     if !meta.is_file() || meta.len() > 64 << 20 {
-        return Err(io::Error::other("Base Magic de 64 Mio maximum attendue"));
+        return Err(io::Error::other(tr(
+            "Base Magic de 64 Mio maximum attendue",
+        )));
     }
     let mut header = [0; 4];
     fs::File::open(path)?.read_exact(&mut header)?;
     const MAGIC: u32 = 0xf11e041c;
     if header != MAGIC.to_le_bytes() && header != MAGIC.to_be_bytes() {
-        return Err(io::Error::other("En-tête de base Magic compilée invalide"));
+        return Err(io::Error::other(tr(
+            "En-tête de base Magic compilée invalide",
+        )));
     }
     let mut details = vec![];
     for option in [
@@ -186,7 +196,7 @@ fn database(path: &Path, data: &[u8]) -> io::Result<String> {
         }
     }
     if details.is_empty() {
-        details.push("Aucune signature reconnue".into());
+        details.push(tr("Aucune signature reconnue").into());
     }
     Ok(details.join(" · "))
 }
@@ -198,9 +208,9 @@ pub(super) fn analyze(
     progress: &mut dyn FnMut(u64, u64) -> bool,
 ) -> io::Result<Report> {
     if range.start > range.end || range.end > source.len() || files.is_empty() {
-        return Err(io::Error::other(
+        return Err(io::Error::other(tr(
             "Vérifiez la plage et les fichiers de classification",
-        ));
+        )));
     }
     let check = |progress: &mut dyn FnMut(u64, u64) -> bool, n: u64| {
         if progress(n, 100) {
@@ -208,7 +218,7 @@ pub(super) fn analyze(
         } else {
             Err(io::Error::new(
                 io::ErrorKind::Interrupted,
-                "Classification annulée",
+                tr("Classification annulée"),
             ))
         }
     };
@@ -219,17 +229,17 @@ pub(super) fn analyze(
         source.preview(range.start, size.min(super::super::SAMPLE))?
     } else {
         if size > MAX_INPUT {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "YARA accepte 64 Mio au maximum. Choisissez une sélection plus petite.",
-            ));
+            )));
         }
         if source.has_gaps()
             && !range.is_empty()
             && source.mapped_ranges(range.clone())? != [range.clone()]
         {
-            return Err(io::Error::other(
+            return Err(io::Error::other(tr(
                 "YARA attend une plage continue. Sélectionnez une région sans trou.",
-            ));
+            )));
         }
         source.slice(range.clone())?
     };
