@@ -1,6 +1,6 @@
 # Notes de version
 
-## 0.1.0 · Version de travail
+## 0.1.0 · Première version publique
 
 Cette première version regroupe l’édition de fichiers binaires, l’analyse de structures et la préparation de projets. Le manuel embarqué détaille les limites de chaque outil.
 

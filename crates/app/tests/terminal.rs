@@ -124,6 +124,7 @@ fn diagnostics_and_ui_checks_run_without_display_or_user_settings() {
     }
     let test = String::from_utf8(ok(&["--ui-test"], b"")).unwrap();
     assert_eq!(test.lines().filter(|s| s.starts_with("OK")).count(), 3);
+    assert!(test.contains("Tree-sitter C++"));
     assert!(test.contains("Sélection décodée"));
     for params in [
         &["--list-extensions"][..],

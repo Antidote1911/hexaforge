@@ -1,3 +1,17 @@
+65f862e	2026-12-27	Antidote1911	N’affiche chaque dialogue qu’une seule fois
+345074e	2026-12-27	Antidote1911	Refait la visite guidée avec de vraies démonstrations
+b49b32b	2026-12-27	Antidote1911	Ouvre toutes les fenêtres directement sur le bureau
+f6e7475	2026-12-27	Antidote1911	Intègre 33 grammaires Tree-sitter libres
+ca6fac3	2026-12-27	Antidote1911	Passe à la ligne entre les mots en mode texte
+eae46e0	2026-12-27	Antidote1911	Ouvre les fichiers texte en mode texte et refait la coloration
+f38d667	2026-12-27	Antidote1911	Ajoute la remise à neuf complète du profil
+4adce4b	2026-12-27	Antidote1911	Ajoute des icônes aux commandes de la barre de menus
+04223fe	2026-12-27	Antidote1911	Entoure la sélection, complète l’inspecteur et le clic droit
+5662e23	2026-12-27	Antidote1911	Change l’échelle en direct et ajoute les boutons −, + et 100 %
+65364c2	2026-12-27	Antidote1911	Ajoute la réglette d’échelle et rend visibles cases et curseurs
+25286eb	2026-12-27	Antidote1911	Ajoute sept thèmes, les thèmes par fichiers et la fermeture par la loupe
+9ff4aa1	2026-12-27	Antidote1911	Ajoute le menu Outils et réunit les réglages dans une fenêtre
+c35cd8a	2026-12-27	Antidote1911	Achève la feuille de route et fiabilise verrous et enregistrements
 d61478f	2026-12-26	Antidote1911	Édite la définition XML et personnalise les sections et tris de l’explorateur
 06fa961	2026-12-26	Antidote1911	Migre les anciens projets ImHex avec rapport et correctifs sur copies
 238c2dc	2026-12-26	Antidote1911	Détache les analyses et les réassocie aux sources du projet

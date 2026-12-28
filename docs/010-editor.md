@@ -1,6 +1,6 @@
 # 010 Editor · index de couverture
 
-[Retour au TODO](../TODO.md) · [Rubriques](#rubriques) · [Menus](#menus) · [Préférences](#options) · [API](#api) · [Ressources locales](#catalogue)
+[Manuel technique](../README.technical.md) · [Rubriques](#rubriques) · [Menus](#menus) · [Préférences](#options) · [API](#api) · [Ressources locales](#catalogue)
 
 **010 Editor 17.0.3, 64 bits, aide Linux.** Source locale `../010editor/010Editor.qch`, consultée en lecture seule. Les noms anglais servent à retrouver une entrée dans l’application. Les listes recensent des capacités de référence, sans présumer leur disponibilité sous Linux ni leur future compatibilité avec HexaForge.
 
@@ -10,49 +10,49 @@ Le contrôle porte sur **145 pages HTML**, **13 menus**, **27 rubriques de régl
 
 ## Rubriques du manuel
 
-Chaque page est affectée à une rubrique principale du TODO. Pour retrouver une page, chercher `html/<nom>.htm` dans le fichier d’aide. Les menus transversaux ont aussi des renvois dans les lots concernés. `Blank` est une page vide. Les notes de version et la licence apportent du contexte.
+Chaque page est affectée à une rubrique principale. Pour retrouver une page, chercher `html/<nom>.htm` dans le fichier d’aide. Les menus transversaux ont aussi des renvois dans les lots concernés. `Blank` est une page vide. Les notes de version et la licence apportent du contexte.
 
 | Lot | Pages de l’aide |
 |---|---|
-| [SOC](../TODO.md#soc) · Socle Rust, affichage sombre et grands fichiers | `DataEngine` · `IntroEditing` · `Introduction` |
-| [DOC](../TODO.md#doc) · Documents, ouverture et enregistrement | `MenuFile` · `OpeningFiles` · `OptionsOpening` · `Properties` · `SavingFiles` |
-| [REC](../TODO.md#rec) · Historique, sauvegardes et récupération | `OptionsBackups` · `OptionsCache` · `Recovery` |
-| [HEX](../TODO.md#hex) · Grille hexadécimale et saisie | `UsingHexEditor` · `OptionsHexEditor` · `InsertBytes` · `InsertFiles` · `SetFileSize` · `ByteOrdering` |
-| [NAV](../TODO.md#nav) · Navigation et sélection | `MenuSelect` · `Goto` · `SelectRange` · `SelectingBytes` · `ColumnMode` · `Navigation` · `NumberSystems` |
-| [COP](../TODO.md#cop) · Presse-papiers, import et export | `UsingClipboard` · `PasteSpecial` · `ImportExport` · `OptionsImporting` |
-| [INS](../TODO.md#ins) · Inspecteur et tableaux de valeurs | `Inspector` · `OptionsInspector` · `Tables` |
-| [FND](../TODO.md#fnd) · Recherche, extraction et remplacement | `MenuSearch` · `Find` · `FindStrings` · `FindInFiles` · `RegularExpressions` · `Replace` · `ReplaceInFiles` |
-| [REP](../TODO.md#rep) · Signets, couleurs et mini-carte | `Bookmarks` · `OptionsHighlights` · `MiniMap` |
-| [DIF](../TODO.md#dif) · Comparaison, fusion et correctifs | `Compare` |
-| [OPS](../TODO.md#ops) · Opérations par blocs, conversions et tri | `Operations` · `Convert` · `Sort` |
-| [TXT](../TODO.md#txt) · Texte, encodages et édition de code | `UsingTextEditor` · `OptionsTextEditor` · `OptionsCharSets` · `MenuFormat` · `Beautify` · `Syntax` · `Treesitter` · `WritingSyntaxes` · `WritingTreesitter` · `OptionsSyntax` |
-| [PRJ](../TODO.md#prj) · Projets, sessions et explorateur | `MenuProject` · `Project` · `Workspace` · `OptionsWorkspace` |
-| [UI](../TODO.md#ui) · Fenêtres, commandes et personnalisation | `MenuEdit` · `MenuView` · `MenuWindow` · `DockWindows` · `UsingFileTabs` · `StatusBar` · `ToolBars` · `Interfaces` · `OptionsInterfaces` · `OptionsEditor` · `OptionsGeneral` · `OptionsColors` · `OptionsFonts` · `OptionsKeyboard` · `OptionsMenus` · `OptionsToolbars` · `OptionsDirectories` · `OptionsFileDialogs` |
-| [ANA](../TODO.md#ana) · Identification, statistiques et empreintes | `CheckSum` · `Histograms` |
-| [MOD](../TODO.md#mod) · Modèles binaires et résultats structurés | `IntroTemplates` · `IntroTempScripts` · `MenuTemplates` · `OptionsTemplates` · `Running` · `TemplateResults` · `TemplateVariables` · `TemplateLimitations` · `OnDemand` · `CustomVariables` |
-| [LNG](../TODO.md#lng) · Langages de description et bibliothèques | `ArraysDuplicates` · `ArraysStrings` · `Bitfields` · `ControlStatements` · `DataTypes` · `Expressions` · `Functions` · `Includes` · `Preprocessor` · `Sizeof` · `Structs` · `FuncIO` · `FuncMath` · `FuncString` |
-| [AUT](../TODO.md#aut) · Scripts, débogage et extensions | `MenuScripts` · `IntroScripts` · `EditingWithScripts` · `ScriptVariables` · `ScriptDLL` · `Debug` · `MenuDebug` · `OptionsCompiling` · `OptionsPermissions` · `OptionsScripts` · `FuncInterface` · `FuncTools` |
-| [ASM](../TODO.md#asm) · Désassemblage et architectures | `Disassembler` · `DisassemblerTemplates` |
-| [SRC](../TODO.md#src) · Disques, mémoire et sources distantes | `EditingDrives` · `EditingProcesses` |
-| [OUT](../TODO.md#out) · Calculatrices et outils annexes | `MenuTools` · `Calculator` · `BaseConverter` · `OptionsPrograms` |
-| [CLI](../TODO.md#cli) · Ligne de commande et intégrations | `CommandLine` · `Portable` |
-| [CAT](../TODO.md#cat) · Catalogue, installation et mises à jour | `RepositoryDialog` · `RepositoryIntro` · `RepositoryMenu` · `RepositoryMerge` · `RepositoryOpen` · `RepositorySubmit` · `RepositoryUpdate` · `OptionsRepository` |
-| [AID](../TODO.md#aid) · Accueil, aide, impression et support | `MenuHelp` · `StartupPage` · `Printing` · `PrintPreview` · `PageSetup` · `Support` · `BuyNow` · `License` · `PreviousVersions` · `ReleaseNotes` · `WhatsNew` · `Blank` |
+| <a id="soc"></a>SOC · Socle Rust, affichage sombre et grands fichiers | `DataEngine` · `IntroEditing` · `Introduction` |
+| <a id="doc"></a>DOC · Documents, ouverture et enregistrement | `MenuFile` · `OpeningFiles` · `OptionsOpening` · `Properties` · `SavingFiles` |
+| <a id="rec"></a>REC · Historique, sauvegardes et récupération | `OptionsBackups` · `OptionsCache` · `Recovery` |
+| <a id="hex"></a>HEX · Grille hexadécimale et saisie | `UsingHexEditor` · `OptionsHexEditor` · `InsertBytes` · `InsertFiles` · `SetFileSize` · `ByteOrdering` |
+| <a id="nav"></a>NAV · Navigation et sélection | `MenuSelect` · `Goto` · `SelectRange` · `SelectingBytes` · `ColumnMode` · `Navigation` · `NumberSystems` |
+| <a id="cop"></a>COP · Presse-papiers, import et export | `UsingClipboard` · `PasteSpecial` · `ImportExport` · `OptionsImporting` |
+| <a id="ins"></a>INS · Inspecteur et tableaux de valeurs | `Inspector` · `OptionsInspector` · `Tables` |
+| <a id="fnd"></a>FND · Recherche, extraction et remplacement | `MenuSearch` · `Find` · `FindStrings` · `FindInFiles` · `RegularExpressions` · `Replace` · `ReplaceInFiles` |
+| <a id="rep"></a>REP · Signets, couleurs et mini-carte | `Bookmarks` · `OptionsHighlights` · `MiniMap` |
+| <a id="dif"></a>DIF · Comparaison, fusion et correctifs | `Compare` |
+| <a id="ops"></a>OPS · Opérations par blocs, conversions et tri | `Operations` · `Convert` · `Sort` |
+| <a id="txt"></a>TXT · Texte, encodages et édition de code | `UsingTextEditor` · `OptionsTextEditor` · `OptionsCharSets` · `MenuFormat` · `Beautify` · `Syntax` · `Treesitter` · `WritingSyntaxes` · `WritingTreesitter` · `OptionsSyntax` |
+| <a id="prj"></a>PRJ · Projets, sessions et explorateur | `MenuProject` · `Project` · `Workspace` · `OptionsWorkspace` |
+| <a id="ui"></a>UI · Fenêtres, commandes et personnalisation | `MenuEdit` · `MenuView` · `MenuWindow` · `DockWindows` · `UsingFileTabs` · `StatusBar` · `ToolBars` · `Interfaces` · `OptionsInterfaces` · `OptionsEditor` · `OptionsGeneral` · `OptionsColors` · `OptionsFonts` · `OptionsKeyboard` · `OptionsMenus` · `OptionsToolbars` · `OptionsDirectories` · `OptionsFileDialogs` |
+| <a id="ana"></a>ANA · Identification, statistiques et empreintes | `CheckSum` · `Histograms` |
+| <a id="mod"></a>MOD · Modèles binaires et résultats structurés | `IntroTemplates` · `IntroTempScripts` · `MenuTemplates` · `OptionsTemplates` · `Running` · `TemplateResults` · `TemplateVariables` · `TemplateLimitations` · `OnDemand` · `CustomVariables` |
+| <a id="lng"></a>LNG · Langages de description et bibliothèques | `ArraysDuplicates` · `ArraysStrings` · `Bitfields` · `ControlStatements` · `DataTypes` · `Expressions` · `Functions` · `Includes` · `Preprocessor` · `Sizeof` · `Structs` · `FuncIO` · `FuncMath` · `FuncString` |
+| <a id="aut"></a>AUT · Scripts, débogage et extensions | `MenuScripts` · `IntroScripts` · `EditingWithScripts` · `ScriptVariables` · `ScriptDLL` · `Debug` · `MenuDebug` · `OptionsCompiling` · `OptionsPermissions` · `OptionsScripts` · `FuncInterface` · `FuncTools` |
+| <a id="asm"></a>ASM · Désassemblage et architectures | `Disassembler` · `DisassemblerTemplates` |
+| <a id="src"></a>SRC · Disques, mémoire et sources distantes | `EditingDrives` · `EditingProcesses` |
+| <a id="out"></a>OUT · Calculatrices et outils annexes | `MenuTools` · `Calculator` · `BaseConverter` · `OptionsPrograms` |
+| <a id="cli"></a>CLI · Ligne de commande et intégrations | `CommandLine` · `Portable` |
+| <a id="cat"></a>CAT · Catalogue, installation et mises à jour | `RepositoryDialog` · `RepositoryIntro` · `RepositoryMenu` · `RepositoryMerge` · `RepositoryOpen` · `RepositorySubmit` · `RepositoryUpdate` · `OptionsRepository` |
+| <a id="aid"></a>AID · Accueil, aide, impression et support | `MenuHelp` · `StartupPage` · `Printing` · `PrintPreview` · `PageSetup` · `Support` · `BuyNow` · `License` · `PreviousVersions` · `ReleaseNotes` · `WhatsNew` · `Blank` |
 
 <a id="menus"></a>
 
 ## Menus documentés
 
-Les **218 libellés** ci-dessous sont les entrées en gras des pages `Menu*.htm`. Une liste dynamique occupe une entrée. Les sous-commandes, raccourcis et commandes contextuelles sont répartis dans le TODO. Les pages `Beautify`, `Sort` et `WhatsNew` ajoutent notamment **Beautify**, **Beautify Again** et **Sort**, absents des récapitulatifs Format et Tools.
+Les **218 libellés** ci-dessous sont les entrées en gras des pages `Menu*.htm`. Une liste dynamique occupe une entrée. Les pages `Beautify`, `Sort` et `WhatsNew` ajoutent notamment **Beautify**, **Beautify Again** et **Sort**, absents des récapitulatifs Format et Tools.
 
-### Debug Menu · [AUT](../TODO.md#aut)
+### Debug Menu · [AUT](#aut)
 
 - `Debugging Enabled` · `Start Debugging` · `Continue` · `Pause`
 - `Stop Script/Template` · `Step Over` · `Step Into` · `Step Out`
 - `Toggle Breakpoint` · `View Breakpoints` · `Delete All Breakpoints` · `Quick Watch`
 - `View Watches` · `View Call Stack`
 
-### Edit Menu · [UI](../TODO.md#ui)
+### Edit Menu · [UI](#ui)
 
 - `Undo` · `Redo` · `Cut` · `Copy`
 - `Copy As > Copy as Hex Text` · `Copy As > Copy As (export_type)` · `Paste` · `Paste Special`
@@ -62,7 +62,7 @@ Les **218 libellés** ci-dessous sont les entrées en gras des pages `Menu*.htm`
 - `Insert/Overwrite > Overwrite Bytes` · `Insert Color` · `Insert Date/Time` · `Set File Size`
 - `Read Only` · `Keep File Time` · `Properties`
 
-### File Menu · [DOC](../TODO.md#doc)
+### File Menu · [DOC](#doc)
 
 - `New` · `Open File` · `Open Drive` · `Open Process`
 - `Open Recent` · `Save` · `Save As` · `Save a Copy`
@@ -71,9 +71,9 @@ Les **218 libellés** ci-dessous sont les entrées en gras des pages `Menu*.htm`
 - `Special > Restart as Administrator` · `Special > Manage Recovery Files` · `Import Hex` · `Export Hex`
 - `Print` · `Print Preview` · `Page Setup` · `Exit`
 
-L’aide locale 17.0.3 (`EditingProcesses`) signale que la vue des processus est indisponible sous Linux dans 010 Editor. La rubrique `CommandLine` décrit la forme `-process:` avec un PID ou un nom. Dans HexaForge, [Mémoire de test](../README.md#mémoire-de-test) lit les régions publiées volontairement sous Linux et les captures enregistrées sur tous les systèmes.
+L’aide locale 17.0.3 (`EditingProcesses`) signale que la vue des processus est indisponible sous Linux dans 010 Editor. La rubrique `CommandLine` décrit la forme `-process:` avec un PID ou un nom. Dans HexaForge, [Mémoire de test](../README.technical.md#mémoire-de-test) lit les régions publiées volontairement sous Linux et les captures enregistrées sur tous les systèmes.
 
-### Format Menu · [TXT](../TODO.md#txt)
+### Format Menu · [TXT](#txt)
 
 - `Uppercase` · `Lowercase` · `Capitalize` · `Duplicate`
 - `Move Lines Up` · `Move Lines Down` · `Tabify` · `Untabify`
@@ -81,26 +81,26 @@ L’aide locale 17.0.3 (`EditingProcesses`) signale que la vue des processus est
 - `Delete Line` · `Delete Blank Lines` · `Delete Left Word` · `Delete Right Word`
 - `Delete to End of Line` · `Trim Trailing Whitespace`
 
-### Help Menu · [AID](../TODO.md#aid)
+### Help Menu · [AID](#aid)
 
 - `Help Topics` · `SweetScape Homepage` · `010 Editor Homepage` · `Buy Now`
 - `Tutorials > Introduction to Binary Templates` · `Tutorials > Writing Binary Templates` · `Tutorials > Using the Repository` · `Check for Updates`
 - `View Release Notes` · `View Shortcut List` · `View Repository Status` · `View Repository History`
 - `Support on the Web` · `Support by E-mail` · `Support Forum` · `About`
 
-### Project Menu · [PRJ](../TODO.md#prj)
+### Project Menu · [PRJ](#prj)
 
 - `New Project/Workspace` · `Open Project/Workspace` · `Open Recent Projects` · `Save Project`
 - `Save Project As` · `Close Project` · `Save Workspace As` · `Add to Project`
 - `Project Options` · `Refresh Folders`
 
-### Scripts Menu · [AUT](../TODO.md#aut)
+### Scripts Menu · [AUT](#aut)
 
 - `New Script` · `Open Script` · `Edit Script` · `Run Script`
 - `Continue Script or Template` · `Stop Script` · `(Installed Script List)` · `View Installed Scripts`
 - `Script Repository`
 
-### Find Menu · [FND](../TODO.md#fnd)
+### Find Menu · [FND](#fnd)
 
 - `Find` · `Find Next` · `Find Previous` · `Replace`
 - `Replace Next` · `Replace Previous` · `Find Strings` · `Find in Files`
@@ -108,25 +108,25 @@ L’aide locale 17.0.3 (`EditingProcesses`) signale que la vue des processus est
 - `Add/Edit Bookmark` · `Toggle Bookmark` · `Next Bookmark` · `Previous Bookmark`
 - `Clear All Bookmarks` · `Jump to Template Variable` · `Previous Sector` · `Next Sector`
 
-### Select Menu · [NAV](../TODO.md#nav)
+### Select Menu · [NAV](#nav)
 
 - `Select All` · `Select Word` · `Select Line` · `Select Range`
 - `Expand Selection` · `Reverse Selection` · `Mark Selection Start` · `Mark Selection End`
 - `Column Mode` · `Move Selection Back` · `Move Selection Forward`
 
-### Templates Menu · [MOD](../TODO.md#mod)
+### Templates Menu · [MOD](#mod)
 
 - `New Template` · `Open Template` · `Edit Template` · `Run Template`
 - `Continue Script or Template` · `Stop Template` · `(Installed Template List)` · `View Installed Templates`
 - `Template Repository`
 
-### Tools Menu · [OUT](../TODO.md#out)
+### Tools Menu · [OUT](#out)
 
 - `Calculator` · `Compare Files` · `Hex Operations` · `Convert`
 - `Histogram/Entropy` · `Check Sum` · `Disassembler` · `Base Converter`
 - `(Custom Tool List)` · `Licensing` · `Options`
 
-### View Menu · [UI](../TODO.md#ui)
+### View Menu · [UI](#ui)
 
 - `Edit As > (Edit As List)` · `Edit As > Toggle Hex Edit As` · `Edit As > Create New Edit As` · `Edit As > View Edit As List`
 - `Font` · `Character Set` · `Line Numbers/Addresses` · `Tabs/Whitespace (text only)`
@@ -138,7 +138,7 @@ L’aide locale 17.0.3 (`EditingProcesses`) signale que la vue des processus est
 - `Tool Bars` · `File Bar` · `Theme` · `Other Windows`
 - `Enter Full Screen`
 
-### Window Menu · [UI](../TODO.md#ui)
+### Window Menu · [UI](#ui)
 
 - `Duplicate Window` · `Split Window` · `Synchronize Scrolling` · `Synchronize Template Results Scrolling`
 - `Next Window` · `Previous Window` · `Move to Main Tab Group` · `Move to New Horizontal Tab Group`
@@ -181,7 +181,7 @@ L’aide locale 17.0.3 (`EditingProcesses`) signale que la vue des processus est
 
 ### Paramètres spécialisés
 
-Les variantes suivantes détaillent les lots [TXT](../TODO.md#txt), [OPS](../TODO.md#ops), [CLI](../TODO.md#cli) et [UI](../TODO.md#ui). Les noms proviennent des listes et intertitres du manuel. Un nom de groupe ne correspond pas nécessairement à un réglage indépendant.
+Les variantes suivantes détaillent les lots [TXT](#txt), [OPS](#ops), [CLI](#cli) et [UI](#ui). Les noms proviennent des listes et intertitres du manuel. Un nom de groupe ne correspond pas nécessairement à un réglage indépendant.
 
 #### Jeux de caractères
 
@@ -306,7 +306,7 @@ Exécutez `target/release/hexaforge --inspect-native examples/models/prototypes.
 
 ## API des modèles et scripts
 
-Pour chaque groupe, les ancres HTML, les noms associés à une ancre homonyme dans l’index et les déclarations de fonctions ont été comparés. Les trois listes concordent sur 392 identifiants distincts. Chaque nom compte une fois, quel que soit le nombre de signatures. Pour consulter une signature, utiliser le chapitre indiqué et l’ancre portant le nom de la fonction. Voir [LNG](../TODO.md#lng) et [AUT](../TODO.md#aut).
+Pour chaque groupe, les ancres HTML, les noms associés à une ancre homonyme dans l’index et les déclarations de fonctions ont été comparés. Les trois listes concordent sur 392 identifiants distincts. Chaque nom compte une fois, quel que soit le nombre de signatures. Pour consulter une signature, utiliser le chapitre indiqué et l’ancre portant le nom de la fonction. Voir [LNG](#lng) et [AUT](#aut).
 
 Le [bilan des cinq groupes](modeles.md#vérification-des-fonctions-010) distingue 292 appels reconnus dans un modèle, 29 appels supplémentaires réservés aux scripts et 71 noms de référence avec un motif de refus. Le [navigateur de fonctions](modeles.md#aide-des-fonctions-010) affiche ce statut selon la source ouverte. Le test suivant interroge `function_exists` pour chaque nom dans un modèle puis dans un script. Il affiche les comptes par groupe, chaque nom comptant une seule fois s’il est disponible dans au moins un contexte. Les cas de lecture, d’écriture, d’arguments facultatifs et d’erreurs se trouvent dans les [tests du moteur](../crates/models/tests).
 
@@ -404,7 +404,7 @@ Le [dossier virtuel](modeles.md#dossier-virtuel-des-modèles-010), les [variable
 
 ## Ressources du catalogue local
 
-Le manifeste `Data/010Repository.xml` daté du 8 décembre 2026 contient 690 versions de modèles, 116 versions de scripts et un retrait. Après regroupement par nom de fichier et prise en compte du retrait, il reste **343 modèles et 97 scripts**. Les entrées de `Data/010Repository.zip` incluent aussi des mises à jour différentielles. Ces ressources constituent un corpus potentiel pour vérifier la compatibilité des formats. Leur présence dans le catalogue ne signifie pas qu’elles sont toutes installées ou exécutables dans HexaForge. Voir [CAT](../TODO.md#cat).
+Le manifeste `Data/010Repository.xml` daté du 8 décembre 2026 contient 690 versions de modèles, 116 versions de scripts et un retrait. Après regroupement par nom de fichier et prise en compte du retrait, il reste **343 modèles et 97 scripts**. Les entrées de `Data/010Repository.zip` incluent aussi des mises à jour différentielles. Ces ressources constituent un corpus potentiel pour vérifier la compatibilité des formats. Leur présence dans le catalogue ne signifie pas qu’elles sont toutes installées ou exécutables dans HexaForge. Voir [CAT](#cat).
 
 ### Modèles binaires
 
@@ -610,7 +610,7 @@ Le manifeste `Data/010Repository.xml` daté du 8 décembre 2026 contient 690 ver
 
 ### Grammaires et syntaxes
 
-Les **47** noms du fichier `Data/tree-sitter.zip` ont chacun une bibliothèque correspondante dans `Data/tree-sitter/`. Ces noms désignent les composants distribués. Plusieurs langages peuvent partager une grammaire. Voir [TXT](../TODO.md#txt).
+Les **47** noms du fichier `Data/tree-sitter.zip` ont chacun une bibliothèque correspondante dans `Data/tree-sitter/`. Ces noms désignent les composants distribués. Plusieurs langages peuvent partager une grammaire. Voir [TXT](#txt).
 
 - `010` · `ada` · `asm` · `bash` · `c-sharp` · `commonlisp` · `cpp` · `css`
 - `d` · `dart` · `elixir` · `fortran` · `glsl` · `go` · `haskell` · `html`

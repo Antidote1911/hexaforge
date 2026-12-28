@@ -1,6 +1,6 @@
 # Paquets locaux HexaForge
 
-Dans **Affichage → Catalogue de ressources**, ouvrez `mesures-1.hfpkg` puis `mesures-2.hfpkg` pour essayer [l’installation, la mise à jour et le retour arrière](../../README.md#catalogue-de-ressources). La commande `python3 examples/catalogue/paquets.py` régénère ces deux fichiers à l’identique.
+Dans **Affichage → Catalogue de ressources**, ouvrez `mesures-1.hfpkg` puis `mesures-2.hfpkg` pour essayer [l’installation, la mise à jour et le retour arrière](../../README.technical.md#catalogue-de-ressources). La commande `python3 examples/catalogue/paquets.py` régénère ces deux fichiers à l’identique.
 
 Un fichier `.hfpkg` est une archive ZIP ordinaire, sans mot de passe, de 32 Mio au maximum. À sa racine, `catalogue.json` est un objet JSON UTF-8 de 4 Mio au maximum. Le champ `format` vaut `1`. Le tableau `resources` contient entre 1 et 4 096 entrées. Chaque entrée décrit une version complète d’un fichier. Les dossiers et noms forment une clé unique, même si seule la casse change.
 

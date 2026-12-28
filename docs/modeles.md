@@ -1,6 +1,6 @@
 # Modèles binaires
 
-[Guide de l’éditeur](../README.md) · [Liste des tâches](../TODO.md)
+[Guide de l’éditeur](../README.technical.md)
 
 Les deux profils interprètent un sous-ensemble des deux langages. Ils construisent le même arbre de champs et ne modifient jamais la cible pendant l’analyse. Les écritures passent par les commandes normales de l’éditeur. L’ouverture d’un fichier de modèle ne lance aucune analyse.
 
@@ -128,7 +128,7 @@ Le [test du catalogue](../crates/models/tests/api_catalogue.rs) exécute [cinq m
 
 ### Régions de mémoire de test
 
-Ouvrez [station.hfproc](../examples/sources/station.hfproc) avec [Mémoire de test](../README.md#mémoire-de-test) puis exécutez [regions.bt](../examples/models/regions.bt). La console affiche les quatre régions lisibles, dont les quinze octets de `capteur` à la position locale `0x2B` et à l’adresse `0x100002000` du processus.
+Ouvrez [station.hfproc](../examples/sources/station.hfproc) avec [Mémoire de test](../README.technical.md#mémoire-de-test) puis exécutez [regions.bt](../examples/models/regions.bt). La console affiche les quatre régions lisibles, dont les quinze octets de `capteur` à la position locale `0x2B` et à l’adresse `0x100002000` du processus.
 
 - `IsProcess()` identifie une capture. `ProcessGetNumHeaps()` compte les régions lisibles de tout type dans la plage analysée. Sur un fichier ordinaire, ce nombre vaut zéro.
 - `ProcessGetHeapLocalAddress(i)`, `ProcessGetHeapStartAddress(i)`, `ProcessGetHeapSize(i)` et `ProcessGetHeapModule(i)` donnent la position locale, l’adresse du processus, la taille et le module. Les indices commencent à zéro. Les régions sont recoupées avec la plage analysée avant leur numérotation. Une sélection décale l’origine locale au début de la sélection.
@@ -584,7 +584,7 @@ Appuyez sur **F5**, faites un clic droit sur **gps**, puis choisissez **Image, a
 
 Chaque paire comporte deux valeurs consécutives du même type. Vous pouvez choisir Float32, Float64, Int32 en millionièmes de degré ou Int32 en dix-millionièmes de degré. Vérifiez l’ordre des octets et l’ordre des deux axes. Les latitudes vont de −90 à 90°, les longitudes de −180 à 180°. La grille des coordonnées, les degrés décimaux et la conversion en degrés, minutes et secondes fonctionnent hors ligne.
 
-La recherche est désactivée par défaut. Si vous avez activé les [services en ligne](../README.md#services-en-ligne), **Rechercher l’adresse en ligne…** affiche la paire à transmettre. Vérifiez que vous pouvez la partager. **Ouvrir Google Maps** confie au navigateur une [recherche par coordonnées](https://developers.google.com/maps/documentation/urls/get-started#search) arrondies à sept décimales. Le lien ne contient ni le chemin du fichier ni les autres points. Le navigateur applique ses propres paramètres de connexion et d’historique. La disponibilité d’une adresse dépend du lieu. Changer de point ou fermer la vue annule une confirmation en attente.
+La recherche est désactivée par défaut. Si vous avez activé les [services en ligne](../README.technical.md#services-en-ligne), **Rechercher l’adresse en ligne…** affiche la paire à transmettre. Vérifiez que vous pouvez la partager. **Ouvrir Google Maps** confie au navigateur une [recherche par coordonnées](https://developers.google.com/maps/documentation/urls/get-started#search) arrondies à sept décimales. Le lien ne contient ni le chemin du fichier ni les autres points. Le navigateur applique ses propres paramètres de connexion et d’historique. La disponibilité d’une adresse dépend du lieu. Changer de point ou fermer la vue annule une confirmation en attente.
 
 ## Variables du modèle
 
@@ -786,7 +786,7 @@ Dans un fichier `.hexpat`, déclarez les paramètres au niveau global. Avec `u32
 
 Une déclaration comme `u64 longueur out;` expose la dernière valeur affectée à `longueur` après une exécution réussie. Dans **Structure → Variables…**, la colonne **Origine** distingue les entrées, les sorties et les variables locales. Les paramètres restent propres à l’onglet du modèle et sont indépendants des variables saisies dans **Environnement…**.
 
-Les paramètres acceptent les types entiers du profil, `bool`, `char` et leurs alias. Dans le [graphe de données](../README.md#graphe-de-données), les sorties entières occupent huit octets en ordre petit-boutiste, avec extension du signe pour les valeurs négatives. Les types de 96 et 128 bits conservent leurs douze ou seize octets. Les sorties `bool` et `char` occupent un octet. Si le résultat est invalidé, les nœuds qui en dépendent attendent une nouvelle exécution réussie. Voir [parametres.hexpat](../examples/models/parametres.hexpat).
+Les paramètres acceptent les types entiers du profil, `bool`, `char` et leurs alias. Dans le [graphe de données](../README.technical.md#graphe-de-données), les sorties entières occupent huit octets en ordre petit-boutiste, avec extension du signe pour les valeurs négatives. Les types de 96 et 128 bits conservent leurs douze ou seize octets. Les sorties `bool` et `char` occupent un octet. Si le résultat est invalidé, les nœuds qui en dépendent attendent une nouvelle exécution réussie. Voir [parametres.hexpat](../examples/models/parametres.hexpat).
 
 ### Choix du format et lecture facultative
 

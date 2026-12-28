@@ -4,7 +4,7 @@ mod support;
 use crate::interface::tr;
 use egui_commonmark::{CommonMarkCache, CommonMarkViewer};
 
-const MANUAL: &str = include_str!("../../../../README.md");
+const MANUAL: &str = include_str!("../../../../README.technical.md");
 const TUTORIALS: &str = include_str!("../../../../docs/tutoriels.md");
 const MODELS: &str = include_str!("../../../../docs/modeles.md");
 const RELEASES: &str = include_str!("../../../../docs/versions.md");

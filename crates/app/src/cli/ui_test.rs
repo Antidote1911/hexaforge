@@ -9,6 +9,7 @@ use std::{
         Arc,
         atomic::{AtomicBool, Ordering},
     },
+    time::{Duration, Instant},
 };
 
 fn frame(app: &mut App, ctx: &Context, hotkey: Option<(Key, bool)>) {
@@ -71,6 +72,15 @@ pub(super) fn run(out: &mut dyn Write) -> io::Result<()> {
     if !app.tabs[0].text.visible {
         return Err(io::Error::other("Ctrl+E · vue texte inaccessible"));
     }
+    // Keep the text view open until the bundled C++ worker has returned its result.
+    let start = Instant::now();
+    while !app.tabs[0].code_tools() {
+        if start.elapsed() >= Duration::from_secs(10) {
+            return Err(io::Error::other("Analyse Tree-sitter C++ indisponible"));
+        }
+        std::thread::sleep(Duration::from_millis(10));
+        frame(&mut app, &ctx, None);
+    }
     frame(&mut app, &ctx, Some((Key::A, false)));
     frame(&mut app, &ctx, Some((Key::E, false)));
     let tab = &app.tabs[0];
@@ -80,7 +90,10 @@ pub(super) fn run(out: &mut dyn Write) -> io::Result<()> {
             "Sélection non conservée au retour dans la grille",
         ));
     }
-    writeln!(out, "OK · Ctrl+E · Ctrl+A · Ctrl+E · {len} octets")?;
+    writeln!(
+        out,
+        "OK · Ctrl+E · Tree-sitter C++ · Ctrl+A · Ctrl+E · {len} octets"
+    )?;
     frame(&mut app, &ctx, Some((Key::T, true)));
     frame(&mut app, &ctx, None);
     if !app.decoded.detached(&ctx) || !opened.load(Ordering::Relaxed) {

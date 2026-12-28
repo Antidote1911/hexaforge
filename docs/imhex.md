@@ -1,6 +1,6 @@
 # ImHex · index de couverture
 
-[Retour au TODO](../TODO.md) · [Modules](#modules) · [Sources](#sources) · [Commandes](#commandes) · [Grille](#grille) · [Graphes](#graphes) · [Pattern Language](#pl) · [Analyse](#analyse) · [Intégrations](#interfaces)
+[Manuel technique](../README.technical.md) · [Modules](#modules) · [Sources](#sources) · [Commandes](#commandes) · [Grille](#grille) · [Graphes](#graphes) · [Pattern Language](#pl) · [Analyse](#analyse) · [Intégrations](#interfaces)
 
 **ImHex 1.39.0.WIP**, révision `d07e366506766f095d0313b354ee2645e8c9dd53`. Racine locale `../ImHex/`. Le sous-module `lib/external/pattern_language` est à la révision `f4db6c0214abbe84064272541dacf2008b08d46c`. Les noms anglais facilitent la recherche dans les sources. Les listes privilégient les déclarations dans le code. Les libellés de traduction servent à nommer les entrées.
 
@@ -10,54 +10,54 @@
 
 Le dossier `plugins/` contient douze modules. Dans `build/CMakeCache.txt`, la valeur de `IMHEX_INCLUDE_PLUGINS` et les trois bibliothèques de `build/plugins/` confirment la sélection locale. « Non compilé » signifie que le code existe dans cette révision et que la compilation fournie ne le charge pas. Des conditions de plateforme ou de compilation peuvent aussi concerner une fonction individuelle.
 
-| Module | Ici | Rôle | Lots du TODO |
+| Module | Ici | Rôle | Domaines |
 |---|---|---|---|
-| `builtin` | Inclus | Socle, fichiers, édition, analyse, projets, modèles, graphes, intégrations et outils. | [SOC](../TODO.md#soc) · [DOC](../TODO.md#doc) · [REC](../TODO.md#rec) · [HEX](../TODO.md#hex) · [NAV](../TODO.md#nav) · [COP](../TODO.md#cop) · [INS](../TODO.md#ins) · [FND](../TODO.md#fnd) · [REP](../TODO.md#rep) · [DIF](../TODO.md#dif) · [PRJ](../TODO.md#prj) · [UI](../TODO.md#ui) · [ANA](../TODO.md#ana) · [MOD](../TODO.md#mod) · [LNG](../TODO.md#lng) · [AUT](../TODO.md#aut) · [VIS](../TODO.md#vis) · [SRC](../TODO.md#src) · [OUT](../TODO.md#out) · [CLI](../TODO.md#cli) · [CAT](../TODO.md#cat) · [AID](../TODO.md#aid) |
-| `ui` | Inclus | Grille, widgets, tableaux des modèles, éditeur de code, visualisations et Markdown. | [HEX](../TODO.md#hex) · [NAV](../TODO.md#nav) · [TXT](../TODO.md#txt) · [UI](../TODO.md#ui) · [MOD](../TODO.md#mod) · [VIS](../TODO.md#vis) |
-| `fonts` | Inclus | Polices de la grille, du code et de l’interface. | [UI](../TODO.md#ui) |
-| `decompress` | Non compilé | Fonctions de décompression pour le Pattern Language. | [LNG](../TODO.md#lng) |
-| `diffing` | Non compilé | Comparaison de deux sources, navigation et export. | [DIF](../TODO.md#dif) |
-| `disassembler` | Non compilé | Architectures, désassembleur, types et visualisation des instructions. | [ASM](../TODO.md#asm) · [VIS](../TODO.md#vis) |
-| `hashes` | Non compilé | Sommes de contrôle et empreintes configurables. | [ANA](../TODO.md#ana) |
-| `remote` | Non compilé | Fichier distant sur SSH ou SFTP. | [SRC](../TODO.md#src) |
-| `script_loader` | Non compilé | Scripts .NET selon compilation et interface C v1. | [AUT](../TODO.md#aut) |
-| `visualizers` | Non compilé | Rendus graphiques, audio et contrôles intégrés aux champs. | [VIS](../TODO.md#vis) |
-| `windows` | Non compilé | Console série, intégration système et consommation de ressources sous Windows. | [SRC](../TODO.md#src) · [UI](../TODO.md#ui) |
-| `yara_rules` | Non compilé | Règles de classification et enrichissement des informations. | [ANA](../TODO.md#ana) |
+| `builtin` | Inclus | Socle, fichiers, édition, analyse, projets, modèles, graphes, intégrations et outils. | [SOC](#soc) · [DOC](#doc) · [REC](#rec) · [HEX](#hex) · [NAV](#nav) · [COP](#cop) · [INS](#ins) · [FND](#fnd) · [REP](#rep) · [DIF](#dif) · [PRJ](#prj) · [UI](#ui) · [ANA](#ana) · [MOD](#mod) · [LNG](#lng) · [AUT](#aut) · [VIS](#vis) · [SRC](#src) · [OUT](#out) · [CLI](#cli) · [CAT](#cat) · [AID](#aid) |
+| `ui` | Inclus | Grille, widgets, tableaux des modèles, éditeur de code, visualisations et Markdown. | [HEX](#hex) · [NAV](#nav) · [TXT](#txt) · [UI](#ui) · [MOD](#mod) · [VIS](#vis) |
+| `fonts` | Inclus | Polices de la grille, du code et de l’interface. | [UI](#ui) |
+| `decompress` | Non compilé | Fonctions de décompression pour le Pattern Language. | [LNG](#lng) |
+| `diffing` | Non compilé | Comparaison de deux sources, navigation et export. | [DIF](#dif) |
+| `disassembler` | Non compilé | Architectures, désassembleur, types et visualisation des instructions. | [ASM](#asm) · [VIS](#vis) |
+| `hashes` | Non compilé | Sommes de contrôle et empreintes configurables. | [ANA](#ana) |
+| `remote` | Non compilé | Fichier distant sur SSH ou SFTP. | [SRC](#src) |
+| `script_loader` | Non compilé | Scripts .NET selon compilation et interface C v1. | [AUT](#aut) |
+| `visualizers` | Non compilé | Rendus graphiques, audio et contrôles intégrés aux champs. | [VIS](#vis) |
+| `windows` | Non compilé | Console série, intégration système et consommation de ressources sous Windows. | [SRC](#src) · [UI](#ui) |
+| `yara_rules` | Non compilé | Règles de classification et enrichissement des informations. | [ANA](#ana) |
 
 <a id="sources"></a>
 
 ## Fichiers sources par domaine
 
-Les chemins partent de la racine d’ImHex. La notation `…/` abrège `plugins/builtin/source/content/`. Un dossier indique que les fonctions sont réparties entre plusieurs fichiers. Pour [OPS](../TODO.md#ops), les traitements d’ImHex se font principalement dans un graphe ou un outil séparé. La commande directe sur une plage est documentée dans 010 Editor.
+Les chemins partent de la racine d’ImHex. La notation `…/` abrège `plugins/builtin/source/content/`. Un dossier indique que les fonctions sont réparties entre plusieurs fichiers. Pour [OPS](#ops), les traitements d’ImHex se font principalement dans un graphe ou un outil séparé. La commande directe sur une plage est documentée dans 010 Editor.
 
 | Lot | Points d’entrée |
 |---|---|
-| [SOC](../TODO.md#soc) | `lib/libimhex/source/providers/` · `…/providers.cpp` · `…/providers/file_provider.cpp` |
-| [DOC](../TODO.md#doc) | `…/global_actions.cpp` · `…/events.cpp` · `…/recent.cpp` · `…/popups/popup_unsaved_changes.cpp` |
-| [REC](../TODO.md#rec) | `lib/libimhex/source/providers/undo/` · `…/views/view_patches.cpp` · `…/settings_entries.cpp` |
-| [HEX](../TODO.md#hex) | `…/views/view_hex_editor.cpp` · `…/popups/hex_editor/` · `…/data_visualizers.cpp` · `plugins/ui/source/ui/hex_editor.cpp` |
-| [NAV](../TODO.md#nav) | `…/differing_byte_searcher.cpp` · `…/popups/hex_editor/popup_hex_editor_goto.cpp` · `…/popups/hex_editor/popup_hex_editor_select.cpp` |
-| [COP](../TODO.md#cop) | `…/data_formatters.cpp` · `…/main_menu_items.cpp` · `…/report_generators.cpp` · `…/popups/hex_editor/popup_hex_editor_paste_from_source.cpp` |
-| [INS](../TODO.md#ins) | `…/data_inspector.cpp` · `…/views/view_data_inspector.cpp` |
-| [FND](../TODO.md#fnd) | `…/views/view_find.cpp` · `…/helpers/constants.cpp` · `lib/libimhex/source/helpers/binary_pattern.cpp` |
-| [REP](../TODO.md#rep) | `…/views/view_bookmarks.cpp` · `…/views/view_highlight_rules.cpp` · `…/minimap_visualizers.cpp` |
-| [DIF](../TODO.md#dif) | `plugins/diffing/source/content/` · `…/main_menu_items.cpp` · `…/views/view_patches.cpp` |
-| [OPS](../TODO.md#ops) | `…/data_processor_nodes/` · `…/tools/byte_swapper.cpp` |
-| [TXT](../TODO.md#txt) | `plugins/ui/source/ui/text_editor/` · `…/text_highlighting/` · `…/helpers/encoding_chooser.cpp` |
-| [PRJ](../TODO.md#prj) | `…/project/` · `…/legacy_project_importer.cpp` |
-| [UI](../TODO.md#ui) | `…/views.cpp` · `…/workspaces.cpp` · `…/settings_entries.cpp` · `…/command_palette_commands.cpp` · `…/themes.cpp` · `plugins/fonts/source/` |
-| [ANA](../TODO.md#ana) | `…/data_information_sections.cpp` · `plugins/hashes/source/content/` · `plugins/yara_rules/source/content/` |
-| [MOD](../TODO.md#mod) | `…/views/view_pattern_editor.cpp` · `…/views/view_pattern_data.cpp` · `plugins/ui/source/ui/pattern_drawer.cpp` |
-| [LNG](../TODO.md#lng) | `…/pl_builtin_functions.cpp` · `…/pl_builtin_types.cpp` · `…/pl_pragmas.cpp` · `lib/external/pattern_language/lib/source/pl/` · `plugins/decompress/source/content/` |
-| [AUT](../TODO.md#aut) | `plugins/script_loader/` · `…/views/view_pattern_editor.cpp` · `lib/libimhex/include/hex/api/content_registry/` |
-| [VIS](../TODO.md#vis) | `…/views/view_data_processor.cpp` · `…/data_processor_nodes/` · `…/pl_visualizers.cpp` · `plugins/visualizers/source/content/` |
-| [ASM](../TODO.md#asm) | `plugins/disassembler/source/content/` |
-| [SRC](../TODO.md#src) | `…/providers/` · `plugins/remote/source/content/` · `plugins/windows/source/views/view_tty_console.cpp` |
-| [OUT](../TODO.md#out) | `…/tools_entries.cpp` · `…/tools/` |
-| [CLI](../TODO.md#cli) | `plugins/builtin/source/plugin_builtin.cpp` · `…/command_line_interface.cpp` · `…/mcp_tools.cpp` · `…/views/view_pattern_editor.cpp` · `…/communication_interface.cpp` |
-| [CAT](../TODO.md#cat) | `…/views/view_store.cpp` · `…/file_handlers.cpp` · `…/main_menu_items.cpp` |
-| [AID](../TODO.md#aid) | `…/welcome_screen.cpp` · `…/out_of_box_experience.cpp` · `…/tutorials/` · `…/achievements.cpp` · `…/views/view_about.cpp` |
+| <a id="soc"></a>SOC | `lib/libimhex/source/providers/` · `…/providers.cpp` · `…/providers/file_provider.cpp` |
+| <a id="doc"></a>DOC | `…/global_actions.cpp` · `…/events.cpp` · `…/recent.cpp` · `…/popups/popup_unsaved_changes.cpp` |
+| <a id="rec"></a>REC | `lib/libimhex/source/providers/undo/` · `…/views/view_patches.cpp` · `…/settings_entries.cpp` |
+| <a id="hex"></a>HEX | `…/views/view_hex_editor.cpp` · `…/popups/hex_editor/` · `…/data_visualizers.cpp` · `plugins/ui/source/ui/hex_editor.cpp` |
+| <a id="nav"></a>NAV | `…/differing_byte_searcher.cpp` · `…/popups/hex_editor/popup_hex_editor_goto.cpp` · `…/popups/hex_editor/popup_hex_editor_select.cpp` |
+| <a id="cop"></a>COP | `…/data_formatters.cpp` · `…/main_menu_items.cpp` · `…/report_generators.cpp` · `…/popups/hex_editor/popup_hex_editor_paste_from_source.cpp` |
+| <a id="ins"></a>INS | `…/data_inspector.cpp` · `…/views/view_data_inspector.cpp` |
+| <a id="fnd"></a>FND | `…/views/view_find.cpp` · `…/helpers/constants.cpp` · `lib/libimhex/source/helpers/binary_pattern.cpp` |
+| <a id="rep"></a>REP | `…/views/view_bookmarks.cpp` · `…/views/view_highlight_rules.cpp` · `…/minimap_visualizers.cpp` |
+| <a id="dif"></a>DIF | `plugins/diffing/source/content/` · `…/main_menu_items.cpp` · `…/views/view_patches.cpp` |
+| <a id="ops"></a>OPS | `…/data_processor_nodes/` · `…/tools/byte_swapper.cpp` |
+| <a id="txt"></a>TXT | `plugins/ui/source/ui/text_editor/` · `…/text_highlighting/` · `…/helpers/encoding_chooser.cpp` |
+| <a id="prj"></a>PRJ | `…/project/` · `…/legacy_project_importer.cpp` |
+| <a id="ui"></a>UI | `…/views.cpp` · `…/workspaces.cpp` · `…/settings_entries.cpp` · `…/command_palette_commands.cpp` · `…/themes.cpp` · `plugins/fonts/source/` |
+| <a id="ana"></a>ANA | `…/data_information_sections.cpp` · `plugins/hashes/source/content/` · `plugins/yara_rules/source/content/` |
+| <a id="mod"></a>MOD | `…/views/view_pattern_editor.cpp` · `…/views/view_pattern_data.cpp` · `plugins/ui/source/ui/pattern_drawer.cpp` |
+| <a id="lng"></a>LNG | `…/pl_builtin_functions.cpp` · `…/pl_builtin_types.cpp` · `…/pl_pragmas.cpp` · `lib/external/pattern_language/lib/source/pl/` · `plugins/decompress/source/content/` |
+| <a id="aut"></a>AUT | `plugins/script_loader/` · `…/views/view_pattern_editor.cpp` · `lib/libimhex/include/hex/api/content_registry/` |
+| <a id="vis"></a>VIS | `…/views/view_data_processor.cpp` · `…/data_processor_nodes/` · `…/pl_visualizers.cpp` · `plugins/visualizers/source/content/` |
+| <a id="asm"></a>ASM | `plugins/disassembler/source/content/` |
+| <a id="src"></a>SRC | `…/providers/` · `plugins/remote/source/content/` · `plugins/windows/source/views/view_tty_console.cpp` |
+| <a id="out"></a>OUT | `…/tools_entries.cpp` · `…/tools/` |
+| <a id="cli"></a>CLI | `plugins/builtin/source/plugin_builtin.cpp` · `…/command_line_interface.cpp` · `…/mcp_tools.cpp` · `…/views/view_pattern_editor.cpp` · `…/communication_interface.cpp` |
+| <a id="cat"></a>CAT | `…/views/view_store.cpp` · `…/file_handlers.cpp` · `…/main_menu_items.cpp` |
+| <a id="aid"></a>AID | `…/welcome_screen.cpp` · `…/out_of_box_experience.cpp` · `…/tutorials/` · `…/achievements.cpp` · `…/views/view_about.cpp` |
 
 ### Vues et fournisseurs
 
@@ -77,9 +77,9 @@ Les noms de classes proviennent de `Views::add` et `Provider::add` dans `plugins
 - `CommandProvider` · `ProcessMemoryProvider` · `IntelHexProvider` · `MotorolaSRECProvider` · `Base64Provider`
 - `ViewProvider` · `SSHProvider`
 
-Dans HexaForge, [GDB Server](../README.md#gdb-server) se limite au motif d’arrêt et aux registres d’une cible locale en lecture seule. La vue en direct et l’onglet figé sont indépendants. Les [captures de mémoire de test](../README.md#mémoire-de-test) passent par une publication distincte du programme de démonstration ou par un fichier `.hfproc`.
+Dans HexaForge, [GDB Server](../README.technical.md#gdb-server) se limite au motif d’arrêt et aux registres d’une cible locale en lecture seule. La vue en direct et l’onglet figé sont indépendants. Les [captures de mémoire de test](../README.technical.md#mémoire-de-test) passent par une publication distincte du programme de démonstration ou par un fichier `.hfproc`.
 
-Dans `plugins/builtin/source/content/providers/command_provider.cpp`, le fournisseur par commandes d’ImHex utilise `{address}` et `{size}` pour les plages de lecture et d’écriture. Les octets passent par les flux standards du programme. Une taille non définie peut y prendre une valeur de repli, et une lecture courte peut être complétée par des zéros. La [source par commandes d’HexaForge](../README.md#source-par-commandes) exige une longueur explicite et des lectures exactes. Elle conserve une copie locale, demande confirmation pour écrire, puis relit la source. Une commande de redimensionnement active les insertions et suppressions dans cette copie.
+Dans `plugins/builtin/source/content/providers/command_provider.cpp`, le fournisseur par commandes d’ImHex utilise `{address}` et `{size}` pour les plages de lecture et d’écriture. Les octets passent par les flux standards du programme. Une taille non définie peut y prendre une valeur de repli, et une lecture courte peut être complétée par des zéros. La [source par commandes d’HexaForge](../README.technical.md#source-par-commandes) exige une longueur explicite et des lectures exactes. Elle conserve une copie locale, demande confirmation pour écrire, puis relit la source. Une commande de redimensionnement active les insertions et suppressions dans cette copie.
 
 **Outils enregistrés** (16)
 
@@ -94,7 +94,7 @@ Dans `builtin/source/content/tools_entries.cpp`, File Tools regroupe trois utili
 
 ## Commandes et préférences
 
-Chemins de menus regroupés par fichier source. Les clés littérales sont complétées pour les listes de fichiers récents et de scripts. Le même chemin peut lancer une action différente selon la vue active. Les menus dynamiques, les raccourcis et les menus contextuels sont traités aussi dans le TODO.
+Chemins de menus regroupés par fichier source. Les clés littérales sont complétées pour les listes de fichiers récents et de scripts. Le même chemin peut lancer une action différente selon la vue active.
 
 **legacy_project_importer** (1)
 
@@ -260,7 +260,7 @@ Repères des pages de réglages de `builtin`, `fonts` et `windows`, complétés 
 
 ## Grille, inspecteur et échanges
 
-[HEX](../TODO.md#hex) · [COP](../TODO.md#cop) · [INS](../TODO.md#ins) · [REP](../TODO.md#rep) · [FND](../TODO.md#fnd) · [DIF](../TODO.md#dif)
+[HEX](#hex) · [COP](#cop) · [INS](#ins) · [REP](#rep) · [FND](#fnd) · [DIF](#dif)
 
 Sources principales dans `plugins/builtin/source/content/` avec `data_visualizers.cpp`, `minimap_visualizers.cpp`, `data_inspector.cpp` et `data_formatters.cpp`. Les noms de l’inspecteur incluent les variantes créées en boucle. Les copies directes d’adresse, de texte et d’octets sont gérées séparément dans `views/view_hex_editor.cpp`.
 
@@ -303,7 +303,7 @@ Sources principales dans `plugins/builtin/source/content/` avec `data_visualizer
 
 ## Traitement de données par graphe
 
-[VIS](../TODO.md#vis) · **64 types de nœuds** déclarés dans `builtin/source/content/data_processor_nodes/*.cpp` et `views/view_data_processor.cpp`, y compris les nœuds personnalisés et leurs ports.
+[VIS](#vis) · **64 types de nœuds** déclarés dans `builtin/source/content/data_processor_nodes/*.cpp` et `views/view_data_processor.cpp`, y compris les nœuds personnalisés et leurs ports.
 
 **Arithmetic** (10)
 
@@ -365,7 +365,7 @@ Sources principales dans `plugins/builtin/source/content/` avec `data_visualizer
 
 ## Pattern Language et API de script
 
-[LNG](../TODO.md#lng) · [MOD](../TODO.md#mod) · [AUT](../TODO.md#aut) · [VIS](../TODO.md#vis)
+[LNG](#lng) · [MOD](#mod) · [AUT](#aut) · [VIS](#vis)
 
 **103 fonctions** provenant des appels `addFunction` et `addDangerousFunction` avec nom littéral. Les bibliothèques standards se trouvent dans `lib/external/pattern_language/lib/source/pl/lib/std/`. Les ajouts de l’application proviennent des fichiers `pl_*.cpp` des modules. Les fonctions de décompression dépendent de `decompress`. Les accès aux fichiers et la requête HTTP sont déclarés sensibles. Les bibliothèques externes téléchargeables sont hors de ce décompte.
 
@@ -499,7 +499,7 @@ Une liaison C commune ne garantit pas la compatibilité des types. La taille des
 
 ## Analyse et désassemblage
 
-[ANA](../TODO.md#ana) · [ASM](../TODO.md#asm)
+[ANA](#ana) · [ASM](#asm)
 
 Les **74 entrées** de `plugins/hashes/source/content/hashes.cpp` sont des familles configurables ou des variantes fixes. Les noms ci-dessous reprennent les fabriques du code. Sum, CRC et HMAC ont leurs propres classes.
 
@@ -605,7 +605,7 @@ Les **23 familles** de `plugins/disassembler/source/content/disassemblers/capsto
 
 ## Ligne de commande et intégrations
 
-[CLI](../TODO.md#cli) · [UI](../TODO.md#ui)
+[CLI](#cli) · [UI](#ui)
 
 Dans `plugins/builtin/source/plugin_builtin.cpp`, les commandes suivantes sont déclarées, dont `--run-ui-tests` sous option de compilation. Les alias courts sont `-h`, `-v`, `-o`, `-n`, `-s`, `-p` et `-i`.
 
@@ -635,7 +635,7 @@ L’inventaire d’ImHex croise les déclarations de `plugins/builtin/romfs/mcp/
 | `get_pattern_console_content` | Aucun | Affiche la console de la dernière évaluation de cette source, diagnostic compris en cas d’erreur. Le texte est limité à 128 Kio avec indication de coupure. |
 | `get_patterns` | Aucun | Renvoie les champs en JSON jusqu’à 1 Mio. Les résultats différés sont refusés. Une erreur d’exécution invalide les champs précédents. |
 
-Le [serveur en ligne de commande](../README.md#serveur-mcp-en-ligne-de-commande) accepte les versions `2025-06-18` et `2025-11-25` du protocole. Après `initialize`, le client confirme par `notifications/initialized`, puis utilise `tools/list` et `tools/call`. Une requête occupe une ligne JSON de 2 Mio au maximum. Les réponses aux appels réussis comprennent du texte et `structuredContent`. Seuls les messages du protocole passent par la sortie standard. Le client annoncé et la version négociée s’affichent sur la sortie d’erreur.
+Le [serveur en ligne de commande](../README.technical.md#serveur-mcp-en-ligne-de-commande) accepte les versions `2025-06-18` et `2025-11-25` du protocole. Après `initialize`, le client confirme par `notifications/initialized`, puis utilise `tools/list` et `tools/call`. Une requête occupe une ligne JSON de 2 Mio au maximum. Les réponses aux appels réussis comprennent du texte et `structuredContent`. Seuls les messages du protocole passent par la sortie standard. Le client annoncé et la version négociée s’affichent sur la sortie d’erreur.
 
 Références de mise en œuvre du protocole MCP · [initialisation](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle), [transport standard](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports), [outils](https://modelcontextprotocol.io/specification/2025-11-25/server/tools) et [JSON-RPC 2.0](https://www.jsonrpc.org/specification).
 
@@ -643,7 +643,7 @@ Références de mise en œuvre du protocole MCP · [initialisation](https://mode
 
 Dans `plugins/builtin/source/content/background_services.cpp`, ImHex reçoit sur le port 31337 des objets JSON contenant `endpoint` et `data`. Dans `communication_interface.cpp`, `imhex/capabilities` décrit la version, la révision, la branche et les commandes disponibles. `pattern_editor/set_code` transmet `data.code` à l’éditeur de modèles.
 
-HexaForge réutilise ces deux noms dans une [fenêtre de réception locale](../README.md#réception-locale-de-modèles). Chaque activation ouvre un port temporaire sur `127.0.0.1`. Une connexion transporte une seule ligne JSON UTF-8 de 2 Mio au maximum, avec le champ supplémentaire `token` fourni par la fenêtre. La réponse contient `status` (`success` ou `error`) et `data`. Le [client Python](../tools/envoyer-modele.py) montre les deux échanges.
+HexaForge réutilise ces deux noms dans une [fenêtre de réception locale](../README.technical.md#réception-locale-de-modèles). Chaque activation ouvre un port temporaire sur `127.0.0.1`. Une connexion transporte une seule ligne JSON UTF-8 de 2 Mio au maximum, avec le champ supplémentaire `token` fourni par la fenêtre. La réponse contient `status` (`success` ou `error`) et `data`. Le [client Python](../tools/envoyer-modele.py) montre les deux échanges.
 
 - `imhex/capabilities` accepte un objet vide et fournit le nom, la version, les commandes, `maximum_code_bytes` et `manual_review`.
 - `pattern_editor/set_code` accepte uniquement du texte UTF-8 dans `data.code`, jusqu’à 1 Mio. Une seule proposition peut attendre une décision. L’accusé de réception indique `pending: true` et `executed: false`. Cette interface ne peut ni consulter les onglets ni exécuter un modèle.
@@ -652,7 +652,7 @@ HexaForge réutilise ces deux noms dans une [fenêtre de réception locale](../R
 
 Le module optionnel `plugins/script_loader` d’ImHex recherche des sous-dossiers contenant `Main.dll`. Dans `source/loaders/dotnet/dotnet_loader.cpp`, une seule entrée parmi `Main` et `OnLoad` est admise. La première correspond à un lancement depuis le menu des scripts. La seconde est chargée en arrière-plan et reste active. Les fonctionnalités du module sont assemblées dans `source/plugin_script_loader.cpp`.
 
-Le [gestionnaire d’HexaForge](../README.md#gestion-des-extensions-et-scripts-net) distingue l’activation du chargeur au démarrage et le lancement manuel d’une application console. Il utilise un processus `dotnet exec` avec une entrée interactive ou un argument `--background`. Les programmes doivent respecter cette convention. La bibliothèque de scripts d’ImHex et ses appels directs à l’interface C ne sont pas chargés dans l’éditeur.
+Le [gestionnaire d’HexaForge](../README.technical.md#gestion-des-extensions-et-scripts-net) distingue l’activation du chargeur au démarrage et le lancement manuel d’une application console. Il utilise un processus `dotnet exec` avec une entrée interactive ou un argument `--background`. Les programmes doivent respecter cette convention. La bibliothèque de scripts d’ImHex et ses appels directs à l’interface C ne sont pas chargés dans l’éditeur.
 
 ### Points d’extension du registre
 
