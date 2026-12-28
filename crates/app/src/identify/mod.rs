@@ -394,8 +394,8 @@ impl Detection {
             let n = info.suggestions.len();
             let label = match n {
                 0 => info.label.clone(),
-                1 => format!("{} · 1 modèle", info.label),
-                _ => format!("{} · {n} modèles", info.label),
+                1 => crate::interface::say!("{} · 1 modèle" => "{} · 1 template", info.label),
+                _ => crate::interface::say!("{} · {n} modèles" => "{} · {n} templates", info.label),
             };
             (
                 label,

@@ -1,27 +1,28 @@
 use super::*;
+use crate::interface::{say, tr};
 
 pub(super) fn category(c: Category) -> (&'static str, Color32) {
     match c {
-        Category::Null => ("Nul", colors().muted),
-        Category::Control => ("Contrôle", colors().warning),
-        Category::Space => ("Espace", crate::theme::readable(143, 191, 117)),
-        Category::Digit => ("Chiffre", crate::theme::readable(196, 156, 255)),
-        Category::Letter => ("Lettre", colors().value),
-        Category::Symbol => ("Symbole", crate::theme::readable(241, 145, 143)),
-        Category::Extended => ("Étendu", colors().accent),
+        Category::Null => (tr("Nul"), colors().muted),
+        Category::Control => (tr("Contrôle"), colors().warning),
+        Category::Space => (tr("Espace"), crate::theme::readable(143, 191, 117)),
+        Category::Digit => (tr("Chiffre"), crate::theme::readable(196, 156, 255)),
+        Category::Letter => (tr("Lettre"), colors().value),
+        Category::Symbol => (tr("Symbole"), crate::theme::readable(241, 145, 143)),
+        Category::Extended => (tr("Étendu"), colors().accent),
     }
 }
 
 pub(super) fn distribution(ui: &mut Ui, s: &Statistics) {
     ui.horizontal_wrapped(|ui| {
-        ui.strong("Types d’octets");
+        ui.strong(tr("Types d’octets"));
         let text = percentage(s.profile.printable, s.total);
         ui.label(mono(
-            format!("{text:.2} % d’ASCII imprimable"),
+            say!("{text:.2} % d’ASCII imprimable" => "{text:.2} % printable ASCII"),
             colors().value,
         ))
-        .on_hover_text(format!(
-            "{} octets de 0x20 à 0x7E, espace compris",
+        .on_hover_text(say!(
+            "{} octets de 0x20 à 0x7E, espace compris" => "{} bytes from 0x20 to 0x7E, space included",
             s.profile.printable
         ));
     });
@@ -39,8 +40,8 @@ pub(super) fn distribution(ui: &mut Ui, s: &Statistics) {
         let (name, color) = category(c);
         ui.painter().rect_filled(segment, 0., color);
         if response.hover_pos().is_some_and(|p| segment.contains(p)) {
-            response.clone().on_hover_text(format!(
-                "{name}    {n} octets   ·   {:.3} %",
+            response.clone().on_hover_text(say!(
+                "{name}    {n} octets   ·   {:.3} %" => "{name}    {n} bytes   ·   {:.3} %",
                 percentage(n, s.total)
             ));
         }
@@ -51,7 +52,7 @@ pub(super) fn distribution(ui: &mut Ui, s: &Statistics) {
             let (name, color) = category(c);
             let n = s.profile.counts[c as usize];
             ui.label(small(format!("{name}  {:.1} %", percentage(n, s.total))).color(color))
-                .on_hover_text(format!("{n} octets"));
+                .on_hover_text(say!("{n} octets" => "{n} bytes"));
         }
     });
 }
@@ -89,8 +90,8 @@ pub(super) fn turns(
     cursor: &mut Option<usize>,
 ) -> Option<Range<u64>> {
     let mut target = None;
-    ui.strong("Repères d’entropie");
-    ui.label(small("Une entropie élevée peut aussi venir de la compression, du bruit ou du type de données. Elle ne prouve pas un chiffrement."));
+    ui.strong(tr("Repères d’entropie"));
+    ui.label(small(tr("Une entropie élevée peut aussi venir de la compression, du bruit ou du type de données. Elle ne prouve pas un chiffrement.")));
     ui.separator();
     ScrollArea::vertical()
         .id_salt("entropy-turns")
@@ -101,8 +102,8 @@ pub(super) fn turns(
                 let text = format!("{label:<8}  {:.4}    0x{at:08X}", sample.entropy);
                 let response = ui.selectable_label(*cursor == Some(i), mono(text, color));
                 if response
-                    .on_hover_text(format!(
-                        "Bloc {}    ·    Sélectionner les {} octets",
+                    .on_hover_text(say!(
+                        "Bloc {}    ·    Sélectionner les {} octets" => "Block {}    ·    Select its {} bytes",
                         i + 1,
                         sample.range.end - sample.range.start
                     ))
@@ -116,12 +117,12 @@ pub(super) fn turns(
             link(ui, "Maximum", s.profile.max, colors().text);
             ui.separator();
             if s.profile.turns.is_empty() {
-                ui.label(small("Aucun pic ni creux local sur cette plage."));
+                ui.label(small(tr("Aucun pic ni creux local sur cette plage.")));
             }
             for turn in &s.profile.turns {
                 link(
                     ui,
-                    if turn.peak { "Pic" } else { "Creux" },
+                    if turn.peak { tr("Pic") } else { tr("Creux") },
                     turn.index,
                     marker(turn.peak),
                 );

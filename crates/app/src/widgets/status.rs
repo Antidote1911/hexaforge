@@ -1,4 +1,5 @@
 use super::*;
+use crate::interface::say;
 use crate::interface::tr;
 
 pub(super) struct Bar<'a> {
@@ -31,8 +32,8 @@ impl Bar<'_> {
             ui,
             label,
             color,
-            format!(
-                "{n} octets · 0x{n:X}\nCopier la taille décimale · clic droit pour les autres formats"
+            say!(
+                "{n} octets · 0x{n:X}\nCopier la taille décimale · clic droit pour les autres formats" => "{n} bytes · 0x{n:X}\nCopy the decimal size · right-click for other formats"
             ),
         );
         if response.clicked() {
@@ -40,7 +41,10 @@ impl Bar<'_> {
         }
         response.context_menu(|ui| {
             for value in [n.to_string(), format!("0x{n:X}"), format!("0b{n:b}")] {
-                if ui.button(format!("Copier {value}")).clicked() {
+                if ui
+                    .button(say!("Copier {value}" => "Copy {value}"))
+                    .clicked()
+                {
                     self.copy(ui, value);
                     ui.close();
                 }
@@ -107,7 +111,7 @@ impl Bar<'_> {
                         ui,
                         &sheet.indicator,
                         colors().value,
-                        format!("Table de caractères · {}", sheet.name),
+                        say!("Table de caractères · {}" => "Character table · {}", sheet.name),
                     )
                     .clicked()
                 {
@@ -120,8 +124,8 @@ impl Bar<'_> {
                 ui,
                 format!("0x{address:08X}"),
                 colors().text,
-                format!(
-                    "Aller à… · {}\nOffset du fichier 0x{:X} · clic droit pour copier",
+                say!(
+                    "Aller à… · {}\nOffset du fichier 0x{:X} · clic droit pour copier" => "Go to… · {}\nFile offset 0x{:X} · right-click to copy",
                     self.keys.label(Jump),
                     t.cursor.pos
                 ),
@@ -130,8 +134,8 @@ impl Bar<'_> {
                 *action = Some(Jump);
             }
             offset.context_menu(|ui| {
-                for (name, value) in [("l’adresse", address), ("l’offset", t.cursor.pos)] {
-                    if ui.button(format!("Copier {name}  0x{value:X}")).clicked() {
+                for (name, value) in [(tr("l’adresse"), address), (tr("l’offset"), t.cursor.pos)] {
+                    if ui.button(say!("Copier {name}  0x{value:X}" => "Copy {name}  0x{value:X}")).clicked() {
                         self.copy(ui, format!("0x{value:X}"));
                         ui.close();
                     }
@@ -148,7 +152,7 @@ impl Bar<'_> {
             }
             if t.base.0 != 0 {
                 base.context_menu(|ui| {
-                    if ui.button("Rétablir les offsets du fichier").clicked() {
+                    if ui.button(tr("Rétablir les offsets du fichier")).clicked() {
                         t.base = Default::default();
                         ui.close();
                     }
@@ -162,7 +166,7 @@ impl Bar<'_> {
                     ui,
                     format!("0x{value:02X}"),
                     colors().value,
-                    format!("{value} · {value:08b}\nCopier cet octet en hexadécimal"),
+                    say!("{value} · {value:08b}\nCopier cet octet en hexadécimal" => "{value} · {value:08b}\nCopy this byte as hexadecimal"),
                 )
                 .clicked()
                 {
@@ -174,8 +178,8 @@ impl Bar<'_> {
                 let n = r.end - r.start;
                 self.count(
                     ui,
-                    format!(
-                        "0x{:X} → 0x{:X} inclus · {n} o",
+                    say!(
+                        "0x{:X} → 0x{:X} inclus · {n} o" => "0x{:X} → 0x{:X} inclusive · {n} B",
                         t.base.display(r.start),
                         t.base.display(r.end - 1)
                     ),
@@ -187,8 +191,8 @@ impl Bar<'_> {
             if let Some(map) = &t.mapping {
                 self.count(
                     ui,
-                    format!(
-                        "Espace 0x{:X} – 0x{:X} · {} o",
+                    say!(
+                        "Espace 0x{:X} – 0x{:X} · {} o" => "Gap 0x{:X} – 0x{:X} · {} B",
                         t.base.0,
                         t.base.display(len - 1),
                         map.byte_count
@@ -204,7 +208,7 @@ impl Bar<'_> {
                 ui,
                 if t.big { "BE" } else { "LE" },
                 colors().muted,
-                "Inverser l’ordre des octets pour l’interprétation des données",
+                tr("Inverser l’ordre des octets pour l’interprétation des données"),
             )
             .clicked()
             {
@@ -228,7 +232,7 @@ impl Bar<'_> {
                         } else {
                             colors().warning
                         },
-                        "Aller au repère",
+                        tr("Aller au repère"),
                     )
                     .clicked()
                 {

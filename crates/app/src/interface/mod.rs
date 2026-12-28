@@ -46,6 +46,17 @@ pub(crate) fn tr(source: &str) -> &str {
     CURRENT.get().translate(source)
 }
 
+/// Like `format!`, with the French and English texts checked at compile time.
+macro_rules! say {
+    ($fr:literal => $en:literal $(, $($arg:tt)*)?) => {
+        match $crate::interface::Language::current() {
+            $crate::interface::Language::Fr => format!($fr $(, $($arg)*)?),
+            $crate::interface::Language::En => format!($en $(, $($arg)*)?),
+        }
+    };
+}
+pub(crate) use say;
+
 // These verbs also occur on Cancel and Reset buttons, or on the Slice graph node.
 pub(crate) fn command(label: &str) -> &str {
     match (CURRENT.get(), label) {

@@ -1,4 +1,5 @@
 use super::*;
+use crate::interface::{say, tr};
 use eframe::egui::*;
 
 impl Table {
@@ -14,11 +15,11 @@ impl Table {
     }
     fn copy_menu(&mut self, ui: &mut Ui, data: &impl Data) {
         for (part, label) in [
-            (CopyPart::Selected, "Copier la sélection"),
-            (CopyPart::Cell, "Copier la cellule"),
-            (CopyPart::Column, "Copier la colonne"),
-            (CopyPart::Row, "Copier la ligne"),
-            (CopyPart::All, "Copier le tableau"),
+            (CopyPart::Selected, tr("Copier la sélection")),
+            (CopyPart::Cell, tr("Copier la cellule")),
+            (CopyPart::Column, tr("Copier la colonne")),
+            (CopyPart::Row, tr("Copier la ligne")),
+            (CopyPart::All, tr("Copier le tableau")),
         ] {
             if ui
                 .add_enabled(
@@ -32,16 +33,16 @@ impl Table {
             }
         }
         ui.separator();
-        if ui.button("Exporter en CSV…").clicked() {
+        if ui.button(tr("Exporter en CSV…")).clicked() {
             self.message.clear();
             if let Some(path) = crate::locations::Table
                 .dialog()
-                .add_filter("Tableau CSV", &["csv"])
+                .add_filter(tr("Tableau CSV"), &["csv"])
                 .set_file_name("tableau.csv")
                 .save_file()
             {
                 self.message = match self.export(data, &path) {
-                    Ok(()) => format!("Exporté dans {}", path.display()),
+                    Ok(()) => say!("Exporté dans {}" => "Exported to {}", path.display()),
                     Err(e) => e.to_string(),
                 };
             }
@@ -51,9 +52,9 @@ impl Table {
     fn options(&mut self, ui: &mut Ui, data: &impl Data) {
         let cols = data.columns();
         ui.horizontal(|ui| {
-            ui.label("Sélection");
-            ui.selectable_value(&mut self.mode, Mode::Rows, "Lignes");
-            ui.selectable_value(&mut self.mode, Mode::Cells, "Cellules");
+            ui.label(tr("Sélection"));
+            ui.selectable_value(&mut self.mode, Mode::Rows, tr("Lignes"));
+            ui.selectable_value(&mut self.mode, Mode::Cells, tr("Cellules"));
         });
         ui.separator();
         let mut swap = None;
@@ -67,13 +68,16 @@ impl Table {
                     ui.add_enabled(can_hide, Checkbox::new(&mut style.visible, ""));
                     ui.add_sized(
                         [85., 20.],
-                        Label::new(spec.name).halign(Align::Min).truncate(),
+                        Label::new(tr(spec.name)).halign(Align::Min).truncate(),
                     );
-                    if ui.add_enabled(i > 0, Button::new("Haut").small()).clicked() {
+                    if ui
+                        .add_enabled(i > 0, Button::new(tr("Haut")).small())
+                        .clicked()
+                    {
                         swap = Some((i, i - 1));
                     }
                     if ui
-                        .add_enabled(i + 1 < cols.len(), Button::new("Bas").small())
+                        .add_enabled(i + 1 < cols.len(), Button::new(tr("Bas")).small())
                         .clicked()
                     {
                         swap = Some((i, i + 1));
@@ -100,13 +104,13 @@ impl Table {
             self.order.swap(a, b);
         }
         ui.separator();
-        if ui.button("Rétablir les colonnes").clicked() {
+        if ui.button(tr("Rétablir les colonnes")).clicked() {
             self.styles.clear();
             self.setup(data);
         }
-        ui.label(small(
+        ui.label(small(tr(
             "Clic sur l’en-tête pour trier. Maj étend la sélection.",
-        ));
+        )));
     }
     fn keyboard(
         &mut self,
@@ -217,11 +221,11 @@ impl Table {
         let id = ui.scope_id().with(("data-table", title));
         ui.horizontal_wrapped(|ui| {
             ui.strong(title);
-            let options = ui.button("Colonnes");
+            let options = ui.button(tr("Colonnes"));
             Popup::menu(&options)
                 .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
                 .show(|ui| self.options(ui, data));
-            ui.menu_button("Copier / CSV", |ui| self.copy_menu(ui, data));
+            ui.menu_button(tr("Copier / CSV"), |ui| self.copy_menu(ui, data));
         });
         if !self.message.is_empty() {
             ui.horizontal(|ui| {
@@ -264,7 +268,7 @@ impl Table {
                 ui.spacing_mut().item_spacing = Vec2::ZERO;
                 ui.horizontal(|ui| {
                     for (&col, &w) in cols.iter().zip(&widths) {
-                        let label = data.columns()[col].name;
+                        let label = tr(data.columns()[col].name);
                         let active = self.sort.filter(|(i, _)| *i == col);
                         let btn = ui.add_sized(
                             [w, header],
@@ -289,7 +293,7 @@ impl Table {
                         if btn.clicked() {
                             change_sort = Some((col, self.sort == Some((col, false))));
                         }
-                        btn.on_hover_text(format!("Trier par {label}"));
+                        btn.on_hover_text(say!("Trier par {label}" => "Sort by {label}"));
                     }
                 });
                 scroll.show_rows(ui, height, data.len(), |ui, range| {
@@ -365,24 +369,24 @@ impl Table {
                             }
                             response.context_menu(|ui| {
                                 let old = self.current;
-                                ui.label(mono(data.columns()[col].name, colors().accent));
-                                if ui.button("Copier la cellule").clicked() {
+                                ui.label(mono(tr(data.columns()[col].name), colors().accent));
+                                if ui.button(tr("Copier la cellule")).clicked() {
                                     action = Some((point, CopyPart::Cell));
                                     ui.close();
                                 }
-                                if ui.button("Copier la ligne").clicked() {
+                                if ui.button(tr("Copier la ligne")).clicked() {
                                     action = Some((point, CopyPart::Row));
                                     ui.close();
                                 }
-                                if ui.button("Copier la colonne").clicked() {
+                                if ui.button(tr("Copier la colonne")).clicked() {
                                     action = Some((point, CopyPart::Column));
                                     ui.close();
                                 }
-                                if ui.button("Copier la sélection").clicked() {
+                                if ui.button(tr("Copier la sélection")).clicked() {
                                     action = old.map(|p| (p, CopyPart::Selected));
                                     ui.close();
                                 }
-                                if ui.button("Copier le tableau").clicked() {
+                                if ui.button(tr("Copier le tableau")).clicked() {
                                     action = Some((point, CopyPart::All));
                                     ui.close();
                                 }

@@ -160,7 +160,7 @@ impl Timeline {
                     painter.text(
                         pt,
                         Align2::LEFT_TOP,
-                        format!("{}   ·   {text}", v.reason),
+                        format!("{}   ·   {text}", crate::interface::tr(v.reason)),
                         FontId::proportional(14.),
                         colors().text,
                     );

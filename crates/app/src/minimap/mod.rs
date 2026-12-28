@@ -2,6 +2,7 @@ mod visual;
 pub use visual::Visual;
 mod options;
 mod raster;
+use crate::interface::{say, tr};
 use crate::{Tab, job::Job, theme::*, timeline::TabId};
 use eframe::egui::*;
 use options::Mode;
@@ -97,9 +98,9 @@ impl Map {
                 if self.text.active() {
                     self.text = Default::default();
                 }
-                let title = if width < 91. { "•••" } else { "Carte" };
+                let title = if width < 91. { "•••" } else { tr("Carte") };
                 ui.horizontal(|ui| {
-                    let button = ui.button(title).on_hover_text("Configurer la mini-carte");
+                    let button = ui.button(title).on_hover_text(tr("Configurer la mini-carte"));
                     Popup::menu(&button)
                         .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
                         .show(|ui| settings.menu(ui));
@@ -275,8 +276,8 @@ impl Map {
                                 colors().accent,
                             ));
                             if g.step > settings.mode.unit() {
-                                ui.label(small(format!(
-                                    "Échantillon · {} octets par point",
+                                ui.label(small(say!(
+                                    "Échantillon · {} octets par point" => "Sample · {} bytes per point",
                                     g.step
                                 )));
                             }

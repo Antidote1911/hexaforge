@@ -1,4 +1,5 @@
 use super::{Index, Job, Syntax, Tab, syntax::Lexer};
+use crate::interface::{say, tr};
 use crate::{minimap::Settings, theme::*};
 use eframe::egui::*;
 use std::{io, sync::Arc, time::Duration};
@@ -89,19 +90,19 @@ impl Overview {
             .button(if settings.width < 91 {
                 "•••"
             } else {
-                "Texte"
+                tr("Texte")
             })
-            .on_hover_text("Configurer la mini-carte de texte");
+            .on_hover_text(tr("Configurer la mini-carte de texte"));
         Popup::menu(&button)
             .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
             .show(|ui| {
                 ui.set_width(268.);
-                ui.checkbox(&mut settings.left, "Placer à gauche");
+                ui.checkbox(&mut settings.left, tr("Placer à gauche"));
                 ui.add(slider(
-                    Slider::new(&mut settings.width, Settings::WIDTHS).text("Largeur"),
+                    Slider::new(&mut settings.width, Settings::WIDTHS).text(tr("Largeur")),
                 ));
-                ui.checkbox(&mut settings.marks, "Signets et résultats");
-                if ui.button("Masquer").clicked() {
+                ui.checkbox(&mut settings.marks, tr("Signets et résultats"));
+                if ui.button(tr("Masquer")).clicked() {
                     settings.enabled = false;
                     ui.close();
                 }
@@ -258,7 +259,9 @@ impl Overview {
             response
                 .clone()
                 .on_hover_cursor(CursorIcon::PointingHand)
-                .on_hover_text(format!("Ligne visuelle {} sur {}", pos + 1, index.rows));
+                .on_hover_text(
+                    say!("Ligne visuelle {} sur {}" => "Visual line {} of {}", pos + 1, index.rows),
+                );
         }
         if let Some(pt) = response.interact_pointer_pos()
             && (response.clicked() || response.dragged())

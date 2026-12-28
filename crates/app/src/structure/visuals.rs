@@ -3,6 +3,7 @@ mod media;
 mod mesh;
 mod series;
 use super::{Field, Range, sections};
+use crate::interface::say;
 use crate::theme::*;
 use crate::{App, addressing::Base, interface::tr, job::Job};
 use eframe::egui::*;
@@ -316,7 +317,7 @@ impl Viewer {
         let stats = self.result.as_ref()?;
         ui.horizontal_wrapped(|ui| {
             ui.label(mono(
-                format!("{:.4} bits/octet", stats.entropy),
+                say!("{:.4} bits/octet" => "{:.4} bits/byte", stats.entropy),
                 colors().value,
             ));
             ui.label(small(format!(
@@ -333,8 +334,8 @@ impl Viewer {
         if let Some(sample) = self.current.and_then(|i| stats.blocks.get(i)) {
             ui.horizontal_wrapped(|ui| {
                 ui.label(mono(
-                    format!(
-                        "0x{:X} – 0x{:X} · {:.4} bits/octet",
+                    say!(
+                        "0x{:X} – 0x{:X} · {:.4} bits/octet" => "0x{:X} – 0x{:X} · {:.4} bits/byte",
                         base.display(sample.range.start),
                         base.display(sample.range.end - 1),
                         sample.entropy
@@ -347,9 +348,9 @@ impl Viewer {
                 }
             });
         } else {
-            ui.label(small(tr(
+            ui.label(small(tr(tr(
                 "Cliquez sur un bloc pour le sélectionner dans l’éditeur.",
-            )));
+            ))));
         }
         target
     }

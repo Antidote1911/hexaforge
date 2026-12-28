@@ -1,3 +1,4 @@
+use crate::interface::say;
 use crate::interface::tr;
 mod fraction;
 mod instruction;
@@ -295,9 +296,11 @@ impl Inspector {
                 .desired_width(123.)
                 .hint_text(tr("Encodage")),
         )
-        .on_hover_text("Nom de l’encodage personnalisé, par exemple windows-1252 ou Shift_JIS");
+        .on_hover_text(tr(
+            "Nom de l’encodage personnalisé, par exemple windows-1252 ou Shift_JIS",
+        ));
         if encoding_rs::Encoding::for_label(self.encoding.trim().as_bytes()).is_none() {
-            ui.colored_label(colors().warning, "Encodage inconnu");
+            ui.colored_label(colors().warning, tr("Encodage inconnu"));
         }
     }
     fn date_field(&mut self, ui: &mut Ui) {
@@ -306,9 +309,11 @@ impl Inspector {
                 .desired_width(128.)
                 .hint_text("%F %T"),
         )
-        .on_hover_text("Format de date et heure. Les temps Unix et FILETIME sont affichés en UTC.");
+        .on_hover_text(tr(
+            "Format de date et heure. Les temps Unix et FILETIME sont affichés en UTC.",
+        ));
         if !time::valid(&self.date) {
-            ui.colored_label(colors().warning, "Format de date invalide");
+            ui.colored_label(colors().warning, tr("Format de date invalide"));
         }
     }
     fn fixed_fields(&mut self, ui: &mut Ui) {
@@ -317,7 +322,7 @@ impl Inspector {
         ui.add(slider(
             Slider::new(&mut self.fractional, 0..=self.total - 1).text("Fraction"),
         ));
-        ui.checkbox(&mut self.signed, "Signé");
+        ui.checkbox(&mut self.signed, tr("Signé"));
     }
     fn options(&mut self, ui: &mut Ui) {
         ui.checkbox(&mut self.transform.complement, tr("Inverser les bits"));
@@ -416,7 +421,7 @@ fn navigation(ui: &mut Ui, tab: &mut Tab) {
                     target.is_some(),
                     Button::new(label).min_size(vec2(width, 0.)),
                 )
-                .on_hover_text(format!("{} · {step} o", tr(tip)))
+                .on_hover_text(say!("{} · {step} o" => "{} · {step} B", tr(tip)))
                 .clicked()
                 && let Some(target) = target
             {
@@ -506,8 +511,8 @@ pub fn show(ui: &mut Ui, tab: &mut Tab) -> io::Result<Option<Dialog>> {
                 ui.selectable_value(&mut config.instruction.att, true, "AT&T");
             }
             Group::Other => {
-                let b = ui.button(format!(
-                    "Fixe {}.{}",
+                let b = ui.button(say!(
+                    "Fixe {}.{}" => "Fixed {}.{}",
                     config.total - config.fractional,
                     config.fractional
                 ));
@@ -530,13 +535,13 @@ pub fn show(ui: &mut Ui, tab: &mut Tab) -> io::Result<Option<Dialog>> {
     if transform.complement || transform.reverse || config.match_width {
         ui.horizontal_wrapped(|ui| {
             if transform.complement {
-                ui.colored_label(colors().warning, "Bits inversés");
+                ui.colored_label(colors().warning, tr("Bits inversés"));
             }
             if transform.reverse {
-                ui.colored_label(colors().warning, "Ordre inversé");
+                ui.colored_label(colors().warning, tr("Ordre inversé"));
             }
             if config.match_width {
-                ui.colored_label(colors().accent, "Taille filtrée");
+                ui.colored_label(colors().accent, tr("Taille filtrée"));
             }
         });
     }
@@ -602,13 +607,13 @@ pub fn show(ui: &mut Ui, tab: &mut Tab) -> io::Result<Option<Dialog>> {
                     .min_size(vec2(w, 27.));
                     if ui
                         .add_enabled(editable && bit.is_some(), b)
-                        .on_hover_text(format!("Inverser le bit {i}"))
+                        .on_hover_text(say!("Inverser le bit {i}" => "Flip bit {i}"))
                         .clicked()
                     {
                         tab.doc.replace(
                             pos..pos + 1,
                             vec![transform.byte(data[0] ^ (1 << i))],
-                            "Inversion d’un bit",
+                            tr("Inversion d’un bit"),
                         )?;
                         tab.cursor.go(pos, false, tab.doc.len());
                     }
@@ -625,9 +630,9 @@ pub fn show(ui: &mut Ui, tab: &mut Tab) -> io::Result<Option<Dialog>> {
             });
             if rows.is_empty() {
                 ui.label(small(if group == Group::Model {
-                    "Aucun champ à cette adresse avec le modèle choisi."
+                    tr("Aucun champ à cette adresse avec le modèle choisi.")
                 } else {
-                    "Aucune ligne visible. Vérifiez le filtre ou les lignes masquées."
+                    tr("Aucune ligne visible. Vérifiez le filtre ou les lignes masquées.")
                 }));
             }
             ui.spacing_mut().item_spacing.y = 0.;
@@ -676,7 +681,7 @@ pub fn show(ui: &mut Ui, tab: &mut Tab) -> io::Result<Option<Dialog>> {
                 if group==Group::Instruction && row.width!=0{
                     let bytes=crate::tab::hex_string(&data[..row.width.min(5)]);
                     let suffix=if row.width>5{"…"}else{""};
-                    p.text(pos2(r.right()-7.,y),Align2::RIGHT_CENTER,format!("{bytes}{suffix}  ·  {} o",row.width),FontId::monospace(11.),colors().value);
+                    p.text(pos2(r.right()-7.,y),Align2::RIGHT_CENTER,say!("{bytes}{suffix}  ·  {} o" => "{bytes}{suffix}  ·  {} B",row.width),FontId::monospace(11.),colors().value);
                 }
                 let value = row.value.as_deref().unwrap_or("—");
                 let mut clip = r.shrink(5.);
@@ -800,18 +805,18 @@ pub fn show(ui: &mut Ui, tab: &mut Tab) -> io::Result<Option<Dialog>> {
                         ui.ctx().copy_text(value.clone());
                     }
                     response
-                        .on_hover_text(format!("{}    ·    {} o\n{value}", row.name, row.width));
+                        .on_hover_text(say!("{}    ·    {} o\n{value}" => "{}    ·    {} B\n{value}", row.name, row.width));
                 } else {
-                    response.on_hover_text("Valeur indisponible ou incomplète");
+                    response.on_hover_text(tr("Valeur indisponible ou incomplète"));
                 }
             }
             ui.add_space(10.);
             if group==Group::Instruction{
-                ui.label(small("Une instruction par architecture. L’ordre des octets s’applique à ARM et Thumb. Le x86 utilise le petit-boutiste."));
+                ui.label(small(tr("Une instruction par architecture. L’ordre des octets s’applique à ARM et Thumb. Le x86 utilise le petit-boutiste.")));
             }
-            ui.label(small("Clic pour copier  ·  Clic droit pour les actions"));
+            ui.label(small(tr("Clic pour copier  ·  Clic droit pour les actions")));
             if editable && rows.iter().any(|r| r.kind.is_some()) {
-                ui.label(small("Double-clic sur une valeur modifiable pour l’éditer"));
+                ui.label(small(tr("Double-clic sur une valeur modifiable pour l’éditer")));
             }
             Ok(())
         })

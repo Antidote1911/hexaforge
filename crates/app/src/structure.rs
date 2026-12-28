@@ -5,6 +5,7 @@ mod sections;
 pub mod variables;
 mod view;
 mod visuals;
+use crate::interface::{say, tr};
 use crate::{Tab, dialog::Dialog, theme::*};
 use eframe::egui::*;
 pub use exchange::Format;
@@ -161,7 +162,7 @@ impl Structure {
         let parent = parent?;
         let mut text = details(field, base);
         if !field.value.is_empty() {
-            text.push_str(&format!("\nValeur — {}", field.value));
+            text.push_str(&say!("\nValeur — {}" => "\nValue — {}", field.value));
         }
         text.push_str(&format!("\nParent — {}", parent.path));
         let highlight = Some((parent.range.clone(), color(parent)));
@@ -240,21 +241,23 @@ fn color(f: &Field) -> Color32 {
     crate::theme::readable(f.color[0], f.color[1], f.color[2])
 }
 fn details(f: &Field, base: crate::addressing::Base) -> String {
-    let mut s = format!(
-        "{}\n{}   ·   0x{:08X}   ·   {} o",
+    let mut s = say!(
+        "{}\n{}   ·   0x{:08X}   ·   {} o" => "{}\n{}   ·   0x{:08X}   ·   {} B",
         f.path,
         f.type_name,
         base.display(f.range.start),
         f.range.end - f.range.start
     );
     if let Some(line) = f.line {
-        s.push_str(&format!(
-            "\nDéclaration ligne {line} · {}",
+        s.push_str(&say!(
+            "\nDéclaration ligne {line} · {}" => "\nDeclared on line {line} · {}",
             if f.big { "BE" } else { "LE" }
         ));
     }
     if let Some(bits) = &f.bit_range {
-        s.push_str(&format!("\nBits {} à {} inclus", bits.start, bits.end - 1));
+        s.push_str(
+            &say!("\nBits {} à {} inclus" => "\nBits {} to {} inclusive", bits.start, bits.end - 1),
+        );
     }
     if f.read_only {
         s.push_str("\nLecture seule");
@@ -354,7 +357,7 @@ fn node<'a>(ui: &mut Ui, f: &'a Field, parent: &'a Field, state: &mut ResponseSt
         let value = if f.diagnostic.is_some() {
             format!("! {}", f.value)
         } else if f.read_only {
-            format!("Fixe  ·  {}", f.value)
+            say!("Fixe  ·  {}" => "Fixed  ·  {}", f.value)
         } else {
             f.value.clone()
         };
@@ -412,9 +415,9 @@ fn node<'a>(ui: &mut Ui, f: &'a Field, parent: &'a Field, state: &mut ResponseSt
         ui.separator();
         if ui
             .button(if marked {
-                "Retirer des favoris"
+                tr("Retirer des favoris")
             } else {
-                "Ajouter aux favoris"
+                tr("Ajouter aux favoris")
             })
             .clicked()
         {
@@ -424,14 +427,17 @@ fn node<'a>(ui: &mut Ui, f: &'a Field, parent: &'a Field, state: &mut ResponseSt
         ui.separator();
         let address = format!("0x{:X}", state.base.display(f.range.start));
         for (name, value) in [
-            ("le nom", &f.name),
-            ("le chemin", &f.path),
-            ("la valeur", &f.value),
-            ("l’adresse", &address),
-            ("le commentaire", &f.comment),
+            (tr("le nom"), &f.name),
+            (tr("le chemin"), &f.path),
+            (tr("la valeur"), &f.value),
+            (tr("l’adresse"), &address),
+            (tr("le commentaire"), &f.comment),
         ] {
             if ui
-                .add_enabled(!value.is_empty(), Button::new(format!("Copier {name}")))
+                .add_enabled(
+                    !value.is_empty(),
+                    Button::new(say!("Copier {name}" => "Copy {name}")),
+                )
                 .clicked()
             {
                 state.copy = Some(value.clone());
@@ -482,11 +488,14 @@ pub fn show(
         ui.label(RichText::new("Structure").size(17.).strong());
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
             ComboBox::from_id_salt("model")
-                .selected_text(s.model.label())
+                .selected_text(tr(s.model.label()))
                 .width(139.)
                 .show_ui(ui, |ui| {
                     for mode in Model::OPTIONS {
-                        if ui.selectable_label(s.model == mode, mode.label()).clicked() {
+                        if ui
+                            .selectable_label(s.model == mode, tr(mode.label()))
+                            .clicked()
+                        {
                             s.set_model(mode);
                             ui.close();
                         }
@@ -499,7 +508,7 @@ pub fn show(
         if matches!(s.model, Model::Source(_)) {
             if ui
                 .button("Variables…")
-                .on_hover_text("Afficher les champs et les variables locales du modèle")
+                .on_hover_text(tr("Afficher les champs et les variables locales du modèle"))
                 .clicked()
             {
                 s.variables_requested = true;
@@ -507,7 +516,9 @@ pub fn show(
             if s.report().is_some_and(|r| !r.variables.sections.is_empty())
                 && ui
                     .button("Sections…")
-                    .on_hover_text("Inspecter les octets et les fichiers virtuels du modèle")
+                    .on_hover_text(tr(
+                        "Inspecter les octets et les fichiers virtuels du modèle",
+                    ))
                     .clicked()
             {
                 s.sections.open = true;
@@ -520,9 +531,9 @@ pub fn show(
             if ui
                 .add_enabled(
                     selected_range.is_some(),
-                    Button::selectable(s.scope.is_some(), "Sélection"),
+                    Button::selectable(s.scope.is_some(), tr("Sélection")),
                 )
-                .on_hover_text("Analyser la sélection actuelle")
+                .on_hover_text(tr("Analyser la sélection actuelle"))
                 .clicked()
             {
                 s.scope = selected_range;
@@ -530,10 +541,14 @@ pub fn show(
             }
         }
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            if ui.button("−").on_hover_text("Tout replier").clicked() {
+            if ui.button("−").on_hover_text(tr("Tout replier")).clicked() {
                 expand = Some(false);
             }
-            if ui.button("+").on_hover_text("Tout développer").clicked() {
+            if ui
+                .button("+")
+                .on_hover_text(tr("Tout développer"))
+                .clicked()
+            {
                 expand = Some(true);
             }
         });
@@ -552,17 +567,17 @@ pub fn show(
             ui.add_space(6.);
             ui.colored_label(colors().warning, e);
             if !matches!(s.model, Model::Source(_)) {
-                ui.label(small(
+                ui.label(small(tr(
                     "Choisissez une plage contenant un en-tête ou sélectionnez un modèle.",
-                ));
+                )));
             }
             return None;
         }
     };
     ui.add_space(4.);
     ui.label(mono(
-        format!(
-            "{}    0x{:08X}    {} o",
+        say!(
+            "{}    0x{:08X}    {} o" => "{}    0x{:08X}    {} B",
             report.model.label(),
             tab.base.display(report.root.range.start),
             report.root.range.end - report.root.range.start
@@ -574,7 +589,7 @@ pub fn show(
     }
     ui.separator();
     if report.has_pages() {
-        ui.label(small("Recherche et export sur les champs chargés"));
+        ui.label(small(tr("Recherche et export sur les champs chargés")));
     }
     let enter = s.view.controls(ui, action);
     if reveal {
@@ -604,10 +619,10 @@ pub fn show(
                 format!("{} / {}", current.map_or(0, |i| i + 1), rows.len()),
                 colors().accent,
             ));
-            let prev = ui.small_button("Préc.").clicked();
+            let prev = ui.small_button(tr("Préc.")).clicked();
             if ui
-                .small_button("Suiv.")
-                .on_hover_text("Entrée dans le filtre")
+                .small_button(tr("Suiv."))
+                .on_hover_text(tr("Entrée dans le filtre"))
                 .clicked()
                 || prev
                 || enter
@@ -660,7 +675,7 @@ pub fn show(
             ui.spacing_mut().item_spacing.y = 1.;
             if let Some(rows) = &list {
                 if rows.is_empty() {
-                    ui.label(small("Aucun champ correspondant"));
+                    ui.label(small(tr("Aucun champ correspondant")));
                 }
                 let reveal = if state.reveal
                     && let Some(s) = state.selected
@@ -682,7 +697,7 @@ pub fn show(
     if let Some(path) = state.toggle
         && let Err(e) = state.favorites.toggle(report.model.label(), path)
     {
-        *message = format!("Favoris non enregistrés — {e}");
+        *message = say!("Favoris non enregistrés — {e}" => "Favorites not saved — {e}");
     }
     s.parent = state.parent.map(|p| (p.range.clone(), color(p)));
     let selected = state.hover.or(state.click).or(state.selected);
@@ -698,8 +713,8 @@ pub fn show(
                 .on_hover_text(&f.path);
         });
         ui.label(mono(
-            format!(
-                "{}   0x{:08X}   {} o",
+            say!(
+                "{}   0x{:08X}   {} o" => "{}   0x{:08X}   {} B",
                 f.type_name,
                 tab.base.display(f.range.start),
                 f.range.end - f.range.start
@@ -712,12 +727,12 @@ pub fn show(
             ui.label(small(&f.comment));
         }
         if f.read_only {
-            ui.label(small("Lecture seule dans le modèle"));
+            ui.label(small(tr("Lecture seule dans le modèle")));
         } else if f.kind.is_some() && state.can_edit {
             ui.label(small(if f.big {
-                "Double-clic pour modifier  ·  Big endian"
+                tr("Double-clic pour modifier  ·  Big endian")
             } else {
-                "Double-clic pour modifier  ·  Little endian"
+                tr("Double-clic pour modifier  ·  Little endian")
             }));
         }
     }
@@ -732,7 +747,7 @@ pub fn show(
             Ok(true) => {
                 tab.cursor.select(f.range.clone());
                 tab.reason = Some("Champ du modèle");
-                *message = format!("{} modifié · F5 pour actualiser le modèle", f.path);
+                *message = say!("{} modifié · F5 pour actualiser le modèle" => "{} changed · F5 to refresh the template", f.path);
             }
             Ok(false) => (),
             Err(e) => *message = e.to_string(),

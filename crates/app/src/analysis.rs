@@ -1,6 +1,7 @@
 mod maps;
 mod options;
 mod summary;
+use crate::interface::{say, tr};
 use crate::table::{Column, Data, Format, Table, Value};
 use crate::{Tab, addressing::Base, job::Job, theme::*};
 use eframe::egui::*;
@@ -109,12 +110,12 @@ impl Tab {
         let r = if selection {
             self.cursor
                 .selection(self.doc.len())
-                .ok_or_else(|| io::Error::other("Sélectionnez une plage à analyser"))?
+                .ok_or_else(|| io::Error::other(tr("Sélectionnez une plage à analyser")))?
         } else {
             0..self.doc.len()
         };
         if r.is_empty() {
-            return Err(io::Error::other("Document vide"));
+            return Err(io::Error::other(tr("Document vide")));
         }
         let a = &mut self.analysis;
         a.scope = selection.then_some(r.clone());
@@ -136,9 +137,10 @@ impl Tab {
         let size = a.block;
         let max = a.max_blocks;
         let settings = a.settings.clone();
-        a.job = Some(Job::named("Statistiques et fréquences", move |progress| {
-            Statistics::read_with(&source, r, size, max, settings, progress)
-        }));
+        a.job = Some(Job::named(
+            tr("Statistiques et fréquences"),
+            move |progress| Statistics::read_with(&source, r, size, max, settings, progress),
+        ));
     }
     pub fn invalidate_analysis(&mut self) {
         if self.doc.revision() != self.analysis.revision {
@@ -233,7 +235,10 @@ fn histogram(
             *scroll = true;
         }
         let (label, total) = if let Some(h) = &s.histogram {
-            (format!("Classe {}    {}", i + 1, h.labels[i]), h.accepted)
+            (
+                say!("Classe {}    {}" => "Bin {}    {}", i + 1, h.labels[i]),
+                h.accepted,
+            )
         } else {
             (
                 format!("0x{i:02X}    {}    {}", representation(i), class(i).0),
@@ -317,7 +322,7 @@ pub(crate) fn curve(
         if hovered.is_some() {
             let count = section.range.end - section.range.start;
             let select = response.clicked() || response.dragged();
-            response.on_hover_text(format!("Bloc {}    0x{:08X} – 0x{:08X}\n{:.4} bits/octet    ·    {count} octets\nZéros {:.1} %    ·    ASCII {:.1} %",i+1,base.display(section.range.start),base.display(section.range.end-1),section.entropy,percentage(section.zeroes,count),percentage(section.printable,count)));
+            response.on_hover_text(say!("Bloc {}    0x{:08X} – 0x{:08X}\n{:.4} bits/octet    ·    {count} octets\nZéros {:.1} %    ·    ASCII {:.1} %" => "Block {}    0x{:08X} – 0x{:08X}\n{:.4} bits/byte    ·    {count} bytes\nZeros {:.1} %    ·    ASCII {:.1} %",i+1,base.display(section.range.start),base.display(section.range.end-1),section.entropy,percentage(section.zeroes,count),percentage(section.printable,count)));
             if select {
                 *current = Some(i);
                 return Some(section.range.clone());
@@ -399,7 +404,7 @@ fn table(
     {
         table.reveal(i);
     }
-    let target = table.show(ui, &Frequency(s), "Fréquences");
+    let target = table.show(ui, &Frequency(s), tr("Fréquences"));
     *by_count = table.sort().is_some_and(|(col, _)| col >= index);
     if let Some(i) = target {
         *selected = Some(i);
@@ -412,30 +417,30 @@ fn table(
 }
 fn caption(ui: &mut Ui, s: &Statistics, log: &mut bool) {
     ui.horizontal_wrapped(|ui| {
-        ui.strong("Histogramme");
+        ui.strong(tr("Histogramme"));
         if let Some(hist) = &s.histogram {
             let cfg = &hist.settings;
             let order = if cfg.kind.width() == 1 { "" } else if cfg.big { " BE" } else { " LE" };
             let name = options::type_name(cfg.kind);
-            let label = format!(
-                "{name}{order}   ·   {} classes   ·   {} valeurs",
+            let label = say!(
+                "{name}{order}   ·   {} classes   ·   {} valeurs" => "{name}{order}   ·   {} bins   ·   {} values",
                 cfg.bins, hist.accepted
             );
             let skipped = hist.outside + hist.non_finite;
-            let hint = format!(
-                "Bornes incluses   {} … {}\n{} hors bornes   ·   {} non finies\n{} octets incomplets",
+            let hint = say!(
+                "Bornes incluses   {} … {}\n{} hors bornes   ·   {} non finies\n{} octets incomplets" => "Bounds included   {} … {}\n{} out of bounds   ·   {} not finite\n{} incomplete bytes",
                 cfg.low, cfg.high, hist.outside, hist.non_finite, hist.trailing_bytes
             );
             ui.label(small(label)).on_hover_text(&hint);
             if skipped > 0 || hist.trailing_bytes > 0 {
-                let note = format!("Écartés   {skipped} val. + {} o", hist.trailing_bytes);
+                let note = say!("Écartés   {skipped} val. + {} o" => "Skipped   {skipped} val. + {} B", hist.trailing_bytes);
                 ui.label(small(note).color(colors().warning)).on_hover_text(hint);
             }
         } else {
             let values = s.counts.iter().filter(|n| **n != 0).count();
-            ui.label(small(format!("{values} valeurs")));
+            ui.label(small(say!("{values} valeurs" => "{values} values")));
         }
-        ui.checkbox(log, "Échelle log");
+        ui.checkbox(log, tr("Échelle log"));
     });
 }
 
@@ -451,12 +456,12 @@ pub fn show(ui: &mut Ui, t: &mut Tab, message: &mut String) {
     let selection = t.cursor.selection(t.doc.len()).is_some();
     let a = &mut t.analysis;
     ui.horizontal_wrapped(|ui| {
-        if ui.button("×").on_hover_text("Fermer").clicked() {
+        if ui.button("×").on_hover_text(tr("Fermer")).clicked() {
             a.visible = false;
             a.job = None;
         }
         if !compact {
-            ui.strong("Analyse");
+            ui.strong(tr("Analyse"));
         }
         if ui.selectable_label(a.scope.is_none(), "Document").clicked() {
             run = Some(false);
@@ -464,7 +469,7 @@ pub fn show(ui: &mut Ui, t: &mut Tab, message: &mut String) {
         if ui
             .add_enabled(
                 selection,
-                Button::selectable(a.scope.is_some(), "Sélection"),
+                Button::selectable(a.scope.is_some(), tr("Sélection")),
             )
             .clicked()
         {
@@ -474,23 +479,23 @@ pub fn show(ui: &mut Ui, t: &mut Tab, message: &mut String) {
         ui.separator();
         let active = a.maps.options.active;
         if ui
-            .selectable_label(!active && !a.summary, "Fréquences")
+            .selectable_label(!active && !a.summary, tr("Fréquences"))
             .clicked()
         {
             a.summary = false;
             a.maps.options.active = false;
         }
         if ui
-            .selectable_label(!active && a.summary, "Synthèse")
-            .on_hover_text("Types d’octets, pics et creux d’entropie")
+            .selectable_label(!active && a.summary, tr("Synthèse"))
+            .on_hover_text(tr("Types d’octets, pics et creux d’entropie"))
             .clicked()
         {
             a.summary = true;
             a.maps.options.active = false;
         }
         if ui
-            .selectable_label(active, "Cartes")
-            .on_hover_text("Paires d’octets et distribution superposée")
+            .selectable_label(active, tr("Cartes"))
+            .on_hover_text(tr("Paires d’octets et distribution superposée"))
             .clicked()
         {
             a.maps.options.active = true;
@@ -499,32 +504,32 @@ pub fn show(ui: &mut Ui, t: &mut Tab, message: &mut String) {
             a.maps.job = None;
         }
         if compact && !a.maps.options.active {
-            ui.toggle_value(&mut a.compact_table, "Liste");
+            ui.toggle_value(&mut a.compact_table, tr("Liste"));
         }
         if let Some(s) = &a.result {
             ui.separator();
             let from = t.base.display(s.range.start);
             let to = t.base.display(s.range.end - 1);
-            ui.label(mono(format!("{} o", s.total), colors().text))
+            ui.label(mono(say!("{} o" => "{} B", s.total), colors().text))
                 .on_hover_text(format!("0x{from:08X} – 0x{to:08X}"));
             ui.label(mono(
-                format!("H = {:.4} bits/octet", s.entropy),
+                say!("H = {:.4} bits/octet" => "H = {:.4} bits/byte", s.entropy),
                 colors().value,
             ))
-            .on_hover_text("Entropie globale de Shannon");
-            ui.label(small(format!(
-                "{} blocs de {} o",
+            .on_hover_text(tr("Entropie globale de Shannon"));
+            ui.label(small(say!(
+                "{} blocs de {} o" => "{} blocks of {} B",
                 s.blocks.len(),
                 s.block_size
             )));
         } else if a.job.is_none() {
-            ui.label(small(
+            ui.label(small(tr(
                 "Cliquez sur Document ou Sélection pour analyser la version courante.",
-            ));
+            )));
         }
     });
     if let Some(job) = &a.job {
-        ui.horizontal(|ui| crate::widgets::progress(ui, "Analyse", job));
+        ui.horizontal(|ui| crate::widgets::progress(ui, tr("Analyse"), job));
     }
     if a.maps.options.active {
         if let Some(s) = &a.result
@@ -558,11 +563,11 @@ pub fn show(ui: &mut Ui, t: &mut Tab, message: &mut String) {
                             histogram(ui, s, each, a.log, &mut a.value, &mut a.scroll);
                         }
                         ui.horizontal_wrapped(|ui| {
-                            ui.strong("Entropie locale");
+                            ui.strong(tr("Entropie locale"));
                             let min = s.blocks[s.profile.min].entropy;
                             let max = s.blocks[s.profile.max].entropy;
-                            ui.label(small(format!(
-                                "Min. {min:.3}   ·   Max. {max:.3}   ·   0 à 8 bits/octet"
+                            ui.label(small(say!(
+                                "Min. {min:.3}   ·   Max. {max:.3}   ·   0 à 8 bits/octet" => "Min. {min:.3}   ·   Max. {max:.3}   ·   0 to 8 bits/byte"
                             )));
                         });
                         let remaining = (ui.available_height() - 4.).max(26.);

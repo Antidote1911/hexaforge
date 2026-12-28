@@ -1,4 +1,5 @@
 use super::*;
+use crate::interface::{say, tr};
 use hexaforge_core::{
     Snapshot,
     statistics::relations::{Cell, Relations},
@@ -62,7 +63,7 @@ impl Maps {
         }
         if let Some(e) = &self.failure {
             ui.colored_label(colors().warning, e);
-            if ui.button("Réessayer").clicked() {
+            if ui.button(tr("Réessayer")).clicked() {
                 self.clear();
             }
             return None;
@@ -71,11 +72,11 @@ impl Maps {
             let job = self.job.get_or_insert_with(|| {
                 let snapshot = source.clone();
                 let limit = self.options.budget;
-                Job::named("Cartes des octets", move |progress| {
+                Job::named(tr("Cartes des octets"), move |progress| {
                     Relations::read(&snapshot, range, limit, progress)
                 })
             });
-            ui.horizontal(|ui| crate::widgets::progress(ui, "Cartes des octets", job));
+            ui.horizontal(|ui| crate::widgets::progress(ui, tr("Cartes des octets"), job));
             ui.ctx()
                 .request_repaint_after(std::time::Duration::from_millis(40));
             return None;
@@ -124,8 +125,8 @@ impl Maps {
                 let name = describe(pairs, index);
                 ui.separator();
                 ui.label(mono(name, colors().accent));
-                ui.label(small(format!(
-                    "Occurrences   {}    ·    Première à 0x{at:08X}",
+                ui.label(small(say!(
+                    "Occurrences   {}    ·    Première à 0x{at:08X}" => "Occurrences   {}    ·    First at 0x{at:08X}",
                     cell.count
                 )));
             }
@@ -136,9 +137,9 @@ impl Maps {
                     ui.set_width(side);
                     let pairs = i == 0;
                     ui.strong(if pairs {
-                        "Paires d’octets"
+                        tr("Paires d’octets")
                     } else {
-                        "Distribution superposée"
+                        tr("Distribution superposée")
                     });
                     let chart = Chart {
                         cells,
@@ -183,60 +184,60 @@ impl Maps {
 }
 
 fn settings(ui: &mut Ui, options: &mut Options, draft: &mut u64, data: &Relations) {
-    ui.strong("Échantillonnage");
+    ui.strong(tr("Échantillonnage"));
     let status = if data.total == data.sampled {
-        format!("Tous les octets   ·   {} paires", data.pair_count)
+        say!("Tous les octets   ·   {} paires" => "All bytes   ·   {} pairs", data.pair_count)
     } else {
-        format!(
-            "{} sur {} octets   ·   {} paires",
+        say!(
+            "{} sur {} octets   ·   {} paires" => "{} of {} bytes   ·   {} pairs",
             data.sampled, data.total, data.pair_count
         )
     };
     ui.label(mono(status, colors().value));
     ui.horizontal_wrapped(|ui| {
-        ui.label("Limite");
+        ui.label(tr("Limite"));
         ui.add(
             DragValue::new(draft)
                 .speed(256.)
                 .range(0..=u64::MAX)
-                .suffix(" o"),
+                .suffix(tr(" o")),
         );
-        if ui.button("Tout").clicked() {
+        if ui.button(tr("Tout")).clicked() {
             *draft = 0;
         }
         if ui
-            .add_enabled(*draft != options.budget, Button::new("Appliquer"))
+            .add_enabled(*draft != options.budget, Button::new(tr("Appliquer")))
             .clicked()
         {
             options.budget = *draft;
         }
     });
-    ui.label(small(
+    ui.label(small(tr(
         "Zéro analyse toute la plage. Seuls les octets voisins forment une paire.",
-    ));
+    )));
     ui.separator();
     ui.horizontal_wrapped(|ui| {
-        ui.label("Filtre");
-        ui.selectable_value(&mut options.linear, false, "Plus proche");
-        ui.selectable_value(&mut options.linear, true, "Linéaire");
+        ui.label(tr("Filtre"));
+        ui.selectable_value(&mut options.linear, false, tr("Plus proche"));
+        ui.selectable_value(&mut options.linear, true, tr("Linéaire"));
     });
     ui.add(slider(
-        Slider::new(&mut options.brightness, 0..=100).text("Luminosité"),
+        Slider::new(&mut options.brightness, 0..=100).text(tr("Luminosité")),
     ));
     ui.separator();
-    ui.label(small("De gauche à droite, la valeur va de 00 à FF. De haut en bas, on lit l’octet suivant ou la position dans les données."));
-    ui.label(small(
+    ui.label(small(tr("De gauche à droite, la valeur va de 00 à FF. De haut en bas, on lit l’octet suivant ou la position dans les données.")));
+    ui.label(small(tr(
         "Cliquez sur un point pour rejoindre son premier exemple dans l’échantillon.",
-    ));
+    )));
 }
 
 fn describe(pairs: bool, index: usize) -> String {
     let x = index % 256;
     let y = index / 256;
     if pairs {
-        format!("Paire {x:02X} {y:02X}")
+        say!("Paire {x:02X} {y:02X}" => "Pair {x:02X} {y:02X}")
     } else {
-        format!("Octet {x:02X}    ·    tranche {} / 256", y + 1)
+        say!("Octet {x:02X}    ·    tranche {} / 256" => "Byte {x:02X}    ·    slice {} / 256", y + 1)
     }
 }
 
@@ -299,14 +300,14 @@ impl Chart<'_> {
         let description = describe(self.pairs, index);
         let count = cell.count;
         if count == 0 {
-            response.on_hover_text(format!("{description}\nAucune occurrence observée"));
+            response.on_hover_text(say!("{description}\nAucune occurrence observée" => "{description}\nNo occurrence observed"));
             return None;
         }
         let at = self.base.display(cell.first);
         let response = response
             .on_hover_cursor(CursorIcon::PointingHand)
-            .on_hover_text(format!(
-                "{description}\nOccurrences   {count}    ·    Première à 0x{at:08X}"
+            .on_hover_text(say!(
+                "{description}\nOccurrences   {count}    ·    Première à 0x{at:08X}" => "{description}\nOccurrences   {count}    ·    First at 0x{at:08X}"
             ));
         if response.clicked() {
             *picked = Some((self.pairs, index));

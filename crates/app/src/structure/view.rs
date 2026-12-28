@@ -1,4 +1,5 @@
 use super::*;
+use crate::interface::{say, tr};
 use std::{
     collections::{BTreeMap, BTreeSet},
     io,
@@ -62,10 +63,10 @@ impl Target {
     ];
     fn label(self) -> &'static str {
         match self {
-            Self::All => "Tout",
-            Self::Names => "Noms",
-            Self::Values => "Valeurs",
-            Self::Comments => "Commentaires",
+            Self::All => tr("Tout"),
+            Self::Names => tr("Noms"),
+            Self::Values => tr("Valeurs"),
+            Self::Comments => tr("Commentaires"),
             Self::Types => "Types",
         }
     }
@@ -181,10 +182,10 @@ impl View {
             ui.spacing_mut().button_padding.x = 5.;
             let field=ui.add(
                 TextEdit::singleline(&mut self.query)
-                    .hint_text("Filtre ou nom=valeur")
+                    .hint_text(tr("Filtre ou nom=valeur"))
                     .desired_width((ui.available_width() - 167.).clamp(68., 205.))
                     .char_limit(512),
-            ).on_hover_text("Nom, chemin, valeur, commentaire ou type. Exemple de condition exacte — Largeur=16");
+            ).on_hover_text(tr("Nom, chemin, valeur, commentaire ou type. Exemple de condition exacte — Largeur=16"));
             if field.changed(){self.selected_path=None;}
             enter=field.lost_focus() && ui.input(|i|i.key_pressed(Key::Enter));
             if enter{field.request_focus();}
@@ -192,29 +193,29 @@ impl View {
                 self.query.clear();
                 self.selected_path=None;
             }
-            ui.menu_button(if self.favorites { "Favoris" } else { "Vue" }, |ui| {
+            ui.menu_button(if self.favorites { tr("Favoris") } else { tr("Vue") }, |ui| {
                 for (m, name) in [
-                    (Mode::Tree, "Arbre"),
-                    (Mode::Compact, "Arbre compact"),
-                    (Mode::Flat, "Liste des chemins"),
-                    (Mode::Simple, "Valeurs seules"),
+                    (Mode::Tree, tr("Arbre")),
+                    (Mode::Compact, tr("Arbre compact")),
+                    (Mode::Flat, tr("Liste des chemins")),
+                    (Mode::Simple, tr("Valeurs seules")),
                 ] {
                     ui.selectable_value(&mut self.mode, m, name);
                 }
                 ui.separator();
-                ui.checkbox(&mut self.favorites, "Favoris uniquement")
-                    .on_hover_text("Clic droit sur un champ pour l’ajouter");
-                ui.checkbox(&mut self.auto, "Déplier au déplacement");
-                ui.checkbox(&mut self.group, "Regrouper les déclarations répétées");
+                ui.checkbox(&mut self.favorites, tr("Favoris uniquement"))
+                    .on_hover_text(tr("Clic droit sur un champ pour l’ajouter"));
+                ui.checkbox(&mut self.auto, tr("Déplier au déplacement"));
+                ui.checkbox(&mut self.group, tr("Regrouper les déclarations répétées"));
                 ui.horizontal(|ui| {
-                    ui.label("Par page");
+                    ui.label(tr("Par page"));
                     for size in [32, 128, 512] {
                         ui.selectable_value(&mut self.size, size, size.to_string());
                     }
                 });
             });
-            ui.menu_button("Exporter", |ui| {
-                ui.label(small("Tous les champs chargés du résultat"));
+            ui.menu_button(tr("Exporter"), |ui| {
+                ui.label(small(tr("Tous les champs chargés du résultat")));
                 for format in Format::ALL {
                     if ui.button(format.label()).clicked() {
                         *action = Some(crate::Action::ExportFields(format));
@@ -239,18 +240,18 @@ impl View {
                         }
                     })
                     .response
-                    .on_hover_text(
+                    .on_hover_text(tr(
                         "Tout accepte nom=valeur. Les autres choix recherchent le texte littéral.",
-                    );
+                    ));
                 if ui
                     .toggle_value(&mut self.case, "Aa")
-                    .on_hover_text("Respecter la casse")
+                    .on_hover_text(tr("Respecter la casse"))
                     .changed()
                 {
                     self.selected_path = None;
                 }
                 if self.target == Target::All && self.query.contains('=') {
-                    ui.label(small("Nom = valeur"));
+                    ui.label(small(tr("Nom = valeur")));
                 }
             });
         }
@@ -310,7 +311,7 @@ pub(super) fn page(ui: &mut Ui, len: usize, size: usize, reveal: Option<usize>) 
     ui.horizontal(|ui| {
         if ui
             .add_enabled(current > 0, Button::new("‹"))
-            .on_hover_text("Page précédente")
+            .on_hover_text(tr("Page précédente"))
             .clicked()
         {
             current -= 1;
@@ -322,12 +323,12 @@ pub(super) fn page(ui: &mut Ui, len: usize, size: usize, reveal: Option<usize>) 
         ui.label(small(format!("/ {pages}")));
         if ui
             .add_enabled(current + 1 < pages, Button::new("›"))
-            .on_hover_text("Page suivante")
+            .on_hover_text(tr("Page suivante"))
             .clicked()
         {
             current += 1;
         }
-        ui.label(small(format!("{len} champs")));
+        ui.label(small(say!("{len} champs" => "{len} fields")));
     });
     ui.data_mut(|d| d.insert_temp(id, current));
     current * size..((current + 1) * size).min(len)

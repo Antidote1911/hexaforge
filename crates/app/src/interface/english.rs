@@ -2939,6 +2939,195 @@ pub(super) fn translate(source: &str) -> &str {
         "Éditer la définition XML…" => "Edit XML definition…",
         "Édition" => "Edit",
         "Étendre à la structure parente" => "Expand to parent structure",
+        "Sélectionnez une plage à analyser" => "Select a range to analyze",
+        "Statistiques et fréquences" => "Statistics and frequencies",
+        "Fréquences" => "Frequencies",
+        "Histogramme" => "Histogram",
+        "Échelle log" => "Log scale",
+        "Analyse" => "Analysis",
+        "Synthèse" => "Summary",
+        "Types d’octets, pics et creux d’entropie" => "Byte types, entropy peaks and dips",
+        "Cartes" => "Maps",
+        "Paires d’octets et distribution superposée" => "Byte pairs and layered distribution",
+        "Liste" => "List",
+        "Entropie globale de Shannon" => "Overall Shannon entropy",
+        "Cliquez sur Document ou Sélection pour analyser la version courante." => {
+            "Click Document or Selection to analyze the current version."
+        }
+        "Cartes des octets" => "Byte maps",
+        "Entropie locale" => "Local entropy",
+        "Réessayer" => "Retry",
+        "Paires d’octets" => "Byte pairs",
+        "Distribution superposée" => "Layered distribution",
+        "Échantillonnage" => "Sampling",
+        "Limite" => "Limit",
+        " o" => " B",
+        " blocs" => " blocks",
+        "Zéro analyse toute la plage. Seuls les octets voisins forment une paire." => {
+            "Zero analyzes the whole range. Only neighboring bytes form a pair."
+        }
+        "Filtre" => "Filter",
+        "Plus proche" => "Nearest",
+        "Linéaire" => "Linear",
+        "Luminosité" => "Brightness",
+        "De gauche à droite, la valeur va de 00 à FF. De haut en bas, on lit l’octet suivant ou la position dans les données." => {
+            "Values run from 00 to FF, left to right. Top to bottom shows the next byte or the position in the data."
+        }
+        "Cliquez sur un point pour rejoindre son premier exemple dans l’échantillon." => {
+            "Click a point to go to its first example in the sample."
+        }
+        "Non signé" => "Unsigned",
+        "Signé" => "Signed",
+        "Ordre" => "Order",
+        "Par octet" => "Per byte",
+        "Classes" => "Bins",
+        "Bornes incluses. Alignement au début de chaque région." => {
+            "Bounds included. Aligned to the start of each region."
+        }
+        "Entropie par bloc" => "Entropy per block",
+        "Taille automatique à zéro, ajustée au maximum de blocs." => {
+            "Zero picks the size automatically, within the maximum number of blocks."
+        }
+        "Réglages…" => "Settings…",
+        "Histogramme et blocs d’entropie" => "Histogram and entropy blocks",
+        "Recalculer sur la même plage" => "Recalculate on the same range",
+        "Nul" => "Null",
+        "Contrôle" => "Control",
+        "Chiffre" => "Digit",
+        "Lettre" => "Letter",
+        "Symbole" => "Symbol",
+        "Étendu" => "Extended",
+        "Types d’octets" => "Byte types",
+        "Repères d’entropie" => "Entropy landmarks",
+        "Une entropie élevée peut aussi venir de la compression, du bruit ou du type de données. Elle ne prouve pas un chiffrement." => {
+            "High entropy can also come from compression, noise or the kind of data. It does not prove encryption."
+        }
+        "Aucun pic ni creux local sur cette plage." => "No local peak or dip in this range.",
+        "Creux" => "Dip",
+        "Configurer la mini-carte" => "Configure the mini-map",
+        "Classe d’octet" => "Byte class",
+        "Valeur d’octet" => "Byte value",
+        "Octets nuls" => "Null bytes",
+        "Densité de zéros" => "Zero density",
+        "Densité ASCII" => "ASCII density",
+        "Surlignages" => "Highlights",
+        "Arc-en-ciel" => "Rainbow",
+        "Chaleur" => "Heat",
+        "Océan" => "Ocean",
+        "Gris" => "Gray",
+        "Dégradé" => "Gradient",
+        "Fin" => "End",
+        "Signets et résultats" => "Bookmarks and results",
+        "Contraste" => "Contrast",
+        "Colonnes" => "Columns",
+        "Pas" => "Step",
+        "Molette pour zoomer · glisser pour naviguer" => "Scroll to zoom · drag to navigate",
+        "Configurer la mini-carte de texte" => "Configure the text mini-map",
+        "Placer à gauche" => "Place on the left",
+        "Rétablir les offsets du fichier" => "Restore file offsets",
+        "Inverser l’ordre des octets pour l’interprétation des données" => {
+            "Swap the byte order used to interpret data"
+        }
+        "Aller au repère" => "Go to marker",
+        "Retirer des favoris" => "Remove from favorites",
+        "Ajouter aux favoris" => "Add to favorites",
+        "Afficher les champs et les variables locales du modèle" => {
+            "Show the template’s fields and local variables"
+        }
+        "Inspecter les octets et les fichiers virtuels du modèle" => {
+            "Inspect the template’s bytes and virtual files"
+        }
+        "Analyser la sélection actuelle" => "Analyze the current selection",
+        "Tout replier" => "Collapse all",
+        "Tout développer" => "Expand all",
+        "Choisissez une plage contenant un en-tête ou sélectionnez un modèle." => {
+            "Choose a range containing a header or select a template."
+        }
+        "Recherche et export sur les champs chargés" => "Search and export cover loaded fields",
+        "Préc." => "Prev.",
+        "Suiv." => "Next",
+        "Entrée dans le filtre" => "Enter in the filter",
+        "Aucun champ correspondant" => "No matching field",
+        "Lecture seule dans le modèle" => "Read-only in the template",
+        "Double-clic pour modifier  ·  Big endian" => "Double-click to edit  ·  Big endian",
+        "Double-clic pour modifier  ·  Little endian" => "Double-click to edit  ·  Little endian",
+        "Noms" => "Names",
+        "Valeurs" => "Values",
+        "Commentaires" => "Comments",
+        "Filtre ou nom=valeur" => "Filter or name=value",
+        "Nom, chemin, valeur, commentaire ou type. Exemple de condition exacte — Largeur=16" => {
+            "Name, path, value, comment or type. Example of an exact condition — Width=16"
+        }
+        "Favoris" => "Favorites",
+        "Arbre compact" => "Compact tree",
+        "Liste des chemins" => "Path list",
+        "Valeurs seules" => "Values only",
+        "Favoris uniquement" => "Favorites only",
+        "Clic droit sur un champ pour l’ajouter" => "Right-click a field to add it",
+        "Déplier au déplacement" => "Expand while moving",
+        "Regrouper les déclarations répétées" => "Group repeated declarations",
+        "Par page" => "Per page",
+        "Tous les champs chargés du résultat" => "All loaded fields of the result",
+        "Tout accepte nom=valeur. Les autres choix recherchent le texte littéral." => {
+            "All accepts name=value. The other choices search for literal text."
+        }
+        "Nom = valeur" => "Name = value",
+        "Encodage inconnu" => "Unknown encoding",
+        "Nom de l’encodage personnalisé, par exemple windows-1252 ou Shift_JIS" => {
+            "Name of the custom encoding, for example windows-1252 or Shift_JIS"
+        }
+        "Format de date et heure. Les temps Unix et FILETIME sont affichés en UTC." => {
+            "Date and time format. Unix times and FILETIME are shown in UTC."
+        }
+        "Format de date invalide" => "Invalid date format",
+        "Bits inversés" => "Bits inverted",
+        "Ordre inversé" => "Order reversed",
+        "Taille filtrée" => "Size filtered",
+        "Aucun champ à cette adresse avec le modèle choisi." => {
+            "No field at this address with the selected template."
+        }
+        "Aucune ligne visible. Vérifiez le filtre ou les lignes masquées." => {
+            "No visible row. Check the filter or the hidden rows."
+        }
+        "Valeur indisponible ou incomplète" => "Value unavailable or incomplete",
+        "Une instruction par architecture. L’ordre des octets s’applique à ARM et Thumb. Le x86 utilise le petit-boutiste." => {
+            "One instruction per architecture. Byte order applies to ARM and Thumb. x86 is little endian."
+        }
+        "Clic pour copier  ·  Clic droit pour les actions" => {
+            "Click to copy  ·  Right-click for actions"
+        }
+        "Double-clic sur une valeur modifiable pour l’éditer" => {
+            "Double-click an editable value to change it"
+        }
+        "le nom" => "name",
+        "le chemin" => "path",
+        "la valeur" => "value",
+        "l’adresse" => "address",
+        "l’offset" => "offset",
+        "le commentaire" => "comment",
+        "Part" => "Share",
+        "Octet" => "Byte",
+        "Classe" => "Class",
+        "N°" => "No.",
+        "Repère" => "Marker",
+        "Fréquence" => "Frequency",
+        "Mini-carte de texte" => "Text mini-map",
+        "Champ du modèle" => "Template field",
+        "Inversion d’un bit" => "Bit flip",
+        "Copier la sélection" => "Copy selection",
+        "Copier la cellule" => "Copy cell",
+        "Copier la colonne" => "Copy column",
+        "Copier la ligne" => "Copy row",
+        "Copier le tableau" => "Copy table",
+        "Exporter en CSV…" => "Export as CSV…",
+        "Tableau CSV" => "CSV table",
+        "Lignes" => "Rows",
+        "Cellules" => "Cells",
+        "Rétablir les colonnes" => "Reset columns",
+        "Clic sur l’en-tête pour trier. Maj étend la sélection." => {
+            "Click a header to sort. Shift extends the selection."
+        }
+        "Copier / CSV" => "Copy / CSV",
         _ => source,
     }
 }

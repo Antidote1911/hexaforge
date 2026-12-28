@@ -1,4 +1,5 @@
 use super::*;
+use crate::interface::tr;
 use hexaforge_core::statistics::histogram::Kind;
 
 #[derive(Default)]
@@ -32,9 +33,9 @@ impl Draft {
             .spacing([6., 3.])
             .show(ui, |ui| {
                 let kinds: &[(&str, &[Kind])] = &[
-                    ("Non signé", &[U8, U16, U32, U64]),
-                    ("Signé", &[I8, I16, I32, I64]),
-                    ("Flottant", &[F32, F64]),
+                    (tr("Non signé"), &[U8, U16, U32, U64]),
+                    (tr("Signé"), &[I8, I16, I32, I64]),
+                    (tr("Flottant"), &[F32, F64]),
                 ];
                 for &(label, group) in kinds {
                     ui.label(label);
@@ -59,7 +60,7 @@ impl Draft {
             });
         ui.add_enabled_ui(cfg.kind.width() > 1, |ui| {
             ui.horizontal(|ui| {
-                ui.label("Ordre");
+                ui.label(tr("Ordre"));
                 ui.selectable_value(&mut cfg.big, false, "Little endian");
                 ui.selectable_value(&mut cfg.big, true, "Big endian");
             });
@@ -69,9 +70,9 @@ impl Draft {
     fn edit(&mut self, ui: &mut Ui, big: bool) {
         ui.set_width(340.);
         ui.horizontal(|ui| {
-            ui.strong("Histogramme");
+            ui.strong(tr("Histogramme"));
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                if ui.small_button("Par octet").clicked() {
+                if ui.small_button(tr("Par octet")).clicked() {
                     self.settings = Settings::default();
                 }
             });
@@ -82,7 +83,7 @@ impl Draft {
             .num_columns(2)
             .spacing([12., 5.])
             .show(ui, |ui| {
-                ui.label("Classes");
+                ui.label(tr("Classes"));
                 ui.add(DragValue::new(&mut cfg.bins).range(1..=4096));
                 ui.end_row();
                 for (label, text) in [("Minimum", &mut cfg.low), ("Maximum", &mut cfg.high)] {
@@ -95,17 +96,17 @@ impl Draft {
                     ui.end_row();
                 }
             });
-        ui.label(small(
+        ui.label(small(tr(
             "Bornes incluses. Alignement au début de chaque région.",
-        ));
+        )));
         ui.separator();
-        ui.strong("Entropie par bloc");
+        ui.strong(tr("Entropie par bloc"));
         ui.horizontal(|ui| {
-            ui.label("Taille");
+            ui.label(tr("Taille"));
             ui.add(
                 DragValue::new(&mut self.block)
                     .range(0..=u64::MAX)
-                    .suffix(" o"),
+                    .suffix(tr(" o")),
             );
             if ui.button("Auto").clicked() {
                 self.block = 0;
@@ -116,20 +117,20 @@ impl Draft {
             ui.add(
                 DragValue::new(&mut self.max_blocks)
                     .range(1..=262144)
-                    .suffix(" blocs"),
+                    .suffix(tr(" blocs")),
             );
         });
-        ui.label(small(
+        ui.label(small(tr(
             "Taille automatique à zéro, ajustée au maximum de blocs.",
-        ));
+        )));
     }
 }
 
 impl Analysis {
     pub(super) fn options(&mut self, ui: &mut Ui, big: bool) -> bool {
         let button = ui
-            .button("Réglages…")
-            .on_hover_text("Histogramme et blocs d’entropie");
+            .button(tr("Réglages…"))
+            .on_hover_text(tr("Histogramme et blocs d’entropie"));
         if button.clicked() {
             self.draft = Draft {
                 settings: self.settings.clone(),
@@ -152,7 +153,7 @@ impl Analysis {
                     ui.colored_label(colors().warning, e.to_string());
                 }
                 ui.separator();
-                let button = Button::new("Recalculer sur la même plage");
+                let button = Button::new(tr("Recalculer sur la même plage"));
                 if ui.add_enabled(valid.is_ok(), button).clicked() {
                     if (*cfg == Settings::default()) != (self.settings == Settings::default()) {
                         self.table = Table::default();
