@@ -1,13 +1,37 @@
 # HexaForge
 
-HexaForge is a hex editor for Linux. It shows you the bytes inside a file alongside the text they represent. You can compare two versions of a file, find a word in a saved game, or see what changed after an edit.
+**English** | [Français](README.fr.md)
 
-[Download the latest Linux AppImage](https://github.com/Antidote1911/hexaforge/releases/latest) · [Technical README (French)](README.technical.md)
+[![version](https://img.shields.io/github/v/release/Antidote1911/hexaforge?label=version&color=35a8c8)](https://github.com/Antidote1911/hexaforge/releases/latest)
+[![downloads](https://img.shields.io/github/downloads/Antidote1911/hexaforge/total?label=downloads&color=2fae8f)](https://github.com/Antidote1911/hexaforge/releases)
+[![Build](https://github.com/Antidote1911/hexaforge/actions/workflows/linux-appimage.yml/badge.svg)](https://github.com/Antidote1911/hexaforge/actions/workflows/linux-appimage.yml)
+![platform](https://img.shields.io/badge/platform-Linux%20x86--64-6f5bd6)
 
-## Get started
+**See what is really inside a file, and change it.**
 
-- **Linux (64-bit Intel or AMD)** — Download the file ending in `.AppImage`. In your file manager, right-click it, open **Properties → Permissions**, and allow it to run as a program. Double-click it to start HexaForge.
-- **Packarch** — Search for `hexaforge` in your package manager, install it, then open **HexaForge** from the applications menu.
+Every file is a series of numbers called bytes. HexaForge is a hex editor for Linux: it shows you those bytes next to the text they represent.
+Look inside a saved game, compare two versions of a file, or find out what a mysterious file contains.
+
+![HexaForge with a file open: its bytes and text, the mini-map of the whole file, the inspector, and the entropy curve below](docs/images/hexaforge.png)
+
+## What you can do
+
+- **Read and edit** any file, as bytes or as text, and undo your changes.
+- **Take in the whole file at a glance**: the mini-map colors each kind of content, so text, empty areas and packed data stand out.
+- **Spot compressed data**: the entropy curve rises where bytes look random, and falls where they repeat.
+- **Find** a word or a sequence of bytes, and **compare** two files.
+- **Understand** what you select: the inspector shows it as a number, a date and more. ZIP, BMP and WAV files are broken down into named parts.
+- **Stay private**: HexaForge works offline unless you turn on its online services.
+
+## Download
+
+Get the latest version from the **[download page](https://github.com/Antidote1911/hexaforge/releases/latest)**. You need Linux on a 64-bit Intel or AMD computer.
+
+1. Download the file ending in `.AppImage`.
+2. In your file manager, right-click it, open **Properties → Permissions**, and allow it to run as a program.
+3. Double-click it to start HexaForge. There is nothing to install.
+
+On **Packarch**, search for `hexaforge` in your package manager, install it, then open **HexaForge** from the applications menu.
 
 The interface starts in French. To switch to English, open **Fenêtre → Réglages des fenêtres…**, select **English**, then click **Apply**. Some tools and the built-in manual are still in French.
 
@@ -19,9 +43,19 @@ For a hands-on introduction with sample files, choose **Help → Guided tour**.
 
 ## Explore your own files
 
-- **Ctrl+O** opens a file. You can also drag it into HexaForge.
-- **Ctrl+F** finds text or a sequence of bytes.
-- **Ctrl+Z** undoes an edit.
-- **Ctrl+Shift+S** saves a copy. Give it a new name to keep the original intact.
+| Shortcut | What it does |
+|---|---|
+| **Ctrl+O** | open a file; you can also drag it into HexaForge |
+| **Ctrl+F** | find text or a sequence of bytes |
+| **Ctrl+Shift+M** | show the mini-map |
+| **Ctrl+I** | show byte frequencies and entropy |
+| **Ctrl+Z** | undo an edit |
+| **Ctrl+Shift+S** | save a copy; give it a new name to keep the original intact |
 
-You can find your version under **Help → About**. If something goes wrong, include that number when you [report an issue](https://github.com/Antidote1911/hexaforge/issues).
+## Need help?
+
+Something does not work, or you have an idea? [Open an issue](https://github.com/Antidote1911/hexaforge/issues). Include your version number, shown under **Help → About**.
+
+## To go further
+
+**[Technical documentation (in French)](README.technical.md)**: every tool, the command line, file templates, building from source.
