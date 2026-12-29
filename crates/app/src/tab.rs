@@ -53,6 +53,8 @@ pub struct Search {
     pub hits: std::sync::Arc<Matches>,
     pub included: hexaforge_search::Selection,
     pub index: Option<u64>,
+    /// Parcourir une recherche approximative par adresse et non par score.
+    pub by_address: bool,
     pub page: u64,
     pub width: u64,
     pub scroll: bool,
@@ -154,6 +156,31 @@ impl Search {
             self.select_index(Some(index));
         }
     }
+    /// Les meilleurs résultats d’une recherche approximative, s’ils guident le parcours.
+    pub fn ranking(&self) -> Option<&hexaforge_search::Ranking> {
+        self.hits
+            .ranking
+            .as_ref()
+            .filter(|r| !self.by_address && !self.hits.is_empty() && !r.best.is_empty())
+    }
+    /// Une liste limitée peut omettre un bon résultat, qui n’a alors pas de rang.
+    pub fn jump_ranked(&mut self, cursor: &mut Cursor, k: usize) {
+        let Some(&(at, _)) = self.ranking().and_then(|r| r.best.get(k)) else {
+            return;
+        };
+        self.notice = None;
+        cursor.select(at..at + self.width);
+        let index = self
+            .hits
+            .predecessor(at)
+            .and_then(|(i, start)| (start == at).then_some(i));
+        self.select_index(index);
+        self.scroll = true;
+    }
+    pub fn ranked_at(&self, cursor: &Cursor) -> Option<usize> {
+        let at = cursor.anchor.map_or(cursor.pos, |a| a.min(cursor.pos));
+        self.ranking()?.best.iter().position(|b| b.0 == at)
+    }
     fn at_cursor(&self, cursor: &Cursor) -> Option<(u64, u64, u64)> {
         let at = cursor.anchor.map_or(cursor.pos, |a| a.min(cursor.pos));
         self.hits.predecessor(at).map(|(i, start)| (i, start, at))
@@ -166,6 +193,10 @@ impl Search {
     }
     pub fn first(&mut self, cursor: &mut Cursor) {
         if self.hits.is_empty() {
+            return;
+        }
+        if self.resume.is_none() && self.ranking().is_some() {
+            self.jump_ranked(cursor, 0);
             return;
         }
         if let Some((pos, after, back)) = self.resume.take() {
@@ -202,7 +233,25 @@ impl Search {
         }
     }
     pub fn navigate(&mut self, cursor: &mut Cursor, prev: bool) {
-        self.seek(cursor, prev, false)
+        let Some(n) = self.ranking().map(|r| r.best.len()) else {
+            return self.seek(cursor, prev, false);
+        };
+        let next = match self.ranked_at(cursor) {
+            Some(k) if prev => k.checked_sub(1),
+            Some(k) => Some(k + 1).filter(|&k| k < n),
+            None => Some(0),
+        };
+        if let Some(k) = next {
+            self.jump_ranked(cursor, k);
+        } else if self.options.wrap {
+            self.jump_ranked(cursor, if prev { n - 1 } else { 0 });
+        } else {
+            self.notice = Some(if prev {
+                tr("Début des résultats")
+            } else {
+                tr("Fin des résultats")
+            });
+        }
     }
     fn seek(&mut self, cursor: &mut Cursor, prev: bool, inclusive: bool) {
         let n = self.hits.len();

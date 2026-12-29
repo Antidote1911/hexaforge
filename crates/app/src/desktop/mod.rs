@@ -67,6 +67,7 @@ const GROUPS: &[(&str, &[&str])] = &[
         &[
             "palette",
             "comparison",
+            "relocate",
             "identify",
             "analysis",
             "checksums",

@@ -519,3 +519,41 @@ fn help_is_modal_and_each_section_renders_without_an_open_file() {
     assert!(!app.home.editing());
     assert!(app.home.visible());
 }
+
+#[test]
+fn approximate_results_are_browsed_by_score_or_by_address() {
+    let ctx = Context::default();
+    let mut app = App::new(&ctx);
+    app.tabs[0].doc = Document::from_bytes(b"ABXD..ABCD..AXCD".to_vec(), Access::Resizable);
+    app.search = true;
+    let search = |app: &mut App| {
+        app.tabs[0].start_search().unwrap();
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while app.tabs[0].search.job.is_some() {
+            assert!(Instant::now() < deadline);
+            std::thread::sleep(Duration::from_millis(1));
+            app.tabs[0].poll().unwrap();
+        }
+    };
+    app.tabs[0].search.query = "41 42 43 44".into();
+    search(&mut app);
+    assert_eq!(app.tabs[0].search.hits.len(), 1);
+    app.tabs[0].search.settings.similarity = 75;
+    search(&mut app);
+    let position = |app: &App| app.tabs[0].cursor.selection(16).unwrap().start;
+    let mut seen = vec![position(&app)];
+    for _ in 0..3 {
+        app.action(Action::Next, &ctx).unwrap();
+        seen.push(position(&app));
+    }
+    assert_eq!(seen, [6, 0, 12, 6]);
+    render(&mut app, &ctx, vec![]);
+    app.tabs[0].search.by_address = true;
+    app.action(Action::Next, &ctx).unwrap();
+    assert_eq!(position(&app), 12);
+    render(&mut app, &ctx, vec![]);
+    // Une valeur de remplacement reste exacte.
+    app.tabs[0].search.replacement = "00".into();
+    app.tabs[0].replace_match().unwrap();
+    assert_eq!(app.tabs[0].doc.len(), 13);
+}

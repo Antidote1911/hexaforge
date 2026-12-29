@@ -88,6 +88,7 @@ pub(crate) struct Progress {
 /// Tools of the user, put aside untouched while the tour shows its own.
 struct Tools {
     comparison: crate::comparison::Comparison,
+    relocation: crate::relocation::Relocation,
     checksums: crate::checksums::Checksums,
     assembly: Box<crate::assembly::Tool>,
     visual: crate::minimap::Visual,
@@ -215,6 +216,7 @@ impl App {
         let checksums = self.checksums.lend();
         Tools {
             comparison: take(&mut self.comparison),
+            relocation: take(&mut self.relocation),
             checksums: replace(&mut self.checksums, checksums),
             assembly: take(&mut self.assembly),
             visual: take(&mut self.visual),
@@ -229,6 +231,7 @@ impl App {
         tools.models.reclaim(&mut self.models);
         tools.checksums.reclaim(&mut self.checksums);
         self.comparison = tools.comparison;
+        self.relocation = tools.relocation;
         self.checksums = tools.checksums;
         self.assembly = tools.assembly;
         self.visual = tools.visual;

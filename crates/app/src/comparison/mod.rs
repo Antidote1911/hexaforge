@@ -13,6 +13,7 @@ use std::{
     sync::Arc,
     time::{Duration, Instant},
 };
+pub(crate) use visual::Scroll;
 
 #[derive(Clone, PartialEq, Eq)]
 struct Side {

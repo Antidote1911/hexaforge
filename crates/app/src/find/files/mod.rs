@@ -153,6 +153,7 @@ impl WindowState {
                 .on_hover_text(tr("Séparer par des points-virgules. Utiliser * ou ? et le préfixe ! pour exclure un masque."));
             ui.label(tr("Alignement"));
             ui.add(DragValue::new(&mut s.settings.alignment).range(1..=1<<30).suffix(tr(" o")));
+            crate::query::similarity(ui,&mut s.settings);
         });
         if s.scope == Scope::Directory {
             ui.horizontal(|ui| {

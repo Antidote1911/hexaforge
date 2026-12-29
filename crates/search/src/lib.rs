@@ -4,8 +4,10 @@ pub use hexaforge_core::ebcdic;
 mod index;
 mod replace;
 mod selection;
+mod similar;
 pub use replace::Substitutions;
 pub use selection::Selection;
+pub use similar::{RANKED, Ranking, scan_similar};
 mod word;
 pub use word::Encoding;
 #[derive(Clone, Copy, Debug)]

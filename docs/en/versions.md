@@ -1,5 +1,11 @@
 # Release notes
 
+## 0.2.0 · Change porting, approximate search and three-way comparison
+
+- **Tools → Port changes** finds the changes between two versions in a third file, even at other addresses, then applies them one at a time.
+- **Tools → Compare three documents** compares three versions at the same addresses, with their similarity rates and common blocks.
+- **Ctrl+F** offers a **Similarity** threshold to find close sequences and rank them by score.
+
 ## 0.1.1 · English interface and manual
 
 - The interface, messages, command help and built-in manual are now translated into English. Choose **English** in **Window → Window settings…**, or start HexaForge with `--language en`. French remains the default language.

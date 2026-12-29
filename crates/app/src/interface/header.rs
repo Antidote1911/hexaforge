@@ -31,10 +31,11 @@ pub(crate) fn menu_for(action: Action) -> &'static str {
         ColorRules | ProfileSettings | WorkspaceSettings | DecodeSelection | OpenRange
         | RangeSource | Pages | MiniMap | LoadTable | CharacterSets | TextView | SetBase
         | AppearanceSettings | Fullscreen | Inspector | Structure => "Affichage",
-        Palette | Compare | NextDiff | PrevDiff | ExportFields(_) | ExportDiff(_) | Visualize
-        | Analyse | Identify | Checksums | Instructions | Models | Scripts | Launchers
-        | Catalogue | RunModel | ModelTool(_) | TogglePoint(_) | ModelLine(_) | Calculate
-        | Converter(_) | DataGraph | Network | Wikipedia | Programs | RustModules
+        Palette | Compare | NextDiff | PrevDiff | Relocate | CompareThree | RelocationSample
+        | NextChange | PrevChange | NextPlace | PrevPlace | ExportFields(_) | ExportDiff(_)
+        | Visualize | Analyse | Identify | Checksums | Instructions | Models | Scripts
+        | Launchers | Catalogue | RunModel | ModelTool(_) | TogglePoint(_) | ModelLine(_)
+        | Calculate | Converter(_) | DataGraph | Network | Wikipedia | Programs | RustModules
         | ManageExtensions | Settings | KeySettings | ToolbarSettings | FileSettings => "Outils",
     }
 }

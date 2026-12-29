@@ -1,5 +1,11 @@
 # Notes de version
 
+## 0.2.0 · Report de modifications, recherche approximative et comparaison à trois
+
+- **Outils → Reporter des modifications** retrouve dans un troisième fichier les changements entre deux versions, même à d’autres adresses, puis les applique un par un.
+- **Outils → Comparer trois documents** compare trois versions aux mêmes adresses, avec leurs taux de ressemblance et leurs blocs communs.
+- **Ctrl+F** propose un seuil de **Similitude** pour trouver des séquences proches et les classer par score.
+
 ## 0.1.1 · Interface et manuel en anglais
 
 - L’interface, les messages, l’aide des commandes et le manuel intégré sont traduits en anglais. Choisissez **English** dans **Fenêtre → Réglages des fenêtres…**, ou lancez HexaForge avec `--language en`. Le français reste la langue par défaut.

@@ -77,6 +77,11 @@ impl Options {
         self.settings.validate()?;
         let spec = &report.spec;
         let settings = spec.settings.resolve(&spec.input, spec.big).0;
+        if settings.approximate() {
+            return Err(io::Error::other(tr(
+                "Le remplacement en lot exige une similitude de 100 %",
+            )));
+        }
         let value = settings.replacement(&self.replacement, spec.big)?;
         let mut files = Vec::new();
         for row in &report.rows {

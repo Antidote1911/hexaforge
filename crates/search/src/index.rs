@@ -62,6 +62,8 @@ pub struct Matches {
     len: u64,
     limit: Option<u64>,
     omitted: u64,
+    /// Présent après une recherche approximative.
+    pub ranking: Option<crate::Ranking>,
 }
 impl Matches {
     /// Build an index from ordered physical offsets and a possibly larger count.

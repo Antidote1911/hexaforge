@@ -96,6 +96,7 @@ pub fn controls(
             }
             Mode::Hex=>{query.on_hover_text(tr("Jokers par demi-octet, chaînes UTF-8 entre guillemets et valeurs typées\nExemple — 50 4B ?? ?F \"exemple\" u16be(42)"));}
         }
+        crate::query::similarity(ui,&mut s.settings);
         run=ui.add(Button::new(tr("Rechercher")).fill(colors().selection)).clicked() || enter;
         ui.toggle_value(&mut s.replace,tr("Remplacer")).on_hover_text(keys.hint(Replace));
         containers::menu::MenuButton::new("Options").config(containers::menu::MenuConfig::default().close_behavior(PopupCloseBehavior::CloseOnClickOutside)).ui(ui,|ui|{

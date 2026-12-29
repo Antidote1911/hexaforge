@@ -71,6 +71,9 @@ impl Request {
             Mode::Number => tr("Nombre"),
         };
         let mut label = format!("{mode} · {}", preview(&self.query));
+        if self.settings.approximate() {
+            label.push_str(&format!(" · ≥ {} %", self.settings.similarity));
+        }
         if let Some((replacement, _)) = &self.replacement {
             label.push_str(" → ");
             label.push_str(if replacement.is_empty() { "∅" } else { "" });

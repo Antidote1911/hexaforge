@@ -551,7 +551,7 @@ Les règles de `windows.json` s’appliquent aux prochaines ouvertures. Elles ac
 
 ## Espaces de travail
 
-**Ctrl+Alt+W** ouvre l’éditeur de dispositions. L’ordre des panneaux va du bord extérieur vers la grille. L’explorateur et l’inspecteur peuvent s’ancrer à gauche ou à droite. Les bandeaux de modèles et d’identification, la comparaison, l’analyse, les recherches, les signets et l’historique s’ancrent en haut ou en bas. Pour déplacer un panneau visible sur un autre écran, cochez-le dans **Fenêtre → Panneaux détachés**. Décochez-le pour le remettre à sa place. Cette opération conserve la disposition enregistrée, même pour un panneau ancré. Si la place devient insuffisante, un panneau peut flotter temporairement pour laisser la grille accessible.
+**Ctrl+Alt+W** ouvre l’éditeur de dispositions. L’ordre des panneaux va du bord extérieur vers la grille. L’explorateur et l’inspecteur peuvent s’ancrer à gauche ou à droite. Les bandeaux de modèles et d’identification, la comparaison, le report de modifications, l’analyse, les recherches, les signets et l’historique s’ancrent en haut ou en bas. Pour déplacer un panneau visible sur un autre écran, cochez-le dans **Fenêtre → Panneaux détachés**. Décochez-le pour le remettre à sa place. Cette opération conserve la disposition enregistrée, même pour un panneau ancré. Si la place devient insuffisante, un panneau peut flotter temporairement pour laisser la grille accessible.
 
 Créer ou dupliquer un espace, régler son nom, ses dimensions et les panneaux visibles puis choisir *Appliquer*. Le menu *Affichage → Changer d’espace* bascule entre les dispositions. *Rétablir* reprend les valeurs de départ. Le verrouillage fige la disposition enregistrée. On peut toujours afficher temporairement un outil. L’espace *Minimal* est livré verrouillé. La géométrie de la fenêtre et les dispositions sont mémorisées dans `workspaces.json`. Le bureau peut ignorer la position demandée au lancement.
 
@@ -569,7 +569,7 @@ Dans **Mémoire et associations**, chaque option est désactivée initialement. 
 
 **Ctrl+Alt+G** ou **Outils → Paramètres généraux…** réunit six pages dans une fenêtre : **Interface et fenêtres**, **Apparence**, **Barres d’outils et menus**, **Raccourcis clavier**, **Fichiers et modèles** et **Dossiers et services**. **Appliquer** enregistre la page et laisse la fenêtre ouverte. Après une modification, la liste des pages reste inactive jusqu’à **Appliquer** ou **Annuler**. La dernière page consultée revient à l’ouverture suivante pendant la session. Les raccourcis propres à une page, comme **Maj+F11** pour l’apparence, l’ouvrent directement.
 
-Le menu **Affichage** contient les vues, les panneaux, la grille, les couleurs et la disposition. La comparaison, l’analyse, les modèles, les calculs, le réseau et les extensions se trouvent dans **Outils**.
+Le menu **Affichage** contient les vues, les panneaux, la grille, les couleurs et la disposition. La comparaison, le report de modifications, l’analyse, les modèles, les calculs, le réseau et les extensions se trouvent dans **Outils**.
 
 ### Dossiers et services
 
@@ -777,6 +777,36 @@ Une première lecture vérifie la plage entière, compte les fins de ligne et ca
 - **A vers B** ou **B vers A** remplace l’écart sélectionné, y compris les ajouts et suppressions. **Ctrl+Z** annule la fusion dans l’onglet cible. Après modification, la table est recalculée en arrière-plan.
 - **Correspondances** inclut les plages égales dans la liste et dans les exports CSV, TSV ou JSON. Le clic droit copie les bornes inclusives. Les exports indiquent le début et la longueur de chaque plage.
 
+## Report de modifications
+
+**Ctrl+Alt+M** ouvre le report. Il retrouve dans un fichier C les changements qui séparent un original A de sa version modifiée B, même si les adresses diffèrent. À l’ouverture, C est l’onglet actif, A et B les deux onglets qui le précèdent. Les listes permettent d’en choisir d’autres et **A ⇄ B** permute les références. **Essayer avec un exemple** apparaît tant que trois onglets différents ne sont pas choisis.
+
+**Octets** place les trois fichiers côte à côte, chacun à ses propres adresses. Dans C, un octet orange diffère de A alors que B ne le modifie pas. **Changements** liste les écarts de A vers B avec la meilleure position trouvée. **Positions dans C** liste jusqu’à douze emplacements pour le changement affiché. **F6** et **Maj+F6** parcourent les changements, **F4** et **Maj+F4** les positions.
+
+- **Appliquer à C** reporte le changement affiché, y compris s’il ajoute ou supprime des octets. A et B ne sont pas modifiés. **Ctrl+Z** annule dans l’onglet C et les positions sont recalculées. Le fichier sur disque ne change qu’à l’enregistrement.
+- Une confirmation est demandée si la valeur diffère, si l’emplacement est ambigu, incertain, secondaire ou choisi à la main, ou si la taille de C change.
+- Pour imposer une adresse, cliquez sur un octet du volet C ou placez le curseur dans l’onglet C, puis cliquez sur **Au curseur de C**.
+- **Contexte ±** règle le nombre d’octets voisins examinés, de 4 à 128. Augmentez-le pour départager des passages répétés. Réduisez-le si les alentours ont beaucoup changé dans C.
+
+| État | Signification |
+|---|---|
+| Conforme à A | C contient les octets de A et le contexte concorde |
+| Déjà modifié | C contient déjà les octets de B |
+| Valeur différente | Le contexte concorde, mais les octets diffèrent de A et de B |
+| Ambigu | Les deux meilleurs scores ont cinq points d’écart ou moins |
+| À vérifier | Le contexte est court ou le score inférieur à 85 % |
+| Non localisé | Aucun emplacement convaincant |
+
+Les voisins inchangés entre A et B comptent pour 80 points, la présence exacte des octets de A ou de B pour 20. Un score de 100 % ne garantit pas que la modification aura le même effet : les longueurs, pointeurs et sommes de contrôle ne sont pas recalculés. Chaque document est limité à 512 Mio et doit être entièrement mappé. La liste s’arrête à 100 000 changements. Au-delà de 64 Kio, la recherche s’appuie sur de courtes suites exactes et peut manquer une correspondance approximative.
+
+## Comparaison à trois
+
+**Outils → Comparer trois documents** compare A, B et C aux mêmes adresses, sans réalignement. Le même panneau sert au report : les deux premiers boutons changent de mode en gardant les sources. Les documents sont lus par blocs, sans limite de taille.
+
+**Octets** colore les versions qui s’écartent des deux autres, ou les trois s’il n’y a pas de majorité. `--` indique un octet absent. **Écarts** et **Blocs communs** listent les plages, jusqu’à 100 000 chacune. **F6** et **Maj+F6** parcourent les écarts, **F4** et **Maj+F4** les blocs communs, et la plage est sélectionnée dans les trois onglets. **Blocs communs dès** règle leur longueur minimale.
+
+Chaque taux A/B, A/C ou B/C rapporte les octets identiques à la même adresse à la taille du plus grand document de la paire, arrondi vers le bas. **Recopier l’écart** remplace la plage d’une version par celle d’une autre, à la même adresse et sans changer la taille. **Ctrl+Z** annule dans l’onglet modifié. Pour des versions décalées, utilisez le report ou la comparaison binaire.
+
 ## Correctifs binaires
 
 Dans **Fichier → Correctifs binaires**, **Ctrl+Alt+I** prépare un correctif [IPS](https://ipsy.readthedocs.io/en/latest/index.html) ou [IPS32](https://pkg.go.dev/github.com/olsonb97/RomPatcher.go). **Ctrl+Alt+D** compare un fichier modifié de même taille au document actif et prépare uniquement les plages différentes. Vérifiez le nom de la destination, les octets avant et après ainsi que la variation de taille. Le format IPS ne contient aucune empreinte permettant d’authentifier le fichier d’origine.
@@ -935,6 +965,7 @@ L’aperçu montre les 32 premiers octets des motifs convertis de 4 096 octets U
 - **Hex** accepte `DE AD ?? ?F 3?`, les séquences sans espaces et les expressions mixtes comme `"PK" 03 04 u16le(20)`. Chaque `?` remplace un demi-octet. Les types `u8`, `i16`, `u32`, `i64` et leurs variantes signées ou non, ainsi que `f16`, `f32` et `f64`, acceptent les suffixes `be` et `le`.
 - **Texte** prend en charge UTF-8, UTF-16 LE ou BE, Latin-1 et les 31 pages de codes de la vue texte. La recherche directe compare les octets encodés. Les expressions en mode texte imposent les frontières de caractères. Les options permettent d’ignorer la casse ASCII ou de reprendre les octets sélectionnés comme motif.
 - **Options** permet une recherche au fil de la frappe après une pause de 220 ms. Choisir le sens et le départ au curseur ou à l’extrémité du périmètre. Désactiver la boucle pour arrêter la navigation au premier ou au dernier résultat. La sélection d’origine reste fixe jusqu’à sa désactivation ou à une modification du document.
+- **Similitude** trouve aussi des occurrences approchées, de 50 à 100 % d’octets identiques, en hexadécimal comme en texte. Les jokers complets ne comptent pas et un octet en partie masqué compte pour un. L’occurrence a la longueur du motif : une insertion interne n’est pas réalignée. **Par score** classe les 4 096 meilleurs résultats, que **F3** parcourt dans cet ordre depuis le meilleur. **Par adresse** montre toute la liste. À 100 %, seul le motif exact est trouvé. Le réglage vaut aussi pour la recherche dans plusieurs fichiers, où le remplacement en lot exige 100 %.
 - **Mots entiers** considère les lettres et chiffres Unicode et le tiret bas comme caractères de mot. Cette option tient compte des caractères voisins, même hors de la sélection.
 - **Compter seulement** calcule le total sans conserver de liste d’adresses. La limite facultative garde les premières lignes dans l’ordre du fichier, indique le total et s’applique aussi à l’export. La recherche complète reste le réglage initial.
 - **Nombre** recherche la représentation exacte ou un intervalle inclusif comme `-100..42`. Les entiers couvrent 8 à 64 bits, les flottants 32 et 64 bits. L’ordre des octets est partagé avec l’inspecteur. L’alignement se mesure depuis l’adresse zéro, même dans une sélection.

@@ -824,6 +824,31 @@ impl App {
                             keys,
                             self.comparison.visible(),
                         );
+                        item(
+                            ui,
+                            &mut action,
+                            CompareThree,
+                            "Comparer trois documents",
+                            keys,
+                            true,
+                        );
+                        item(
+                            ui,
+                            &mut action,
+                            Relocate,
+                            "Reporter des modifications",
+                            keys,
+                            true,
+                        );
+                        for (command, label) in [
+                            (PrevChange, "Changement précédent"),
+                            (NextChange, "Changement suivant"),
+                            (PrevPlace, "Position précédente dans C"),
+                            (NextPlace, "Position suivante dans C"),
+                        ] {
+                            let enabled = self.relocation.visible();
+                            item(ui, &mut action, command, label, keys, enabled);
+                        }
                         ui.separator();
                         item(
                             ui,
@@ -1382,6 +1407,13 @@ impl App {
                     &mut action,
                     &mut self.message,
                 ),
+                K::Relocation => self.relocation.panel(
+                    ui,
+                    &mut self.tabs,
+                    &mut self.active,
+                    &mut action,
+                    &mut self.message,
+                ),
                 K::Explorer => {
                     if let Some(c) = self.projects.panel(
                         ui,
@@ -1584,6 +1616,22 @@ fn results(
         if search.replace {
             crate::substitution::pick_all(ui, &mut search.included, total);
         }
+        if let Some(ranking) = &search.hits.ranking {
+            let n = ranking.best.len() as u64;
+            let label = if n < search.hits.total() {
+                say!("{n} meilleurs scores" => "{n} best scores")
+            } else {
+                tr("Par score").to_owned()
+            };
+            for (by_address, label) in [(false, label.as_str()), (true, tr("Par adresse"))] {
+                if ui
+                    .selectable_value(&mut search.by_address, by_address, label)
+                    .changed()
+                {
+                    search.scroll = true;
+                }
+            }
+        }
         if total < search.hits.total() {
             ui.colored_label(
                 colors().warning,
@@ -1595,7 +1643,7 @@ fn results(
             search.width,
             if search.width == 1 { tr("octet") } else { tr("octets") }
         )));
-        if pages > 1 {
+        if pages > 1 && search.ranking().is_none() {
             ui.separator();
             let mut page = search.page + 1;
             if ui
@@ -1641,27 +1689,54 @@ fn results(
             });
         });
     });
+    let ranked = search.ranking().map(|r| r.best.len());
     let base = search.page * PAGE;
-    let count = (total - base).min(PAGE) as usize;
+    let count = ranked.unwrap_or((total - base).min(PAGE) as usize);
     let height = ui.spacing().interact_size.y;
-    let mut list = ScrollArea::vertical().id_salt(("results", search.page));
+    let mut list = ScrollArea::vertical().id_salt(("results", search.page, ranked.is_some()));
+    let current = search.ranked_at(&t.cursor);
     if std::mem::take(&mut search.scroll)
-        && let Some(index) = search.index
+        && let Some(row) = if ranked.is_some() {
+            current
+        } else {
+            search.index.map(|i| (i % PAGE) as usize)
+        }
     {
         list = list.vertical_scroll_offset(
-            (index % PAGE).saturating_sub(1) as f32 * (height + ui.spacing().item_spacing.y),
+            row.saturating_sub(1) as f32 * (height + ui.spacing().item_spacing.y),
         );
     }
     let digits = format!("{:08X}", t.base.max(t.doc.len())).len();
     let row_digits = total.to_string().len().max(3);
-    let columns =
-        ((ui.available_width() / 8.7) as usize).saturating_sub(digits + row_digits + 14) / 4;
+    let columns = ((ui.available_width() / 8.7) as usize).saturating_sub(
+        digits + row_digits + 14 + if search.hits.ranking.is_some() { 9 } else { 0 },
+    ) / 4;
     let columns = columns.clamp(1, 16) as u64;
     list.show_rows(ui, height, count, |ui, range| {
         for row in range {
-            let i = base + row as u64;
-            let Some(pos) = search.hits.get(i) else {
-                continue;
+            // Un résultat classé au-delà d’une liste limitée n’a pas de rang par adresse.
+            let (i, pos, score) = if let Some(ranking) = search.ranking() {
+                let (pos, errors) = ranking.best[row];
+                let rank = search.hits.predecessor(pos).filter(|r| r.1 == pos);
+                (rank.map(|r| r.0), pos, Some(ranking.percent(errors)))
+            } else {
+                let i = base + row as u64;
+                let Some(pos) = search.hits.get(i) else {
+                    continue;
+                };
+                let score = search.hits.ranking.as_ref().and_then(|r| {
+                    let found = r.best.iter().find(|b| b.0 == pos)?;
+                    Some(r.percent(found.1))
+                });
+                (Some(i), pos, score)
+            };
+            let score = if search.hits.ranking.is_some() {
+                score.map_or_else(
+                    || format!("{:>9}", ""),
+                    |s| format!("   {:>4.0} %", s.floor()),
+                )
+            } else {
+                String::new()
             };
 
             let preview = t
@@ -1687,14 +1762,24 @@ fn results(
                 })
                 .unwrap_or_else(|_| tr("Lecture impossible").into());
             let entry = format!(
-                "{:>row_digits$}   0x{:0digits$X}    {preview}",
-                i + 1,
+                "{:>row_digits$}{score}   0x{:0digits$X}    {preview}",
+                if ranked.is_some() {
+                    row as u64 + 1
+                } else {
+                    base + row as u64 + 1
+                },
                 t.base.display(pos)
             );
-            let selected = search.index == Some(i);
+            let selected = if ranked.is_some() {
+                current == Some(row)
+            } else {
+                search.index == i
+            };
             let (r, response) = ui
                 .horizontal(|ui| {
-                    if search.replace {
+                    if search.replace
+                        && let Some(i) = i
+                    {
                         crate::substitution::pick(ui, &mut search.included, i);
                     }
                     ui.allocate_exact_size(vec2(ui.available_width(), height), Sense::click())
@@ -1724,7 +1809,10 @@ fn results(
                 },
             );
             if response.clicked() {
-                search.jump(&mut t.cursor, i);
+                match i {
+                    Some(i) if ranked.is_none() => search.jump(&mut t.cursor, i),
+                    _ => search.jump_ranked(&mut t.cursor, row),
+                }
                 t.reason = Some(tr("Résultat"));
                 search.scroll = false;
             }

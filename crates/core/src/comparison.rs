@@ -1,5 +1,7 @@
 //! Comparaison incrémentale de deux plages. Les adresses restent propres à chaque source.
 pub mod merge;
+pub mod relocate;
+pub mod three;
 use crate::Snapshot;
 use crate::language::tr;
 use crate::say;

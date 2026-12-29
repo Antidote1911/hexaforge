@@ -475,8 +475,22 @@ impl Icon {
                 line(&[(-5., -2.), (5., -2.)]);
                 line(&[(-5., 2.), (5., 2.)]);
             }
-            Command(Prev | Next | PrevDiff | NextDiff) => {
-                let d = if matches!(self, Command(Next | NextDiff)) {
+            Command(CompareThree) => {
+                for x in [-8., -2., 4.] {
+                    rect(x, -6., 4., 12.);
+                }
+            }
+            Command(Relocate | RelocationSample) => {
+                rect(-8., -7., 4., 9.);
+                rect(-2., -7., 4., 9.);
+                rect(4., -2., 4., 9.);
+                line(&[(-6., 6.), (1., 6.)]);
+                line(&[(-1., 4.), (1., 6.), (-1., 8.)]);
+            }
+            Command(
+                Prev | Next | PrevDiff | NextDiff | PrevChange | NextChange | PrevPlace | NextPlace,
+            ) => {
+                let d = if matches!(self, Command(Next | NextDiff | NextChange | NextPlace)) {
                     1.
                 } else {
                     -1.

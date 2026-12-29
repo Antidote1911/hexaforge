@@ -147,12 +147,12 @@ fn graph(ui: &mut Ui, report: &Report, current: Option<usize>, k: usize) -> Opti
 }
 
 #[derive(Default)]
-struct Scroll {
-    top: u64,
+pub(crate) struct Scroll {
+    pub top: u64,
     wheel: f32,
 }
 impl Scroll {
-    fn page(&mut self, ui: &mut Ui, area: Rect, count: u64, per_page: u64) -> bool {
+    pub fn page(&mut self, ui: &mut Ui, area: Rect, count: u64, per_page: u64) -> bool {
         let old = self.top;
         let limit = count.saturating_sub(per_page);
         self.top = self.top.min(limit);

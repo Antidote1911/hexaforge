@@ -21,6 +21,7 @@ pub enum Kind {
     Identification,
     Models,
     Comparison,
+    Relocation,
     Explorer,
     Inspector,
     Analysis,
@@ -31,10 +32,11 @@ pub enum Kind {
 }
 use Kind::*;
 impl Kind {
-    const ALL: [Self; 10] = [
+    const ALL: [Self; 11] = [
         Identification,
         Models,
         Comparison,
+        Relocation,
         Explorer,
         Inspector,
         Analysis,
@@ -51,6 +53,7 @@ impl Kind {
             Bookmarks => "Signets",
             History => "Historique",
             Comparison => tr("Comparaison"),
+            Relocation => "Report et comparaison à trois",
             TextSearch => "Recherches spécialisées",
             Results => "Recherche et résultats",
             Models => "Modèles binaires",
@@ -68,6 +71,7 @@ impl Kind {
             Explorer => (190., 245., 470.),
             Inspector => (275., 314., 520.),
             Comparison => (190., 314., 650.),
+            Relocation => (210., 350., 700.),
             Analysis => (180., 314., 540.),
             TextSearch => (125., 282., 550.),
             Bookmarks => (88., 167., 360.),
@@ -382,6 +386,7 @@ impl App {
             Identification => t.detection.visible,
             Models => self.models.visible,
             Comparison => self.comparison.visible(),
+            Relocation => self.relocation.visible(),
             Explorer => self.projects.visible,
             Inspector => self.inspector,
             Analysis => t.analysis.visible,
@@ -404,6 +409,13 @@ impl App {
                     self.comparison.prepare(&self.tabs, self.active);
                 } else {
                     self.comparison.close();
+                }
+            }
+            Relocation => {
+                if visible {
+                    self.relocation.prepare(&self.tabs, self.active);
+                } else {
+                    self.relocation.close();
                 }
             }
             Explorer => self.projects.visible = visible,

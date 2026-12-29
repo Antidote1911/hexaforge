@@ -551,7 +551,7 @@ The rules in `windows.json` apply the next time files are opened. They accept se
 
 ## Workspaces
 
-**Ctrl+Alt+W** opens the layout editor. The panel order goes from the outer edge toward the grid. The explorer and the inspector can dock on the left or right. The template and identification strips, comparison, analysis, searches, bookmarks and history dock at the top or bottom. To move a visible panel to another screen, check it in **Window → Detached panels**. Uncheck it to put it back in place. This operation keeps the saved layout, even for a docked panel. If space runs short, a panel may float temporarily to keep the grid accessible.
+**Ctrl+Alt+W** opens the layout editor. The panel order goes from the outer edge toward the grid. The explorer and the inspector can dock on the left or right. The template and identification strips, comparison, change porting, analysis, searches, bookmarks and history dock at the top or bottom. To move a visible panel to another screen, check it in **Window → Detached panels**. Uncheck it to put it back in place. This operation keeps the saved layout, even for a docked panel. If space runs short, a panel may float temporarily to keep the grid accessible.
 
 Create or duplicate a workspace, set its name, its dimensions and the visible panels, then choose *Apply*. The *View → Switch workspace* menu switches between layouts. *Reset* restores the starting values. Locking freezes the saved layout. You can still show a tool temporarily. The *Minimal* workspace comes locked. The window geometry and the layouts are stored in `workspaces.json`. The desktop may ignore the position requested at launch.
 
@@ -569,7 +569,7 @@ In **Memory and associations**, every option is initially off. The checked optio
 
 **Ctrl+Alt+G** or **Tools → General settings…** gathers six pages in one window: **Interface and windows**, **Appearance**, **Toolbars and menus**, **Keyboard shortcuts**, **Files and templates** and **Folders and services**. **Apply** saves the page and leaves the window open. After a change, the page list stays inactive until you choose **Apply** or **Cancel**. The last page viewed comes back the next time you open the window during the session. Shortcuts specific to a page, such as **Shift+F11** for appearance, open it directly.
 
-The **View** menu contains the views, panels, grid, colors and layout. Comparison, analysis, templates, calculations, network and extensions are in **Tools**.
+The **View** menu contains the views, panels, grid, colors and layout. Comparison, change porting, analysis, templates, calculations, network and extensions are in **Tools**.
 
 ### Folders and services
 
@@ -777,6 +777,36 @@ A first pass checks the entire range, counts the line endings and calculates the
 - **A to B** or **B to A** replaces the selected difference, including additions and deletions. **Ctrl+Z** undoes the merge in the target tab. After a change, the table is recalculated in the background.
 - **Matches** includes the equal ranges in the list and in the CSV, TSV or JSON exports. Right-click to copy the inclusive bounds. The exports give the start and the length of each range.
 
+## Change porting
+
+**Ctrl+Alt+M** opens change porting. It finds in a file C the changes between an original A and its modified version B, even when the addresses differ. When it opens, C is the active tab, and A and B are the two tabs before it. The lists let you choose others and **A ⇄ B** swaps the references. **Try with an example** appears until three different tabs are chosen.
+
+**Bytes** places the three files side by side, each at its own addresses. In C, an orange byte differs from A although B does not change it. **Changes** lists the differences from A to B with the best position found. **Positions in C** lists up to twelve locations for the displayed change. **F6** and **Shift+F6** step through the changes, **F4** and **Shift+F4** through the positions.
+
+- **Apply to C** applies the displayed change, even if it adds or removes bytes. A and B are not modified. **Ctrl+Z** undoes it in tab C and the positions are recalculated. The file on disk only changes when you save.
+- A confirmation is required if the value differs, if the location is ambiguous, uncertain, secondary or chosen by hand, or if the size of C changes.
+- To set an address yourself, click a byte in pane C, or place the cursor in tab C and click **At the C cursor**.
+- **Context ±** sets the number of neighboring bytes examined, from 4 to 128. Increase it to tell repeated passages apart. Reduce it if the surroundings have changed a lot in C.
+
+| State | Meaning |
+|---|---|
+| Matches A | C contains the bytes from A and the context matches |
+| Already changed | C already contains the bytes from B |
+| Different value | The context matches, but the bytes differ from A and B |
+| Ambiguous | The two best scores are five points apart or less |
+| To check | The context is short or the score is below 85% |
+| Not located | No convincing location |
+
+Neighbors unchanged between A and B count for 80 points, and the exact presence of the bytes from A or B for 20. A score of 100% does not guarantee that the change will have the same effect: lengths, pointers and checksums are not recalculated. Each document is limited to 512 MiB and must be fully mapped. The list stops at 100,000 changes. Beyond 64 KiB, the search relies on short exact runs and can miss an approximate match.
+
+## Three-way comparison
+
+**Tools → Compare three documents** compares A, B and C at the same addresses, without realignment. The same panel is used for change porting: the first two buttons switch modes and keep the sources. Documents are read in blocks, with no size limit.
+
+**Bytes** colors the versions that differ from the other two, or all three if there is no majority. `--` marks a missing byte. **Differences** and **Common blocks** list the ranges, up to 100,000 each. **F6** and **Shift+F6** step through the differences, **F4** and **Shift+F4** through the common blocks, and the range is selected in all three tabs. **Common blocks from** sets their minimum length.
+
+Each A/B, A/C or B/C rate relates the bytes that are identical at the same address to the size of the larger document of the pair, rounded down. **Copy the difference** replaces the range in one version with the one from another, at the same address and without changing the size. **Ctrl+Z** undoes it in the modified tab. For shifted versions, use change porting or the binary comparison.
+
 ## Binary patches
 
 In **File → Binary patches**, **Ctrl+Alt+I** prepares an [IPS](https://ipsy.readthedocs.io/en/latest/index.html) or [IPS32](https://pkg.go.dev/github.com/olsonb97/RomPatcher.go) patch. **Ctrl+Alt+D** compares a modified file of the same size with the active document and prepares only the ranges that differ. Check the destination name, the bytes before and after, and the change in size. The IPS format contains no hash that could authenticate the original file.
@@ -935,6 +965,7 @@ The preview shows the first 32 bytes of converted patterns of up to 4,096 UTF-8 
 - **Hex** accepts `DE AD ?? ?F 3?`, sequences without spaces and mixed expressions such as `"PK" 03 04 u16le(20)`. Each `?` replaces one nibble. The types `u8`, `i16`, `u32`, `i64` and their signed or unsigned variants, as well as `f16`, `f32` and `f64`, accept the suffixes `be` and `le`.
 - **Text** supports UTF-8, UTF-16 LE or BE, Latin-1 and the 31 code pages of the text view. Direct search compares the encoded bytes. Expressions in text mode enforce character boundaries. The options let you ignore ASCII case or reuse the selected bytes as the pattern.
 - **Options** offers search as you type after a pause of 220 ms. Choose the direction and whether to start at the cursor or at the end of the scope. Turn off wrapping to stop navigation at the first or last result. The original selection stays fixed until you turn it off or the document is modified.
+- **Similarity** also finds approximate matches, from 50 to 100% identical bytes, in hexadecimal and in text. Full wildcards do not count and a partly masked byte counts as one. A match has the length of the pattern: an internal insertion is not realigned. **By score** ranks the 4,096 best results, which **F3** steps through in that order from the best one. **By address** shows the whole list. At 100%, only the exact pattern is found. The setting also applies to the search in several files, where batch replacement requires 100%.
 - **Whole words** treats Unicode letters and digits and the underscore as word characters. This option takes neighboring characters into account, even outside the selection.
 - **Count only** computes the total without keeping a list of addresses. The optional limit keeps the first rows in file order, shows the total and also applies to the export. A full search remains the initial setting.
 - **Number** searches for the exact representation or an inclusive interval such as `-100..42`. Integers cover 8 to 64 bits, floats 32 and 64 bits. The byte order is shared with the inspector. Alignment is measured from address zero, even within a selection.

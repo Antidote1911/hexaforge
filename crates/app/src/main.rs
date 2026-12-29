@@ -61,6 +61,7 @@ mod query;
 mod range_edit;
 mod raster;
 mod recovery;
+mod relocation;
 mod remote;
 mod save_editor;
 mod secondary;
@@ -394,6 +395,13 @@ enum Action {
     Compare,
     NextDiff,
     PrevDiff,
+    Relocate,
+    CompareThree,
+    RelocationSample,
+    NextChange,
+    PrevChange,
+    NextPlace,
+    PrevPlace,
     ExportFields(structure::Format),
     ExportDiff(export::Format),
     ExportResults(export::Format),
@@ -479,6 +487,7 @@ struct App {
     charsets: Option<charsets::Editor>,
     formatting: formatting::Profiles,
     comparison: comparison::Comparison,
+    relocation: relocation::Relocation,
     palette: palette::Palette,
     calculator: palette::Calculator,
     profiles: profiles::Profiles,
@@ -571,6 +580,7 @@ impl App {
             favorites: Default::default(),
             variables: Default::default(),
             comparison: Default::default(),
+            relocation: Default::default(),
             palette: Default::default(),
             calculator: Default::default(),
             profiles: Default::default(),
@@ -1128,6 +1138,8 @@ impl App {
                 | Bookmark
                 | Bookmarks
                 | Compare
+                | Relocate
+                | CompareThree
                 | ImportMarks
         ) {
             self.text_search = None;
@@ -1271,6 +1283,7 @@ impl App {
             ExportPatch(f) => self.export_patch(f)?,
             Compare => {
                 if !self.comparison.visible() {
+                    self.relocation.close();
                     self.show_marks = false;
                     self.search = false;
                     self.history = false;
@@ -1281,6 +1294,25 @@ impl App {
                 self.comparison.toggle(&self.tabs, self.active)?;
             }
             NextDiff | PrevDiff => self.comparison.navigate(&mut self.tabs, a == PrevDiff)?,
+            Relocate | CompareThree | RelocationSample => {
+                if !self.relocation.visible() {
+                    self.comparison.close();
+                    self.show_marks = false;
+                    self.search = false;
+                    self.history = false;
+                    for tab in &mut self.tabs {
+                        tab.analysis.visible = false;
+                    }
+                }
+                use relocation::Mode;
+                match a {
+                    Relocate => self.relocation.toggle(Mode::Port, &self.tabs, self.active),
+                    CompareThree => self.relocation.toggle(Mode::Three, &self.tabs, self.active),
+                    _ => self.relocation_sample(),
+                }
+            }
+            NextChange | PrevChange => self.relocation.next_change(a == PrevChange),
+            NextPlace | PrevPlace => self.relocation.next_place(a == PrevPlace),
             ExportFields(format) => self.export_fields(format)?,
             ExportDiff(format) => self.export_diff(format)?,
             ExportResults(format) => self.export_results(format)?,

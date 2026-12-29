@@ -2,7 +2,7 @@ use crate::interface::tr;
 use Kind::*;
 use hexaforge_core::{Snapshot, charset::Page};
 use hexaforge_editor::{inspector::Kind, number};
-use hexaforge_search::{Matches, scan_by, scan_masked};
+use hexaforge_search::{Matches, scan_by, scan_masked, scan_similar};
 use std::{io, ops::Range};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -70,6 +70,23 @@ pub const NUMBERS: &[(&str, Kind)] = &[
     ("Float64", Float(8)),
 ];
 
+pub const MIN_SIMILARITY: u8 = 50;
+
+/// Réglage commun à la recherche dans le document et dans plusieurs fichiers.
+pub fn similarity(ui: &mut eframe::egui::Ui, settings: &mut Settings) {
+    ui.add_enabled_ui(settings.mode != Mode::Number, |ui| {
+        ui.label(tr("Similitude"));
+        ui.add(
+            eframe::egui::DragValue::new(&mut settings.similarity)
+                .range(MIN_SIMILARITY..=100)
+                .suffix(" %"),
+        )
+        .on_hover_text(tr(
+            "Part minimale d’octets identiques, sans compter les jokers. 100 % cherche le motif exact.",
+        ));
+    });
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Settings {
     pub mode: Mode,
@@ -79,6 +96,8 @@ pub struct Settings {
     pub alignment: u64,
     pub suffixes: bool,
     pub tolerance: f64,
+    /// Part minimale d’octets identiques, en pour cent. 100 cherche le motif exact.
+    pub similarity: u8,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -90,6 +109,7 @@ impl Default for Settings {
             alignment: 1,
             suffixes: true,
             tolerance: 0.,
+            similarity: 100,
         }
     }
 }
@@ -241,6 +261,7 @@ fn numeric(kind: Kind, big: bool, data: &[u8]) -> Value {
 }
 pub enum Query {
     Pattern(Pattern),
+    Similar(Pattern, u8),
     Between {
         kind: Kind,
         big: bool,
@@ -251,7 +272,7 @@ pub enum Query {
 impl Query {
     pub fn width(&self) -> usize {
         match self {
-            Self::Pattern(p) => p.bytes.len(),
+            Self::Pattern(p) | Self::Similar(p, _) => p.bytes.len(),
             Self::Between { kind, .. } => kind.width(&[]),
         }
     }
@@ -264,6 +285,9 @@ impl Query {
     ) -> io::Result<Matches> {
         match self {
             Self::Pattern(p) => scan_masked(source, range, &p.bytes, &p.masks, options, progress),
+            Self::Similar(p, percent) => scan_similar(
+                source, range, &p.bytes, &p.masks, *percent, options, progress,
+            ),
             Self::Between {
                 kind,
                 big,
@@ -333,7 +357,7 @@ impl Settings {
                 .map_or(tr("Nombre"), |(name, _)| *name),
         };
         let bytes = match settings.compile_value(value, big)? {
-            Query::Pattern(p) => {
+            Query::Pattern(p) | Query::Similar(p, _) => {
                 let mut out = String::new();
                 for (i, (&byte, &mask)) in p.bytes.iter().zip(&p.masks).take(32).enumerate() {
                     if i > 0 {
@@ -372,7 +396,16 @@ impl Settings {
     }
     pub fn compile(self, input: &str, big: bool) -> io::Result<Query> {
         let (settings, value) = self.resolve(input, big);
-        settings.compile_value(value, big)
+        Ok(match settings.compile_value(value, big)? {
+            Query::Pattern(p) if settings.approximate() => {
+                Query::Similar(p, settings.similarity.max(MIN_SIMILARITY))
+            }
+            query => query,
+        })
+    }
+    /// Un nombre a sa propre tolérance : la similitude porte sur les octets d’un motif.
+    pub fn approximate(self) -> bool {
+        self.similarity < 100 && self.mode != Mode::Number
     }
     fn compile_value(self, input: &str, big: bool) -> io::Result<Query> {
         let p = match self.mode {
@@ -459,6 +492,7 @@ impl Settings {
         let spec = Self {
             ignore_case: false,
             tolerance: 0.,
+            similarity: 100,
             ..self
         };
         match spec.compile(input, big)? {
